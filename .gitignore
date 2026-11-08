@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+release/out/
+*.spec.bak
+.idea/
+.vscode/
+# справочная копия кода STREAM: сначала проверить на секреты (legacy/SECRETS_REPORT.txt)
+legacy/
+# локальные данные и ключи никогда не коммитим
+*.db
+*.log
+.env
+docs/HANDOFF.md
+docs/HANDOFF.bak.md
+HANDOFF.md
+HANDOFF.bak.md
+venv/
+.pytest_cache/
