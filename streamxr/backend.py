@@ -4,7 +4,7 @@ import threading
 from PySide6.QtCore import QObject, Signal, Slot
 
 from . import config, paths, secrets_store, usage
-from .memory import journal
+from .memory import journal, recall
 from .providers import registry
 from .providers.base import ProviderError
 
@@ -107,7 +107,15 @@ class Backend(QObject):
             try:
                 if not model:
                     raise ProviderError("Модель не выбрана.", "Выберите модель в верхней панели.")
-                msgs = [{"role": "system", "content": SYSTEM.get(mode, SYSTEM["dev"])}]
+                system = SYSTEM.get(mode, SYSTEM["dev"])
+                recalled = 0
+                try:
+                    extra, recalled = recall.context_for(prompt)
+                    if extra:
+                        system = system + "\n\n" + extra
+                except Exception:
+                    recalled = 0
+                msgs = [{"role": "system", "content": system}]
                 msgs += history + [{"role": "user", "content": prompt}]
                 res = registry.get(pid).chat(model, msgs)
                 self._history = (history + [{"role": "user", "content": prompt},
@@ -115,7 +123,8 @@ class Backend(QObject):
                 usage.record(pid, res.model, res.prompt_tokens, res.completion_tokens, res.total_tokens)
                 exp_id = journal.add(mode, pid, res.model, prompt, res.text)
                 self.chatReply.emit(_dump({"ok": True, "id": exp_id, "text": res.text,
-                                           "tokens": res.total_tokens}))
+                                           "tokens": res.total_tokens,
+                                           "recalled": recalled}))
                 self.usageChanged.emit()
             except ProviderError as e:
                 self.chatReply.emit(_dump({"ok": False, "error": e.message, "hint": e.hint}))
@@ -126,6 +135,16 @@ class Backend(QObject):
     @Slot(int, bool, str)
     def markOutcome(self, exp_id, ok, note):
         journal.mark(exp_id, ok, note)
+
+    @Slot(int, str)
+    def annotateExperience(self, exp_id, detailsJson):
+        """Структурированные поля опыта: {"problem", "cause", "solution", "verified_by", "correction"}."""
+        try:
+            details = json.loads(detailsJson or "{}")
+            if isinstance(details, dict):
+                journal.annotate(exp_id, **details)
+        except Exception:
+            pass
 
     # ---------- токены и остаток
     @Slot(result=str)

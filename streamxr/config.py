@@ -20,6 +20,17 @@ DEFAULTS = {
     "limits": {
         "gigachat": {"reset_date": ""},
     },
+    # Локальная модель СТРИМ. Рантайм заменяем: остальной код знает только LocalRuntime.
+    "local": {
+        "runtime": "ollama",
+        "ollama": {
+            "url": "http://127.0.0.1:11434",
+            "chat_model": "",
+            "embed_model": "bge-m3",
+        },
+    },
+    # Поиск по опыту: сколько записей подмешивать и с какого сходства (0..1).
+    "recall": {"enabled": True, "k": 3, "min_score": 0.55, "max_chars": 2000},
 }
 
 
@@ -39,7 +50,8 @@ def _path():
 def load() -> dict:
     cfg = copy.deepcopy(DEFAULTS)
     try:
-        with open(_path(), "r", encoding="utf-8") as f:
+        # utf-8-sig: файл, сохранённый с BOM, тоже читается
+        with open(_path(), "r", encoding="utf-8-sig") as f:
             _merge(cfg, json.load(f))
     except FileNotFoundError:
         pass
