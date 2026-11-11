@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 
 mod files;
+mod local;
 mod mcp;
 
 const OAUTH_URL: &str = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
@@ -786,6 +787,9 @@ pub fn run() {
             journal_append,
             journal_read,
             journal_info,
+            local::local_status,
+            local::local_embed,
+            local::local_chat,
             files::fs_roots_get,
             files::fs_root_add,
             files::fs_root_remove,

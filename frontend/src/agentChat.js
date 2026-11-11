@@ -8,6 +8,7 @@ import {
   buildSystem, parseToolCalls, formatToolResults, riskOf, guessFolder, rootFor,
   FILE_INTENT, REFUSAL, TOOL_REMINDER, refusalNudge, trimMessages,
 } from './pipeline';
+import { prepareWithStream } from './streamLayer';
 
 const MAX_ITER = 10;
 const short = (s, n) => (String(s).length > n ? `${String(s).slice(0, n)}…` : String(s));
@@ -155,8 +156,10 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
     const toolsBy = await loadTools();
     const roots = await invoke('fs_roots_get').catch(() => []);
     const sum = summarizeTools(toolsBy, detectTargets(clean));
-    const experience = experienceBlock(findSimilar(clean, foldJournal(events)));
-    const system = buildSystem({ toolsText: sum.text, experience, project: projectName, mode: modeLabel, roots, request: clean });
+    const known = foldJournal(events);
+    const prep = await prepareWithStream({ text: clean, cases: known, lexical: findSimilar(clean, known) });
+    if (prep.notes.length) append({ role: 'system', content: `СТРИМ: ${prep.notes.join('; ')}.` });
+    const system = buildSystem({ toolsText: sum.text, experience: prep.experience, roleText: prep.roleText, project: projectName, mode: modeLabel, roots, request: clean });
 
     const msgs = [{ role: 'system', content: system }, ...payload];
     for (let i = msgs.length - 1; i >= 0; i -= 1) {

@@ -72,14 +72,14 @@ export function foldJournal(events) {
 }
 
 /** Случай удачный, если пользователь поставил «получилось/частично» или (без оценки) все вызовы прошли и ничего не отклонено. */
-function isGood(c) {
+export function isGood(c) {
   if (c.steps.length === 0) return false;
   if (c.outcome === 'ok' || c.outcome === 'partial') return true;
   if (c.outcome) return false;
   return c.exec.length > 0 && c.exec.every((x) => x.status === 'ok') && !c.decisions.some((d) => d.kind === 'reject');
 }
 
-function isBad(c) {
+export function isBad(c) {
   return c.outcome === 'fail' || c.exec.some((x) => x.status === 'error') || c.decisions.some((d) => d.kind === 'reject');
 }
 
@@ -187,6 +187,13 @@ export function roleTextFor(request) {
   const hit = ROLE_RULES.find(([, re]) => re.test(text));
   if (!hit) return '';
   const key = Object.keys(ROLE_FILES).find((p) => p.endsWith('/' + hit[0] + '.md'));
+  const body = key ? String(ROLE_FILES[key]) : '';
+  return body.length > 2500 ? body.slice(0, 2500) : body;
+}
+
+/** Текст роли по идентификатору (для выбора роли локальной моделью). */
+export function roleTextById(id) {
+  const key = Object.keys(ROLE_FILES).find((p) => p.endsWith('/' + id + '.md'));
   const body = key ? String(ROLE_FILES[key]) : '';
   return body.length > 2500 ? body.slice(0, 2500) : body;
 }
