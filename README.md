@@ -1,33 +1,25 @@
 # StreamXR
 
-ИИ-приложение для разработки продуктов, презентаций, отчётов и видео-промороликов
-через MCP в Unreal Engine, Blender, Figma, Word, Excel и PowerPoint.
-Стек: Python + PySide6/QML (как STREAM). Установщик: PyInstaller + Inno Setup.
+Настольное приложение с ИИ для разработки продуктов, презентаций, отчётов и видео-промороликов.
+Работает через MCP с Unreal Engine, Blender, Figma, Word, Excel и PowerPoint.
 
-## Быстрый старт
+Стек: Tauri v2 (Rust) + React на Vite. Установщик: NSIS.
 
-    python -m venv .venv
-    .venv\Scripts\pip install -r requirements-dev.txt
-    run_dev.bat
+## Сборка
 
-При первом запуске нажмите «Ключ API» и вставьте ключ авторизации GigaChat из
-личного кабинета Сбера (scope GIGACHAT_API_PERS). Ключ хранится в диспетчере
-учётных данных Windows, не в файлах проекта.
+    cd D:\XR\StreamXR
+    python check_project.py
+    python auto_builder.py
 
-## Сборка установщика
-
-    .venv\Scripts\python release\build.py
-
-Нужен Inno Setup 6 (ISCC.exe). Результат: `release\out\StreamXR-Setup-<версия>.exe`,
-ставится в Program Files на диске C.
+`check_project.py` проверяет синтаксис, регистрацию Rust-команд, вызовы из React и версии.
+`auto_builder.py` поднимает версию, спрашивает подтверждение и собирает установщик в `release/`.
+Ключи ИИ-провайдеров хранятся в хранилище учётных данных Windows и в проект не попадают.
 
 ## Структура
 
-    streamxr/            код приложения
-      providers/         ИИ-провайдеры (GigaChat; дальше другие)
-      memory/            журнал опыта: основа для обучения локальной модели
-      connectors/        MCP-клиенты Blender / Unreal / Figma / PowerPoint (заготовки)
-    qml/Main.qml         интерфейс
-    release/             build.py и installer.iss
-    legacy/              справочная копия кода STREAM (не в git, не в сборке)
-    docs/ARCHITECTURE.md план и соответствие legacy -> новый код
+    frontend/src/            интерфейс (React): чат, подключения, коннекторы, цикл агента
+    frontend/src-tauri/src/  Rust: lib.rs (провайдеры, команды), mcp.rs (MCP-клиент), files.rs (доступ к файлам)
+    streamxr/                Python-часть: журнал опыта, поиск по опыту, рантайм Ollama (пока не подключена к окну)
+    tests/                   тесты Python-части
+    docs/                    архитектура
+    release/                 готовые установщики (не в git)

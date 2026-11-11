@@ -1,0 +1,770 @@
+// Файловый коннектор StreamXR: доступ облачной модели к выбранным папкам.
+// Работает внутри приложения (без сервера и открытых портов).
+// Правила:
+//  - доступ только к папкам, добавленным пользователем; у каждой свой режим: только чтение или чтение и запись;
+//  - путь проверяется после canonicalize, выход за папку через «..» и ссылки невозможен;
+//  - файлы с секретами (.env, ключи, сертификаты) не читаются и не пишутся;
+//  - перед изменением файла копия кладётся в папку резервных копий приложения;
+//  - удаление = перенос в корзину приложения, папки не удаляются;
+//  - все изменения пишутся в аудит fs_audit.log.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Root {
+    pub path: String,
+    pub write: bool,
+}
+
+const SKIP_DIRS: &[&str] = &[
+    ".git",
+    "node_modules",
+    "target",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "dist",
+    "build",
+];
+const MAX_READ_BYTES: u64 = 1_000_000;
+const MAX_WRITE_BYTES: usize = 1_000_000;
+const MAX_SEARCH_FILE: u64 = 1_000_000;
+const MAX_LIST: usize = 500;
+const MAX_OUT_CHARS: usize = 60_000;
+
+// ---------- служебное ----------
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Не найдена папка данных приложения: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку данных: {e}"))?;
+    Ok(dir)
+}
+
+fn shown(p: &Path) -> String {
+    let s = p.to_string_lossy().to_string();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{}", rest);
+    }
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) => rest.to_string(),
+        None => s.clone(),
+    }
+}
+
+fn norm_key(s: &str) -> String {
+    let t = s.trim().replace('/', "\\").to_lowercase();
+    let t = t.strip_prefix(r"\\?\").unwrap_or(&t).to_string();
+    t.trim_end_matches('\\').to_string()
+}
+
+fn human(n: u64) -> String {
+    if n < 1024 {
+        format!("{n} Б")
+    } else if n < 1024 * 1024 {
+        format!("{:.1} КБ", n as f64 / 1024.0)
+    } else {
+        format!("{:.1} МБ", n as f64 / 1024.0 / 1024.0)
+    }
+}
+
+fn audit(app: &AppHandle, line: &str) {
+    if let Ok(dir) = data_dir(app) {
+        if let Ok(mut f) = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("fs_audit.log"))
+        {
+            let _ = writeln!(f, "{} {}", now_secs(), line);
+        }
+    }
+}
+
+fn is_sensitive(p: &Path) -> bool {
+    let n = p
+        .file_name()
+        .map(|s| s.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    n == ".env"
+        || n.starts_with(".env.")
+        || n.ends_with(".pem")
+        || n.ends_with(".key")
+        || n.ends_with(".pfx")
+        || n.ends_with(".p12")
+        || n.starts_with("id_rsa")
+        || n.starts_with("id_ed25519")
+        || n.contains("credentials")
+        || n.contains("secret")
+}
+
+// ---------- список разрешённых папок ----------
+
+fn roots_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_dir(app)?.join("fs_roots.json"))
+}
+
+fn load_roots(app: &AppHandle) -> Result<Vec<Root>, String> {
+    let path = roots_file(app)?;
+    match fs::read_to_string(&path) {
+        Ok(t) => {
+            serde_json::from_str(&t).map_err(|e| format!("Файл настроек доступа повреждён: {e}"))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+        Err(e) => Err(format!("Не удалось прочитать настройки доступа: {e}")),
+    }
+}
+
+fn save_roots(app: &AppHandle, roots: &[Root]) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(roots).map_err(|e| e.to_string())?;
+    fs::write(roots_file(app)?, text)
+        .map_err(|e| format!("Не удалось сохранить настройки доступа: {e}"))
+}
+
+#[tauri::command]
+pub async fn fs_roots_get(app: AppHandle) -> Result<Vec<Root>, String> {
+    load_roots(&app)
+}
+
+#[tauri::command]
+pub async fn fs_root_add(app: AppHandle, path: String, write: bool) -> Result<Vec<Root>, String> {
+    let raw = path.trim().trim_matches('"').to_string();
+    if raw.is_empty() {
+        return Err("Укажите путь к папке.".into());
+    }
+    let canon = fs::canonicalize(&raw).map_err(|e| format!("Папка не найдена: {e}"))?;
+    if !canon.is_dir() {
+        return Err("Это не папка.".into());
+    }
+    if canon.parent().is_none() {
+        return Err("Корень диска слишком широкий. Выберите конкретную папку проекта.".into());
+    }
+    let mut roots = load_roots(&app)?;
+    let key = norm_key(&shown(&canon));
+    roots.retain(|r| norm_key(&r.path) != key);
+    roots.push(Root {
+        path: shown(&canon),
+        write,
+    });
+    save_roots(&app, &roots)?;
+    audit(&app, &format!("root_add {} write={}", shown(&canon), write));
+    Ok(roots)
+}
+
+#[tauri::command]
+pub async fn fs_root_remove(app: AppHandle, path: String) -> Result<Vec<Root>, String> {
+    let key = norm_key(&path);
+    let mut roots = load_roots(&app)?;
+    roots.retain(|r| norm_key(&r.path) != key);
+    save_roots(&app, &roots)?;
+    audit(&app, &format!("root_remove {}", path));
+    Ok(roots)
+}
+
+#[tauri::command]
+pub async fn fs_root_set_write(
+    app: AppHandle,
+    path: String,
+    write: bool,
+) -> Result<Vec<Root>, String> {
+    let key = norm_key(&path);
+    let mut roots = load_roots(&app)?;
+    for r in roots.iter_mut() {
+        if norm_key(&r.path) == key {
+            r.write = write;
+        }
+    }
+    save_roots(&app, &roots)?;
+    audit(&app, &format!("root_write {} {}", path, write));
+    Ok(roots)
+}
+
+// ---------- проверка пути ----------
+
+struct Resolved {
+    path: PathBuf,
+    root_path: PathBuf,
+    write: bool,
+}
+
+fn resolve(app: &AppHandle, input: &str, must_exist: bool) -> Result<Resolved, String> {
+    let roots = load_roots(app)?;
+    if roots.is_empty() {
+        return Err(
+            "Доступ к файлам не выдан. Добавьте папку в «Персонализация → Коннекторы → Доступ к файлам»."
+                .into(),
+        );
+    }
+    let raw = input.trim().trim_matches('"');
+    if raw.is_empty() {
+        return Err("Путь не указан.".into());
+    }
+    let mut p = PathBuf::from(raw);
+    if p.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err("Путь с «..» не допускается.".into());
+    }
+    if p.is_relative() {
+        if roots.len() == 1 {
+            p = PathBuf::from(&roots[0].path).join(&p);
+        } else {
+            return Err(
+                "Укажите полный путь внутри разрешённой папки (список папок: fs_roots).".into(),
+            );
+        }
+    }
+
+    let canon = if must_exist {
+        fs::canonicalize(&p).map_err(|e| format!("Путь не найден или недоступен: {e}"))?
+    } else {
+        let parent = p.parent().ok_or_else(|| "Некорректный путь.".to_string())?;
+        let name = p
+            .file_name()
+            .ok_or_else(|| "Некорректное имя.".to_string())?;
+        if name.to_string_lossy().contains(':') {
+            return Err("Недопустимое имя файла.".into());
+        }
+        let cp = fs::canonicalize(parent).map_err(|e| format!("Папка не найдена: {e}"))?;
+        let full = cp.join(name);
+        if let Ok(md) = fs::symlink_metadata(&full) {
+            if md.file_type().is_symlink() {
+                return Err("Запись через символическую ссылку не допускается.".into());
+            }
+        }
+        full
+    };
+
+    for r in roots.iter() {
+        if let Ok(rc) = fs::canonicalize(&r.path) {
+            if canon.starts_with(&rc) {
+                return Ok(Resolved {
+                    path: canon,
+                    root_path: rc,
+                    write: r.write,
+                });
+            }
+        }
+    }
+    Err("Путь вне разрешённых папок.".into())
+}
+
+fn need_write(r: &Resolved) -> Result<(), String> {
+    if r.write {
+        Ok(())
+    } else {
+        Err(
+            "Эта папка открыта только для чтения. Включите «чтение и запись» в настройках доступа."
+                .into(),
+        )
+    }
+}
+
+fn arg_s(a: &Value, k: &str) -> Result<String, String> {
+    a.get(k)
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .ok_or_else(|| format!("Не указан аргумент «{k}»."))
+}
+
+fn arg_opt(a: &Value, k: &str) -> Option<String> {
+    a.get(k).and_then(|v| v.as_str()).map(|s| s.to_string())
+}
+
+fn arg_u(a: &Value, k: &str, default: u64) -> u64 {
+    a.get(k).and_then(|v| v.as_u64()).unwrap_or(default)
+}
+
+fn arg_b(a: &Value, k: &str) -> bool {
+    a.get(k).and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+fn cut_chars(s: String, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s;
+    }
+    let head: String = s.chars().take(max).collect();
+    format!("{head}\n… (вывод обрезан)")
+}
+
+// ---------- описание инструментов ----------
+
+fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": { "type": "object", "properties": props, "required": required }
+    })
+}
+
+#[tauri::command]
+pub async fn fs_tools() -> Result<Vec<Value>, String> {
+    Ok(vec![
+        tool(
+            "fs_roots",
+            "Чтение: список разрешённых папок и режим доступа к каждой.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "fs_list",
+            "Чтение: содержимое папки (depth 1-3). Служебные папки (.git, node_modules, target) пропускаются.",
+            json!({ "path": {"type": "string"}, "depth": {"type": "number"} }),
+            &["path"],
+        ),
+        tool(
+            "fs_stat",
+            "Чтение: размер и тип файла или папки.",
+            json!({ "path": {"type": "string"} }),
+            &["path"],
+        ),
+        tool(
+            "fs_read",
+            "Чтение: текст файла с номерами строк. start_line с 1, max_lines по умолчанию 400.",
+            json!({ "path": {"type": "string"}, "start_line": {"type": "number"}, "max_lines": {"type": "number"} }),
+            &["path"],
+        ),
+        tool(
+            "fs_search",
+            "Чтение: поиск в папке. mode=content ищет текст в файлах, mode=name ищет по имени. ext (например .py) сужает поиск.",
+            json!({ "path": {"type": "string"}, "query": {"type": "string"}, "mode": {"type": "string"}, "ext": {"type": "string"}, "max_results": {"type": "number"} }),
+            &["path", "query"],
+        ),
+        tool(
+            "fs_edit",
+            "Изменение: заменить фрагмент old на new в файле. old должен встречаться ровно один раз. Перед правкой делается резервная копия.",
+            json!({ "path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"} }),
+            &["path", "old", "new"],
+        ),
+        tool(
+            "fs_write",
+            "Изменение: создать файл или перезаписать целиком (для существующего нужен overwrite=true; копия сохраняется).",
+            json!({ "path": {"type": "string"}, "content": {"type": "string"}, "overwrite": {"type": "boolean"} }),
+            &["path", "content"],
+        ),
+        tool(
+            "fs_mkdir",
+            "Изменение: создать папку (родительская должна существовать).",
+            json!({ "path": {"type": "string"} }),
+            &["path"],
+        ),
+        tool(
+            "fs_delete",
+            "Удаление: перенести файл в корзину приложения (папки не удаляются).",
+            json!({ "path": {"type": "string"} }),
+            &["path"],
+        ),
+    ])
+}
+
+// ---------- выполнение ----------
+
+#[tauri::command]
+pub async fn fs_call(
+    app: AppHandle,
+    tool: String,
+    arguments: Option<Value>,
+) -> Result<String, String> {
+    let a = arguments.unwrap_or_else(|| json!({}));
+    match tool.as_str() {
+        "fs_roots" => t_roots(&app),
+        "fs_list" => t_list(&app, &a),
+        "fs_stat" => t_stat(&app, &a),
+        "fs_read" => t_read(&app, &a),
+        "fs_search" => t_search(&app, &a),
+        "fs_edit" => t_edit(&app, &a),
+        "fs_write" => t_write(&app, &a),
+        "fs_mkdir" => t_mkdir(&app, &a),
+        "fs_delete" => t_delete(&app, &a),
+        other => Err(format!("Неизвестный инструмент: {other}")),
+    }
+}
+
+fn t_roots(app: &AppHandle) -> Result<String, String> {
+    let roots = load_roots(app)?;
+    if roots.is_empty() {
+        return Ok("Разрешённых папок нет.".into());
+    }
+    Ok(roots
+        .iter()
+        .map(|r| {
+            format!(
+                "{} — {}",
+                r.path,
+                if r.write {
+                    "чтение и запись"
+                } else {
+                    "только чтение"
+                }
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n"))
+}
+
+fn list_rec(dir: &Path, base: &Path, depth: u64, out: &mut Vec<String>) {
+    if out.len() >= MAX_LIST {
+        return;
+    }
+    let mut entries: Vec<fs::DirEntry> = match fs::read_dir(dir) {
+        Ok(rd) => rd.filter_map(|e| e.ok()).collect(),
+        Err(_) => return,
+    };
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        if out.len() >= MAX_LIST {
+            out.push("… список обрезан".to_string());
+            return;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        let path = e.path();
+        let md = match e.metadata() {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let rel = path
+            .strip_prefix(base)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if md.is_dir() {
+            let skipped = SKIP_DIRS.contains(&name.as_str());
+            out.push(format!(
+                "{}/{}",
+                rel,
+                if skipped {
+                    "  (пропущена)"
+                } else {
+                    ""
+                }
+            ));
+            if !skipped && depth > 1 {
+                list_rec(&path, base, depth - 1, out);
+            }
+        } else {
+            out.push(format!("{}  {}", rel, human(md.len())));
+        }
+    }
+}
+
+fn t_list(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let path = arg_opt(a, "path").unwrap_or_else(|| ".".to_string());
+    let r = resolve(app, &path, true)?;
+    if !r.path.is_dir() {
+        return Err("Это не папка.".into());
+    }
+    let depth = arg_u(a, "depth", 1).clamp(1, 3);
+    let mut out = Vec::new();
+    list_rec(&r.path, &r.path, depth, &mut out);
+    if out.is_empty() {
+        return Ok("Папка пуста.".into());
+    }
+    Ok(format!("{}\n{}", shown(&r.path), out.join("\n")))
+}
+
+fn t_stat(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, true)?;
+    let md = fs::metadata(&r.path).map_err(|e| format!("Не удалось получить сведения: {e}"))?;
+    let age = md
+        .modified()
+        .ok()
+        .and_then(|m| SystemTime::now().duration_since(m).ok())
+        .map(|d| format!("{} ч назад", d.as_secs() / 3600))
+        .unwrap_or_else(|| "неизвестно".to_string());
+    Ok(format!(
+        "{}\nтип: {}\nразмер: {}\nизменён: {}\nтолько чтение: {}",
+        shown(&r.path),
+        if md.is_dir() {
+            "папка"
+        } else {
+            "файл"
+        },
+        human(md.len()),
+        age,
+        md.permissions().readonly()
+    ))
+}
+
+fn t_read(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, true)?;
+    if !r.path.is_file() {
+        return Err("Это не файл.".into());
+    }
+    if is_sensitive(&r.path) {
+        return Err("Файлы с секретами (.env, ключи, сертификаты) не читаются.".into());
+    }
+    let mut f = fs::File::open(&r.path).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
+    let mut buf = Vec::new();
+    (&mut f)
+        .take(MAX_READ_BYTES)
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("Не удалось прочитать файл: {e}"))?;
+    if buf.iter().take(8000).any(|b| *b == 0) {
+        return Err("Двоичный файл: чтение текста невозможно.".into());
+    }
+    let total_size = fs::metadata(&r.path).map(|m| m.len()).unwrap_or(0);
+    let text = String::from_utf8_lossy(&buf).to_string();
+    let lines: Vec<&str> = text.lines().collect();
+    let start = arg_u(a, "start_line", 1).max(1) as usize;
+    let max = arg_u(a, "max_lines", 400).clamp(1, 2000) as usize;
+    if start > lines.len() && !lines.is_empty() {
+        return Err(format!("В файле только {} строк.", lines.len()));
+    }
+    let end = (start - 1 + max).min(lines.len());
+    let mut out = String::new();
+    for (i, line) in lines.iter().enumerate().take(end).skip(start - 1) {
+        out.push_str(&format!("{}| {}\n", i + 1, line));
+    }
+    out.push_str(&format!(
+        "— строки {}–{} из {}{}",
+        start.min(lines.len().max(1)),
+        end,
+        lines.len(),
+        if total_size > MAX_READ_BYTES {
+            " (файл больше 1 МБ, прочитано начало)"
+        } else {
+            ""
+        }
+    ));
+    Ok(cut_chars(out, MAX_OUT_CHARS))
+}
+
+fn t_search(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, true)?;
+    if !r.path.is_dir() {
+        return Err("Для поиска укажите папку.".into());
+    }
+    let query = arg_s(a, "query")?.to_lowercase();
+    if query.trim().is_empty() {
+        return Err("Пустой запрос.".into());
+    }
+    let by_name = arg_opt(a, "mode").map(|m| m == "name").unwrap_or(false);
+    let ext = arg_opt(a, "ext").map(|e| e.to_lowercase());
+    let max_results = arg_u(a, "max_results", 50).clamp(1, 200) as usize;
+
+    let mut results: Vec<String> = Vec::new();
+    let mut stack = vec![r.path.clone()];
+    let mut scanned = 0usize;
+    'outer: while let Some(dir) = stack.pop() {
+        let rd = match fs::read_dir(&dir) {
+            Ok(rd) => rd,
+            Err(_) => continue,
+        };
+        for e in rd.filter_map(|e| e.ok()) {
+            let md = match e.metadata() {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            let name = e.file_name().to_string_lossy().to_string();
+            let p = e.path();
+            if md.is_dir() {
+                if !SKIP_DIRS.contains(&name.as_str()) {
+                    stack.push(p);
+                }
+                continue;
+            }
+            if is_sensitive(&p) {
+                continue;
+            }
+            if let Some(x) = &ext {
+                if !name.to_lowercase().ends_with(x.as_str()) {
+                    continue;
+                }
+            }
+            scanned += 1;
+            if scanned > 20_000 {
+                results.push("… остановлено: просмотрено 20000 файлов".to_string());
+                break 'outer;
+            }
+            let rel = p
+                .strip_prefix(&r.path)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if by_name {
+                if name.to_lowercase().contains(&query) {
+                    results.push(format!("{}  {}", rel, human(md.len())));
+                }
+            } else {
+                if md.len() > MAX_SEARCH_FILE {
+                    continue;
+                }
+                let bytes = match fs::read(&p) {
+                    Ok(b) => b,
+                    Err(_) => continue,
+                };
+                if bytes.iter().take(8000).any(|b| *b == 0) {
+                    continue;
+                }
+                let text = String::from_utf8_lossy(&bytes);
+                for (i, line) in text.lines().enumerate() {
+                    if line.to_lowercase().contains(&query) {
+                        let t: String = line.trim().chars().take(200).collect();
+                        results.push(format!("{}:{}: {}", rel, i + 1, t));
+                        if results.len() >= max_results {
+                            break;
+                        }
+                    }
+                }
+            }
+            if results.len() >= max_results {
+                results.push("… достигнут предел результатов".to_string());
+                break 'outer;
+            }
+        }
+    }
+    if results.is_empty() {
+        return Ok("Ничего не найдено.".into());
+    }
+    Ok(cut_chars(results.join("\n"), MAX_OUT_CHARS))
+}
+
+// ---------- изменения ----------
+
+fn backup(app: &AppHandle, path: &Path) -> Result<(), String> {
+    let dir = data_dir(app)?.join("fs_backups");
+    fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку копий: {e}"))?;
+    let name = path
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "file".to_string());
+    fs::copy(path, dir.join(format!("{}_{}", now_secs(), name)))
+        .map_err(|e| format!("Не удалось сделать резервную копию: {e}"))?;
+    Ok(())
+}
+
+fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "Некорректный путь.".to_string())?;
+    let name = path
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let tmp = parent.join(format!(".{}.streamxr.tmp", name));
+    fs::write(&tmp, content).map_err(|e| format!("Не удалось записать файл: {e}"))?;
+    if let Err(e) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Не удалось заменить файл: {e}"));
+    }
+    Ok(())
+}
+
+fn t_edit(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, true)?;
+    need_write(&r)?;
+    if !r.path.is_file() {
+        return Err("Это не файл.".into());
+    }
+    if is_sensitive(&r.path) {
+        return Err("Файлы с секретами не изменяются.".into());
+    }
+    let old = arg_s(a, "old")?;
+    let new = arg_s(a, "new")?;
+    if old.is_empty() {
+        return Err("Фрагмент old не должен быть пустым.".into());
+    }
+    let text = fs::read_to_string(&r.path)
+        .map_err(|e| format!("Файл не читается как текст UTF-8: {e}"))?;
+    let count = text.matches(old.as_str()).count();
+    if count == 0 {
+        return Err(
+            "Фрагмент old не найден. Прочитайте файл заново и скопируйте текст точно.".into(),
+        );
+    }
+    if count > 1 {
+        return Err(format!(
+            "Фрагмент old встречается {count} раз. Добавьте окружающий текст, чтобы он был уникальным."
+        ));
+    }
+    backup(app, &r.path)?;
+    write_atomic(&r.path, &text.replacen(old.as_str(), new.as_str(), 1))?;
+    audit(app, &format!("edit {}", shown(&r.path)));
+    Ok(format!("Изменён {}. Копия сохранена.", shown(&r.path)))
+}
+
+fn t_write(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, false)?;
+    need_write(&r)?;
+    if is_sensitive(&r.path) {
+        return Err("Файлы с секретами не создаются и не изменяются.".into());
+    }
+    if r.path == r.root_path {
+        return Err("Нельзя записывать в саму папку.".into());
+    }
+    let content = arg_s(a, "content")?;
+    if content.len() > MAX_WRITE_BYTES {
+        return Err("Содержимое больше 1 МБ.".into());
+    }
+    let exists = r.path.exists();
+    if exists {
+        if !r.path.is_file() {
+            return Err("По этому пути находится папка.".into());
+        }
+        if !arg_b(a, "overwrite") {
+            return Err("Файл уже существует. Для замены передайте overwrite=true.".into());
+        }
+        backup(app, &r.path)?;
+    }
+    write_atomic(&r.path, &content)?;
+    audit(app, &format!("write {} exists={}", shown(&r.path), exists));
+    Ok(format!(
+        "{} {} ({}).",
+        if exists {
+            "Перезаписан"
+        } else {
+            "Создан"
+        },
+        shown(&r.path),
+        human(content.len() as u64)
+    ))
+}
+
+fn t_mkdir(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, false)?;
+    need_write(&r)?;
+    fs::create_dir(&r.path).map_err(|e| format!("Не удалось создать папку: {e}"))?;
+    audit(app, &format!("mkdir {}", shown(&r.path)));
+    Ok(format!("Создана папка {}.", shown(&r.path)))
+}
+
+fn t_delete(app: &AppHandle, a: &Value) -> Result<String, String> {
+    let r = resolve(app, &arg_s(a, "path")?, true)?;
+    need_write(&r)?;
+    if r.path == r.root_path {
+        return Err("Нельзя удалить саму разрешённую папку.".into());
+    }
+    if !r.path.is_file() {
+        return Err("Удаляются только файлы. Папки удалите вручную.".into());
+    }
+    let dir = data_dir(app)?.join("fs_trash");
+    fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать корзину: {e}"))?;
+    let name = r
+        .path
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "file".to_string());
+    let target = dir.join(format!("{}_{}", now_secs(), name));
+    if fs::rename(&r.path, &target).is_err() {
+        fs::copy(&r.path, &target).map_err(|e| format!("Не удалось переместить в корзину: {e}"))?;
+        fs::remove_file(&r.path).map_err(|e| format!("Не удалось удалить файл: {e}"))?;
+    }
+    audit(app, &format!("delete {}", shown(&r.path)));
+    Ok(format!(
+        "Файл {} перенесён в корзину приложения ({}).",
+        shown(&r.path),
+        shown(&dir)
+    ))
+}
