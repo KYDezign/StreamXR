@@ -519,6 +519,14 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} }
    msgs.push({ role: 'system', content: 'ФАКТЫ ПРОЕКТА. Опирайся только на них; не выдумывай id задач, пути и имена аргументов.\n\n' + L.join('\n\n') });
  };
  await injectFacts();
+ if (/figma|фигм|макет|обложк|фрейм|компонент|токен|спектр|дизайн/i.test(clean) && toolsBy.figma_bridge) {
+   try {
+     const rawSkill = await invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/skills/figma-spektr/SKILL.md', max_lines: 200 } });
+     const bodySkill = String(rawSkill || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
+     if (bodySkill) msgs.push({ role: 'system', content: 'НАВЫК FIGMA (подмешан по запросу):\n' + bodySkill });
+   } catch (e) { void e; }
+ }
+
 
  let traceShown = false;
     
