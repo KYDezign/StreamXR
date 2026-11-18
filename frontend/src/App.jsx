@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import AskCard from './AskCard';
 import FilesPanel from './FilesPanel';
 import StreamStatus from './StreamStatus';
+import ConceptPreview from './ConceptPreview';
 import ControlTree from './ControlTree';
 import { useAgent } from './agentChat';
 import './App.css';
@@ -34,6 +35,7 @@ const PERSONAL = [
   { id: 'connectors', label: 'Коннекторы' },
   { id: 'update', label: 'Обновление' },
   { id: 'refs', label: 'Справочники' },
+  { id: 'concept', label: 'Концепты' },
 ];
 
 // Порядок: Unreal Engine, Blender, Figma, PowerPoint (последним).
@@ -914,6 +916,8 @@ function Section({ item, agent }) {
         (item.id === 'stream-core' ? <StreamCorePanel /> : <LocalModelsPanel />)
       ) : item.id === 'control' ? (
  <ControlTree />
+ ) : item.id === 'concept' ? (
+ <ConceptPreview />
  ) : item.id === 'connectors' ? (
         <ConnectorsPanel />
       ) : item.id === 'stream' ? (
@@ -1291,6 +1295,20 @@ export default function App() {
   const [panelOn, setPanelOn] = useState(true);
 
   useEffect(() => { if (IN_TAURI) autoConnectAll(); }, []);
+useEffect(() => {
+  if (!IN_TAURI || provider !== 'ollama') return;
+  invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/model_routing.json', max_lines: 100 } })
+    .then((raw) => {
+      const body = String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n');
+      const cfg = JSON.parse(body);
+      const rec = cfg.ollama && cfg.ollama.recommended;
+      if (rec && ollamaModels.includes(rec) && model !== rec) {
+        setSel((s) => ({ ...s, model: rec }));
+      }
+    })
+    .catch(() => {});
+}, [provider, ollamaModels.length]);
+
   useEffect(() => save('streamxr.search', searchOn), [searchOn]);
   useEffect(() => save('streamxr.selection', sel), [sel]);
   useEffect(() => save('streamxr.routerModels', routerModels), [routerModels]);
