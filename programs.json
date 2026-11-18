@@ -1,0 +1,123 @@
+{
+ "generated": "2026-11-18 11:11",
+ "programs": [
+  {
+   "id": "unreal",
+   "name": "Unreal Engine",
+   "image": "UnrealEditor.exe",
+   "exe": [
+    "C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor.exe"
+   ],
+   "mcp": 8000,
+   "note": "MCP поднимает встроенный плагин ModelContextProtocol при открытом проекте",
+   "found": true,
+   "running": false,
+   "mcp_open": false
+  },
+  {
+   "id": "blender",
+   "name": "Blender",
+   "image": "blender.exe",
+   "exe": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe"
+   ],
+   "mcp": null,
+   "note": "нужен аддон BlenderMCP и нажатый Connect; сервер uvx blender-mcp",
+   "found": true,
+   "running": false,
+   "mcp_open": null
+  },
+  {
+   "id": "figma",
+   "name": "Figma",
+   "image": "Figma.exe",
+   "exe": [
+    "C:\\Users\\Карпович Ян\\AppData\\Local\\Figma\\app-126.11.8\\Figma.exe",
+    "C:\\Users\\Карпович Ян\\AppData\\Local\\Figma\\app-126.11.9\\Figma.exe",
+    "C:\\Users\\Карпович Ян\\AppData\\Local\\Figma\\Figma.exe"
+   ],
+   "mcp": 3845,
+   "note": "включить Dev Mode MCP server в настройках десктопного приложения",
+   "found": true,
+   "running": true,
+   "mcp_open": false
+  },
+  {
+   "id": "powerpoint",
+   "name": "PowerPoint",
+   "image": "POWERPNT.EXE",
+   "exe": [
+    "C:\\Program Files\\Microsoft Office\\root\\Office16\\POWERPNT.EXE"
+   ],
+   "mcp": null,
+   "note": "подключается последним, нужен MCP-сервер Office",
+   "found": true,
+   "running": false,
+   "mcp_open": null
+  },
+  {
+   "id": "word",
+   "name": "Word",
+   "image": "WINWORD.EXE",
+   "exe": [
+    "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"
+   ],
+   "mcp": null,
+   "note": "",
+   "found": true,
+   "running": false,
+   "mcp_open": null
+  },
+  {
+   "id": "excel",
+   "name": "Excel",
+   "image": "EXCEL.EXE",
+   "exe": [
+    "C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"
+   ],
+   "mcp": null,
+   "note": "",
+   "found": true,
+   "running": false,
+   "mcp_open": null
+  },
+  {
+   "id": "vscode",
+   "name": "VS Code",
+   "image": "Code.exe",
+   "exe": [
+    "C:\\Users\\Карпович Ян\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+   ],
+   "mcp": null,
+   "note": "",
+   "found": true,
+   "running": false,
+   "mcp_open": null
+  },
+  {
+   "id": "uvx",
+   "name": "uvx (запуск MCP-серверов)",
+   "image": "uvx.exe",
+   "exe": [],
+   "mcp": null,
+   "note": "нужен для blender-mcp",
+   "found": false,
+   "running": false,
+   "mcp_open": null
+  },
+  {
+   "id": "ollama",
+   "name": "Ollama",
+   "image": "ollama.exe",
+   "exe": [
+    "C:\\Users\\��௮��� ��\\AppData\\Local\\Programs\\Ollama\\ollama.exe"
+   ],
+   "mcp": 11434,
+   "note": "локальные модели",
+   "found": true,
+   "running": true,
+   "mcp_open": true
+  }
+ ]
+}

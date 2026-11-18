@@ -125,7 +125,7 @@ function callLabel(call) {
 
 const SHELL_TOOLS = [{
   name: 'shell_run',
-  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
+  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python programs.py (scan, status, launch, ready), python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
 }];
 
 async function loadTools() {

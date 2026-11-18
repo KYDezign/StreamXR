@@ -1,12 +1,12 @@
 {
- "generated": "2026-11-18 10:54",
+ "generated": "2026-11-18 11:11",
  "versions": {
-  "package": "0.1.108",
-  "tauri": "0.1.108",
-  "cargo": "0.1.108"
+  "package": "0.1.109",
+  "tauri": "0.1.109",
+  "cargo": "0.1.109"
  },
  "state": {
-  "Последний запуск": "2026-11-18 10:14:08",
+  "Последний запуск": "2026-11-18 10:56:29",
   "Статус": "УСПЕХ",
   "Этап": "завершено",
   "Установщик": "D:\\XR\\StreamXR\\release\\StreamXR_0.1.99_x64-setup.exe"
@@ -227,12 +227,24 @@
  ],
  "skills": [
   {
+   "id": "anchor-drift",
+   "trigger": "Когда применять: патч сообщает что якорь не найден или ломает файл."
+  },
+  {
    "id": "blender-audit",
    "trigger": ""
   },
   {
+   "id": "cyrillic-intent",
+   "trigger": "Когда применять: нужно распознать фразу пользователя на русском в JS."
+  },
+  {
    "id": "data-model",
    "trigger": ""
+  },
+  {
+   "id": "editor-launch",
+   "trigger": "Когда применять: задача требует Unreal, Blender, Figma или Office, а коннектор не отвечает."
   },
   {
    "id": "figma-tokens",
@@ -241,6 +253,14 @@
   {
    "id": "hygiene-gate",
    "trigger": ""
+  },
+  {
+   "id": "install-gate",
+   "trigger": "Когда применять: сборка или установка не проходит, контроль даёт ошибки E, версия растёт а окно старое."
+  },
+  {
+   "id": "paste-safe-script",
+   "trigger": "Когда применять: скрипт после копирования падает с IndentationError или SyntaxError на первой строке."
   },
   {
    "id": "sanitize",
@@ -269,6 +289,10 @@
   {
    "id": "unreal-spawn",
    "trigger": ""
+  },
+  {
+   "id": "version-truth",
+   "trigger": "Когда применять: непонятно, какая версия реально установлена."
   }
  ],
  "models": {
@@ -318,11 +342,11 @@
   ]
  },
  "backlog": {
-  "total": 78,
+  "total": 89,
   "counts": {
-   "done": 26,
-   "doing": 11,
-   "todo": 41,
+   "done": 35,
+   "doing": 10,
+   "todo": 44,
    "blocked": 0
   },
   "ready": [
