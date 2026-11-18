@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+var BASE = 'http://127.0.0.1:8765';
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+window.onmessage = async function (ev) {
+  var m = ev.data && ev.data.pluginMessage;
+  if (!m || !m.id) return;
+  try {
+    await fetch(BASE + '/result', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(m)
+    });
+  } catch (e) { /* мост недоступен */ }
+};
+async function loop() {
+  for (;;) {
+    try {
+      var r = await fetch(BASE + '/poll');
+      var j = await r.json();
+      if (j && j.id) parent.postMessage({ pluginMessage: { id: j.id, cmd: j.cmd } }, '*');
+      await sleep(350);
+    } catch (e) {
+      await sleep(1500);
+    }
+  }
+}
+loop();
+</script>

@@ -133,6 +133,7 @@ async function loadTools() {
   out.shell = SHELL_TOOLS;
   out.connectors = CONNECTOR_TOOLS;
   out.backlog = BACKLOG_TOOLS;
+try { out.figma_bridge = await invoke('figma_tools'); } catch { /* мост не поднят */ }
   try { out.files = await invoke('fs_tools'); } catch { /* нет файлового коннектора */ }
   try {
     for (const id of await invoke('mcp_status')) {
@@ -208,6 +209,9 @@ async function log(taskId, type, data) {
   }
 
   async function invokeCall(call, toolsBy) {
+if (call.connector === 'figma_bridge') {
+return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} });
+}
     if (call.connector === 'backlog') {
       return backlogCall(call.tool, call.arguments || {});
     }

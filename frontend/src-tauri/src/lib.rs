@@ -1399,8 +1399,11 @@ pub fn run() {
             files::fs_call,
             app_version,
             check_update,
-            run_installer
-        ])
+            run_installer,
+        figma_bridge::figma_tools, figma_bridge::figma_call, figma_bridge::figma_bridge_status, figma_bridge::figma_bridge_start
+    ])
         .run(tauri::generate_context!())
         .expect("error while running StreamXR");
 }
+
+mod figma_bridge;
