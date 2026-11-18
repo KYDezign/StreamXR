@@ -221,7 +221,7 @@ def section_log():
     blocks = []
     i = 0
     while i < len(lines):
-        if ERR.search(lines[i]) and "warning" not in lines[i].lower():
+        if ERR.search(lines[i]) and not re.search(r"⚠|warning|предупрежд", lines[i], re.I):
             blocks.append("\n".join(lines[i:i + 8]))
             i += 8
         else:

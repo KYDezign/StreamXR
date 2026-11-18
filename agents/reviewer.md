@@ -20,3 +20,5 @@
 
 ## Обучение
 После каждой поломки добавить правило в verify_python.py и строку в docs/VERIFY_RULES.md с примером.
+
+Рой: для ускорения подключи agents/roy.md и реплику agents/roy-reviewer.md.

@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import warnings
 
 from .paths import user_dir
 
@@ -54,9 +55,11 @@ def load() -> dict:
         with open(_path(), "r", encoding="utf-8-sig") as f:
             _merge(cfg, json.load(f))
     except FileNotFoundError:
-        pass
-    except Exception:
-        pass
+        # Первый запуск: файла ещё нет, это норма.
+        return cfg
+    except (OSError, ValueError) as e:
+        # ValueError покрывает json.JSONDecodeError; OSError — права и диск.
+        warnings.warn(f"config.json не прочитан, взяты значения по умолчанию: {e}")
     return cfg
 
 

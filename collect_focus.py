@@ -18,10 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-try:
+if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-except Exception:
-    pass
 
 XR = Path(r"D:\XR")
 SX = XR / "StreamXR"
@@ -111,8 +109,8 @@ def read(path, limit):
     for enc in ("utf-8", "utf-8-sig", "cp1251"):
         try:
             return raw.decode(enc), ""
-        except Exception:
-            pass
+        except UnicodeDecodeError:
+            continue
     return raw.decode("utf-8", errors="replace"), ""
 
 

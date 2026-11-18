@@ -1,0 +1,1284 @@
+# Инвентаризация стилей StreamXR
+
+## Слои в App.css (порядок = приоритет при равной специфичности)
+
+- SX UX LAYER v1  (символ 34866)
+- /SX UX LAYER v1  (символ 40350)
+- SX PALETTE v1  (символ 40381)
+- /SX PALETTE v1  (символ 41285)
+- SX CORE NEW v1  (символ 41315)
+- /SX CORE NEW v1  (символ 42587)
+- SX BACKLOG PANEL v1  (символ 42618)
+- /SX BACKLOG PANEL v1  (символ 44991)
+- SX PROJECT TABS v2  (символ 45027)
+- /SX PROJECT TABS v2  (символ 48471)
+- SX CONCEPT v1  (символ 48773)
+- /SX CONCEPT v1  (символ 50793)
+- SX FINAL POLISH v1  (символ 50823)
+- /SX FINAL POLISH v1  (символ 53904)
+- SX CONCEPT FINAL v1  (символ 53939)
+- /SX CONCEPT FINAL v1  (символ 56857)
+- SX CHAT CONCEPT v1  (символ 56893)
+- /SX CHAT CONCEPT v1  (символ 58983)
+- SX CONCEPT THEME v1  (символ 59018)
+- /SX CONCEPT THEME v1  (символ 73957)
+
+## Классы, которые реально ставит JSX (топ-120)
+
+- `ghost` ×31  [App.jsx, AskCard.jsx, FilesPanel.jsx, StreamCorePanel.jsx, localModels.jsx]  styles:10
+- `sc-btn` ×27  [StreamCorePanel.jsx]  styles:14
+- `tiny` ×21  [StreamCorePanel.jsx, localModels.jsx]  styles:2
+- `muted` ×19  [App.jsx, BacklogPanel.jsx, StreamCorePanel.jsx]  styles:4
+- `sx-btn` ×15  [localModels.jsx]  styles:12
+- `sc-input` ×13  [StreamCorePanel.jsx]  styles:3
+- `ok` ×11  [App.jsx, BacklogPanel.jsx, FilesPanel.jsx]  styles:13
+- `note` ×9  [App.jsx, FilesPanel.jsx]  styles:3
+- `accent` ×9  [StreamCorePanel.jsx, localModels.jsx]  styles:5
+- `row` ×7  [App.jsx]  styles:6
+- `sub` ×7  [App.jsx]  styles:1
+- `sx-stat` ×7  [StreamCorePanel.jsx, localModels.jsx]  styles:9
+- `section` ×6  [App.jsx]  styles:17
+- `sx-scroll` ×5  [localModels.jsx]  styles:4
+- `sc-bar` ×5  [StreamCorePanel.jsx]  styles:1
+- `tag` ×5  [StreamCorePanel.jsx]  styles:2
+- `sc-pill` ×5  [StreamCorePanel.jsx]  styles:8
+- `hint` ×4  [App.jsx, FilesPanel.jsx]  styles:2
+- `msg` ×4  [App.jsx]  styles:54
+- `system` ×4  [App.jsx]  styles:4
+- `conn-row` ×4  [App.jsx, FilesPanel.jsx]  styles:6
+- `bl-panel` ×4  [App.jsx, BacklogPanel.jsx]  styles:1
+- `bl-sync` ×4  [App.jsx, BacklogPanel.jsx]  styles:2
+- `bl-dot` ×4  [App.jsx, BacklogPanel.jsx]  styles:6
+- `bl-sync-text` ×4  [App.jsx, BacklogPanel.jsx]  styles:2
+- `on` ×4  [App.jsx, StreamCorePanel.jsx, localModels.jsx]  styles:21
+- `pp-sec` ×4  [App.jsx]  styles:1
+- `cat` ×4  [App.jsx]  styles:1
+- `cat-head` ×4  [App.jsx]  styles:3
+- `active` ×4  [App.jsx, localModels.jsx]  styles:6
+- `danger` ×4  [AskCard.jsx, StreamCorePanel.jsx, localModels.jsx]  styles:11
+- `sc-grid` ×4  [StreamCorePanel.jsx]  styles:3
+- `conn` ×3  [App.jsx, FilesPanel.jsx]  styles:5
+- `conn-head` ×3  [App.jsx, FilesPanel.jsx]  styles:3
+- `toggle` ×3  [App.jsx, FilesPanel.jsx]  styles:1
+- `bl-group` ×3  [App.jsx, BacklogPanel.jsx]  styles:11
+- `bl-ghead` ×3  [App.jsx, BacklogPanel.jsx]  styles:10
+- `bl-list` ×3  [App.jsx, BacklogPanel.jsx]  styles:2
+- `bl-row` ×3  [App.jsx, BacklogPanel.jsx]  styles:3
+- `pri-` ×3  [App.jsx, BacklogPanel.jsx]  styles:0
+- `P3` ×3  [App.jsx, BacklogPanel.jsx]  styles:0
+- `bl-pri` ×3  [App.jsx, BacklogPanel.jsx]  styles:15
+- `bl-id` ×3  [App.jsx, BacklogPanel.jsx]  styles:3
+- `bl-title` ×3  [App.jsx, BacklogPanel.jsx]  styles:2
+- `bl-empty` ×3  [App.jsx, BacklogPanel.jsx]  styles:2
+- `bl-meter` ×3  [App.jsx, BacklogPanel.jsx]  styles:6
+- `bl-sum` ×3  [App.jsx, BacklogPanel.jsx]  styles:12
+- `w` ×3  [App.jsx, BacklogPanel.jsx]  styles:3
+- `t` ×3  [App.jsx, BacklogPanel.jsx]  styles:2
+- `sx-chip` ×3  [StreamCorePanel.jsx, localModels.jsx]  styles:9
+- `sx-badge` ×3  [localModels.jsx]  styles:4
+- `sx-pre` ×3  [localModels.jsx]  styles:1
+- `sc-scroll` ×3  [StreamCorePanel.jsx]  styles:4
+- `sx-sel` ×3  [StreamCorePanel.jsx]  styles:1
+- `sc-hint` ×3  [StreamCorePanel.jsx]  styles:2
+- `sc-card` ×3  [StreamCorePanel.jsx]  styles:12
+- `sc-card-top` ×3  [StreamCorePanel.jsx]  styles:3
+- `agent-badge` ×2  [App.jsx]  styles:1
+- `empty` ×2  [App.jsx]  styles:5
+- `rate` ×2  [App.jsx]  styles:3
+- `mnote` ×2  [App.jsx]  styles:1
+- `form` ×2  [App.jsx]  styles:6
+- `link` ×2  [App.jsx]  styles:1
+- `item` ×2  [App.jsx]  styles:11
+- `sx-input` ×2  [localModels.jsx]  styles:4
+- `sx-select` ×2  [localModels.jsx]  styles:2
+- `sx-list` ×2  [StreamCorePanel.jsx, localModels.jsx]  styles:2
+- `ram` ×2  [localModels.jsx]  styles:2
+- `sc-chip-new` ×2  [StreamCorePanel.jsx]  styles:3
+- `sx-chips` ×2  [StreamCorePanel.jsx]  styles:0
+- `off` ×2  [StreamCorePanel.jsx]  styles:5
+- `top` ×2  [StreamCorePanel.jsx]  styles:6
+- `sc-tags` ×2  [StreamCorePanel.jsx]  styles:5
+- `sc-card-actions` ×2  [StreamCorePanel.jsx]  styles:1
+- `sc-empty` ×2  [StreamCorePanel.jsx]  styles:2
+- `sx-panel` ×2  [StreamCorePanel.jsx]  styles:2
+- `sc-overlay` ×2  [StreamCorePanel.jsx]  styles:1
+- `sc-modal` ×2  [StreamCorePanel.jsx]  styles:4
+- `sc-modal-actions` ×2  [StreamCorePanel.jsx]  styles:1
+- `sx-pal-scrim` ×1  [App.jsx]  styles:0
+- `sx-pal` ×1  [App.jsx]  styles:2
+- `sx-pal-list` ×1  [App.jsx]  styles:1
+- `sel` ×1  [App.jsx]  styles:2
+- `sx-pal-empty` ×1  [App.jsx]  styles:1
+- `logo` ×1  [App.jsx]  styles:1
+- `logo-mark` ×1  [App.jsx]  styles:1
+- `logo-text` ×1  [App.jsx]  styles:1
+- `stream-badge` ×1  [App.jsx]  styles:1
+- `bar` ×1  [App.jsx]  styles:2
+- `modelbar` ×1  [App.jsx]  styles:12
+- `md-h` ×1  [App.jsx]  styles:1
+- `workspace` ×1  [App.jsx]  styles:2
+- `messages` ×1  [App.jsx]  styles:4
+- `failed` ×1  [App.jsx]  styles:1
+- `meta` ×1  [App.jsx]  styles:5
+- `composer` ×1  [App.jsx]  styles:2
+- `compose-box` ×1  [App.jsx]  styles:5
+- `send` ×1  [App.jsx]  styles:2
+- `mlist` ×1  [App.jsx]  styles:3
+- `mrow` ×1  [App.jsx]  styles:3
+- `mname` ×1  [App.jsx]  styles:2
+- `bad` ×1  [App.jsx]  styles:7
+- `check` ×1  [App.jsx]  styles:1
+- `add-row` ×1  [App.jsx]  styles:1
+- `reset-row` ×1  [App.jsx]  styles:1
+- `connectors` ×1  [App.jsx]  styles:0
+- `auto-conn` ×1  [App.jsx]  styles:1
+- `tools` ×1  [App.jsx]  styles:4
+- `bl-create` ×1  [App.jsx]  styles:3
+- `pp` ×1  [App.jsx]  styles:0
+- `pp-head` ×1  [App.jsx]  styles:0
+- `pp-src` ×1  [App.jsx]  styles:1
+- `pp-tabs` ×1  [App.jsx]  styles:1
+- `pp-tab` ×1  [App.jsx]  styles:8
+- `app` ×1  [App.jsx]  styles:3
+- `sidebar` ×1  [App.jsx]  styles:2
+- `icon` ×1  [App.jsx]  styles:4
+- `sx-navsub` ×1  [App.jsx]  styles:2
+- `main` ×1  [App.jsx]  styles:2
+- `topbar` ×1  [App.jsx]  styles:4
+
+## Классы JSX БЕЗ правил в CSS (голые — причина плоского вида)
+
+`P3`, `any`, `connectors`, `pp`, `pp-head`, `pri-`, `pulse-dot`, `sx-chips`, `sx-pal-scrim`, `sx-wrap`, `t-`
+
+## Селекторы CSS, которых НЕТ в JSX (мёртвые правила, в т.ч. прошлые темы)
+
+`ask-card`, `assistant`, `badge`, `btn`, `bulkbar`, `chat-scroll`, `chip`, `closed`, `compose-row`, `desc`, `destructive`, `doing`, `done`, `dot`, `dragover`, `drawer`, `error`, `fail`, `grouphead`, `iconbtn`, `kbd`, `ln`, `meter`, `mini`, `modal`, `msg-meta`, `mstat`, `n`, `nav`, `ord`, `p-P0`, `p-P1`, `p-P2`, `p-P3`, `partial`, `pres`, `pri-p0`, `pri-p1`, `pri-p2`, `pri-p3`, `pri-p4`, `progress`, `pulse`, `r-exec`, `r-read`, `r-write`, `risk`, `rows`, `sc-stat`, `sc-stats`, `scrim`, `side`, `sources`, `star`, `stat`, `sx-pal-item`, `t-any`, `t-cloud`, `t-ok`, `tabs`, `task-card`, `tc-actions`, `tc-args`, `tc-body`, `tc-details`, `tc-free`, `tc-head`, `tc-label`, `tc-meta`, `tc-note`, `tc-note-input`, `tc-pre`, `tc-problem`, `tc-result`, `tc-risk`, `tc-state`, `tc-status`, `tc-step`, `tc-step-head`, `tc-step-sub`, `tc-step-title`, `tc-text`, `tc-title`, `toast`, `todo`, `tool`, `user`, `write`
+
+## Все селекторы App.css
+
+- * Только тёмная тема. Светлой темы нет и media-запросов prefers-color-scheme тоже.    Стиль ориентирован на прежний СТРИМ: нейтральный чёрно-серый, белая основная кнопка,    пилюли в боковой панели, карточки с моно-заголовками. */ :root
+- *
+- html, body, #root
+- button, select, textarea, input
+- button
+- ::-webkit-scrollbar
+- ::-webkit-scrollbar-thumb
+- ::-webkit-scrollbar-track
+- .app
+- .logo
+- .logo-mark
+- .logo-text
+- .cat
+- .cat-head
+- .muted
+- .item
+- .item:hover
+- .item.active
+- .item small
+- .icon
+- .icon:hover
+- .topbar
+- .modes
+- .modes button
+- .modes button:hover
+- .modes button.active
+- .modelbar
+- .modelbar label
+- .modelbar select
+- .dot
+- .dot::before
+- .dot.ok::before
+- .content
+- .workspace
+- .messages
+- .empty
+- .empty h2
+- .msg
+- .msg.user
+- .msg.assistant
+- .msg.system
+- .msg.sources
+- .composer
+- .compose-box
+- .compose-box:focus-within
+- .compose-box textarea
+- .compose-box .send
+- .compose-box .send:disabled
+- .toggle
+- .section h2
+- .section p
+- .section b
+- .list
+- .list li
+- .list em
+- .bar
+- .bar > div
+- .form label
+- .form input[type='password'], .form select
+- .form input:focus, .form select:focus
+- .form .check
+- .row
+- .row button
+- .row button.ghost
+- .row button:disabled
+- .note
+- .conn
+- .conn-head
+- .conn-head .dot
+- .conn-head em
+- .conn .hint
+- .conn-row
+- .conn-row input
+- .conn-row input:disabled
+- .conn-row button
+- .conn-row button.ghost
+- .conn-row button:disabled
+- .conn .note
+- .tools
+- .tools summary
+- .tools ul
+- .tools b
+- .msg.assistant p
+- .msg.assistant p:last-of-type
+- .msg.assistant ul
+- .msg.assistant li
+- .msg.assistant .md-h
+- .msg.assistant code
+- .msg.assistant pre
+- .msg.assistant pre code
+- .meta
+- .section code
+- .mlist
+- .mlist > li
+- .mrow
+- .mname
+- .mname code
+- .mstat
+- .mstat.ok
+- .mstat.bad
+- .mrow button
+- .mrow button:disabled
+- .mnote
+- .mlist .note
+- .add-row
+- .reset-row
+- .tc-head
+- .tc-label
+- .tc-status
+- .task-card.closed .tc-status
+- .tc-text
+- .tc-body
+- .tc-title
+- .tc-note
+- .tc-meta
+- .tc-free
+- .tc-problem
+- .tc-details summary
+- .tc-pre
+- .tc-result
+- .tc-actions
+- .tc-actions button
+- .tc-actions button:disabled
+- .tc-actions button.ghost
+- .tc-step
+- .tc-step.ok
+- .tc-step.error, .tc-step.bad
+- .tc-step-head
+- .tc-step-title
+- .tc-step-sub
+- .tc-risk
+- .tc-risk.write
+- .tc-risk.destructive
+- .tc-state
+- .tc-args, .tc-note-input
+- .tc-note-input
+- button.link
+- .msg.tool.failed
+- .rate
+- .rate button
+- .rate button:hover
+- .ask-card
+- .ask-card.danger
+- .ask-title
+- .ask-detail
+- .ask-actions
+- .ask-actions button
+- .ask-actions button.ghost
+- .ask-done
+- .agent-badge
+- .compose-row button.ghost
+- .app
+- .sidebar
+- .main
+- .topbar
+- .main > .msg
+- .content
+- .content > div:not(.section):not(.empty)
+- .content > div:not(.section):not(.empty) > div:first-child
+- .workspace
+- .messages
+- .composer
+- .section
+- .agent-progress .dot
+- @keyframes pulse
+- 0%, 100%
+- 50%
+- .stream-badge
+- .autonomy-switch select
+- .agent-progress .stop-btn
+- .auto-conn
+- .sx-scroll::-webkit-scrollbar
+- .sx-scroll::-webkit-scrollbar-track
+- .sx-scroll::-webkit-scrollbar-thumb
+- .sx-scroll::-webkit-scrollbar-thumb:hover
+- .sx-head
+- .sx-title
+- .sx-title h2
+- .sx-title p
+- .sx-orb
+- .sx-orb.on
+- .sx-head-actions
+- .sx-btn
+- .sx-btn:hover:not(:disabled)
+- .sx-btn:disabled
+- .sx-btn.accent
+- .sx-btn.accent:hover:not(:disabled)
+- .sx-btn.ghost
+- .sx-btn.tiny
+- .sx-btn.danger
+- .sx-btn.danger-ghost
+- .sx-btn.danger-ghost:hover
+- .sx-stats
+- .sx-stat
+- .sx-stat.vio
+- .sx-stat.amb
+- .sx-stat b
+- .sx-stat span
+- .sx-alert
+- .sx-alert span
+- .sx-steps
+- .sx-steps code
+- .sx-pullbox
+- .sx-input
+- .sx-input:focus
+- .sx-input::placeholder
+- .sx-catalog
+- .sx-chip
+- .sx-chip:hover:not(:disabled)
+- .sx-chip.have
+- .sx-chip:disabled
+- .sx-chip-name
+- .sx-chip-tag
+- .sx-chip.have .sx-chip-tag
+- .sx-chip-note
+- .sx-progress
+- .sx-progress-top
+- .sx-progress-top b
+- .sx-progress-status
+- .sx-bar
+- .sx-bar i
+- @keyframes sxflow
+- 0%
+- 100%
+- .sx-progress-meta
+- .sx-fail
+- .sx-fail.warn
+- .sx-fail span
+- .sx-toolbar
+- .sx-input.search
+- .sx-select
+- .sx-select:focus
+- .sx-count
+- .sx-empty
+- .sx-empty b
+- .sx-list
+- .sx-card
+- .sx-card:hover
+- .sx-card.active
+- .sx-card-main
+- .sx-card-name
+- .sx-card-name b
+- .sx-dot
+- .sx-dot.ram
+- .sx-badge
+- .sx-badge.act
+- .sx-badge.ram
+- .sx-badge.emb
+- .sx-card-meta
+- .sx-card-actions
+- .sx-confirm
+- .sx-overlay
+- .sx-modal
+- .sx-modal-head
+- .sx-modal-grid
+- .sx-modal-grid span
+- .sx-modal h4
+- .sx-pre
+- .sx-toast
+- .sx-toast.warn
+- .sx-toast.bad
+- @keyframes sxin
+- from
+- to
+- @media (max-width:820px)
+- .sx-card
+- .sx-card-actions
+- .sx-count
+- .sc-wrap
+- .sc-scroll::-webkit-scrollbar
+- .sc-scroll::-webkit-scrollbar-track
+- .sc-scroll::-webkit-scrollbar-thumb
+- .sc-scroll::-webkit-scrollbar-thumb:hover
+- .sc-head
+- .sc-id
+- .sc-id h2
+- .sc-id p
+- .sc-core
+- @keyframes scspin
+- to
+- .sc-head-right
+- .sc-path
+- .sc-btn
+- .sc-btn:hover:not(:disabled)
+- .sc-btn:disabled
+- .sc-btn.accent
+- .sc-btn.ghost
+- .sc-btn.tiny
+- .sc-btn.danger
+- .sc-btn.danger:hover
+- .sc-tabs
+- .sc-tab
+- .sc-tab:hover
+- .sc-tab.on
+- .sc-bar
+- .sc-hint
+- .sc-input
+- .sc-input:focus
+- .sc-input::placeholder
+- .sc-grid
+- .sc-card
+- .sc-card:hover
+- .sc-card.off
+- .sc-card-top
+- .sc-card-top b
+- .sc-card p
+- .sc-card ul
+- .sc-tools
+- .sc-tags
+- .sc-tags em
+- .sc-tags em.conn
+- .sc-pill
+- .sc-pill.local
+- .sc-pill.cloud
+- .sc-card-actions
+- .sc-switch
+- .sc-switch input
+- .sc-switch span
+- .sc-switch span:before
+- .sc-switch input:checked + span
+- .sc-switch input:checked + span:before
+- .sc-stats
+- .sc-stat
+- .sc-stat.ok
+- .sc-stat.bad
+- .sc-stat b
+- .sc-stat span
+- .sc-roots
+- .sc-root
+- .sc-decisions
+- .sc-dec
+- .sc-dec.ok
+- .sc-dec.fail
+- .sc-dec.partial
+- .sc-dec span
+- .sc-dec em
+- .sc-dec small
+- .sc-empty
+- .sc-overlay
+- .sc-modal
+- .sc-modal h3
+- .sc-modal label
+- .sc-modal textarea
+- .sc-modal-actions
+- .sc-toast
+- .sc-toast.warn
+- .sc-toast.bad
+- @media (max-width:860px)
+- .sc-grid
+- .sc-dec
+- html
+- body
+- ::selection
+- *
+- ::-webkit-scrollbar
+- ::-webkit-scrollbar-track
+- ::-webkit-scrollbar-thumb
+- ::-webkit-scrollbar-thumb:hover
+- ::-webkit-scrollbar-corner
+- :focus-visible
+- .app
+- .topbar
+- .modes
+- .modes button
+- .modes button:hover
+- .modes button.active
+- .modelbar
+- .modelbar label
+- .modelbar select
+- .modelbar select:hover
+- .modelbar select:focus
+- .modelbar .dot
+- .modelbar .dot::before
+- .modelbar .dot.ok::before
+- .sidebar
+- .cat-head span
+- .item
+- .item:hover
+- .item.active
+- .item small
+- .icon
+- .icon:hover
+- .msg
+- .msg.user
+- .msg.system
+- @keyframes sxRise
+- from
+- to
+- .msg pre,.msg code
+- .msg pre
+- .ghost
+- .ghost:hover
+- .content button,.section button
+- .content button:hover,.section button:hover
+- .content input,.content select,.content textarea,.section input,.section select,.section textarea
+- .content input:focus,.content select:focus,.content textarea:focus,.section input:focus,.section select:focus,.section textarea:focus
+- .section h2
+- .section h2.sub
+- .hint,.muted
+- .content aside
+- @media (max-width:1280px)
+- .topbar
+- .modelbar label
+- @media (prefers-reduced-motion:reduce)
+- *
+- .sx-pal
+- .sx-pal input
+- .sx-pal-list
+- .sx-pal-item
+- .sx-pal-item small
+- .sx-pal-item.sel
+- .sx-pal-empty
+- .sc-tab.on .sc-tab-n
+- .sc-tab-new
+- @keyframes sxNewPulse
+- 0%,100%
+- 50%
+- .sc-fresh
+- .sc-fresh .sc-btn
+- .sc-freshlist
+- .sc-chip-new
+- .sc-chip-new.skill
+- @media (prefers-reduced-motion:reduce)
+- .sc-tab-new
+- .bl-sync
+- .bl-dot
+- .bl-dot.ok
+- .bl-sync-text
+- .bl-meter
+- .bl-meter i
+- .bl-sum
+- .bl-sum b
+- .bl-sum b.ok
+- .bl-sum b.w
+- .bl-sum b.t
+- .bl-group
+- .bl-group.doing
+- .bl-group.todo
+- .bl-group.done
+- .bl-ghead
+- .bl-ghead:hover
+- .bl-ghead b
+- .bl-caret
+- .bl-list
+- .bl-row
+- .bl-pri
+- .pri-p1 .bl-pri
+- .pri-p2 .bl-pri
+- .pri-p3 .bl-pri
+- .pri-p4 .bl-pri
+- .bl-id
+- .bl-title
+- .bl-empty
+- .pp-tabs
+- .pp-tab
+- .pp-tab:hover
+- .pp-tab.on
+- .pp-tab.on::after
+- .pp-sec
+- .bl-panel
+- .bl-sync
+- .bl-dot
+- .bl-dot.ok
+- .bl-sync-text
+- .bl-meter
+- .bl-meter i
+- .bl-sum
+- .bl-sum b
+- .bl-sum b.ok
+- .bl-sum b.w
+- .bl-sum b.t
+- .bl-group
+- .bl-group.doing
+- .bl-group.todo
+- .bl-group.done
+- .bl-ghead
+- .bl-ghead::-webkit-details-marker
+- .bl-ghead:hover
+- .bl-ghead b
+- .bl-list
+- .bl-row
+- .bl-pri
+- .pri-p1 .bl-pri
+- .pri-p2 .bl-pri
+- .pri-p3 .bl-pri
+- .pri-p4 .bl-pri
+- .bl-id
+- .bl-title
+- .bl-empty
+- .sc-pill.work
+- .sc-pill.pull
+- .bl-create:hover
+- .sx-chip
+- .sx-chip:hover
+- .sx-chip.on
+- .sx-sel
+- .sx-bulk
+- .sc-grid.sx-list
+- .sx-ord
+- .sx-radio
+- .sx-radio input
+- .sx-learn2
+- .sx-panel
+- .sx-panel h4
+- .sx-lvl
+- .sx-meter
+- .sx-meter i
+- .sx-stat
+- .sx-stat b
+- .sx-navsub
+- @media (max-width:1180px)
+- .sx-learn2
+- @media (prefers-reduced-motion:reduce)
+- .sx-meter i
+- ::-webkit-scrollbar-track
+- ::-webkit-scrollbar-thumb
+- ::-webkit-scrollbar-thumb:hover
+- *
+- .card
+- @keyframes sxRise
+- from
+- to
+- .card:hover
+- .card.off
+- .card .top
+- .card .top h3,.card .top b
+- .card .desc
+- .card ul
+- .card ul li::before
+- .tags
+- .tag
+- .t-id
+- .t-zone
+- .t-cloud
+- .t-local
+- .t-any
+- .t-conn
+- .card .foot
+- .grip
+- .grip:hover
+- .rec-star
+- .sw
+- .sw::after
+- .sw.on
+- .sw.on::after
+- .sx-ord
+- @keyframes sxRise
+- from
+- to
+- .card:hover
+- .card.off
+- .card .top
+- .card .top b
+- .card .desc
+- .card ul
+- .card ul li::before
+- .tags
+- .tag
+- .t-id
+- .t-zone
+- .t-cloud
+- .t-local
+- .t-any
+- .t-conn
+- .card .foot
+- .grip
+- .grip:hover
+- .rec-star
+- .sx-ord
+- .sw
+- .sw::after
+- .sw.on
+- .sw.on::after
+- .sx-bulk
+- .msg.user
+- .msg.system
+- .msg.bad,.msg.error,.msg.danger
+- .msg.warn
+- .msg pre,.msg code
+- .msg pre
+- .msg .meta,.msg-meta,.msg .muted
+- .msg .meta button,.msg-meta button
+- .msg .meta button:hover,.msg-meta button:hover
+- .msg a
+- .msg a:hover
+- .msg ul,.msg ol
+- .msg li
+- .msg b,.msg strong
+- .chat-scroll::-webkit-scrollbar,.messages::-webkit-scrollbar
+- .chat-scroll::-webkit-scrollbar-thumb,.messages::-webkit-scrollbar-thumb
+- html,body
+- body::before
+- body::after
+- #root
+- @keyframes sxConceptDrift
+- from
+- to
+- @keyframes sxConceptRise
+- from
+- to
+- ::-webkit-scrollbar
+- ::-webkit-scrollbar-track
+- ::-webkit-scrollbar-thumb
+- ::-webkit-scrollbar-thumb:hover
+- *
+- :focus-visible
+- input,select,textarea
+- input:hover,select:hover,textarea:hover
+- input:focus,select:focus,textarea:focus
+- .sc-card,.card
+- .sc-card:hover,.card:hover
+- .sc-card.off,.card.off
+- .sc-card.dragover,.card.dragover
+- .sc-card h3,.card h3,.sc-card-top b,.card .top b
+- .sc-card p,.card .desc,.sc-hint,.muted
+- .sc-card ul li::before,.card ul li::before
+- .grip
+- .grip:hover
+- .rec-star,.star
+- .sx-ord,.ord,.mini
+- .t-id,.sc-tags em:first-child
+- .t-zone
+- .t-cloud
+- .t-local
+- .t-conn,.sc-tags em.conn
+- .t-ok
+- .sc-btn:hover,.sx-btn:hover,.btn:hover,button.ghost:hover
+- .sc-btn.accent,.sx-btn.accent,.btn.pri
+- .sc-btn.danger,.btn.danger
+- .sc-btn.danger:hover,.btn.danger:hover
+- .sc-btn:disabled,.btn:disabled
+- .iconbtn
+- .iconbtn:hover
+- .sc-tab,.pp-tab,.tabs button
+- .sc-tab:hover,.pp-tab:hover
+- .sc-tab.on,.pp-tab.on,.tabs button.on
+- .sc-tab.on::after,.pp-tab.on::after,.tabs button.on::after
+- .sc-tab-n,.sc-tab-new,.tabs .n
+- .sc-tab-new
+- .sc-chip-new
+- .pp-src
+- .sx-chip.on,.chip.on
+- .sx-bulk,.bulkbar
+- .rows .row
+- .rows .row:hover
+- .risk
+- .r-read
+- .r-write
+- .r-exec
+- .grouphead .ln
+- .sc-root
+- .sw::after,.sc-switch span
+- .sw.on,.sc-switch:has(input:checked)
+- .sw.on::after,.sc-switch:has(input:checked) span
+- .sx-meter,.bl-meter,.meter,.progress
+- .sx-meter i,.bl-meter i,.meter i
+- .progress i
+- .sx-stat,.stat,.sc-stat
+- .sx-stat b,.stat b,.sc-stat b
+- .sc-dec
+- .sc-dec.ok
+- .sc-dec.fail
+- .bl-group.doing
+- .bl-group.todo
+- .bl-group.done
+- .bl-ghead
+- .bl-ghead:hover
+- .bl-ghead b
+- .bl-row
+- .bl-pri,.pri
+- .pri-p0 .bl-pri,.p-P0
+- .pri-p1 .bl-pri,.p-P1
+- .pri-p2 .bl-pri,.p-P2
+- .pri-p3 .bl-pri,.p-P3
+- .bl-id
+- .bl-dot
+- .bl-dot.ok
+- .bl-create
+- .bl-create:hover
+- .bl-sum b.ok
+- .bl-sum b.w
+- .cat-head,.side h6
+- .item,.nav
+- .item:hover,.nav:hover
+- .item.active,.nav.on
+- .sx-navsub
+- .badge
+- .badge b
+- .kbd
+- .pulse,.sc-core
+- .msg.user
+- .msg.system
+- .msg.bad,.msg.error,.msg.danger
+- .msg.warn
+- .msg pre,.msg code
+- .msg pre
+- .msg .meta,.msg-meta
+- .msg a
+- .msg b,.msg strong
+- .pres
+- .pres.sel,.pres:hover
+- .drawer
+- .scrim
+- .modal
+- .toast
+- .toast.warn
+- .toast.danger
+- .sc-empty,.empty
+- .sc-pill
+- .sc-pill.work
+- .sc-pill.pull
+- @media (prefers-reduced-motion:reduce)
+- *
+
+## Строки JSX с className
+
+- App.jsx:147  <div className="sx-pal-scrim" onClick={onClose}>
+- App.jsx:148  <div className="sx-pal" onClick={(e) => e.stopPropagation()}>
+- App.jsx:157  <div className="sx-pal-list">
+- App.jsx:159  <div key={it.id} className={`sx-pal-item ${i === sel ? 'sel' : ''}`} onMouseEnter={() => setSel(i)} onClick={() => run(it)}>
+- App.jsx:163  {list.length === 0 && <div className="sx-pal-empty">Ничего не найдено</div>}
+- App.jsx:171  <div className="logo">
+- App.jsx:172  <span className="logo-mark">X</span>
+- App.jsx:173  <span className="logo-text">StreamXR</span>
+- App.jsx:195  <span className="agent-badge stream-badge" title={`оценок: ${s.total}, удачных: ${s.ok}, неудачных: ${s.fail}`}>
+- App.jsx:208  <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+- App.jsx:215  <div className="conn">
+- App.jsx:216  <div className="conn-head">
+- App.jsx:217  <span className={`dot ${models.length ? 'ok' : ''}`}>Ollama (локально)</span>
+- App.jsx:220  <p className="hint">Локальный сервер Ollama на 127.0.0.1:11434. Запустите Ollama и загрузите модель, например qwen3.5:9b. Ключ не нужен, запросы не уходят в облако.</p>
+- App.jsx:221  {error && <div className="note">{error}</div>}
+- App.jsx:239  <span className="agent-badge" title={`последний шаг: ${s.lastTs}`}>
+- App.jsx:247  <div className="modelbar">
+- App.jsx:265  <span className={`dot ${configured ? 'ok' : ''}`}>
+- App.jsx:271  <span className="muted" title={error || 'Ollama не ответила на sx_ollama_tags'}>
+- App.jsx:273  {onRetry && <button className="ghost" onClick={onRetry}>Повторить</button>}
+- App.jsx:313  blocks.push(<div key={blocks.length} className="md-h"><Inline text={heading[1]} /></div>);
+- App.jsx:366  <div className="empty">
+- App.jsx:374  <div className="workspace">
+- App.jsx:375  <div className="messages">
+- App.jsx:377  <div className="empty">
+- App.jsx:384  if (m.role === 'tool') return <div key={i} className={`msg tool ${m.failed ? 'failed' : ''}`}>{m.content}</div>;
+- App.jsx:386  <div key={i} className={`msg ${m.role}`}>
+- App.jsx:389  <div className="meta">
+- App.jsx:392  <span className="rate">
+- App.jsx:397  {m.rated && <span className="rate">оценено</span>}
+- App.jsx:403  {busy && <div className="msg system">Думаю…</div>}
+- App.jsx:406  <div className="composer">
+- App.jsx:407  <div className="compose-box">
+- App.jsx:422  className="send"
+- App.jsx:429  <button className="ghost" onClick={onClear} disabled={busy || messages.length === 0} title="Начать разговор заново">Очистить</button>
+- App.jsx:431  <label className="toggle">
+- App.jsx:460  if (models.length === 0) return <div className="muted">Список моделей пуст.</div>;
+- App.jsx:462  <ul className="mlist">
+- App.jsx:468  <div className="mrow">
+- App.jsx:469  <div className="mname">
+- App.jsx:473  <span className={`mstat ${r.ok ? 'ok' : r.error ? 'bad' : ''}`}>{state}</span>
+- App.jsx:474  <button className="ghost" onClick={() => onTest(m.id)} disabled={disabled || r.busy}>Проверить</button>
+- App.jsx:476  <button className="ghost" onClick={() => onRemove(m.id)} title="Убрать из списка">×</button>
+- App.jsx:479  {m.note && <div className="mnote">{m.note}</div>}
+- App.jsx:480  {r.ok && <div className="mnote">Ответ: {r.text || '(пусто)'}{r.model ? ` · модель в ответе: ${r.model}` : ''}</div>}
+- App.jsx:481  {r.error && <div className="note">{r.error}</div>}
+- App.jsx:535  <div className="section">
+- App.jsx:543  <div className="section">
+- App.jsx:550  <div className="form">
+- App.jsx:569  <label className="check">
+- App.jsx:573  <div className="row">
+- App.jsx:575  <button className="ghost" onClick={clearKey} disabled={busy || !configured}>Удалить ключ</button>
+- App.jsx:577  {note && <div className="note">{note}</div>}
+- App.jsx:580  <h2 className="sub">Модели</h2>
+- App.jsx:648  <div className="section">
+- App.jsx:656  <div className="section">
+- App.jsx:665  <div className="form">
+- App.jsx:676  <div className="row">
+- App.jsx:678  <button className="ghost" onClick={clearKey} disabled={busy || !configured}>Удалить ключ</button>
+- App.jsx:680  {note && <div className="note">{note}</div>}
+- App.jsx:683  <h2 className="sub">Модели</h2>
+- App.jsx:688  <div className="conn-row add-row">
+- App.jsx:700  <button className="ghost" onClick={loadCatalog} disabled={busy || !configured}>Загрузить каталог</button>
+- App.jsx:709  <div className="row reset-row">
+- App.jsx:710  <button className="ghost" onClick={() => onModels(ROUTER_PRESETS)}>Вернуть примеры из каталога</button>
+- App.jsx:759  <div className="row">
+- App.jsx:761  <button className="ghost" onClick={install} disabled={busy || !info?.installer}>Установить</button>
+- App.jsx:763  {info && !info.available && <div className="note">Новых версий нет.</div>}
+- App.jsx:764  {info?.available && <div className="note">{`Доступна версия ${info.available}\n${info.installer}`}</div>}
+- App.jsx:765  {note && <div className="note">{note}</div>}
+- App.jsx:824  <div className="connectors">
+- App.jsx:830  <div key={def.id} className="conn">
+- App.jsx:831  <div className="conn-head">
+- App.jsx:832  <span className={`dot ${st.connected ? 'ok' : ''}`}>{def.name}</span>
+- App.jsx:835  <p className="hint">{def.hint}</p>
+- App.jsx:836  <div className="conn-row">
+- App.jsx:844  <button className="ghost" onClick={() => disconnect(def)} disabled={st.busy}>Отключить</button>
+- App.jsx:851  {st.error && <div className="note">{st.error}</div>}
+- App.jsx:852  <label className="auto-conn"><input type="checkbox" checked={!!cfg[def.id]?.auto} onChange={(e) => setCfg((c) => ({ ...c, [def.id]: { ...(c[def.id] || {}), auto: e.target.checked } }))} /> П
+- App.jsx:854  <details className="tools">
+- App.jsx:872  <div className="section">
+- App.jsx:884  {agent.journalPath && <p className="muted">Журнал: {agent.journalPath}. В нём только отфильтрованный текст запросов и шаги, без ключей.</p>}
+- App.jsx:945  📄 {f.name} <span className="muted">{f.size}</span>
+- App.jsx:952  if (!data) return <p className="muted">Загрузка…</p>;
+- App.jsx:953  if (!data.backlog && data.backlogErr) return <p className="muted">Бэклог не найден ни в проекте, ни в общих папках: {data.backlogErr}</p>;
+- App.jsx:955  if (!tasks.length) return <p className="muted">Задач пока нет.</p>;
+- App.jsx:962  <details className={'bl-group ' + cls} open={cls !== 'done'}>
+- App.jsx:963  <summary className="bl-ghead"><span>{label}</span><b>{list.length}</b></summary>
+- App.jsx:964  <ul className="bl-list">
+- App.jsx:966  <li key={t.id} className={'bl-row pri-' + String(t.pri || 'P3').toLowerCase()}>
+- App.jsx:967  <em className="bl-pri">{t.pri || '—'}</em>
+- App.jsx:968  <b className="bl-id">{t.id}</b>
+- App.jsx:969  <span className="bl-title">{t.title}</span>
+- App.jsx:972  {!list.length && <li className="bl-empty">пусто</li>}
+- App.jsx:977  <div className="bl-panel">
+- App.jsx:978  <div className="bl-sync">
+- App.jsx:979  <span className="bl-dot ok" />
+- App.jsx:980  <span className="bl-sync-text">общий бэклог · {data.backlogSrc || 'backlog.json'} · задач {tasks.length}</span>
+- App.jsx:982  <div className="bl-meter" title={pct + '% готово'}><i style={{ width: pct + '%' }} /></div>
+- App.jsx:983  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:983  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:983  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:983  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:991  if (!data) return <p className="muted">Загрузка…</p>;
+- App.jsx:1003  <div className="bl-panel">
+- App.jsx:1004  <div className="bl-sync"><span className="bl-dot" /><span className="bl-sync-text">у проекта пока нет своего бэклога · {data.projectPath}</span></div>
+- App.jsx:1004  <div className="bl-sync"><span className="bl-dot" /><span className="bl-sync-text">у проекта пока нет своего бэклога · {data.projectPath}</span></div>
+- App.jsx:1004  <div className="bl-sync"><span className="bl-dot" /><span className="bl-sync-text">у проекта пока нет своего бэклога · {data.projectPath}</span></div>
+- App.jsx:1005  <p className="muted">Бэклог привязан к папке проекта и не пересекается с другими проектами.</p>
+- App.jsx:1006  <button className="bl-create" onClick={create}>Создать backlog.json для проекта</button>
+- App.jsx:1011  if (!tasks.length) return <p className="muted">Задач пока нет.</p>;
+- App.jsx:1018  <details className={'bl-group ' + cls} open={cls !== 'done'}>
+- App.jsx:1019  <summary className="bl-ghead"><span>{label}</span><b>{list.length}</b></summary>
+- App.jsx:1020  <ul className="bl-list">
+- App.jsx:1022  <li key={t.id} className={'bl-row pri-' + String(t.pri || 'P3').toLowerCase()}>
+- App.jsx:1023  <em className="bl-pri">{t.pri || '—'}</em>
+- App.jsx:1024  <b className="bl-id">{t.id}</b>
+- App.jsx:1025  <span className="bl-title">{t.title}</span>
+- App.jsx:1028  {!list.length && <li className="bl-empty">пусто</li>}
+- App.jsx:1033  <div className="bl-panel">
+- App.jsx:1034  <div className="bl-sync">
+- App.jsx:1035  <span className="bl-dot ok" />
+- App.jsx:1036  <span className="bl-sync-text">бэклог проекта · {data.projectPath || 'backlog.json'} · задач {tasks.length}</span>
+- App.jsx:1038  <div className="bl-meter" title={pct + '% готово'}><i style={{ width: pct + '%' }} /></div>
+- App.jsx:1039  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:1039  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:1039  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:1039  <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+- App.jsx:1145  <div className="section pp">
+- App.jsx:1146  <div className="pp-head">
+- App.jsx:1148  {data && data.backlogSrc && <span className="pp-src" title={data.backlogSrc}>бэклог: общий</span>}
+- App.jsx:1150  <div className="pp-tabs" role="tablist">
+- App.jsx:1152  <button key={id} role="tab" aria-selected={ppTab === id} className={'pp-tab' + (ppTab === id ? ' on' : '')} onClick={() => setPpTab(id)}>{label}</button>
+- App.jsx:1156  <div className="pp-sec">
+- App.jsx:1157  <div className="row">
+- App.jsx:1160  <button className="ghost" onClick={() => project.path && loadAll(project.path)} disabled={busy || !project.path}>Обновить</button>
+- App.jsx:1162  {!project.path && <p className="hint">Папка подберётся сама, если её имя совпадает с названием проекта и она разрешена в файловом коннекторе. Иначе укажите путь вручную.</p>}
+- App.jsx:1163  <h2 className="sub">Описание</h2>
+- App.jsx:1165  <div className="row"><button onClick={() => onPatch(project.id, { description: desc })}>Сохранить описание</button></div>
+- App.jsx:1169  <div className="pp-sec">
+- App.jsx:1170  <h2 className="sub">Состояние и версия</h2>
+- App.jsx:1171  {data ? <ul>{data.state.map((l, i) => <li key={i}>{l.replace(/^- /, '')}</li>)}</ul> : <p className="muted">Загрузка…</p>}
+- App.jsx:1177  <div className="pp-sec">
+- App.jsx:1178  <h2 className="sub">Агенты</h2>
+- App.jsx:1179  {data && data.agents.length > 0 ? <p>{data.agents.join(', ')}</p> : <p className="muted">{data && data.agentsErr ? data.agentsErr : 'Загрузка…'}</p>}
+- App.jsx:1180  <p className="muted">
+- App.jsx:1185  <h2 className="sub">Инструменты</h2>
+- App.jsx:1186  {data ? <ul>{data.tools.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Загрузка…</p>}
+- App.jsx:1190  <div className="pp-sec">
+- App.jsx:1191  <h2 className="sub">Структура</h2>
+- App.jsx:1192  {data && data.tree ? ppTree(data.tree) : <p className="muted">{data && data.structureErr ? data.structureErr : 'Загрузка…'}</p>}
+- App.jsx:1204  <div className="msg system">
+- App.jsx:1209  <div className="row">
+- App.jsx:1211  <button className="ghost" onClick={onLater}>Позже — вкладка «Обновление»</button>
+- App.jsx:1220  <div className="msg system">
+- App.jsx:1226  <button className="link" onClick={() => onOpen(x.id)}>Открыть настройку</button>
+- App.jsx:1230  <button className="link" onClick={onHide}>Скрыть до следующего запуска</button>
+- App.jsx:1462  <div className="app">
+- App.jsx:1463  <aside className="sidebar">
+- App.jsx:1466  <div className="cat">
+- App.jsx:1467  <div className="cat-head">
+- App.jsx:1469  <button className="icon" onClick={addProject} title="Новый проект">+</button>
+- App.jsx:1471  {projects.length === 0 && <div className="muted">Пока нет проектов</div>}
+- App.jsx:1475  className={`item ${p.id === projectId && !sectionId ? 'active' : ''}`}
+- App.jsx:1483  <div className="cat">
+- App.jsx:1484  <div className="cat-head"><span>Ядро и среда</span></div>
+- App.jsx:1488  className={`item ${s.id === sectionId ? 'active' : ''}`}
+- App.jsx:1498  <div className="cat">
+- App.jsx:1499  <div className="cat-head"><span>Вкладки ядра</span></div>
+- App.jsx:1501  <button key={id} className="item sx-navsub" onClick={() => { setSectionId("stream-core"); window.dispatchEvent(new CustomEvent("sx-core-tab", { detail: { tab: id } })); }}>
+- App.jsx:1507  <div className="cat">
+- App.jsx:1508  <div className="cat-head"><span>Подключение</span></div>
+- App.jsx:1512  className={`item ${sectionId === `conn-${p.id}` ? 'active' : ''}`}
+- App.jsx:1522  <main className="main">
+- App.jsx:1523  <header className="topbar">
+- App.jsx:1524  <nav className="modes">
+- App.jsx:1528  className={m.id === modeId ? 'active' : ''}
+- App.jsx:1556  <button className="ghost" onClick={() => setPanelOn((v) => !v)} title="Панель проекта рядом с чатом">
+- App.jsx:1569  {hygieneNote && <div className="msg system">{hygieneNote}</div>}
+- App.jsx:1578  <section className="content" style={{ minHeight: 0, display: "flex", flexDirection: "column" }}>
+- App.jsx:1592  {busy && <div className="agent-progress"><span className="pulse-dot" /> Агент работает… <button className="stop-btn" onClick={requestStop}>Стоп</button></div>}
+- App.jsx:1592  {busy && <div className="agent-progress"><span className="pulse-dot" /> Агент работает… <button className="stop-btn" onClick={requestStop}>Стоп</button></div>}
+- App.jsx:1592  {busy && <div className="agent-progress"><span className="pulse-dot" /> Агент работает… <button className="stop-btn" onClick={requestStop}>Стоп</button></div>}
+- AskCard.jsx:7  <div className={`ask-card ${ask.danger ? 'danger' : ''}`}>
+- AskCard.jsx:8  <div className="ask-title">{ask.title}</div>
+- AskCard.jsx:9  <pre className="ask-detail">{ask.detail}</pre>
+- AskCard.jsx:11  <div className="ask-done">Ваш ответ: {chosen ? chosen.label : '—'}</div>
+- AskCard.jsx:13  <div className="ask-actions">
+- AskCard.jsx:15  <button key={o.id} className={i === 0 ? '' : 'ghost'} onClick={() => onAnswer(ask.id, o.id)}>{o.label}</button>
+- AutonomySwitch.jsx:14  <label className="autonomy-switch" title={cur.hint}>
+- BacklogPanel.jsx:6  if (backlogErr) return <p className="muted">backlog.json: {backlogErr}</p>;
+- BacklogPanel.jsx:7  if (!tasks || !tasks.length) return <p className="muted">Загрузка…</p>;
+- BacklogPanel.jsx:17  <div className={'bl-group ' + cls}>
+- BacklogPanel.jsx:18  <button className="bl-ghead" onClick={() => setOpen((o) => ({ ...o, [st]: !o[st] }))}>
+- BacklogPanel.jsx:19  <span className="bl-caret">{open[st] ? '▾' : '▸'}</span>
+- BacklogPanel.jsx:24  <ul className="bl-list">
+- BacklogPanel.jsx:26  <li key={t.id} className={'bl-row pri-' + String(t.pri || 'P3').toLowerCase()}>
+- BacklogPanel.jsx:27  <em className="bl-pri">{t.pri || '—'}</em>
+- BacklogPanel.jsx:28  <b className="bl-id">{t.id}</b>
+- BacklogPanel.jsx:29  <span className="bl-title">{t.title}</span>
+- BacklogPanel.jsx:32  {!list.length && <li className="bl-empty">пусто</li>}
+- BacklogPanel.jsx:39  <div className="bl-panel">
+- BacklogPanel.jsx:40  <div className="bl-sync">
+- BacklogPanel.jsx:41  <span className="bl-dot ok" />
+- BacklogPanel.jsx:42  <span className="bl-sync-text">синхронизировано с backlog.json · {syncAt}</span>
+- BacklogPanel.jsx:44  <div className="bl-meter" title={pct + '% готово'}><i style={{ width: pct + '%' }} /></div>
+- BacklogPanel.jsx:45  <div className="bl-sum">
+- BacklogPanel.jsx:46  <b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{todo.length}</b> осталось · всего {tasks.length}
+- BacklogPanel.jsx:46  <b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{todo.length}</b> осталось · всего {tasks.length}
+- BacklogPanel.jsx:46  <b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{todo.length}</b> осталось · всего {tasks.length}
+- FilesPanel.jsx:30  <div className="conn">
+- FilesPanel.jsx:31  <div className="conn-head">
+- FilesPanel.jsx:32  <span className={`dot ${roots.length ? 'ok' : ''}`}>Доступ к файлам</span>
+- FilesPanel.jsx:35  <p className="hint">
+- FilesPanel.jsx:42  <div key={r.path} className="conn-row">
+- FilesPanel.jsx:44  <label className="toggle">
+- FilesPanel.jsx:53  <button className="ghost" disabled={busy} onClick={() => run('fs_root_remove', { path: r.path }, 'Доступ к папке закрыт.')}>
+- FilesPanel.jsx:58  <div className="conn-row">
+- FilesPanel.jsx:60  <label className="toggle">
+- FilesPanel.jsx:74  {note && <div className="note">{note}</div>}
+- localModels.jsx:224  <div className="sx-wrap sx-scroll">
+- localModels.jsx:225  <div className="sx-head">
+- localModels.jsx:226  <div className="sx-title">
+- localModels.jsx:227  <span className={'sx-orb' + (st.ok ? ' on' : '')} />
+- localModels.jsx:233  <div className="sx-head-actions">
+- localModels.jsx:234  <button className="sx-btn ghost" onClick={load} disabled={st.loading}>{st.loading ? 'Обновляю…' : 'Обновить'}</button>
+- localModels.jsx:235  <button className="sx-btn" onClick={() => setShowCatalog((v) => !v)}>{showCatalog ? 'Скрыть каталог' : 'Каталог моделей'}</button>
+- localModels.jsx:239  <div className="sx-stats">
+- localModels.jsx:240  <div className="sx-stat"><b>{st.models.length}</b><span>моделей на диске</span></div>
+- localModels.jsx:241  <div className="sx-stat vio"><b>{running.length}</b><span>в памяти сейчас</span></div>
+- localModels.jsx:242  <div className="sx-stat amb"><b>{activePulls.length}</b><span>загрузок идёт</span></div>
+- localModels.jsx:243  <div className="sx-stat"><b>{fmtBytes(totalSize)}</b><span>занято на диске</span></div>
+- localModels.jsx:247  <div className="sx-alert">
+- localModels.jsx:250  <div className="sx-steps">
+- localModels.jsx:254  <button className="sx-btn" onClick={load}>Проверить снова</button>
+- localModels.jsx:258  <div className="sx-pullbox">
+- localModels.jsx:260  className="sx-input"
+- localModels.jsx:266  <button className="sx-btn accent" onClick={() => startPull(name)} disabled={!st.ok}>Загрузить</button>
+- localModels.jsx:270  <div className="sx-catalog">
+- localModels.jsx:274  <button key={c.name} className={'sx-chip' + (have ? ' have' : '')} onClick={() => (have ? use(c.name) : startPull(c.name))} disabled={!st.ok}>
+- localModels.jsx:275  <span className="sx-chip-name">{c.name}</span>
+- localModels.jsx:276  <span className="sx-chip-tag">{have ? 'установлена' : c.tag}</span>
+- localModels.jsx:277  <span className="sx-chip-note">{c.note}</span>
+- localModels.jsx:285  <div key={p.model} className="sx-progress">
+- localModels.jsx:286  <div className="sx-progress-top">
+- localModels.jsx:288  <span className="sx-progress-status">{p.status}</span>
+- localModels.jsx:289  <button className="sx-btn tiny ghost" onClick={() => cancelPull(p.model)}>Отменить</button>
+- localModels.jsx:291  <div className="sx-bar"><i style={{ width: Math.max(2, p.percent || 0) + '%' }} /></div>
+- localModels.jsx:292  <div className="sx-progress-meta">
+- localModels.jsx:302  <div key={p.model} className={'sx-fail' + (p.cancelled ? ' warn' : '')}>
+- localModels.jsx:305  {!p.cancelled && <button className="sx-btn tiny" onClick={() => startPull(p.model)}>Повторить</button>}
+- localModels.jsx:309  <div className="sx-toolbar">
+- localModels.jsx:310  <input className="sx-input search" value={q} placeholder="Поиск по имени" onChange={(e) => setQ(e.target.value)} />
+- localModels.jsx:311  <select className="sx-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
+- localModels.jsx:317  <select className="sx-select" value={sort} onChange={(e) => setSort(e.target.value)}>
+- localModels.jsx:322  <span className="sx-count">{list.length} из {st.models.length}</span>
+- localModels.jsx:326  <div className="sx-empty">
+- localModels.jsx:332  <div className="sx-list">
+- localModels.jsx:339  <div key={m.name} className={'sx-card' + (isActive ? ' active' : '')}>
+- localModels.jsx:340  <div className="sx-card-main">
+- localModels.jsx:341  <div className="sx-card-name">
+- localModels.jsx:342  <span className={'sx-dot' + (inRam ? ' ram' : '')} />
+- localModels.jsx:344  {isActive && <em className="sx-badge act">активная</em>}
+- localModels.jsx:345  {inRam && <em className="sx-badge ram">в памяти</em>}
+- localModels.jsx:346  {emb && <em className="sx-badge emb">эмбеддинг</em>}
+- localModels.jsx:348  <div className="sx-card-meta">
+- localModels.jsx:356  <div className="sx-card-actions">
+- localModels.jsx:357  {!emb && <button className="sx-btn tiny accent" onClick={() => use(m.name)}>Использовать</button>}
+- localModels.jsx:358  <button className="sx-btn tiny" disabled={busy[m.name]} onClick={() => memory(m.name, !inRam)}>{inRam ? 'Выгрузить' : 'В память'}</button>
+- localModels.jsx:359  {!emb && <button className="sx-btn tiny" disabled={busy[m.name]} onClick={() => probe(m.name)}>Проверить</button>}
+- localModels.jsx:360  <button className="sx-btn tiny ghost" disabled={busy[m.name]} onClick={() => openInfo(m.name)}>Инфо</button>
+- localModels.jsx:361  <button className="sx-btn tiny ghost" onClick={() => copy(m.name)}>Копировать</button>
+- localModels.jsx:363  <span className="sx-confirm">
+- localModels.jsx:364  <button className="sx-btn tiny danger" disabled={busy[m.name]} onClick={() => removeModel(m.name)}>Удалить</button>
+- localModels.jsx:365  <button className="sx-btn tiny ghost" onClick={() => setConfirm('')}>Отмена</button>
+- localModels.jsx:368  <button className="sx-btn tiny danger-ghost" onClick={() => setConfirm(m.name)}>Удалить</button>
+- localModels.jsx:377  <div className="sx-overlay" onClick={() => setInfo(null)}>
+- localModels.jsx:378  <div className="sx-modal sx-scroll" onClick={(e) => e.stopPropagation()}>
+- localModels.jsx:379  <div className="sx-modal-head">
+- localModels.jsx:381  <button className="sx-btn tiny ghost" onClick={() => setInfo(null)}>Закрыть</button>
+- localModels.jsx:383  <div className="sx-modal-grid">
+- localModels.jsx:389  {info.data?.parameters && (<><h4>Параметры запуска</h4><pre className="sx-pre sx-scroll">{info.data.parameters}</pre></>)}
+- localModels.jsx:390  {info.data?.template && (<><h4>Шаблон</h4><pre className="sx-pre sx-scroll">{info.data.template}</pre></>)}
+- localModels.jsx:391  {info.data?.modelfile && (<><h4>Modelfile</h4><pre className="sx-pre sx-scroll">{String(info.data.modelfile).slice(0, 4000)}</pre></>)}
+- localModels.jsx:396  {toast && <div className={'sx-toast ' + toast.kind}>{toast.msg}</div>}
+- StreamCorePanel.jsx:243  <div className="sc-wrap sc-scroll">
+- StreamCorePanel.jsx:244  <div className="sc-head">
+- StreamCorePanel.jsx:245  <div className="sc-id">
+- StreamCorePanel.jsx:246  <span className="sc-core" />
+- StreamCorePanel.jsx:252  <div className="sc-head-right">
+- StreamCorePanel.jsx:253  {info && <span className="sc-path" title={info.path}>{info.agentsOn}/{info.agents} агентов · {info.skills} навыков · {info.decisions} решений</span>}
+- StreamCorePanel.jsx:255  <span className="sc-fresh">
+- StreamCorePanel.jsx:257  <button className="sc-btn ghost" onClick={() => markSeen('all')}>Понятно</button>
+- StreamCorePanel.jsx:261  <div className="sc-freshlist">
+- StreamCorePanel.jsx:262  {fresh.agents.map((id) => { const a = agents.find((x) => x.id === id); return <span key={'a' + id} className="sc-chip-new" title="агент">{a ? a.name : id}</span>; })}
+- StreamCorePanel.jsx:263  {fresh.skills.map((id) => { const s = skills.find((x) => x.id === id); return <span key={'s' + id} className="sc-chip-new skill" title="навык">{s ? s.name : id}</span>; })}
+- StreamCorePanel.jsx:266  <button className="sc-btn ghost" onClick={loadCore} disabled={busy}>{busy ? 'Обновляю…' : 'Обновить'}</button>
+- StreamCorePanel.jsx:270  <div className="sc-tabs">
+- StreamCorePanel.jsx:272  <button key={id} className={'sc-tab' + (tab === id ? ' on' : '')} onClick={() => { setTab(id); if (id === 'agents' || id === 'skills') markSeen(id); }}>
+- StreamCorePanel.jsx:274  {tabCount(id) > 0 && <span className="sc-tab-n">{tabCount(id)}</span>}
+- StreamCorePanel.jsx:275  {freshCount(id) > 0 && <span className="sc-tab-new">+{freshCount(id)}</span>}
+- StreamCorePanel.jsx:282  <div className="sc-bar">
+- StreamCorePanel.jsx:283  <input className="sc-input" value={q} placeholder="Поиск агента" onChange={(e) => setQ(e.target.value)} />
+- StreamCorePanel.jsx:284  <button className="sc-btn ghost" onClick={resetAgents}>Восстановить штатных</button>
+- StreamCorePanel.jsx:285  <button className="sc-btn" onClick={importAgent}>Импорт .md</button>
+- StreamCorePanel.jsx:286  <button className="sc-btn pri" onClick={() => setEdit({ id: '', name: '', zone: 'свой', mission: '', rules: [], rulesText: '', prefer: 'any', connectors: [], enabled: true, builtin: false, u
+- StreamCorePanel.jsx:287  <div className="sx-chips">{['all','any','cloud','local'].map((r) => <button key={r} className={'sx-chip' + (runtime === r ? ' on' : '')} onClick={() => setRuntime(r)}>{r === 'all' ? 'все' : 
+- StreamCorePanel.jsx:287  <div className="sx-chips">{['all','any','cloud','local'].map((r) => <button key={r} className={'sx-chip' + (runtime === r ? ' on' : '')} onClick={() => setRuntime(r)}>{r === 'all' ? 'все' : 
+- StreamCorePanel.jsx:288  <select className="sc-input sx-sel" value={zone} onChange={(e) => setZone(e.target.value)}><option value="all">все зоны</option>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</se
+- StreamCorePanel.jsx:289  <select className="sc-input sx-sel" value={sort} onChange={(e) => setSort(e.target.value)}><option value="order">по порядку</option><option value="name">по имени</option><option value="zone"
+- StreamCorePanel.jsx:290  <button className="sc-btn ghost" onClick={() => setView((v) => (v === 'grid' ? 'list' : 'grid'))} title="Сетка / список">{view === 'grid' ? '▦' : '☰'}</button>
+- StreamCorePanel.jsx:291  <button className={'sc-btn' + (selMode ? ' accent' : '')} onClick={() => { setSelMode((v) => !v); setSel([]); }}>{selMode ? 'Готово' : 'Выбрать'}</button>
+- StreamCorePanel.jsx:292  <select className="sc-input sx-sel" value="" onChange={(e) => { if (e.target.value === '__save') saveView(); else if (e.target.value !== '') applyView(+e.target.value); e.target.value = ''; 
+- StreamCorePanel.jsx:294  {selMode && sel.length ? <div className="sx-bulk"><b>{sel.length}</b> выбрано <button className="sc-btn tiny" onClick={bulkOn}>Включить</button><button className="sc-btn tiny" onClick={bulkO
+- StreamCorePanel.jsx:294  {selMode && sel.length ? <div className="sx-bulk"><b>{sel.length}</b> выбрано <button className="sc-btn tiny" onClick={bulkOn}>Включить</button><button className="sc-btn tiny" onClick={bulkO
+- StreamCorePanel.jsx:294  {selMode && sel.length ? <div className="sx-bulk"><b>{sel.length}</b> выбрано <button className="sc-btn tiny" onClick={bulkOn}>Включить</button><button className="sc-btn tiny" onClick={bulkO
+- StreamCorePanel.jsx:294  {selMode && sel.length ? <div className="sx-bulk"><b>{sel.length}</b> выбрано <button className="sc-btn tiny" onClick={bulkOn}>Включить</button><button className="sc-btn tiny" onClick={bulkO
+- StreamCorePanel.jsx:295  <div className={'sc-grid' + (view === 'list' ? ' sx-list' : '')}>
+- StreamCorePanel.jsx:297  <article key={a.id} className={'card' + (a.enabled ? '' : ' off')} style={{'--i': ai}} draggable="true" data-drag={a.id} data-card={a.id}>
+- StreamCorePanel.jsx:298  <div className="top">
+- StreamCorePanel.jsx:299  {selMode ? <input type="checkbox" checked={sel.includes(a.id)} onChange={() => toggleSel(a.id)} style={{width:'auto',margin:0}} /> : <span className="grip" title="Перетащить для изменения по
+- StreamCorePanel.jsx:301  <span className="rec-star" title="Актуально для режима">★</span>
+- StreamCorePanel.jsx:302  <label className="sw" onClick={() => toggleAgent(a.id, !a.enabled)} role="switch" aria-checked={a.enabled}><input type="checkbox" checked={a.enabled} onChange={() => toggleAgent(a.id, !a.ena
+- StreamCorePanel.jsx:304  <div className="top">
+- StreamCorePanel.jsx:305  {selMode ? <input type="checkbox" checked={sel.includes(a.id)} onChange={() => toggleSel(a.id)} /> : null}<b>{a.name}</b><span className="sx-ord">#{ai + 1}</span>
+- StreamCorePanel.jsx:306  <label className="sc-switch">
+- StreamCorePanel.jsx:311  <div className="tags">
+- StreamCorePanel.jsx:312  <span className="tag t-id">{a.id}</span>
+- StreamCorePanel.jsx:313  <span className="tag t-zone">{a.zone}</span>
+- StreamCorePanel.jsx:314  <span className={'tag t-' + (a.prefer || 'any')}>{a.prefer}</span>
+- StreamCorePanel.jsx:315  {(a.connectors || []).map((c) => <span key={c} className="tag t-conn">{c}</span>)}
+- StreamCorePanel.jsx:319  <div className="foot">
+- StreamCorePanel.jsx:320  <button className="sc-btn tiny" onClick={() => exportAgentMd(a)}>.md</button>
+- StreamCorePanel.jsx:321  <button className="sc-btn tiny" onClick={() => setEdit({ ...a, rulesText: (a.rules || []).join('\n') })}>Править</button>
+- StreamCorePanel.jsx:322  {!a.builtin && <button className="sc-btn tiny danger" onClick={() => removeAgent(a.id)}>Удалить</button>}
+- StreamCorePanel.jsx:332  <div className="sc-bar"><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>
+- StreamCorePanel.jsx:332  <div className="sc-bar"><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>
+- StreamCorePanel.jsx:332  <div className="sc-bar"><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>
+- StreamCorePanel.jsx:332  <div className="sc-bar"><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>
+- StreamCorePanel.jsx:332  <div className="sc-bar"><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>
+- StreamCorePanel.jsx:333  <div className="sc-grid">
+- StreamCorePanel.jsx:335  <div key={m.provider + m.id} className={'sc-card' + (m.available ? '' : ' off')}>
+- StreamCorePanel.jsx:336  <div className="sc-card-top">
+- StreamCorePanel.jsx:338  <em className={'sc-pill ' + (m.local ? 'local' : 'cloud')}>{m.local ? 'локально' : 'облако'}</em>
+- StreamCorePanel.jsx:339  {m.role === 'worker' && <em className="sc-pill work">рабочая</em>}
+- StreamCorePanel.jsx:340  {m.local && !m.available && <em className="sc-pill pull" title={'ollama pull ' + m.id}>не загружена</em>}
+- StreamCorePanel.jsx:342  <label className="sx-radio"><input type="radio" name="workmodel" checked={m.role === 'worker'} onChange={() => setRole(m, 'worker')} />рабочая</label>
+- StreamCorePanel.jsx:343  <div className="sc-tags"><em>{m.provider}</em><em>ctx {m.ctx}</em></div>
+- StreamCorePanel.jsx:345  <div className="sc-card-actions">
+- StreamCorePanel.jsx:347  <button key={r} className={'sc-btn tiny' + (m.role === r ? ' accent' : '')} onClick={() => setRole(m, r)}>{r}</button>
+- StreamCorePanel.jsx:349  {m.local && !m.available && <button className="sc-btn tiny accent" onClick={() => startPull(m.id)} disabled={!!pulls[m.id]}>{pulls[m.id] ? 'Загрузка…' : 'Загрузить'}</button>}
+- StreamCorePanel.jsx:350  {m.local && m.available && <span className="tag t-local">загружена</span>}
+- StreamCorePanel.jsx:360  <div className="sc-bar">
+- StreamCorePanel.jsx:361  <button className="sc-btn accent" onClick={learnFromJournal}>Создать навыки из опыта</button>
+- StreamCorePanel.jsx:362  <button className="sc-btn" onClick={() => setSkillEdit({ id: '', name: '', triggers: [], enabled: true, source: 'manual', updated: 0, body: '' })}>Новый навык</button>
+- StreamCorePanel.jsx:363  <span className="sc-hint">Навык подмешивается исполнителю, когда запрос содержит его триггеры.</span>
+- StreamCorePanel.jsx:365  <div className="sc-grid">
+- StreamCorePanel.jsx:367  <div key={s.id} className="sc-card">
+- StreamCorePanel.jsx:368  <div className="sc-card-top"><b>{s.name}</b><em className="sc-pill">{s.source}</em></div>
+- StreamCorePanel.jsx:368  <div className="sc-card-top"><b>{s.name}</b><em className="sc-pill">{s.source}</em></div>
+- StreamCorePanel.jsx:369  <div className="sc-tags">{(s.triggers || []).map((t) => <em key={t}>{t}</em>)}</div>
+- StreamCorePanel.jsx:370  <div className="sc-card-actions">
+- StreamCorePanel.jsx:371  <button className="sc-btn tiny" onClick={() => openSkill(s)}>Править</button>
+- StreamCorePanel.jsx:372  <button className="sc-btn tiny danger" onClick={() => removeSkill(s.id)}>Удалить</button>
+- StreamCorePanel.jsx:376  {!skills.length && <div className="sc-empty">Навыков пока нет. Нажмите «Создать навыки из опыта» — ядро возьмёт оценённые успехи из журнала.</div>}
+- StreamCorePanel.jsx:383  <div className="sc-bar">
+- StreamCorePanel.jsx:384  <span className="sc-hint">Доступы выдаёт ядро. Разрешённые папки: {(tools.roots || []).length}</span>
+- StreamCorePanel.jsx:385  <button className="sc-btn ghost" onClick={loadTools}>Обновить</button>
+- StreamCorePanel.jsx:387  <div className="sc-roots">
+- StreamCorePanel.jsx:389  <span key={i} className="sc-root">{typeof r === 'string' ? r : r.path}{r && r.write ? ' · запись' : ' · чтение'}</span>
+- StreamCorePanel.jsx:392  <div className="sc-grid">
+- StreamCorePanel.jsx:394  <div key={g.id} className="sc-card">
+- StreamCorePanel.jsx:395  <div className="sc-card-top"><b>{g.title || g.id}</b><em className="sc-pill">{g.count} инструментов</em></div>
+- StreamCorePanel.jsx:395  <div className="sc-card-top"><b>{g.title || g.id}</b><em className="sc-pill">{g.count} инструментов</em></div>
+- StreamCorePanel.jsx:396  <ul className="sc-tools">{(g.tools || []).slice(0, 18).map((t) => <li key={t.name}>{t.name}</li>)}</ul>
+- StreamCorePanel.jsx:405  <div className="sx-learn2">
+- StreamCorePanel.jsx:406  <div className="sx-panel">
+- StreamCorePanel.jsx:408  <div className="sx-lvl">{learn.level}</div>
+- StreamCorePanel.jsx:409  <div className="sx-meter"><i style={{ width: Math.min(100, Math.round(((learn.ok + learn.fail) / 20) * 100)) + '%' }} /></div>
+- StreamCorePanel.jsx:410  <div className="sx-stat"><span>Успешных</span><b>{learn.ok}</b></div>
+- StreamCorePanel.jsx:411  <div className="sx-stat"><span>Неудачных</span><b>{learn.fail}</b></div>
+- StreamCorePanel.jsx:412  <div className="sx-stat"><span>Оценок всего</span><b>{learn.total}</b></div>
+- StreamCorePanel.jsx:414  <div className="sx-panel">
+- StreamCorePanel.jsx:416  {(() => { const z = {}; (learn.decisions || []).forEach((d) => { const k = (d.agents && d.agents[0]) || 'ядро'; z[k] = (z[k] || 0) + 1; }); const ks = Object.keys(z); const mx = Math.max(1, 
+- StreamCorePanel.jsx:419  <div className="sc-bar">
+- StreamCorePanel.jsx:420  <button className="sc-btn accent" onClick={learnFromJournal}>Обучить: навыки из успехов</button>
+- StreamCorePanel.jsx:421  <button className="sc-btn ghost" onClick={loadLearn}>Обновить</button>
+- StreamCorePanel.jsx:423  <div className="sc-decisions">
+- StreamCorePanel.jsx:425  <div key={i} className={'sc-dec ' + (d.outcome || '')}>
+- StreamCorePanel.jsx:432  {!(learn.decisions || []).length && <div className="sc-empty">Решений пока нет. Отправьте задачу в чат — ядро запишет план и итог.</div>}
+- StreamCorePanel.jsx:438  <div className="sc-overlay" onClick={() => setEdit(null)}>
+- StreamCorePanel.jsx:439  <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
+- StreamCorePanel.jsx:441  <label>Идентификатор<input className="sc-input" value={edit.id} disabled={edit.builtin} onChange={(e) => setEdit({ ...edit, id: e.target.value })} /></label>
+- StreamCorePanel.jsx:442  <label>Имя<input className="sc-input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+- StreamCorePanel.jsx:443  <label>Зона<input className="sc-input" value={edit.zone} onChange={(e) => setEdit({ ...edit, zone: e.target.value })} /></label>
+- StreamCorePanel.jsx:444  <label>Миссия<textarea className="sc-input" rows={2} value={edit.mission} onChange={(e) => setEdit({ ...edit, mission: e.target.value })} /></label>
+- StreamCorePanel.jsx:445  <label>Правила (по одному в строке)<textarea className="sc-input" rows={6} value={edit.rulesText || ''} onChange={(e) => setEdit({ ...edit, rulesText: e.target.value })} /></label>
+- StreamCorePanel.jsx:447  <select className="sc-input" value={edit.prefer} onChange={(e) => setEdit({ ...edit, prefer: e.target.value })}>
+- StreamCorePanel.jsx:451  <div className="sc-modal-actions">
+- StreamCorePanel.jsx:452  <button className="sc-btn accent" onClick={() => saveAgent({ ...edit, rules: String(edit.rulesText || '').split('\n').map((s) => s.trim()).filter(Boolean) })}>Сохранить</button>
+- StreamCorePanel.jsx:453  <button className="sc-btn ghost" onClick={() => setEdit(null)}>Отмена</button>
+- StreamCorePanel.jsx:460  <div className="sc-overlay" onClick={() => setSkillEdit(null)}>
+- StreamCorePanel.jsx:461  <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
+- StreamCorePanel.jsx:463  <label>Название<input className="sc-input" value={skillEdit.name} onChange={(e) => setSkillEdit({ ...skillEdit, name: e.target.value })} /></label>
+- StreamCorePanel.jsx:464  <label>Триггеры через запятую<input className="sc-input" value={(skillEdit.triggers || []).join(', ')} onChange={(e) => setSkillEdit({ ...skillEdit, triggers: e.target.value.split(',').map((
+- StreamCorePanel.jsx:465  <label>Текст навыка<textarea className="sc-input" rows={10} value={skillEdit.body || ''} onChange={(e) => setSkillEdit({ ...skillEdit, body: e.target.value })} /></label>
+- StreamCorePanel.jsx:466  <div className="sc-modal-actions">
+- StreamCorePanel.jsx:467  <button className="sc-btn accent" onClick={saveSkill}>Сохранить</button>
+- StreamCorePanel.jsx:468  <button className="sc-btn ghost" onClick={() => setSkillEdit(null)}>Отмена</button>
+- StreamCorePanel.jsx:474  {toast && <div className={'sc-toast ' + toast.k}>{toast.m}</div>}

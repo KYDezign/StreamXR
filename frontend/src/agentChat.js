@@ -1,16 +1,110 @@
+import { sxOrchestrate, sxVerdict, sxLearn } from './streamOrchestrator';
+function sxChatCommand(p) {
+  const v = String(p || '').toLowerCase();
+  if (v === 'router') return 'router_chat';
+  if (v === 'ollama' || v === 'local') return 'sx_ollama_chat';
+  return 'gigachat_chat';
+}
 // Обычный чат с моделью, у которой есть инструменты. Цикл: ответ модели → вызовы → результаты → ответ.
 // Чтение внутри разрешённых папок идёт сразу, доступ к новой папке и любые изменения подтверждает пользователь.
 // Каждый обмен пишется в журнал: так СТРИМ учится на запросах и их исходах.
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { BACKLOG_TOOLS, backlogCall } from './backlogLive';
+import { CONNECTOR_TOOLS, clearStop, connectorsCall, iterLimitFor, takeStop, getMode, decideCall, isTrusted, trustConnector, setAutoConnect, connectorSettings } from './autonomy';
+import { mistakesBlock, mistakeHints, noteMistake } from './mistakes';
 import {
   sanitizeRequest, detectTargets, foldJournal, findSimilar, experienceBlock, summarizeTools,
   buildSystem, parseToolCalls, formatToolResults, riskOf, guessFolder, rootFor,
   FILE_INTENT, REFUSAL, TOOL_REMINDER, refusalNudge, trimMessages,
+  resolveConnector, hasToolMarkup, claimsAction, formatNudge, markupFailText,
+  redactSecrets, newEvidence, addEvidence, batchFailed, nextNudge,
+  tryJsonLoose, announceNudge,
 } from './pipeline';
 import { prepareWithStream } from './streamLayer';
 
-const MAX_ITER = 10;
+const MAX_ITER = 24;
+
+// Терпимый разбор вызовов: голый JSON с calls и текст вида Tool call имя.инструмента.
+function jsonAt(t, start) {
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < t.length; i++) {
+    const ch = t[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth === 0) return { end: i + 1 }; }
+  }
+  return null;
+}
+function mkCalls(arr, before) {
+  const calls = [];
+  for (const c of Array.isArray(arr) ? arr : []) {
+    if (!c || typeof c !== 'object') continue;
+    let tool = String(c.tool || c.name || '').trim();
+    if (!tool) continue;
+    let connector = String(c.connector || '').trim();
+    const args = c.arguments ?? c.args ?? c.parameters ?? {};
+    if (!connector && tool.includes('.')) {
+      const dot = tool.indexOf('.');
+      connector = tool.slice(0, dot);
+      tool = tool.slice(dot + 1);
+    }
+    calls.push({ connector, tool, arguments: args });
+  }
+  return calls.length ? { calls, before: String(before || '').trim() } : null;
+}
+function parseLoose(text) {
+  const t = String(text || '');
+  const idx = t.search(/\{\s*"calls"\s*:/);
+  if (idx >= 0) {
+    const box = jsonAt(t, idx);
+    if (box) {
+      try {
+        const obj = tryJsonLoose(t.slice(idx, box.end));
+        const r = mkCalls(obj.calls, t.slice(0, idx));
+        if (r) return r;
+      } catch (e) { void e; }
+    }
+  }
+  const re = /Tool call\s+([A-Za-z0-9_.\-]+)/gi;
+  let m, first = -1;
+  const arr = [];
+  while ((m = re.exec(t)) !== null) {
+    if (first < 0) first = m.index;
+    const rest = t.slice(m.index + m[0].length);
+    const j = rest.indexOf('{');
+    let args = {};
+    if (j >= 0 && j < 200) {
+      const box = jsonAt(rest, j);
+      if (box) {
+        try { args = (tryJsonLoose(rest.slice(j, box.end)) || {}); } catch (e) { void e; }
+      }
+    }
+    arr.push({ name: m[1], arguments: args });
+  }
+  return arr.length ? mkCalls(arr, t.slice(0, first)) : null;
+}
+function parseAny(text) {
+  const strict = parseToolCalls(text);
+  return strict || parseLoose(text);
+}
+
+let toolsCache = null;
+let toolsCacheAt = 0;
+const TOOLS_TTL_MS = 5 * 60 * 1000;
+async function loadToolsCached() {
+  const now = Date.now();
+  if (toolsCache && now - toolsCacheAt < TOOLS_TTL_MS) return toolsCache;
+  toolsCache = await loadTools();
+  toolsCacheAt = now;
+  return toolsCache;
+}
 const short = (s, n) => (String(s).length > n ? `${String(s).slice(0, n)}…` : String(s));
 
 function describeCall(call) {
@@ -31,12 +125,14 @@ function callLabel(call) {
 
 const SHELL_TOOLS = [{
   name: 'shell_run',
-  description: 'Запускает команду из белого списка в папке проекта. Разрешено: python verify_python.py, python check_project.py, python backlog.py, python -m py_compile, git status, git log, git diff, cargo check. Символы |, >, &, ;, --output и перевод строки запрещены.',
+  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
 }];
 
 async function loadTools() {
   const out = {};
   out.shell = SHELL_TOOLS;
+  out.connectors = CONNECTOR_TOOLS;
+  out.backlog = BACKLOG_TOOLS;
   try { out.files = await invoke('fs_tools'); } catch { /* нет файлового коннектора */ }
   try {
     for (const id of await invoke('mcp_status')) {
@@ -53,14 +149,47 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
   const resolvers = useRef({});
 
   useEffect(() => {
-    invoke('journal_read', { limit: 2000 }).then(setEvents).catch(() => {});
+    invoke('journal_read', { limit: 800 }).then(setEvents).catch(() => {});
     invoke('journal_info').then(setJournalPath).catch(() => {});
   }, []);
 
-  async function log(taskId, type, data) {
+  
+// Фильтр секретов из событий журнала: те же паттерны, что и в sanitizeRequest.
+function redactEvent(event) {
+  const SECRET_PATTERNS = [
+    /sk-[A-Za-z0-9]{20,}/g,
+    /ghp_[A-Za-z0-9]{36}/g,
+    /glpat-[A-Za-z0-9_-]{20,}/g,
+    /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+    /\b220[0-4]\d{13}\b/g,
+    /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    /(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi,
+  ];
+  const USER_PATH = /\b([A-Z]:\\Users\\)[^\\/\s]+/g;
+  function clean(s) {
+    if (typeof s !== 'string') return s;
+    let out = s;
+    for (const re of SECRET_PATTERNS) out = out.replace(re, '***');
+    out = out.replace(USER_PATH, '$1<user>');
+    return out;
+  }
+  function walk(v) {
+    if (typeof v === 'string') return clean(v);
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const out = {};
+      for (const k of Object.keys(v)) out[k] = walk(v[k]);
+      return out;
+    }
+    return v;
+  }
+  return walk(event);
+}
+
+async function log(taskId, type, data) {
     const event = { taskId, type, t: Date.now(), ...data };
     setEvents((e) => [...e, event]);
-    try { await invoke('journal_append', { event }); } catch { /* журнал не должен ломать работу */ }
+    try { await invoke('journal_append', { event: redactEvent(event) }); } catch { /* журнал не должен ломать работу */ }
   }
 
   /** Вопрос пользователю прямо в чате. Возвращает id выбранной кнопки. */
@@ -78,7 +207,13 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
     if (r) r(choice);
   }
 
-  async function invokeCall(call) {
+  async function invokeCall(call, toolsBy) {
+    if (call.connector === 'backlog') {
+      return backlogCall(call.tool, call.arguments || {});
+    }
+    if (call.connector === 'connectors') {
+      return connectorsCall(call.tool, call.arguments, toolsBy, summarizeTools);
+    }
     if (call.connector === 'shell') {
       return invoke('shell_run', { command: String(call.arguments?.command || '') });
     }
@@ -95,21 +230,39 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
     if (!list.some((t) => t.name === call.tool)) return { label, ok: false, text: `В программе «${call.connector}» нет инструмента «${call.tool}».` };
 
     const risk = riskOf(call.connector, call.tool);
-    if (risk !== 'read') {
+    const rootsNow = call.connector === 'files' ? await invoke('fs_roots_get').catch(() => []) : [];
+    const rootNow = call.connector === 'files' ? rootFor(call.arguments?.path, rootsNow) : null;
+    const cs = call.connector === 'connectors' ? connectorSettings(String(call.arguments?.id || '')) : null;
+    const policy = decideCall({
+      mode: getMode(), risk, call, rootWritable: !!(rootNow && rootNow.write), trusted: isTrusted(call.connector),
+      autoConnect: !!(cs && cs.auto), target: cs ? cs.target : '',
+    });
+    // совместимость с кодом ниже: auto — команда без вопроса, autoWrite — запись без вопроса
+    const auto = !policy.ask && call.connector !== 'files' && risk !== 'read';
+    const autoWrite = !policy.ask && call.connector === 'files' && risk !== 'read';
+    if (policy.ask) {
       const choice = await askUser({
-        title: risk === 'destructive'
+        title: policy.title || (risk === 'destructive'
           ? 'Модель хочет удалить'
-          : risk === 'exec' ? 'Модель хочет выполнить команду' : 'Модель хочет изменить',
-        detail: `${call.connector === 'shell' ? 'Команда: ' + (call.arguments?.command || '') + '\n\n' : ''}${describeCall(call)}${call.connector === 'files' ? '\n\nЕсли папка открыта только для чтения, она будет открыта для записи.' : ''}`,
+          : risk === 'exec' ? 'Модель хочет выполнить команду' : 'Модель хочет изменить'),
+        detail: `${policy.detail ? `${policy.detail}\\n\\n` : ''}${call.connector === 'shell' ? `Команда: ${call.arguments?.command || ''}\\n\\n` : ''}${describeCall(call)}${call.connector === 'files' && !(rootNow && rootNow.write) ? '\\n\\nЕсли папка открыта только для чтения, она будет открыта для записи.' : ''}`,
         danger: risk === 'destructive',
-        options: [{ id: 'yes', label: 'Разрешить' }, { id: 'no', label: 'Отклонить' }],
+        options: policy.options || [
+          { id: 'yes', label: 'Разрешить' },
+          ...(policy.trustId ? [{ id: 'trust', label: `Разрешить и не спрашивать для «${policy.trustId}»` }] : []),
+          { id: 'no', label: 'Отклонить' },
+        ],
       }, append);
-      await log(turnId, 'decision', { kind: choice === 'yes' ? 'approve' : 'reject', note: label });
-      if (choice !== 'yes') return { label, ok: false, text: 'Пользователь отклонил это действие.' };
+      await log(turnId, 'decision', { kind: choice === 'no' ? 'reject' : 'approve', note: label });
+      if (choice === 'no') return { label, ok: false, text: 'Пользователь отклонил это действие.' };
+      if (choice === 'trust') trustConnector(policy.trustId);
+      if (choice === 'auto') setAutoConnect(String(call.arguments?.id || ''), true);
+    } else if (risk !== 'read') {
+      await log(turnId, 'decision', { kind: 'approve', note: label, by: `авто (${getMode()})` });
     }
 
     const attempt = async () => {
-      try { return { ok: true, text: await invokeCall(call) }; } catch (e) { return { ok: false, text: String(e) }; }
+      try { return { ok: true, text: await invokeCall(call, toolsBy) }; } catch (e) { return { ok: false, text: String(e) }; }
     };
     let res = await attempt();
 
@@ -117,10 +270,13 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
       if (/вне разрешённых|не выдан/.test(res.text)) {
         const folder = guessFolder(call.arguments.path);
         if (!folder) return { label, ok: false, text: `${res.text} Укажите полный путь вида D:/папка.` };
+        const forWrite = risk !== 'read';
         const choice = await askUser({
-          title: 'Разрешить изучить папку?',
+          title: forWrite ? 'Разрешить запись в папку?' : 'Разрешить изучить папку?',
           detail: folder,
-          options: [{ id: 'read', label: 'Только читать' }, { id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }],
+          options: forWrite
+            ? [{ id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }]
+            : [{ id: 'read', label: 'Только читать' }, { id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }],
         }, append);
         await log(turnId, 'decision', { kind: choice === 'no' ? 'reject' : 'approve', note: `доступ к папке` });
         if (choice === 'no') return { label, ok: false, text: 'Пользователь не разрешил доступ к этой папке.' };
@@ -143,40 +299,268 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
         }
       }
     }
-    return { label, ok: res.ok, text: res.text };
+    const safe = redactSecrets(res.text);
+    return { label, ok: res.ok, text: safe.text };
   }
 
   /** Один запрос пользователя: цикл «модель → инструменты → модель», пока не будет обычного ответа. */
   async function run({ payload, text, append }) {
     const turnId = `t${Date.now()}`;
-    const command = provider === 'router' ? 'router_chat' : 'gigachat_chat';
-    const { clean, redacted } = sanitizeRequest(text);
+    const MAX_ITER = iterLimitFor();
+    clearStop();
+    const command = sxChatCommand(provider);
+    const { clean: cleanRaw, redacted } = sanitizeRequest(text);
+    // B53: короткое подтверждение («да», «давай», «продолжай») продолжает предыдущий запрос, а не начинает новый
+    const CONFIRM = /^\s*(?:да|ок|окей|ok|okay|давай|делай|продолжай|продолжи|поехали|хорошо|согласен|согласна|подтверждаю|разрешаю|yes|y)[\s.!)]*$/i;
+    const prevUser = (() => {
+      const us = (payload || []).filter((m) => m && m.role === 'user');
+      return us.length > 1 ? String(us[us.length - 2].content || '') : '';
+    })();
+    const clean = CONFIRM.test(cleanRaw) && prevUser
+      ? `${sanitizeRequest(prevUser).clean}\n\n(Пользователь подтвердил: «${cleanRaw}». Выполняй план из предыдущего запроса сейчас, вызывая инструменты блоком tool.)`
+      : cleanRaw;
     if (redacted > 0) append({ role: 'system', content: `Из запроса убрано секретных данных: ${redacted}.` });
 
-    const toolsBy = await loadTools();
+    const toolsBy = await loadToolsCached();
+
+  // === SELF-PATH v2: короткие вопросы о себе — из реестра, без модели и веб-поиска ===
+  const SELF_REGISTRY = 'D:/XR/StreamXR/stream_registry.md';
+  const selfNorm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ').replace(/[?!.\s]+$/, '').trim();
+  const SELF_ASKS = [
+    /^(а )?что (ты )?умеешь$/,
+    /^что ты можешь$/,
+    /^кто ты$/,
+    /^расскажи о себе$/,
+    /^из чего (ты )?состоишь$/,
+    /^какие (у тебя )?(есть )?агенты$/,
+    /^какие (у тебя )?(есть )?модели$/,
+    /^какие (у тебя )?(есть )?навыки$/,
+    /^какие (у тебя )?(есть )?инструменты$/,
+    /^какая (у тебя )?версия$/,
+    /^(покажи|дай) (реестр|статус|состояние)( ядра| стрим)?$/
+  ];
+  if (SELF_ASKS.some((re) => re.test(selfNorm(clean)))) {
+    const strip = (raw) => String(raw || '').split('\n')
+      .filter((l) => !l.startsWith('— строки'))
+      .map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
+    let body = '';
+    let err = '';
+    try {
+      body = strip(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_REGISTRY, max_lines: 400 } }));
+    } catch (e) { err = String(e); }
+    if (!body) {
+      const rootsNow = await invoke('fs_roots_get').catch(() => []);
+      for (const r of (rootsNow || [])) {
+        if (body) break;
+        try {
+          const p = String(r.path).replace(/[\\/]+$/, '') + '/stream_registry.md';
+          body = strip(await invoke('fs_call', { tool: 'fs_read', arguments: { path: p, max_lines: 400 } }));
+        } catch (e) { err = String(e); }
+      }
+    }
+    if (!body) {
+      const groups = Object.entries(toolsBy || {}).map(([id, list]) => '- ' + id + ': ' + ((list || []).length) + ' инстр.');
+      const oll = await invoke('sx_ollama_tags').catch(() => null);
+      const loc = ((oll && oll.models) || []).map((m) => m.name || m);
+      const cs = foldJournal(events);
+      body = [
+        'Реестр ядра не прочитан: ' + SELF_REGISTRY + (err ? ' — ' + err : ''),
+        'Обновите его командой: python stream_status.py',
+        '',
+        'Что известно сейчас:',
+        'Инструменты:',
+        (groups.join('\n') || '- нет подключённых'),
+        'Локальные модели: ' + (loc.join(', ') || 'Ollama недоступна'),
+        'Журнал опыта: случаев ' + cs.length
+          + ', успешно ' + cs.filter((c) => c.outcome === 'ok').length
+          + ', неудачно ' + cs.filter((c) => c.outcome === 'fail').length
+      ].join('\n');
+    }
+    await log(turnId, 'request', { text: clean, project: projectName || '' });
+    append({ role: 'assistant', content: body, meta: providerLabel + ' · реестр ядра', turnId });
+    return;
+  }
+
+
+  
+
+    const sxRoots = await invoke('fs_roots_get').catch(() => []);
+    const sxRes = await sxOrchestrate({ text: clean, provider, model, toolsBy, roots: sxRoots, append });
+    const sxPlanRef = sxRes.plan;
+    let sxInjected = false;
+
     const roots = await invoke('fs_roots_get').catch(() => []);
-    const sum = summarizeTools(toolsBy, detectTargets(clean));
+    const sum = summarizeTools(toolsBy, detectTargets(clean), { perConnector: 12, maxChars: 3500 });
     const known = foldJournal(events);
     const prep = await prepareWithStream({ text: clean, cases: known, lexical: findSimilar(clean, known) });
     if (prep.notes.length) append({ role: 'system', content: `СТРИМ: ${prep.notes.join('; ')}.` });
     const system = buildSystem({ toolsText: sum.text, experience: prep.experience, roleText: prep.roleText, project: projectName, mode: modeLabel, roots, request: clean });
 
-    const msgs = [{ role: 'system', content: system }, ...payload];
+    const msgs = [{ role: 'system', content: system + mistakesBlock(clean) }, ...payload];
     for (let i = msgs.length - 1; i >= 0; i -= 1) {
       if (msgs[i].role === 'user') {
         msgs[i] = { role: 'user', content: FILE_INTENT.test(clean) ? `${clean}\n\n${TOOL_REMINDER}` : clean };
         break;
       }
     }
-    await log(turnId, 'request', { text: clean, project: projectName || '' });
+    if (/устанавливай|релиз|проверяй/i.test(clean) && !/бэклог|backlog/i.test(clean)) {
+    append({ role: 'system', content: 'Задача требует проверки и установки: после изменений вызови shell_run с командой «python auto_builder.py» и приведи вердикт из вывода.' });
+  }
+  
+  await log(turnId, 'request', { text: clean, project: projectName || '' });
 
     let lastModel = model;
     let nudged = false;
     let emptyRetried = false;
-    for (let iter = 0; iter <= MAX_ITER; iter += 1) {
+    let lastSig = '';
+    let repeats = 0;
+    let stopLoop = false;
+    const evidence = newEvidence();
+    let formatRetried = false;
+    let changed = 0;
+    // Автономность: факты по вызовам инструментов, а не по словам модели.
+    const factsDone = [];
+    const factsFail = [];
+    let failKey = '';
+    let failRepeat = 0;
+ let skips = 0;
+    const factsReport = () => {
+      if (!factsDone.length && !factsFail.length) return;
+      const cut = (s, n) => (String(s).length > n ? String(s).slice(0, n) + '…' : String(s));
+      const rows = ['Приложение, по фактическим результатам инструментов:'];
+      rows.push(`изменений: ${factsDone.length}, ошибок: ${factsFail.length}.`);
+      if (factsDone.length) rows.push('Изменено: ' + factsDone.slice(0, 12).map((x) => cut(x, 80)).join('; '));
+      if (factsFail.length) rows.push('Не выполнено: ' + factsFail.slice(0, 8).map((x) => cut(x, 160)).join('; '));
+      rows.push('Сборка и работа в окне этим отчётом не проверены.');
+      append({ role: 'system', content: rows.join('\n') });
+    };
+    const sxFallbackCalls = (text) => {
+      const s = String(text || '');
+      const one = (raw) => { try { const o = JSON.parse(raw); if (o && (o.tool || o.connector)) return o; } catch (e) {} return null; };
+      const grab = (raw) => { try { const o = JSON.parse(raw); if (o && Array.isArray(o.calls)) return o.calls; if (Array.isArray(o)) return o; } catch (e) {} return null; };
+      const repair = (frag) => {
+        let inStr = false, esc = false; const stack = [];
+        for (let i = 0; i < frag.length; i++) { const ch = frag[i];
+          if (esc) { esc = false; continue; }
+          if (ch === '\\' && inStr) { esc = true; continue; }
+          if (ch === '"') { inStr = !inStr; continue; }
+          if (inStr) continue;
+          if (ch === '{' || ch === '[') stack.push(ch);
+          else if (ch === '}' || ch === ']') stack.pop();
+        }
+        let base = frag;
+        if (inStr) base += '"';
+        base = base.replace(/[,,:\s]+$/, '');
+        let tail = '';
+        for (let i = stack.length - 1; i >= 0; i--) tail += stack[i] === '{' ? '}' : ']';
+        return one(base + tail);
+      };
+      const fences = s.match(/```[a-z]*\s*[\s\S]*?```/g) || [];
+      for (const f of fences) { const body = f.replace(/^```[a-z]*\s*/, '').replace(/```$/, ''); const c = grab(body.trim()); if (c && c.length) return c; }
+      const ci = s.indexOf('"calls"');
+      if (ci < 0) return null;
+      const ai = s.indexOf('[', ci);
+      if (ai < 0) return null;
+      const calls = []; let depth = 0, start = -1;
+      for (let i = ai + 1; i < s.length; i++) { const ch = s[i];
+        if (ch === '{') { if (depth === 0) start = i; depth += 1; }
+        else if (ch === '}') { depth -= 1; if (depth === 0 && start >= 0) { const c = one(s.slice(start, i + 1)); if (c) calls.push(c); start = -1; } }
+        else if (ch === ']' && depth === 0) break;
+      }
+      if (calls.length) return calls;
+      const objStart = s.lastIndexOf('{', ci);
+      if (objStart >= 0) { const whole = repair(s.slice(objStart)); if (whole) { const inner = grab(JSON.stringify({ calls: [whole] })); if (inner && inner.length) return inner; } }
+      if (start >= 0) { const c = repair(s.slice(start)); if (c) return [c]; }
+      return null;
+    };
+    let rosterInjected = false;
+    let autoSearched = false;
+    
+    
+ // === ФАКТЫ ВМЕСТО ДОГАДОК: реальные задачи, папки и аргументы инструментов ===
+ let factsInjected = false;
+ const injectFacts = async () => {
+   if (factsInjected) return;
+   factsInjected = true;
+   const L = [];
+   try {
+     const bl = await backlogCall('list_tasks', {});
+     const obj = typeof bl === 'string' ? JSON.parse(bl) : bl;
+     const arr = Array.isArray(obj) ? obj : ((obj && (obj.tasks || obj.items)) || []);
+     if (arr.length) {
+       L.push('ЗАДАЧИ БЭКЛОГА — используй РОВНО эти id, других не существует:');
+       for (const t of arr.slice(0, 40)) {
+         L.push('- ' + (t.id || '?') + ' [' + (t.pri || '-') + '] ' + (t.status || 'todo') + ' :: ' + (t.title || '') + ((t.deps && t.deps.length) ? ' (deps: ' + t.deps.join(', ') + ')' : ''));
+       }
+     }
+   } catch (e) { L.push('Бэклог не прочитан: ' + String(e)); }
+   const rootPath = (roots && roots[0] && roots[0].path) || 'D:/XR/StreamXR';
+   try {
+     const ls = await invoke('fs_call', { tool: 'fs_list', arguments: { path: rootPath, depth: 1 } });
+     const dirs = String(ls || '').split('\n').map((s) => s.trim()).filter((s) => s.endsWith('/')).slice(0, 40);
+     if (dirs.length) L.push('РЕАЛЬНЫЕ ПАПКИ в ' + rootPath + ' (зоны агентов rust-tauri, react-ui, release — это НЕ папки, таких путей нет):\n' + dirs.join('\n'));
+   } catch (e) { L.push('Список папок не получен: ' + String(e)); }
+   const A = [];
+   for (const cid of Object.keys(toolsBy || {})) {
+     for (const t of (toolsBy[cid] || []).slice(0, 14)) {
+       const props = (t.inputSchema && t.inputSchema.properties) || (t.parameters && t.parameters.properties) || null;
+       A.push('- ' + cid + '.' + t.name + (props ? ' аргументы: ' + Object.keys(props).join(', ') : ''));
+     }
+   }
+   if (A.length) L.push('ИНСТРУМЕНТЫ И ИХ АРГУМЕНТЫ — имена аргументов бери только отсюда:\n' + A.join('\n'));
+   L.push('РЕЖИМ РАБОТЫ: если запрос требует действий — выполняй задачи по очереди до конца в этом же ходе. Не останавливайся ради промежуточного отчёта и не спрашивай подтверждения между задачами. Если шаг невозможен (нет папки, нет связи с редактором) — пометь его заблокированным и перейди к СЛЕДУЮЩЕЙ задаче, не повторяй тот же вызов. Итог дай один раз, когда очередь исчерпана или упёрся в лимит.');
+   msgs.push({ role: 'system', content: 'ФАКТЫ ПРОЕКТА. Опирайся только на них; не выдумывай id задач, пути и имена аргументов.\n\n' + L.join('\n\n') });
+ };
+ await injectFacts();
+
+ let traceShown = false;
+    
+    // ПРАВИЛО ПОЛНОЙ АВТОНОМНОСТИ: если пользователь просит сделать задачи, модель обязана выполнить их до конца без остановок.
+    if (/задач|беклог|по порядку|сделай|выполняй|продолжай|p[0-4]|автономн/i.test(clean)) {
+      msgs.push({ 
+        role: 'system', 
+        content: 'КРИТИЧЕСКОЕ ПРАВИЛО АВТОНОМНОСТИ: Пользователь приказал выполнить задачи. Твоя цель — выполнить ВСЕ шаги до самого конца в этом же запросе. НЕ останавливайся для промежуточных отчётов. НЕ спрашивай подтверждения между шагами. Вызывай инструменты блоком tool последовательно, пока задачи не будут выполнены или не исчерпан лимит итераций. Промежуточные итоги не выводи, выведи только финальный результат после завершения всех шагов.' 
+      });
+    }
+
+for (let iter = 0; iter <= MAX_ITER; iter += 1) {
+      if (takeStop()) {
+        append({ role: 'system', content: 'Остановлено вами. Уже выполненные шаги не отменены.' });
+        return;
+      }
+      if (failRepeat >= 2) {
+        append({ role: 'system', content: 'Два одинаковых провала подряд: этот шаг пропускаю, иду дальше по очереди задач.' });
+        const sxV = sxVerdict({ plan: sxPlanRef, text: 'повтор одного провала: ' + failKey, changed, error: failKey });
+        sxLearn(sxPlanRef, sxV, { changed });
+        if (!sxV.ok) append({ role: 'system', content: 'СТРИМ: ' + sxV.reason });
+        skips += 1;
+     failRepeat = 0; failKey = '';
+     if (skips >= 4 && changed === 0) {
+       factsReport();
+       append({ role: 'assistant', content: 'Остановлено: четыре шага подряд заблокированы и ни одного изменения. Выше — что выполнено и что упало по фактическим результатам инструментов. Устрани причину (запусти редактор, уточни путь) и повтори запрос.', meta: `${providerLabel} · ${lastModel}`, turnId });
+       return;
+     }
+     append({ role: 'system', content: 'Шаг заблокирован: пропускаю его и перехожу к следующей задаче.' });
+     msgs.push({ role: 'user', content: 'Предыдущий шаг невозможен, повторять его нельзя. Возьми СЛЕДУЮЩУЮ задачу из ФАКТОВ ПРОЕКТА и продолжай работу. Промежуточный отчёт не выводи.' });
+     continue;
+      }
+
       let reply;
       try {
-        reply = await invoke(command, { messages: trimMessages(msgs), model });
+        if (!sxInjected) { sxInjected = true; msgs.push({ role: 'system', content: sxRes.context }); }
+        if (!traceShown) { traceShown = true; append({ role: 'system', content: 'РАССУЖДЕНИЕ\n1. Разобрал запрос: «' + String(clean).slice(0, 140) + '».\n2. Выбрал агентов и модель под задачу; локальная модель держит данные на компьютере.\n3. План: собрать факты инструментами, выполнить по одному шагу за ход, прочитать результаты.\n4. Итог проверю по фактическим результатам инструментов, не по словам модели.' }); }
+        if (!rosterInjected) {
+          rosterInjected = true;
+          const ag = await invoke('sx_agents').catch(() => []);
+          const md = await invoke('sx_models', { ollama: [] }).catch(() => []);
+          const purpose = { 'qwen3.5:9b': 'рабочая роль: ответы и рассуждения', 'bge-m3:latest': 'эмбеддинги для поиска опыта', 'llama3.1:8b': 'черновики и тексты', 'gemma3:12b': 'тексты и перевод', 'qwen2.5-coder:7b': 'код', 'mistral-nemo:12b': 'анализ', 'phi4:14b': 'рассуждения' };
+          const al = (ag || []).map((a) => '- ' + a.id + ' (' + (a.zone || '') + '): ' + (a.mission || a.desc || ''));
+          const ml = (md || []).map((m) => '- ' + m.id + ' [' + (m.local ? 'локально' : 'облако') + '] ' + (m.available ? 'загружена' : 'не загружена') + (purpose[m.id] ? ': ' + purpose[m.id] : ''));
+          msgs.push({ role: 'system', content: 'РЕЕСТР ФАКТОВ StreamXR. Агенты:\n' + al.join('\n') + '\nМодели:\n' + ml.join('\n') + '\nПОВЕДЕНИЕ: отвечай как старший ассистент — полно, структурировано, по фактам реестра; перечисляй ВСЕХ агентов и ВСЕ модели с назначением; не выдумывай и не повторяй шаблонные фразы; в конце один уточняющий вопрос.' });
+        }
+        msgs.push({ role: 'system', content: 'ПРАВИЛА ХОДА. (1) Для задач-ОБЪЯСНЕНИЙ (что умеешь, какие агенты, опиши модель): 2–3 коротких абзаца + вопрос «Что углубить?». Никаких списков длиннее 5 пунктов. (2) Для задач-ДЕЙСТВИЙ: 1–2 предложения ДО ОДНОГО блока вызовов ```tool\n{"calls":[…]}\n``` и НИЧЕГО после блока. (3) Максимум 6 предложений за ход. (4) Если ответ длинный — закончи мысль, пользователь спросит дальше. (5) Один шаг за ход.' });
+        reply = await invoke(command, { messages: trimMessages(msgs, 24000), model });
       } catch (error) {
         append({ role: 'assistant', content: `Запрос к провайдеру завершился ошибкой: ${String(error)}. Продолжение остановлено; уже выполненные действия не отменены. Проверьте подключение и повторите запрос.`, meta: `${providerLabel} · ${lastModel}`, turnId });
         return;
@@ -192,33 +576,88 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
         return;
       }
       lastModel = reply.model || model;
-      const parsed = iter < MAX_ITER ? parseToolCalls(reply.text) : null;
-      if (!parsed && iter === 0 && !nudged && FILE_INTENT.test(clean) && REFUSAL.test(reply.text) && toolsBy.files) {
+      let parsed = iter < MAX_ITER && !stopLoop ? parseAny(reply.text) : null;
+      if (!parsed && iter < MAX_ITER && !stopLoop) {
+        const fb = sxFallbackCalls(reply.text);
+        if (fb && fb.length) parsed = parseAny('```tool\n' + JSON.stringify({ calls: fb }) + '\n```');
+      }
+      if (!parsed && iter === 0 && !nudged && FILE_INTENT.test(clean) && REFUSAL.test(reply.text) && (toolsBy.files || toolsBy.shell)) {
         // слабая модель отказалась от инструментов: один раз напоминаем, как их вызвать
         nudged = true;
         msgs.push({ role: 'assistant', content: reply.text });
         msgs.push({ role: 'user', content: refusalNudge(clean) });
         continue;
       }
+      if (!parsed && (hasToolMarkup(reply.text) || String(reply.text).indexOf('"calls"') >= 0) && !formatRetried && iter < MAX_ITER) {
+        // вызов оформлен в непонятном формате: один раз просим повторить блоком tool
+        formatRetried = true;
+        msgs.push({ role: 'assistant', content: reply.text });
+        msgs.push({ role: 'user', content: formatNudge() });
+        continue;
+      }
+      if (!parsed && iter < MAX_ITER) {
+        const an = announceNudge(reply.text, evidence, toolsBy);
+        if (an) {
+          msgs.push({ role: 'assistant', content: reply.text });
+          msgs.push({ role: 'user', content: an });
+          continue;
+        }
+      }
+      if (!parsed && iter < MAX_ITER) {
+        const nudge = nextNudge(evidence, clean);
+        if (nudge) {
+          msgs.push({ role: 'assistant', content: reply.text });
+          msgs.push({ role: 'user', content: nudge });
+          continue;
+        }
+      }
+      if (!parsed && !autoSearched && toolsBy.web && /не знаю|не уверен|недостаточно|не удалось найти|нет данных/i.test(reply.text)) { autoSearched = true; msgs.push({ role: 'user', content: 'Ответ неточный: выполни web_search по запросу пользователя и уточни ответ фактами с источниками.' }); continue; }
       if (!parsed) {
-        const stuck = parseToolCalls(reply.text);
-        const finalText = stuck ? (stuck.before || 'Модель не смогла завершить ответ: исчерпан лимит вызовов.') : reply.text;
+        const stuck = parseAny(reply.text);
+        let finalText = stuck ? (stuck.before || 'Модель не смогла завершить ответ: исчерпан лимит вызовов.') : reply.text;
+        if (hasToolMarkup(finalText)) finalText = markupFailText(finalText);
+        if (changed === 0 && claimsAction(finalText) && (FILE_INTENT.test(clean) || detectTargets(clean).length > 0)) {
+          append({ role: 'system', content: 'В этом запросе не выполнено ни одного изменения: подтверждения, что файл создан или изменён, нет. Проверьте результат сами или повторите запрос.' });
+        }
+        factsReport();
         append({ role: 'assistant', content: finalText || 'Модель не сформировала итог. Выполненные действия не отменены; следующий шаг — проверить журнал и продолжить с последнего подтверждённого результата.', meta: `${providerLabel} · ${lastModel}`, turnId });
         return;
       }
 
+      parsed.calls = parsed.calls.map((c) => resolveConnector(c, toolsBy));
       await log(turnId, 'plan', { steps: parsed.calls.map((c) => ({ connector: c.connector, tool: c.tool, risk: riskOf(c.connector, c.tool) })) });
       const results = [];
       for (const call of parsed.calls) {
         const r = await runCall(call, toolsBy, append, turnId);
         results.push(r);
+        addEvidence(evidence, call, r);
+        if (!r.ok) noteMistake(r, log, turnId);
+        if (r.ok && riskOf(call.connector, call.tool) !== 'read') factsDone.push(r.label);
+        if (!r.ok) {
+          const txt = String(r.text || '');
+          factsFail.push(`${r.label}: ${txt}`);
+          const key = `${call.connector}.${call.tool}|${txt.slice(0, 120)}`;
+          failRepeat = key === failKey ? failRepeat + 1 : 1;
+          failKey = key;
+        }
+        if (r.ok && riskOf(call.connector, call.tool) !== 'read') changed += 1;
         append({ role: 'tool', content: `${r.label} — ${r.ok ? 'готово' : 'ошибка'}`, failed: !r.ok });
         await log(turnId, 'exec', { connector: call.connector, tool: call.tool, status: r.ok ? 'ok' : 'error' });
       }
       msgs.push({ role: 'assistant', content: reply.text });
+      evidence.lastBatchFailed = batchFailed(results);
+      {
+        const sig = JSON.stringify(parsed.calls.map((c) => [c.connector, c.tool, c.arguments]));
+        repeats = sig === lastSig ? repeats + 1 : 1;
+        lastSig = sig;
+        if (repeats >= 3 && results.length) {
+          stopLoop = true;
+          results[results.length - 1].text += '\n\nОдин и тот же вызов повторён 3 раза подряд без прогресса. Остановись: объясни причину и предложи другой путь, без блока tool.';
+        }
+      }
       msgs.push({
         role: 'user',
-        content: formatToolResults(results) + (iter + 1 >= MAX_ITER ? '\n\nЛимит вызовов исчерпан. Дай итоговый ответ по полученным данным без блока tool.' : ''),
+        content: formatToolResults(results) + mistakeHints(results) + (iter + 1 >= MAX_ITER ? '\n\nЛимит вызовов исчерпан. Дай итоговый ответ по полученным данным без блока tool.' : ''),
       });
     }
   }

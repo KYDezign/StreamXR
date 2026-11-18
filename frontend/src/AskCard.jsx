@@ -1,6 +1,6 @@
 // Вопрос пользователю прямо в чате: разрешить изучить папку или изменить файл.
 export default function AskCard({ ask, onAnswer }) {
-  if (!ask) return <div className="msg system">Запрос разрешения устарел.</div>;
+  if (!ask) return null;
   const done = ask.choice !== null && ask.choice !== undefined;
   const chosen = done ? ask.options.find((o) => o.id === ask.choice) : null;
   return (

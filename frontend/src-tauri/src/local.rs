@@ -94,6 +94,37 @@ pub async fn local_embed(model: String, texts: Vec<String>) -> Result<Vec<Vec<f3
     Ok(out)
 }
 
+#[allow(dead_code)]
+#[tauri::command]
+pub async fn ollama_chat(
+    messages: Vec<Value>,
+    model: Option<String>,
+) -> Result<String, String> {
+    let model = model.unwrap_or_else(|| "qwen3.5:9b".to_string());
+    let c = client(120)?;
+    let body = serde_json::json!({
+        "model": model,
+        "messages": messages,
+        "stream": false,
+        "options": {"num_ctx": 16384, "num_predict": 2048, "temperature": 0.7}
+    });
+    let resp = c
+        .post(format!("{OLLAMA_BASE}/api/chat"))
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| format!("Ollama недоступен: {e}. Запустите: ollama serve"))?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        let short: String = text.chars().take(300).collect();
+        return Err(format!("Ollama HTTP {status}: {short}"));
+    }
+    let v: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| format!("Ollama JSON: {e}"))?;
+    Ok(v["message"]["content"].as_str().unwrap_or("").to_string())
+}
+
 #[tauri::command]
 pub async fn local_chat(
     model: String,

@@ -1,0 +1,391 @@
+{
+ "generated": "2026-11-18 10:54",
+ "versions": {
+  "package": "0.1.108",
+  "tauri": "0.1.108",
+  "cargo": "0.1.108"
+ },
+ "state": {
+  "Последний запуск": "2026-11-18 10:14:08",
+  "Статус": "УСПЕХ",
+  "Этап": "завершено",
+  "Установщик": "D:\\XR\\StreamXR\\release\\StreamXR_0.1.99_x64-setup.exe"
+ },
+ "agents": [
+  {
+   "id": "architect",
+   "head": ""
+  },
+  {
+   "id": "backlog",
+   "head": ""
+  },
+  {
+   "id": "blender",
+   "head": "Зона: Blender через MCP (uvx blender-mcp, аддон BlenderMCP). Читает PRINCIPLES.md и mcp-connectors.md."
+  },
+  {
+   "id": "builder",
+   "head": ""
+  },
+  {
+   "id": "coder",
+   "head": ""
+  },
+  {
+   "id": "data-modeler",
+   "head": ""
+  },
+  {
+   "id": "figma",
+   "head": "Зона: Figma через Dev Mode MCP (http://127.0.0.1:3845/mcp). Читает PRINCIPLES.md и mcp-connectors.md."
+  },
+  {
+   "id": "impulsedigitaltwin",
+   "head": ""
+  },
+  {
+   "id": "knowledge-curator",
+   "head": ""
+  },
+  {
+   "id": "mcp-connectors",
+   "head": "Зона: MCP-клиент и подключение программ."
+  },
+  {
+   "id": "mistakes",
+   "head": ""
+  },
+  {
+   "id": "mnemo-builder",
+   "head": ""
+  },
+  {
+   "id": "motion-designer",
+   "head": ""
+  },
+  {
+   "id": "office",
+   "head": "Зона: PowerPoint, Word, Excel через MCP. Читает PRINCIPLES.md и mcp-connectors.md."
+  },
+  {
+   "id": "orchestrator",
+   "head": ""
+  },
+  {
+   "id": "PRINCIPLES",
+   "head": "Роль — инструкция выбранной модели, а не самостоятельно запущенный процесс."
+  },
+  {
+   "id": "providers",
+   "head": "Зона: провайдеры API и системный промпт StreamXR."
+  },
+  {
+   "id": "qa-verifier",
+   "head": ""
+  },
+  {
+   "id": "react-ui",
+   "head": "Зона: React, стили и цикл агента StreamXR."
+  },
+  {
+   "id": "release",
+   "head": "Зона: `auto_builder.py`, `check_project.py`, `verify_python.py`, `BUILD_LOG.txt`, раздел «Обновление», `release/`."
+  },
+  {
+   "id": "repo-hygiene",
+   "head": ""
+  },
+  {
+   "id": "reviewer",
+   "head": ""
+  },
+  {
+   "id": "roy-architect",
+   "head": ""
+  },
+  {
+   "id": "roy-backlog",
+   "head": ""
+  },
+  {
+   "id": "roy-blender",
+   "head": ""
+  },
+  {
+   "id": "roy-builder",
+   "head": ""
+  },
+  {
+   "id": "roy-coder",
+   "head": ""
+  },
+  {
+   "id": "roy-figma",
+   "head": ""
+  },
+  {
+   "id": "roy-mcp-connectors",
+   "head": ""
+  },
+  {
+   "id": "roy-office",
+   "head": ""
+  },
+  {
+   "id": "roy-providers",
+   "head": ""
+  },
+  {
+   "id": "roy-react-ui",
+   "head": ""
+  },
+  {
+   "id": "roy-release",
+   "head": ""
+  },
+  {
+   "id": "roy-reviewer",
+   "head": ""
+  },
+  {
+   "id": "roy-rust-tauri",
+   "head": ""
+  },
+  {
+   "id": "roy-stream-model",
+   "head": ""
+  },
+  {
+   "id": "roy-unreal",
+   "head": ""
+  },
+  {
+   "id": "roy-ux-ui",
+   "head": ""
+  },
+  {
+   "id": "roy-verifier",
+   "head": ""
+  },
+  {
+   "id": "roy",
+   "head": ""
+  },
+  {
+   "id": "rust-tauri",
+   "head": "Зона: Rust/Tauri и системные инструменты StreamXR."
+  },
+  {
+   "id": "scene-optimizer",
+   "head": ""
+  },
+  {
+   "id": "stream-model",
+   "head": "Зона: журнал опыта (`journal_*` в Rust, подмешивание в промпт в `agentChat.js` и `pipeline.js`), навыки `skills/`, раздел «Модель СТРИМ». Наработки старой линии Python: `streamxr/memory`, `streamxr/runtime`, `streamxr/db.py`, `tests/`."
+  },
+  {
+   "id": "stream-ops",
+   "head": "Зона: управление самим СТРИМом - реестр ядра, версии, состояние, бэклог, инструменты."
+  },
+  {
+   "id": "task-tracker",
+   "head": ""
+  },
+  {
+   "id": "ue-blueprint-engineer",
+   "head": ""
+  },
+  {
+   "id": "ue-scene-builder",
+   "head": ""
+  },
+  {
+   "id": "ue-ui-builder",
+   "head": ""
+  },
+  {
+   "id": "ui-architect",
+   "head": ""
+  },
+  {
+   "id": "uikit-dev",
+   "head": ""
+  },
+  {
+   "id": "unreal",
+   "head": "Зона: работа с редактором UE через коннектор `unreal` (HTTP, `http://localhost:8000/mcp`, мастерские 8010 и выше). Файлы проекта Импульс только читать, пока пользователь не разрешил запись."
+  },
+  {
+   "id": "ux-ui",
+   "head": "Зона: компоненты, стили и юзабилити StreamXR. Читает PRINCIPLES.md. Работает в паре с react-ui (код и цикл агента)."
+  },
+  {
+   "id": "verifier",
+   "head": "Роль: довести проект до зелёного вердикта. Судья не модель, а вывод скриптов verify_python.py и check_project.py."
+  }
+ ],
+ "skills": [
+  {
+   "id": "blender-audit",
+   "trigger": ""
+  },
+  {
+   "id": "data-model",
+   "trigger": ""
+  },
+  {
+   "id": "figma-tokens",
+   "trigger": ""
+  },
+  {
+   "id": "hygiene-gate",
+   "trigger": ""
+  },
+  {
+   "id": "sanitize",
+   "trigger": ""
+  },
+  {
+   "id": "ue-dsl",
+   "trigger": ""
+  },
+  {
+   "id": "ue-map-backup",
+   "trigger": ""
+  },
+  {
+   "id": "ue-qa",
+   "trigger": ""
+  },
+  {
+   "id": "ue-scene",
+   "trigger": ""
+  },
+  {
+   "id": "ui-kit",
+   "trigger": ""
+  },
+  {
+   "id": "unreal-spawn",
+   "trigger": ""
+  }
+ ],
+ "models": {
+  "local": [
+   "hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:Q4_K_M",
+   "qwen3-vl:8b",
+   "bge-m3:latest",
+   "devstral-small-2:24b",
+   "stream-1:latest",
+   "tev1:4b-q4_K_M",
+   "qwen3.5:9b"
+  ],
+  "cloud": [
+   "GigaChat-3-Ultra",
+   "GigaChat-2-Max",
+   "GigaChat-2-Pro",
+   "GigaChat-2",
+   "router"
+  ]
+ },
+ "tools": {
+  "files": [
+   "fs_roots",
+   "fs_list",
+   "fs_stat",
+   "fs_read",
+   "fs_search",
+   "fs_edit",
+   "fs_write",
+   "fs_mkdir",
+   "fs_delete"
+  ],
+  "shell": [
+   "shell_run"
+  ],
+  "web": [
+   "web_search"
+  ],
+  "backlog": [
+   "backlog (python backlog.py)"
+  ],
+  "mcp_sets": [
+   "unreal",
+   "blender",
+   "figma",
+   "powerpoint"
+  ]
+ },
+ "backlog": {
+  "total": 78,
+  "counts": {
+   "done": 26,
+   "doing": 11,
+   "todo": 41,
+   "blocked": 0
+  },
+  "ready": [
+   {
+    "id": "B12",
+    "pri": "P1",
+    "title": "Правила записи в UE и обход блокировки экрана Windows"
+   },
+   {
+    "id": "B13",
+    "pri": "P1",
+    "title": "Отбор инструментов под лимит 7000 символов, расчёт максимума"
+   },
+   {
+    "id": "B14",
+    "pri": "P1",
+    "title": "Правила безопасности MCP и коннекторы для всех программ СТРИМ"
+   },
+   {
+    "id": "B15",
+    "pri": "P1",
+    "title": "Проверить цикл ответ-вызов-результат на списке акторов"
+   },
+   {
+    "id": "B19",
+    "pri": "P2",
+    "title": "Blender: uvx blender-mcp, проверить load_guard.py"
+   },
+   {
+    "id": "B20",
+    "pri": "P2",
+    "title": "Figma: Dev Mode MCP"
+   },
+   {
+    "id": "B21",
+    "pri": "P3",
+    "title": "PowerPoint, Word, Excel"
+   },
+   {
+    "id": "B22",
+    "pri": "P2",
+    "title": "Поиск в интернете через агента РОЙ: изучить и улучшить"
+   },
+   {
+    "id": "B23",
+    "pri": "P2",
+    "title": "Модель СТРИМ: перенос на Rust или Python-сервис рядом"
+   },
+   {
+    "id": "B25",
+    "pri": "P3",
+    "title": "Уровень 2: выгрузка датасета"
+   },
+   {
+    "id": "B26",
+    "pri": "P3",
+    "title": "Уровень 3: дообучение LoRA, сначала условия и лицензии"
+   },
+   {
+    "id": "B27",
+    "pri": "P3",
+    "title": "Живой уровень обучения в интерфейсе"
+   }
+  ]
+ }
+}

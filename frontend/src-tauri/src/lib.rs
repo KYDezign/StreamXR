@@ -8,6 +8,7 @@ use tauri::{Manager, State};
 
 mod files;
 mod local;
+mod stream_core;
 mod mcp;
 
 const OAUTH_URL: &str = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
@@ -363,6 +364,413 @@ fn clear_router_key() -> Result<(), String> {
     }
 }
 
+
+// Локальный провайдер Ollama для чата. Имена с префиксом sx, чтобы не пересекаться с модулем local.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SxOllamaTags {
+    available: bool,
+    models: Vec<String>,
+    error: String,
+}
+
+#[tauri::command]
+async fn sx_ollama_tags() -> Result<SxOllamaTags, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .map_err(|e| e.to_string())?;
+    match client.get("http://127.0.0.1:11434/api/tags").send().await {
+        Ok(r) => {
+            let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
+            let models = v
+                .get("models")
+                .and_then(|x| x.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|m| m.get("name").and_then(|n| n.as_str()).map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Ok(SxOllamaTags { available: true, models, error: String::new() })
+        }
+        Err(e) => Ok(SxOllamaTags {
+            available: false,
+            models: Vec::new(),
+            error: format!("Ollama не отвечает на 127.0.0.1:11434: {e}"),
+        }),
+    }
+}
+
+
+// Локальные модели Ollama: список, загрузка с прогрессом, память, удаление, проверка.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SxPull {
+    model: String,
+    status: String,
+    total: u64,
+    completed: u64,
+    percent: f64,
+    done: bool,
+    error: String,
+    cancelled: bool,
+}
+
+#[derive(Clone, Default)]
+struct SxPulls(std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, SxPull>>>);
+
+fn sx_base() -> String {
+    let raw = std::env::var("SX_OLLAMA_URL").unwrap_or_default();
+    let t = raw.trim().trim_end_matches('/');
+    if t.is_empty() {
+        "http://127.0.0.1:11434".to_string()
+    } else if t.starts_with("http://") || t.starts_with("https://") {
+        t.to_string()
+    } else {
+        format!("http://{t}")
+    }
+}
+
+fn sx_client(secs: u64) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(secs))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn sx_ollama_list() -> Result<serde_json::Value, String> {
+    let c = sx_client(8)?;
+    let base = sx_base();
+    let resp = c
+        .get(format!("{base}/api/tags"))
+        .send()
+        .await
+        .map_err(|e| format!("Ollama не отвечает на {base}: {e}"))?;
+    let code = resp.status();
+    if !code.is_success() {
+        return Err(format!("Ollama вернула {code}"));
+    }
+    let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let models = v.get("models").and_then(|m| m.as_array()).cloned().unwrap_or_default();
+    let running = match c.get(format!("{base}/api/ps")).send().await {
+        Ok(r) => r
+            .json::<serde_json::Value>()
+            .await
+            .ok()
+            .and_then(|p| p.get("models").and_then(|m| m.as_array()).cloned())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|m| m.get("name").and_then(|n| n.as_str()).map(String::from))
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
+    let version = match c.get(format!("{base}/api/version")).send().await {
+        Ok(r) => r
+            .json::<serde_json::Value>()
+            .await
+            .ok()
+            .and_then(|p| p.get("version").and_then(|n| n.as_str()).map(String::from))
+            .unwrap_or_default(),
+        Err(_) => String::new(),
+    };
+    Ok(serde_json::json!({ "models": models, "running": running, "version": version, "base": base }))
+}
+
+async fn sx_pull_task(pulls: SxPulls, name: String) -> Result<(), String> {
+    let c = sx_client(7200)?;
+    let mut resp = c
+        .post(format!("{}/api/pull", sx_base()))
+        .json(&serde_json::json!({ "model": name, "stream": true }))
+        .send()
+        .await
+        .map_err(|e| format!("Ollama не отвечает: {e}"))?;
+    let code = resp.status();
+    if !code.is_success() {
+        let t = resp.text().await.unwrap_or_default();
+        return Err(format!("Ollama вернула {code}: {t}"));
+    }
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        {
+            let g = pulls.0.lock().map_err(|e| e.to_string())?;
+            if let Some(p) = g.get(&name) {
+                if p.cancelled {
+                    return Err("загрузка отменена".into());
+                }
+            }
+        }
+        let chunk = resp.chunk().await.map_err(|e| e.to_string())?;
+        let bytes = match chunk {
+            Some(b) => b,
+            None => break,
+        };
+        buf.extend_from_slice(&bytes);
+        while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = buf.drain(..=pos).collect();
+            let s = String::from_utf8_lossy(&line).trim().to_string();
+            if s.is_empty() {
+                continue;
+            }
+            let v: serde_json::Value = match serde_json::from_str(&s) {
+                Ok(x) => x,
+                Err(_) => continue,
+            };
+            if let Some(e) = v.get("error").and_then(|x| x.as_str()) {
+                return Err(e.to_string());
+            }
+            let total = v.get("total").and_then(|x| x.as_u64()).unwrap_or(0);
+            let completed = v.get("completed").and_then(|x| x.as_u64()).unwrap_or(0);
+            let status = v.get("status").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let mut g = pulls.0.lock().map_err(|e| e.to_string())?;
+            if let Some(p) = g.get_mut(&name) {
+                if total > 0 {
+                    p.total = total;
+                }
+                if completed > 0 {
+                    p.completed = completed;
+                }
+                if p.total > 0 {
+                    p.percent = (p.completed as f64 / p.total as f64 * 100.0).min(99.9);
+                }
+                if !status.is_empty() {
+                    p.status = status;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn sx_ollama_pull(app: tauri::AppHandle, model: String) -> Result<(), String> {
+    let name = model.trim().to_string();
+    if name.is_empty() {
+        return Err("Не указано имя модели.".into());
+    }
+    let pulls = tauri::Manager::state::<SxPulls>(&app).inner().clone();
+    {
+        let mut g = pulls.0.lock().map_err(|e| e.to_string())?;
+        if let Some(p) = g.get(&name) {
+            if !p.done {
+                return Ok(());
+            }
+        }
+        g.insert(
+            name.clone(),
+            SxPull {
+                model: name.clone(),
+                status: "подключение".into(),
+                total: 0,
+                completed: 0,
+                percent: 0.0,
+                done: false,
+                error: String::new(),
+                cancelled: false,
+            },
+        );
+    }
+    let job = name.clone();
+    tauri::async_runtime::spawn(async move {
+        let res = sx_pull_task(pulls.clone(), job.clone()).await;
+        let mut g = match pulls.0.lock() {
+            Ok(x) => x,
+            Err(_) => return,
+        };
+        if let Some(p) = g.get_mut(&job) {
+            p.done = true;
+            match res {
+                Ok(()) => {
+                    p.percent = 100.0;
+                    p.status = "готово".into();
+                }
+                Err(e) => {
+                    p.status = "ошибка".into();
+                    p.error = e;
+                }
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn sx_ollama_pull_status(app: tauri::AppHandle) -> Result<Vec<SxPull>, String> {
+    let pulls = tauri::Manager::state::<SxPulls>(&app).inner().clone();
+    let g = pulls.0.lock().map_err(|e| e.to_string())?;
+    Ok(g.values().cloned().collect())
+}
+
+#[tauri::command]
+fn sx_ollama_pull_cancel(app: tauri::AppHandle, model: String) -> Result<(), String> {
+    let pulls = tauri::Manager::state::<SxPulls>(&app).inner().clone();
+    let mut g = pulls.0.lock().map_err(|e| e.to_string())?;
+    if let Some(p) = g.get_mut(model.trim()) {
+        p.cancelled = true;
+        p.status = "отмена".into();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn sx_ollama_delete(model: String) -> Result<(), String> {
+    let c = sx_client(60)?;
+    let r = c
+        .delete(format!("{}/api/delete", sx_base()))
+        .json(&serde_json::json!({ "model": model.trim() }))
+        .send()
+        .await
+        .map_err(|e| format!("Ollama не отвечает: {e}"))?;
+    let code = r.status();
+    if code.is_success() {
+        return Ok(());
+    }
+    let t = r.text().await.unwrap_or_default();
+    Err(format!("Ollama вернула {code}: {t}"))
+}
+
+#[tauri::command]
+async fn sx_ollama_show(model: String) -> Result<serde_json::Value, String> {
+    let c = sx_client(30)?;
+    let r = c
+        .post(format!("{}/api/show", sx_base()))
+        .json(&serde_json::json!({ "model": model.trim() }))
+        .send()
+        .await
+        .map_err(|e| format!("Ollama не отвечает: {e}"))?;
+    let code = r.status();
+    if !code.is_success() {
+        return Err(format!("Ollama вернула {code}"));
+    }
+    r.json().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn sx_ollama_load(model: String, keep: Option<bool>) -> Result<String, String> {
+    let c = sx_client(600)?;
+    let alive = if keep.unwrap_or(true) { serde_json::json!("30m") } else { serde_json::json!(0) };
+    let t0 = std::time::Instant::now();
+    let r = c
+        .post(format!("{}/api/generate", sx_base()))
+        .json(&serde_json::json!({ "model": model.trim(), "prompt": "", "keep_alive": alive }))
+        .send()
+        .await
+        .map_err(|e| format!("Ollama не отвечает: {e}"))?;
+    let code = r.status();
+    if !code.is_success() {
+        let t = r.text().await.unwrap_or_default();
+        return Err(format!("Ollama вернула {code}: {t}"));
+    }
+    let _ = r.text().await;
+    Ok(format!("{} мс", t0.elapsed().as_millis()))
+}
+
+#[tauri::command]
+async fn sx_ollama_probe(model: String) -> Result<serde_json::Value, String> {
+    let c = sx_client(180)?;
+    let t0 = std::time::Instant::now();
+    let r = c
+        .post(format!("{}/api/chat", sx_base()))
+        .json(&serde_json::json!({
+            "model": model.trim(),
+            "stream": false,
+            "messages": [{ "role": "user", "content": "Ответь одним словом: готов" }],
+            "options": { "num_ctx": 2048, "num_predict": 16, "temperature": 0 }
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Ollama не отвечает: {e}"))?;
+    let code = r.status();
+    if !code.is_success() {
+        let t = r.text().await.unwrap_or_default();
+        return Err(format!("Ollama вернула {code}: {t}"));
+    }
+    let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
+    let text = v.pointer("/message/content").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+    Ok(serde_json::json!({
+        "ms": t0.elapsed().as_millis() as u64,
+        "text": text,
+        "tokens": v.get("eval_count").and_then(|x| x.as_u64()).unwrap_or(0)
+    }))
+}
+
+#[tauri::command]
+async fn sx_ollama_chat(messages: Vec<ChatMessage>, model: String) -> Result<ChatReply, String> {
+    let model = model.trim().to_string();
+    if model.is_empty() {
+        return Err("Не выбрана локальная модель Ollama.".into());
+    }
+    let msgs: Vec<serde_json::Value> = messages
+        .iter()
+        .map(|m| serde_json::json!({ "role": m.role, "content": m.content }))
+        .collect();
+    let mut body = serde_json::json!({
+        "model": model,
+        "messages": msgs,
+        "stream": false,
+        "think": false,
+        "options": { "num_ctx": 16384, "num_predict": 8192, "temperature": 0.2 }
+    });
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(600))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut raw = String::new();
+    for attempt in 0..2 {
+        let resp = client
+            .post("http://127.0.0.1:11434/api/chat")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| format!("Ollama не отвечает: {e}. Запустите Ollama и загрузите модель. В облако запрос не отправлен."))?;
+        let status = resp.status();
+        raw = resp.text().await.map_err(|e| e.to_string())?;
+        if status.is_success() {
+            break;
+        }
+        if attempt == 0 && raw.to_lowercase().contains("think") {
+            if let Some(o) = body.as_object_mut() {
+                o.remove("think");
+            }
+            continue;
+        }
+        return Err(format!("Ollama вернула {status}: {raw}"));
+    }
+    let v: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|e| format!("Не разобран ответ Ollama: {e}"))?;
+    let mut content = v
+        .pointer("/message/content")
+        .and_then(|c| c.as_str())
+        .unwrap_or("")
+        .to_string();
+    if content.trim().is_empty() {
+        let thinking = v
+            .pointer("/message/thinking")
+            .and_then(|c| c.as_str())
+            .unwrap_or("");
+        if !thinking.trim().is_empty() {
+            content = thinking.to_string();
+        }
+    }
+    if content.trim().is_empty() {
+        let reason = v.get("done_reason").and_then(|x| x.as_str()).unwrap_or("не указан");
+        let snippet: String = raw.chars().take(300).collect();
+        return Err(format!("Ollama вернула пустой ответ (done_reason: {reason}). Проверьте, что модель загружена, и повторите. Ответ: {snippet}"));
+    }
+    let pt = v.get("prompt_eval_count").and_then(|x| x.as_u64()).unwrap_or(0);
+    let ct = v.get("eval_count").and_then(|x| x.as_u64()).unwrap_or(0);
+    Ok(ChatReply {
+        text: content,
+        model: model.clone(),
+        prompt_tokens: pt as u64,
+        completion_tokens: ct as u64,
+        total_tokens: (pt + ct) as u64,
+    })
+}
+
 #[tauri::command]
 async fn router_chat(messages: Vec<ChatMessage>, model: String) -> Result<ChatReply, String> {
     let model = model.trim().to_string();
@@ -573,6 +981,125 @@ fn journal_info(app: tauri::AppHandle) -> Result<String, String> {
 
 const RELEASE_DIR: &str = r"D:\XR\StreamXR\release";
 
+// Группа 3: уровень Модели СТРИМ по оценкам в журнале опыта.
+#[derive(Serialize)]
+struct StreamLevel {
+    level: u8,
+    ok: usize,
+    fail: usize,
+    total: usize,
+    next_at: usize,
+}
+
+#[tauri::command]
+fn journal_level(app: tauri::AppHandle) -> Result<StreamLevel, String> {
+    let path = journal_path(&app)?;
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let (mut ok, mut fail, mut total) = (0usize, 0usize, 0usize);
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let v: Value = match serde_json::from_str(line) {
+            Ok(x) => x,
+            Err(_) => continue,
+        };
+        if v.get("type").and_then(|t| t.as_str()) == Some("outcome") {
+            total += 1;
+            match v.get("outcome").and_then(|o| o.as_str()) {
+                Some("ok") => ok += 1,
+                Some("fail") => fail += 1,
+                _ => {}
+            }
+        }
+    }
+    let (level, next_at) = if total >= 1000 {
+        (3u8, 1000usize)
+    } else if total >= 200 {
+        (2u8, 1000usize)
+    } else if total >= 20 {
+        (1u8, 200usize)
+    } else {
+        (0u8, 20usize)
+    };
+    Ok(StreamLevel { level, ok, fail, total, next_at })
+}
+
+// B42: заметка релиза и самодиагностика инструментов и связей после установки.
+#[tauri::command]
+fn release_note() -> Result<String, String> {
+    let p = std::path::Path::new(RELEASE_DIR).join("LATEST.json");
+    std::fs::read_to_string(&p).map_err(|e| format!("Заметки релиза нет: {e}"))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiagItem {
+    id: String,
+    ok: bool,
+    detail: String,
+    hint: String,
+}
+
+#[tauri::command]
+async fn diagnose(
+    app: tauri::AppHandle,
+    state: State<'_, mcp::McpState>,
+) -> Result<Vec<DiagItem>, String> {
+    let mut out = Vec::new();
+    let gk = load_credentials().is_ok();
+    out.push(DiagItem {
+        id: "gigachat".into(),
+        ok: gk,
+        detail: if gk { "ключ задан".into() } else { "ключ не задан".into() },
+        hint: "Откройте «Подключение → GigaChat» и введите ключ авторизации.".into(),
+    });
+    let rk = router_key().is_ok();
+    out.push(DiagItem {
+        id: "router".into(),
+        ok: rk,
+        detail: if rk { "ключ задан".into() } else { "ключ не задан".into() },
+        hint: "Откройте «Подключение → RouterAPI» и введите ключ.".into(),
+    });
+    let ollama = reqwest::Client::builder()
+        .timeout(Duration::from_secs(2))
+        .build()
+        .map_err(|e| e.to_string())?
+        .get("http://127.0.0.1:11434/api/version")
+        .send()
+        .await
+        .is_ok();
+    out.push(DiagItem {
+        id: "ollama".into(),
+        ok: ollama,
+        detail: if ollama { "доступна".into() } else { "недоступна".into() },
+        hint: "Запустите Ollama: локальная модель СТРИМ ищет похожие случаи по опыту.".into(),
+    });
+    let roots = files::fs_roots_get(app).await.unwrap_or_default();
+    out.push(DiagItem {
+        id: "roots".into(),
+        ok: !roots.is_empty(),
+        detail: format!("папок с доступом: {}", roots.len()),
+        hint: "«Коннекторы → Доступ к файлам»: выдайте папку проекта.".into(),
+    });
+    let conns = mcp::mcp_status(state).await.unwrap_or_default();
+    out.push(DiagItem {
+        id: "mcp".into(),
+        ok: true,
+        detail: if conns.is_empty() { "программы не подключены".into() } else { format!("подключено: {}", conns.join(", ")) },
+        hint: "«Коннекторы»: подключайте Unreal, Blender, Figma по задаче.".into(),
+    });
+    let rel = std::fs::read_dir(RELEASE_DIR).is_ok();
+    out.push(DiagItem {
+        id: "release".into(),
+        ok: rel,
+        detail: if rel { "папка релизов доступна".into() } else { "папка релизов недоступна".into() },
+        hint: "Проверьте путь D:\\XR\\StreamXR\\release.".into(),
+    });
+    Ok(out)
+}
+
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct UpdateInfo {
@@ -650,7 +1177,16 @@ fn run_installer(path: String) -> Result<(), String> {
     if !is_exe {
         return Err("Это не .exe.".into());
     }
-    std::process::Command::new(&file)
+    // B42: установка per-machine (C:\Program Files) требует прав администратора: окно UAC.
+    let shown = file.to_string_lossy().trim_start_matches(r"\\?\").replace("'", "''");
+    std::process::Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &format!("Start-Process -FilePath '{shown}' -Verb RunAs"),
+        ])
         .spawn()
         .map_err(|e| format!("Не удалось запустить установщик: {e}"))?;
     Ok(())
@@ -687,7 +1223,35 @@ fn agent_stats() -> AgentStats {
 
 // --- Запуск команд из белого списка ---
 
-const SHELL_ALLOW: [&str; 8] = [
+
+// B42: фоновый запуск релизного контура.
+fn start_release() -> Result<String, String> {
+    let root = std::path::Path::new(r"D:\XR\StreamXR");
+    let logs = root.join("logs");
+    let _ = std::fs::create_dir_all(&logs);
+    let log_path = logs.join("dev_release.log");
+    let out = std::fs::File::create(&log_path).map_err(|e| format!("Не создан лог: {e}"))?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    let mut cmd = std::process::Command::new("python");
+    cmd.arg("dev_release.py")
+        .current_dir(root)
+        .env("PYTHONUTF8", "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(out)
+        .stderr(err);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.spawn().map_err(|e| format!("Не удалось запустить dev_release.py: {e}"))?;
+    Ok(format!(
+        "Релизный контур запущен в фоне (сборка идёт несколько минут). Ход: {}. По окончании здесь появится сообщение о релизе.",
+        log_path.display()
+    ))
+}
+
+const SHELL_ALLOW: [&str; 12] = [
     "python verify_python.py",
     "python check_project.py",
     "python backlog.py",
@@ -696,6 +1260,10 @@ const SHELL_ALLOW: [&str; 8] = [
     "git log",
     "git diff",
     "cargo check",
+    "python dev_release.py",
+    "python repo_hygiene.py",
+    "python ai_harness.py",
+    "python mistakes.py",
 ];
 
 #[tauri::command]
@@ -714,6 +1282,10 @@ async fn shell_run(command: String) -> Result<String, String> {
         .any(|p| cmd == *p || cmd.starts_with(&format!("{p} ")));
     if !allowed {
         return Err(format!("Команда не в белом списке: {cmd}"));
+    }
+    // B42: релиз собирается долго, поэтому запускается отдельным процессом.
+    if cmd == "python dev_release.py" {
+        return start_release();
     }
     let mut it = cmd.split_whitespace();
     let prog = match it.next() {
@@ -766,7 +1338,10 @@ pub fn run() {
                 }
             }
         })
+        .manage(SxPulls::default())
         .invoke_handler(tauri::generate_handler![
+            diagnose,
+            release_note,
             agent_stats,
             shell_run,
             save_credentials,
@@ -778,6 +1353,31 @@ pub fn run() {
             clear_router_key,
             router_chat,
             router_models,
+            sx_ollama_chat,
+            stream_core::sx_agents,
+            stream_core::sx_agent_save,
+            stream_core::sx_agent_toggle,
+            stream_core::sx_agent_remove,
+            stream_core::sx_agents_reset,
+            stream_core::sx_agent_import,
+            stream_core::sx_models,
+            stream_core::sx_model_save,
+            stream_core::sx_skills,
+            stream_core::sx_skill_get,
+            stream_core::sx_skill_save,
+            stream_core::sx_skill_remove,
+            stream_core::sx_decision_log,
+            stream_core::sx_decisions,
+            stream_core::sx_core_info,
+            sx_ollama_list,
+            sx_ollama_pull,
+            sx_ollama_pull_status,
+            sx_ollama_pull_cancel,
+            sx_ollama_delete,
+            sx_ollama_show,
+            sx_ollama_load,
+            sx_ollama_probe,
+            sx_ollama_tags,
             web_search,
             mcp::mcp_connect,
             mcp::mcp_disconnect,
@@ -785,6 +1385,7 @@ pub fn run() {
             mcp::mcp_tools,
             mcp::mcp_call,
             journal_append,
+            journal_level,
             journal_read,
             journal_info,
             local::local_status,

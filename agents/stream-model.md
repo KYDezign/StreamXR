@@ -24,3 +24,5 @@
 ## Передавать
 
 - Команды журнала в Rust -> `rust-tauri`. Раздел в интерфейсе -> `react-ui`.
+
+Рой: для ускорения подключи agents/roy.md и реплику agents/roy-stream-model.md.

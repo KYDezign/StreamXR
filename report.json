@@ -1,0 +1,835 @@
+{
+  "root": "D:\\XR\\StreamXR",
+  "python": "3.15.2",
+  "files_total": 283,
+  "py_total": 78,
+  "broken": [
+    "legacy/stream/desk/app/gigachat_client.py"
+  ],
+  "issues": [
+    {
+      "code": "R11",
+      "file": "add_newline.py",
+      "line": 13,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R11",
+      "file": "analyze_all.py",
+      "line": 283,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R11",
+      "file": "apply_group3_probe.py",
+      "line": 54,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R07",
+      "file": "auto_builder.py",
+      "line": 126,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "collect_focus.py",
+      "line": 23,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "collect_focus.py",
+      "line": 114,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "collect_snapshot.py",
+      "line": 36,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "collect_snapshot.py",
+      "line": 319,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R06",
+      "file": "finish_session.py",
+      "line": 18,
+      "msg": "не используется: shutil"
+    },
+    {
+      "code": "R07",
+      "file": "finish_session.py",
+      "line": 32,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R11",
+      "file": "finish_session.py",
+      "line": 212,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R11",
+      "file": "fix_quality.py",
+      "line": 142,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/ai_bridge.py",
+      "line": 125,
+      "msg": "bare except: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/ai_bridge.py",
+      "line": 386,
+      "msg": "bare except:"
+    },
+    {
+      "code": "R12",
+      "file": "legacy/stream/desk/app/ai_bridge.py",
+      "line": 419,
+      "msg": "заглушка: log_message()"
+    },
+    {
+      "code": "R11",
+      "file": "legacy/stream/desk/app/ai_bridge.py",
+      "line": 443,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/chat_http.py",
+      "line": 52,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R12",
+      "file": "legacy/stream/desk/app/chat_http.py",
+      "line": 57,
+      "msg": "заглушка: log_message()"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/chat_http.py",
+      "line": 95,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/executor.py",
+      "line": 155,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/executor.py",
+      "line": 193,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/executor.py",
+      "line": 214,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/executor.py",
+      "line": 256,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/executor.py",
+      "line": 271,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "SYNTAX",
+      "file": "legacy/stream/desk/app/gigachat_client.py",
+      "line": 31,
+      "msg": "expected an indented block after function definition on line 28"
+    },
+    {
+      "code": "R06",
+      "file": "legacy/stream/desk/app/model_hub.py",
+      "line": 6,
+      "msg": "не используется: time"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/model_hub.py",
+      "line": 82,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/model_hub.py",
+      "line": 102,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/model_hub.py",
+      "line": 178,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/models_channel.py",
+      "line": 28,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R06",
+      "file": "legacy/stream/desk/app/projects.py",
+      "line": 5,
+      "msg": "не используется: time"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/projects.py",
+      "line": 69,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/projects.py",
+      "line": 74,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/projects.py",
+      "line": 86,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/projects.py",
+      "line": 98,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/projects.py",
+      "line": 116,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R06",
+      "file": "legacy/stream/desk/app/providers.py",
+      "line": 8,
+      "msg": "не используется: time"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/providers.py",
+      "line": 237,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/desk/app/providers.py",
+      "line": 245,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "legacy/stream/release/setup_main.py",
+      "line": 481,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "mistakes.py",
+      "line": 36,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "patch_autonomy.py",
+      "line": 38,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R11",
+      "file": "patch_autonomy.py",
+      "line": 232,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R06",
+      "file": "patch_autowrite.py",
+      "line": 14,
+      "msg": "не используется: re"
+    },
+    {
+      "code": "R07",
+      "file": "patch_autowrite.py",
+      "line": 27,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R11",
+      "file": "patch_autowrite.py",
+      "line": 145,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R07",
+      "file": "patch_repeat_exit.py",
+      "line": 33,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R11",
+      "file": "patch_repeat_exit.py",
+      "line": 160,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R11",
+      "file": "run_add_newline.py",
+      "line": 2,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R07",
+      "file": "setup_autonomy.py",
+      "line": 27,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R07",
+      "file": "streamxr/config.py",
+      "line": 58,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R11",
+      "file": "streamxr/connectors/__init__.py",
+      "line": 1,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R12",
+      "file": "streamxr/integrations/unreal.py",
+      "line": 1,
+      "msg": "заглушка: get_scene()"
+    },
+    {
+      "code": "R11",
+      "file": "streamxr/memory/__init__.py",
+      "line": 1,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R11",
+      "file": "streamxr/providers/__init__.py",
+      "line": 1,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R06",
+      "file": "streamxr/runtime/base.py",
+      "line": 3,
+      "msg": "не используется: ProviderError"
+    },
+    {
+      "code": "R07",
+      "file": "streamxr/secrets_store.py",
+      "line": 23,
+      "msg": "except Exception: pass"
+    },
+    {
+      "code": "R11",
+      "file": "temp_auto_builder.py",
+      "line": 1,
+      "msg": "нет перевода строки в конце"
+    },
+    {
+      "code": "R12",
+      "file": "tests/test_ollama_runtime.py",
+      "line": 15,
+      "msg": "заглушка: log_message()"
+    }
+  ],
+  "records": [
+    {
+      "file": "add_newline.py",
+      "lines": 13,
+      "funcs": 1,
+      "classes": 0
+    },
+    {
+      "file": "add_newline_script.py",
+      "lines": 15,
+      "funcs": 1,
+      "classes": 0
+    },
+    {
+      "file": "agent_log.py",
+      "lines": 75,
+      "funcs": 3,
+      "classes": 0
+    },
+    {
+      "file": "agent_pack.py",
+      "lines": 111,
+      "funcs": 5,
+      "classes": 0
+    },
+    {
+      "file": "ai_harness.py",
+      "lines": 458,
+      "funcs": 20,
+      "classes": 1
+    },
+    {
+      "file": "analyze_all.py",
+      "lines": 283,
+      "funcs": 9,
+      "classes": 0
+    },
+    {
+      "file": "analyze_project.py",
+      "lines": 203,
+      "funcs": 5,
+      "classes": 0
+    },
+    {
+      "file": "apply_group3.py",
+      "lines": 292,
+      "funcs": 4,
+      "classes": 1
+    },
+    {
+      "file": "apply_group3_full.py",
+      "lines": 197,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "apply_group3_probe.py",
+      "lines": 54,
+      "funcs": 1,
+      "classes": 0
+    },
+    {
+      "file": "apply_hygiene_on_accept.py",
+      "lines": 161,
+      "funcs": 4,
+      "classes": 1
+    },
+    {
+      "file": "auto_builder.py",
+      "lines": 448,
+      "funcs": 17,
+      "classes": 0
+    },
+    {
+      "file": "backlog.py",
+      "lines": 222,
+      "funcs": 12,
+      "classes": 0
+    },
+    {
+      "file": "check_project.py",
+      "lines": 362,
+      "funcs": 17,
+      "classes": 0
+    },
+    {
+      "file": "collect_focus.py",
+      "lines": 205,
+      "funcs": 4,
+      "classes": 0
+    },
+    {
+      "file": "collect_snapshot.py",
+      "lines": 511,
+      "funcs": 20,
+      "classes": 0
+    },
+    {
+      "file": "dev_release.py",
+      "lines": 78,
+      "funcs": 2,
+      "classes": 0
+    },
+    {
+      "file": "finish_session.py",
+      "lines": 212,
+      "funcs": 5,
+      "classes": 1
+    },
+    {
+      "file": "fix_quality.py",
+      "lines": 142,
+      "funcs": 7,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/desk/app/ai_bridge.py",
+      "lines": 443,
+      "funcs": 18,
+      "classes": 4
+    },
+    {
+      "file": "legacy/stream/desk/app/chat_http.py",
+      "lines": 110,
+      "funcs": 8,
+      "classes": 1
+    },
+    {
+      "file": "legacy/stream/desk/app/executor.py",
+      "lines": 299,
+      "funcs": 24,
+      "classes": 1
+    },
+    {
+      "file": "legacy/stream/desk/app/gigachat_client.py",
+      "lines": 135,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/desk/app/model_hub.py",
+      "lines": 205,
+      "funcs": 6,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/desk/app/models_channel.py",
+      "lines": 187,
+      "funcs": 11,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/desk/app/projects.py",
+      "lines": 168,
+      "funcs": 16,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/desk/app/providers.py",
+      "lines": 376,
+      "funcs": 30,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/release/build.py",
+      "lines": 286,
+      "funcs": 14,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/release/semver.py",
+      "lines": 127,
+      "funcs": 10,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/release/setup_main.py",
+      "lines": 526,
+      "funcs": 36,
+      "classes": 0
+    },
+    {
+      "file": "legacy/stream/tools/agents_registry.py",
+      "lines": 121,
+      "funcs": 6,
+      "classes": 0
+    },
+    {
+      "file": "logger.py",
+      "lines": 17,
+      "funcs": 1,
+      "classes": 0
+    },
+    {
+      "file": "mistakes.py",
+      "lines": 366,
+      "funcs": 22,
+      "classes": 0
+    },
+    {
+      "file": "normalize_files.py",
+      "lines": 10,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "patch_autonomy.py",
+      "lines": 232,
+      "funcs": 3,
+      "classes": 1
+    },
+    {
+      "file": "patch_autowrite.py",
+      "lines": 145,
+      "funcs": 3,
+      "classes": 1
+    },
+    {
+      "file": "patch_repeat_exit.py",
+      "lines": 160,
+      "funcs": 3,
+      "classes": 1
+    },
+    {
+      "file": "release/build.py",
+      "lines": 58,
+      "funcs": 3,
+      "classes": 0
+    },
+    {
+      "file": "repo_hygiene.py",
+      "lines": 424,
+      "funcs": 15,
+      "classes": 1
+    },
+    {
+      "file": "run_add_newline.py",
+      "lines": 2,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "setup_autonomy.py",
+      "lines": 97,
+      "funcs": 3,
+      "classes": 0
+    },
+    {
+      "file": "setup_test_profile.py",
+      "lines": 182,
+      "funcs": 5,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/__init__.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/config.py",
+      "lines": 74,
+      "funcs": 5,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/connectors/__init__.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/connectors/base.py",
+      "lines": 37,
+      "funcs": 3,
+      "classes": 2
+    },
+    {
+      "file": "streamxr/connectors/gigachat.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/db.py",
+      "lines": 109,
+      "funcs": 5,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/integrations/blender.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/integrations/figma.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/integrations/unreal.py",
+      "lines": 1,
+      "funcs": 1,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/memory/__init__.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/memory/journal.py",
+      "lines": 101,
+      "funcs": 6,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/memory/recall.py",
+      "lines": 141,
+      "funcs": 9,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/memory/redact.py",
+      "lines": 78,
+      "funcs": 6,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/paths.py",
+      "lines": 27,
+      "funcs": 4,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/planning/planner.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/planning/reflector.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/providers/__init__.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/providers/base.py",
+      "lines": 38,
+      "funcs": 6,
+      "classes": 3
+    },
+    {
+      "file": "streamxr/providers/gigachat.py",
+      "lines": 129,
+      "funcs": 10,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/providers/registry.py",
+      "lines": 16,
+      "funcs": 2,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/runtime/__init__.py",
+      "lines": 12,
+      "funcs": 1,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/runtime/base.py",
+      "lines": 21,
+      "funcs": 4,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/runtime/ollama.py",
+      "lines": 90,
+      "funcs": 8,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/secrets_store.py",
+      "lines": 24,
+      "funcs": 2,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/tools/base.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/tools/read_file.py",
+      "lines": 2,
+      "funcs": 0,
+      "classes": 1
+    },
+    {
+      "file": "streamxr/tools/registry.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "streamxr/usage.py",
+      "lines": 31,
+      "funcs": 2,
+      "classes": 0
+    },
+    {
+      "file": "temp_auto_builder.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "tests/__init__.py",
+      "lines": 1,
+      "funcs": 0,
+      "classes": 0
+    },
+    {
+      "file": "tests/support.py",
+      "lines": 21,
+      "funcs": 2,
+      "classes": 1
+    },
+    {
+      "file": "tests/test_journal.py",
+      "lines": 130,
+      "funcs": 13,
+      "classes": 3
+    },
+    {
+      "file": "tests/test_ollama_runtime.py",
+      "lines": 119,
+      "funcs": 16,
+      "classes": 2
+    },
+    {
+      "file": "tests/test_recall.py",
+      "lines": 136,
+      "funcs": 19,
+      "classes": 5
+    },
+    {
+      "file": "tests/test_redact.py",
+      "lines": 70,
+      "funcs": 14,
+      "classes": 1
+    },
+    {
+      "file": "verify_python.py",
+      "lines": 261,
+      "funcs": 15,
+      "classes": 0
+    }
+  ]
+}

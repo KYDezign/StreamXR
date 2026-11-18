@@ -35,3 +35,15 @@ BACKLOG.md
 
 .test-profile/
 _snapshot/
+
+# repo-hygiene
+*.bak*
+*.orig
+*.rej
+Thumbs.db
+desktop.ini
+.DS_Store
+check_report.md
+update.zip
+_StreamXR_quarantine/
+.venv

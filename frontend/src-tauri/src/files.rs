@@ -106,14 +106,42 @@ fn is_sensitive(p: &Path) -> bool {
         .unwrap_or_default();
     n == ".env"
         || n.starts_with(".env.")
-        || n.ends_with(".pem")
-        || n.ends_with(".key")
-        || n.ends_with(".pfx")
-        || n.ends_with(".p12")
-        || n.starts_with("id_rsa")
-        || n.starts_with("id_ed25519")
-        || n.contains("credentials")
-        || n.contains("secret")
+        || [".pem", ".key", ".pfx", ".p12", ".p8", ".jks", ".keystore", ".kdbx", ".ppk"]
+            .iter()
+            .any(|x| n.ends_with(x))
+        || ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"]
+            .iter()
+            .any(|x| n.starts_with(x))
+        || [".npmrc", ".netrc", ".pgpass", ".htpasswd", ".git-credentials"].contains(&n.as_str())
+        || ["credentials", "secret", "password", "passwd", "apikey", "api_key"]
+            .iter()
+            .any(|x| n.contains(x))
+}
+
+/// Папки с ключами пользователя: не читаются, не перечисляются, в них не ищем.
+fn in_secret_dir(p: &Path) -> bool {
+    p.components().any(|c| match c {
+        Component::Normal(s) => matches!(
+            s.to_string_lossy().to_lowercase().as_str(),
+            ".ssh" | ".aws" | ".gnupg" | ".azure" | ".kube" | ".docker"
+        ),
+        _ => false,
+    })
+}
+
+/// Недоступно даже внутри разрешённой папки: ключи пользователя и папка данных приложения (ключи API, журнал, список папок).
+fn is_protected_path(app: &AppHandle, p: &Path) -> bool {
+    if in_secret_dir(p) {
+        return true;
+    }
+    if let Ok(d) = data_dir(app) {
+        if let Ok(dc) = fs::canonicalize(&d) {
+            if p.starts_with(&dc) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 // ---------- список разрешённых папок ----------
@@ -251,6 +279,9 @@ fn resolve(app: &AppHandle, input: &str, must_exist: bool) -> Result<Resolved, S
         full
     };
 
+    if is_protected_path(app, &canon) {
+        return Err("Путь защищён: папка данных приложения и ключи (.ssh, .aws и подобные) недоступны.".into());
+    }
     for r in roots.iter() {
         if let Ok(rc) = fs::canonicalize(&r.path) {
             if canon.starts_with(&rc) {
@@ -574,7 +605,7 @@ fn t_search(app: &AppHandle, a: &Value) -> Result<String, String> {
             let name = e.file_name().to_string_lossy().to_string();
             let p = e.path();
             if md.is_dir() {
-                if !SKIP_DIRS.contains(&name.as_str()) {
+                if !SKIP_DIRS.contains(&name.as_str()) && !in_secret_dir(&p) {
                     stack.push(p);
                 }
                 continue;
@@ -749,6 +780,9 @@ fn t_delete(app: &AppHandle, a: &Value) -> Result<String, String> {
     need_write(&r)?;
     if r.path == r.root_path {
         return Err("Нельзя удалить саму разрешённую папку.".into());
+    }
+    if is_sensitive(&r.path) {
+        return Err("Файлы с секретами не удаляются через приложение.".into());
     }
     if !r.path.is_file() {
         return Err("Удаляются только файлы. Папки удалите вручную.".into());

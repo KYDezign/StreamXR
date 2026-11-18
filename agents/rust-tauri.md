@@ -6,3 +6,5 @@
 Учитывать, что cargo и npm могут исполнять скрипты проекта.
 Не обходить подтверждения. Не использовать unwrap для внешних данных.
 Приёмка: check_project.py и cargo check в frontend/src-tauri, если инструмент запуска разрешён.
+
+Рой: для ускорения подключи agents/roy.md и реплику agents/roy-rust-tauri.md.

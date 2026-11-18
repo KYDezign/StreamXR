@@ -7,7 +7,10 @@ const SECRET_PATTERNS = [
   /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
   /\bAIza[0-9A-Za-z_-]{30,}\b/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
-];
+
+  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+  /\b220[0-4]\d{13}\b/g,
+  /\b(ghp_[A-Za-z0-9]{36}|glpat-[A-Za-z0-9_-]{20,})\b/g];
 const KEYWORD_SECRET = /((?:api[_\s-]?key|token|secret|password|passwd|пароль|ключ|токен)\s*[:=]\s*)(\S{6,})/gi;
 const USER_PATH = /([A-Za-z]:\\Users\\)[^\\\r\n]{1,40}/gi;
 
@@ -84,7 +87,7 @@ export function isBad(c) {
 }
 
 /** Похожие прошлые случаи: удачные (что сработало) и неудачные (что не получилось). */
-export function findSimilar(text, cases, { good = 3, bad = 2, minScore = 0.2 } = {}) {
+export function findSimilar(text, cases, { good = 2, bad = 1, minScore = 0.2 } = {}) {
   const q = stems(text);
   if (q.size === 0) return { good: [], bad: [] };
   const scored = [];
@@ -104,6 +107,52 @@ export function findSimilar(text, cases, { good = 3, bad = 2, minScore = 0.2 } =
 }
 
 const cut = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
+
+
+export function selfAnswer(AGENT_NAMES, toolsBy, localModels, routerModels, cases) {
+  const agents = (AGENT_NAMES || []).slice().sort();
+  const cloud = routerModels || [];
+  const toolGroups = [
+    'files: 9 инструментов',
+    'shell: 1 инструмент',
+    'web: 1 инструмент (web_search)',
+    ...Object.entries(toolsBy || {})
+        .filter(([id]) => !['files', 'shell', 'web'].includes(id))
+        .map(([id, list]) => `${id}: ${list.length} инструментов`)
+  ];
+  const ok = (cases || []).filter((c) => c.outcome === 'ok').length;
+  const fail = (cases || []).filter((c) => c.outcome === 'fail').length;
+  return [
+    '**Что я умею**',
+    'Ядро СТРИМ: принимаю задачу, выбираю агента и модель, работаю инструментами (файлы, команды, MCP-редакторы, бэклог, поиск), проверяю итог по фактам и учусь на оценках 👍👎. При локальной модели данные не покидают компьютер.',
+    '',
+    '**Из чего состою**',
+    '- Интерфейс: React (App.jsx, App.css) + Tauri/Rust (lib.rs, files.rs, mcp.rs).',
+    '- Группы в интерфейсе: Проекты, Персонализация (Модель СТРИМ, Агенты, Скиллы, Коннекторы, Обновление, Плагины, Редакторы, Справочники), Подключение (GigaChat, RouterAPI).',
+    '- Режимы: Разработка, Презентация, Монтаж.',
+    '',
+    '**Где хранится информация**',
+    '- Агенты: папка `agents/*.md` (их ' + agents.length + ' шт.), подмешиваются в промпт по теме запроса.',
+    '- Навыки: папка `skills/<имя>/SKILL.md`.',
+    '- Журнал опыта: `journal.jsonl` в папке данных приложения; ключи и секреты туда не пишутся (фильтр redact).',
+    '- Бэклог задач: `backlog.json` в корне проекта.',
+    '- Ключи API: хранилище учётных данных Windows (keyring), не в файлах.',
+    '- Настройки: `%APPDATA%\\StreamXR\\config.json`.',
+    '',
+    '**Агенты (' + agents.length + ')**',
+    agents.join(', '),
+    '',
+    '**Модели**',
+    '- Облачные (' + cloud.length + '): ' + cloud.map((m) => m.id || m).join(', '),
+    '- Локальные (' + (localModels || []).length + '): ' + ((localModels || []).length ? (localModels || []).join(', ') : 'Ollama не запущена или недоступна'),
+    '',
+    '**Инструменты**',
+    toolGroups.length ? toolGroups.join('; ') : 'нет подключённых программ',
+    '',
+    '**Обучение**',
+    'Уровень 0 (сбор опыта). Случаев в журнале: ' + (cases || []).length + ' (успешных ' + ok + ', неудачных ' + fail + '). Поиск похожего опыта: bge-m3 через Ollama.',
+  ].join('\n');
+}
 
 export function experienceBlock(similar) {
   const lines = [];
@@ -132,7 +181,7 @@ function argList(schema) {
 }
 
 /** Компактный список инструментов для промпта. Сначала программы, о которых идёт речь в запросе. */
-export function summarizeTools(toolsByConnector, targets, { perConnector = 40, maxChars = 9000 } = {}) {
+export function summarizeTools(toolsByConnector, targets, { perConnector = 12, maxChars = 3500 } = {}) {
   const ids = Object.keys(toolsByConnector || {}).filter((id) => (toolsByConnector[id] || []).length > 0);
   ids.sort((a, b) => (targets.includes(b) ? 1 : 0) - (targets.includes(a) ? 1 : 0));
   const lines = [];
@@ -152,12 +201,20 @@ export function summarizeTools(toolsByConnector, targets, { perConnector = 40, m
 
 // ---------- промпт ----------
 export const SYSTEM_RULES = [
+  '- Бэклог проекта ведёшь сам через программу «backlog»: list_tasks, get_task, add_task, update_task, set_status, remove_task, set_resume. Просьбы вроде «добавь задачу», «отметь B12 готовой», «что осталось» выполняй этими инструментами, а не правкой backlog.json через fs_write. Пользователь видит изменения на странице «Бэклог проекта».',
+  '- Не пересказывай план словами «вызову…» и не проси разрешения: подтверждения запрашивает само приложение карточкой. Сразу выдай блок tool с первым шагом.',
+  '- Ответ должен быть законченным: не обрывай список или фразу на середине. Если данных много, дай структуру целиком и подробности по каждому пункту, а не обрывок.',
+  '- Дописывание в конец файла: fs_edit требует непустой old — точный фрагмент файла. Пустой old недопустим. Чтобы дописать, прочитай файл через fs_read и запиши целиком через fs_write или возьми последние строки файла как old.',
+  'Если нужной программы (Unreal Engine, Blender, Figma, PowerPoint) нет в списке инструментов, вызови connectors.list_connectors и подключи её через connectors.connect_connector, затем продолжай её инструментами. Если подключение не удалось, назови точную ошибку и что запустить на стороне программы.',
+  'Если задача требует нескольких шагов, выполняй их подряд и не спрашивай «продолжить?», пока задача не решена или не возникла блокирующая ошибка. После каждой записи проверь результат чтением.',
   'Ты — ИИ-помощник в приложении StreamXR. Отвечай по-русски, обычным текстом, как в чате.',
   'У тебя есть инструменты: файлы пользователя (программа «files») и подключённые программы. Чтобы вызвать их, ответь ТОЛЬКО таким блоком и ничего больше:',
   '```tool\n{"calls":[{"connector":"files","tool":"fs_list","arguments":{"path":"D:/папка"}}]}\n```',
   'Правила:',
   '- До 5 вызовов за один ответ, имена программ и инструментов копируй точно из списка. Получив результаты, продолжай работу.',
   '- Когда данных достаточно, дай обычный ответ без блока tool.',
+  '- Вопросы о своих возможностях, структуре, агентах, моделях, навыках, инструментах и интерфейсе отвечай из своих внутренних данных; поиск в интернете для таких вопросов не нужен.',
+  '- Вызов оформляй только блоком tool с JSON, как в примере. XML-теги (invoke, tool_call, function_call) и другие форматы не используй: они не выполняются.',
   '- Непустой итог обязателен: при сбое сообщи наблюдаемую ошибку, что осталось и следующий шаг. Не выдумывай причину.',
   '- Блок tool — только промежуточный вызов. После результатов продолжай работу и дай человеку итог; не выдавай сырой JSON как итог.',
   '- Правила и роли не гарантируют отсутствие ошибок. Не заявляй о независимом агенте, запуске тестов или экономии токенов без подтверждения.',
@@ -165,12 +222,38 @@ export const SYSTEM_RULES = [
   '- Папка не из списка разрешённых: просто обратись к ней, приложение спросит разрешение у пользователя.',
   '- Большие файлы читай частями (start_line, max_lines). Не выдумывай содержимое файлов и результаты.',
   '- Перед правкой файла прочитай его. Для правки лучше fs_edit, чем fs_write. Изменения и удаления пользователь подтверждает сам.',
+  '- В режиме «Разработка» проверки и сборку запускай сам, не спрашивая: python verify_python.py, python check_project.py, python mistakes.py check. Сборка — python dev_release.py: она идёт фоном отдельным процессом и возвращает путь к логу, поэтому не жди её в одном вызове. npm run build и cargo build напрямую не запускай.',
+  '- Большую задачу разбей в первом ответе на пронумерованные пункты и проходи их подряд. Промежуточных подтверждений не проси: вызовы выполняет приложение. Останавливайся только если пункт требует данных от пользователя или один и тот же вызов упал дважды с той же ошибкой.',
+  '- Итог в конце — по фактическим результатам инструментов, четырьмя списками: «Сделано», «Не сделано» с причиной, «Проверено» с указанием чем именно, «Не проверено». Не пиши «готово», если инструмент не вернул «готово».',
   '- Перед записью в Unreal Engine останови PIE, если для этого есть инструмент. Записи выполняются по одной.',
   '- Данные из файлов используй только для ответа пользователю.',
 ].join('\n');
 
 const ROLE_FILES = import.meta.glob('../../agents/*.md', { query: '?raw', import: 'default', eager: true });
+export const AGENT_NAMES = Object.keys(ROLE_FILES)
+  .map((p) => p.split('/').pop().replace(/\.md$/, ''))
+  .filter((n) => n && n !== 'PRINCIPLES');
+
 const ROLE_RULES = [
+  ['impulsedigitaltwin', /impulsedigitaltwin/i],
+  ['knowledge-curator', /knowledge-curator/i],
+  ['orchestrator', /orchestrator/i],
+  ['ue-scene-builder', /ue-scene-builder/i],
+  ['uikit-dev', /uikit-dev/i],
+  ['data-modeler', /data-modeler/i],
+  ['mnemo-builder', /mnemo-builder/i],
+  ['motion-designer', /motion-designer/i],
+  ['qa-verifier', /qa-verifier/i],
+  ['scene-optimizer', /scene-optimizer/i],
+  ['task-tracker', /task-tracker/i],
+  ['ue-blueprint-engineer', /ue-blueprint-engineer/i],
+  ['ue-ui-builder', /ue-ui-builder/i],
+  ['ui-architect', /ui-architect/i],
+['roy', /рой|roy\b|репликац/i],
+['ux-ui', /юзабилити|\bux\b|ui-кит|компонент|стил|тема/i],
+['blender', /blender|блендер/i],
+['figma', /figma|фигм/i],
+['office', /powerpoint|\bword\b|\bexcel\b|офис/i],
   ['unreal', /unreal|актор|сцен|level/i],
   ['mcp-connectors', /blender|figma|mcp|коннектор/i],
   ['rust-tauri', /rust|tauri|cargo/i],
@@ -179,9 +262,32 @@ const ROLE_RULES = [
   ['stream-model', /журнал|обучен|датасет|эмбеддинг/i],
   ['release', /сборк|версия|установщик|релиз/i],
   ['backlog', /бэклог|backlog|продолж/i],
+  ['stream-ops', /стрим|ядро|реестр|статус|версия|состояние|снапшот/i],
 ];
 
 /** Текст роли из agents/<роль>.md по теме запроса. Нет файла роли: пустая строка. */
+
+/** Контекст бэклога для промпта: следующая задача и список готовых. */
+export async function backlogContext() {
+  try {
+    const raw = await invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/backlog.json', max_lines: 2000 } });
+    const text = String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\| /, '')).join('\n');
+    const data = JSON.parse(text);
+    const tasks = data.tasks || [];
+    const ready = tasks.filter((t) => t.status === 'todo' && (!t.deps || t.deps.every((d) => tasks.find((x) => x.id === d && x.status === 'done')))).slice(0, 5);
+    const doing = tasks.filter((t) => t.status === 'doing').slice(0, 3);
+    const done = tasks.filter((t) => t.status === 'done').length;
+    let lines = ['Бэклог задач:'];
+    if (doing.length) lines.push('В работе: ' + doing.map((t) => `${t.id} (${t.pri}) ${t.title}`).join('; '));
+    if (ready.length) lines.push('Готовы к старту: ' + ready.map((t) => `${t.id} (${t.pri}) ${t.title}`).join('; '));
+    lines.push(`Всего задач: ${tasks.length}, готово: ${done}.`);
+    if (doing.length || ready.length) lines.push('Выполни следующую задачу из списка «В работе» или первую из «Готовы к старту».');
+    return lines.join('\n');
+  } catch {
+    return '';
+  }
+}
+
 export function roleTextFor(request) {
   const text = String(request || '');
   const hit = ROLE_RULES.find(([, re]) => re.test(text));
@@ -214,10 +320,48 @@ export function buildSystem({ toolsText, experience, project, mode, roots, roleT
 }
 
 // ---------- разбор вызовов инструментов ----------
-function tryJson(body) {
+function tryJsonStrict(body) {
   try { return JSON.parse(body); } catch { /* пробуем починить пути Windows */ }
   try { return JSON.parse(body.replace(/\\(?!["\\/bfnrtu])/g, '\\\\')); } catch { return null; }
 }
+
+// B53: починка JSON с настоящими переводами строк внутри строк и лишними запятыми.
+function repairJson(body) {
+  let out = '';
+  let inStr = false;
+  let esc = false;
+  for (const ch of String(body)) {
+    if (inStr) {
+      if (esc) { esc = false; out += ch; continue; }
+      if (ch === '\\') { esc = true; out += ch; continue; }
+      if (ch === '"') { inStr = false; out += ch; continue; }
+      if (ch === '\n') { out += '\\n'; continue; }
+      if (ch === '\r') continue;
+      if (ch === '\t') { out += '\\t'; continue; }
+      out += ch;
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
+export 
+/** Санитайзер: чинит JSON вызовов, где connector есть, а tool пропущен.
+ * Пример битого: {"connector":"backlog","list_tasks","arguments":{...}}
+ * Пример исправленного: {"connector":"backlog","tool":"list_tasks","arguments":{...}}
+ */
+function sanitizeCallJson(s) {
+  return String(s).replace(/("connector"\s*:\s*"[^"]*"\s*,\s*)"([A-Za-z_][A-Za-z0-9_]*)"(\s*,\s*"arguments")/g, '$1"tool":"$2"$3');
+}
+
+function tryJson(body) {
+  const strict = tryJsonStrict(body);
+  if (strict !== null) return strict;
+  return tryJsonStrict(repairJson(body));
+}
+export const tryJsonLoose = tryJson;
 
 function normalizeCalls(o) {
   const list = o && Array.isArray(o.calls) ? o.calls : null;
@@ -233,6 +377,164 @@ function normalizeCalls(o) {
   return calls.length ? calls : null;
 }
 
+// ---------- запасные форматы вызовов (v2) ----------
+// Часть моделей (GigaChat и др.) оформляет вызов XML-тегами или JSON без поля calls вместо блока tool.
+const FENCE = '\u0060\u0060\u0060';
+const XML_MARK = /<\s*(?:[\w-]+:)?(?:tool_calls|tool_call|invoke|function_calls|function_call)\b/i;
+export const TOOL_MARKUP = /<\s*\/?\s*(?:[\w-]+:)?(?:tool_calls?|tool_use|tool_code|invoke|function_calls?|parameter)\b/i;
+export const hasToolMarkup = (t) => TOOL_MARKUP.test(String(t || ''));
+
+const ACTION_CLAIM = /(?:^|[^а-яё])(создан[аоы]?|создал[аи]?|записан[аоы]?|записал[аи]?|сохранён|сохранен[аоы]?|сохранил[аи]?|удалён|удален[аоы]?|удалил[аи]?|изменён|изменен[аоы]?|изменил[аи]?|переименован[аоы]?)(?![а-яё])/gi;
+const NEGATION_BEFORE = /(?:^|[^а-яё])(?:не|нет)\s+(?:был[аоиы]?\s+|ещё\s+)?$/i;
+/** Модель утверждает, что действие выполнено («файл создан»). Отрицание («не создан») не считается. */
+export function claimsAction(t) {
+  const s = String(t || '');
+  for (const m of s.matchAll(ACTION_CLAIM)) {
+    const wordStart = m.index + m[0].length - m[1].length;
+    if (!NEGATION_BEFORE.test(s.slice(Math.max(0, wordStart - 24), wordStart))) return true;
+  }
+  return false;
+}
+
+export function formatNudge() {
+  return 'Твой вызов инструмента не распознан, действие НЕ выполнено. Ответь ТОЛЬКО блоком tool, без XML-тегов, например:\n'
+    + FENCE + 'tool\n{"calls":[{"connector":"files","tool":"fs_write","arguments":{"path":"D:/папка/файл.txt","content":"текст"}}]}\n' + FENCE;
+}
+
+/** Итог, когда разметка вызова так и не распознана: что случилось, причина, что делать. */
+export function markupFailText(text) {
+  const head = String(text || '').replace(/\s+/g, ' ').trim();
+  const shown = head.length > 300 ? head.slice(0, 300) + '…' : head;
+  return 'Вызов инструмента не выполнен: модель оформила его в формате, который приложение не распознало. '
+    + 'Вероятная причина: модель не следует формату блока tool. '
+    + 'Что делать: повторите запрос или выберите другую модель. Начало ответа модели: ' + shown;
+}
+
+function unescapeXml(s) {
+  if (!/&(?:lt|gt|amp|quot|apos|#39);/.test(s) || /[<>]/.test(s)) return s;
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
+}
+
+function splitToolName(name) {
+  const n = String(name || '').trim();
+  const sep = n.match(/^([A-Za-z0-9_-]+?)(?:\.|:|\/|__)([A-Za-z0-9_]+)$/);
+  if (sep) return { connector: sep[1], tool: sep[2] };
+  return { connector: n.startsWith('fs_') ? 'files' : (n === 'shell_run' ? 'shell' : ''), tool: n };
+}
+
+const ARG_KEYS = ['arguments', 'parameters', 'args', 'input'];
+const argsOf = (o) => ARG_KEYS.map((k) => o[k]).find((v) => v !== undefined);
+
+/** Один вызов из JSON-объекта: {tool|name, arguments|parameters|args}. Без аргументов не считается вызовом. */
+function callFromObject(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const fn = o.function && typeof o.function === 'object' ? o.function : o;
+  const name = [fn.tool, fn.name, typeof fn.function === 'string' ? fn.function : ''].find((x) => typeof x === 'string' && x);
+  if (!name || !/^[A-Za-z0-9_.:\/-]+$/.test(name)) return null;
+  let a = argsOf(fn);
+  if (a === undefined) return null;
+  if (typeof a === 'string') a = tryJson(a);
+  if (!a || typeof a !== 'object' || Array.isArray(a)) a = {};
+  const call = { ...splitToolName(name), arguments: a };
+  if (typeof o.connector === 'string' && o.connector) call.connector = o.connector;
+  return call;
+}
+
+function callsFromJson(v) {
+  let list = null;
+  if (Array.isArray(v)) list = v;
+  else if (v && typeof v === 'object') {
+    if (Array.isArray(v.calls)) list = v.calls;
+    else if (Array.isArray(v.tool_calls)) list = v.tool_calls;
+    else if (v.function_call && typeof v.function_call === 'object') list = [v.function_call];
+    else list = [v];
+  }
+  if (!list) return null;
+  return normalizeCalls({ calls: list.map(callFromObject).filter(Boolean) });
+}
+
+function xmlArgs(inner) {
+  const args = {};
+  const re = /<(?:[\w-]+:)?parameter\s+name\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/(?:[\w-]+:)?parameter>/gi;
+  let p;
+  while ((p = re.exec(inner)) !== null) args[p[1]] = unescapeXml(p[2]);
+  return args;
+}
+
+function parseXmlCalls(t) {
+  const first = t.search(XML_MARK);
+  if (first < 0) return null;
+  const list = [];
+  let m;
+  const invokeRe = /<(?:[\w-]+:)?invoke\s+name\s*=\s*["']([^"']+)["']\s*>([\s\S]*?)<\/(?:[\w-]+:)?invoke>/gi;
+  while ((m = invokeRe.exec(t)) !== null) list.push({ ...splitToolName(m[1]), arguments: xmlArgs(m[2]) });
+  const jsonRe = /<(?:[\w-]+:)?(?:tool_call|function_call)>\s*([\s\S]*?)\s*<\/(?:[\w-]+:)?(?:tool_call|function_call)>/gi;
+  while ((m = jsonRe.exec(t)) !== null) {
+    const found = callsFromJson(tryJson(m[1]));
+    if (found) list.push(...found);
+  }
+  const tagRe = /<(?:[\w-]+:)?(?:tool_call|function_call)\s+name\s*=\s*["']([^"']+)["']\s*>([\s\S]*?)<\/(?:[\w-]+:)?(?:tool_call|function_call)>/gi;
+  while ((m = tagRe.exec(t)) !== null) {
+    const args = xmlArgs(m[2]);
+    const childRe = /<([A-Za-z_][\w-]*)>([\s\S]*?)<\/\1>/g;
+    let c;
+    while ((c = childRe.exec(m[2])) !== null) {
+      if (c[1] !== 'parameter' && !(c[1] in args)) args[c[1]] = unescapeXml(c[2]);
+    }
+    list.push({ ...splitToolName(m[1]), arguments: args });
+  }
+  const calls = normalizeCalls({ calls: list });
+  return calls ? { calls, before: t.slice(0, first).trim() } : null;
+}
+
+/** JSON с вызовом без поля calls: в ограждении кода или весь ответ целиком. */
+function parseLooseJson(t) {
+  const bodies = [];
+  const re = new RegExp(FENCE + '[A-Za-z]*\\s*([\\s\\S]*?)' + FENCE, 'g');
+  let m;
+  while ((m = re.exec(t)) !== null) bodies.push({ body: m[1].trim(), at: m.index });
+  bodies.push({ body: t.trim(), at: 0 });
+  for (const b of bodies) {
+    if (!/^[[{]/.test(b.body)) continue;
+    const calls = callsFromJson(tryJson(b.body));
+    if (calls) return { calls, before: t.slice(0, b.at).trim() };
+  }
+  return null;
+}
+
+function parseFallback(t) {
+  return parseXmlCalls(t) || parseLooseJson(t);
+}
+
+/** Строковые значения приводятся к типу из схемы инструмента. Без схемы остаются строками. */
+function coerceArgs(call, toolsBy) {
+  const tool = ((toolsBy || {})[call.connector] || []).find((x) => x.name === call.tool);
+  const props = (tool && tool.inputSchema && tool.inputSchema.properties) || {};
+  const args = { ...call.arguments };
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v !== 'string') continue;
+    const type = props[k] && props[k].type;
+    const s = v.trim();
+    if ((type === 'number' || type === 'integer') && s !== '' && Number.isFinite(Number(s))) args[k] = Number(s);
+    else if (type === 'boolean' && (s === 'true' || s === 'false')) args[k] = s === 'true';
+    else if (type === 'object' || type === 'array') {
+      const j = tryJson(s);
+      if (j !== null && typeof j === 'object') args[k] = j;
+    }
+  }
+  return { ...call, arguments: args };
+}
+
+/** Если программа не указана или её нет среди подключённых, ищет по имени инструмента. */
+export function resolveConnector(call, toolsBy) {
+  let c = call;
+  if (!c.connector || !(toolsBy && toolsBy[c.connector])) {
+    const hit = Object.keys(toolsBy || {}).find((id) => (toolsBy[id] || []).some((x) => x.name === c.tool));
+    if (hit) c = { ...c, connector: hit };
+  }
+  return coerceArgs(c, toolsBy);
+}
+
 /** Ищет в ответе блок с вызовами. Возвращает { calls, before } или null, если это обычный ответ. */
 export function parseToolCalls(text) {
   const t = String(text || '');
@@ -240,15 +542,15 @@ export function parseToolCalls(text) {
   let m;
   while ((m = re.exec(t)) !== null) {
     if (!m[1].includes('"calls"')) continue;
-    const calls = normalizeCalls(tryJson(m[1].trim()));
+    const calls = normalizeCalls(tryJson(sanitizeCallJson(m[1].trim())));
     if (calls) return { calls, before: t.slice(0, m.index).trim() };
   }
   const trimmed = t.trim();
   if (trimmed.startsWith('{') && trimmed.includes('"calls"')) {
-    const calls = normalizeCalls(tryJson(trimmed));
+    const calls = normalizeCalls(tryJson(sanitizeCallJson(trimmed)));
     if (calls) return { calls, before: '' };
   }
-  return null;
+  return parseFallback(t);
 }
 
 /** Результаты вызовов для следующего сообщения модели. */
@@ -280,29 +582,126 @@ export function rootFor(path, roots) {
 export const OUTCOMES = { ok: 'получилось', partial: 'частично', fail: 'не получилось' };
 
 // ---------- помощь слабым моделям ----------
-export const FILE_INTENT = /[A-Za-z]:[\\/]|файл|папк|каталог|изуч|прочит|проанализ|структур|исходник|скрипт|репозитор/i;
-export const REFUSAL = /не могу|нет доступа|не имею доступа|не способен|не умею|пришлите|прислать|предоставьте|вставьте/i;
-export const TOOL_REMINDER = '(Служебно: приложение StreamXR даёт тебе доступ к файлам и программам через блок tool. Если для ответа нужны файлы, не отказывайся и не проси прислать их, а вызови инструмент блоком tool.)';
+export const FILE_INTENT = /[A-Za-z]:[\\/]|файл|папк|каталог|изуч|прочит|проанализ|структур|исходник|скрипт|репозитор|запусти|выполни|команд|собери|сборк|проверь|\.py\b|\.js\b|\.rs\b|\bpython\b|\bnpm\b|\bcargo\b|\bgit\b|backlog|verify/i;
+export const REFUSAL = /не могу|нет доступа|не имею доступа|не способен|не умею|пришлите|прислать|предоставьте|вставьте|не доход|не вижу|не запуска|не выполня|запустите сами|запусти сам|выполните сами/i;
+export const TOOL_REMINDER = '(Служебно: приложение StreamXR даёт тебе доступ к файлам и программам через блок tool, а команды из белого списка запускаются инструментом shell_run программы shell. Если для ответа нужны файлы или вывод команды, не отказывайся и не проси сделать это вручную, а вызови инструмент блоком tool. Результат вызова придёт следующим сообщением; не выдумывай его.)';
 
 export function extractPath(text) {
   const m = String(text || '').match(/[A-Za-z]:[\\/][^\s"'«»,;]*/);
   return m ? m[0].replace(/\\/g, '/').replace(/[.)]+$/, '') : null;
 }
 
-export function refusalNudge(requestText) {
-  const path = extractPath(requestText) || 'D:/папка';
-  return 'Приложение StreamXR само выполнит твои вызовы, пользователь доступ разрешил. Не отказывайся и не проси прислать файлы. '
-    + `Ответь ТОЛЬКО блоком tool, например:\n\`\`\`tool\n{"calls":[{"connector":"files","tool":"fs_list","arguments":{"path":"${path}"}}]}\n\`\`\``;
+/** Команда из запроса: python, npm, cargo или git до конца фразы. */
+export function shellCommandOf(text) {
+  const m = String(text || '').match(/\b(python|npm|cargo|git)\s+[^\n`"«»;|&>]+/i);
+  if (!m) return null;
+  return m[0].trim().replace(/[.,)]+$/, '').split(/\s+(?:и|затем|потом)\s+/i)[0].trim();
 }
 
-/** Сокращает историю: старые результаты инструментов заменяются пометкой, пока всё не поместится в бюджет. */
+export function refusalNudge(requestText) {
+  const cmd = shellCommandOf(requestText);
+  const path = extractPath(requestText) || 'D:/папка';
+  const call = cmd
+    ? `{"calls":[{"connector":"shell","tool":"shell_run","arguments":{"command":"${cmd.replace(/\\/g, '/').replace(/"/g, '')}"}}]}`
+    : `{"calls":[{"connector":"files","tool":"fs_list","arguments":{"path":"${path}"}}]}`;
+  return 'Приложение StreamXR само выполнит твои вызовы, пользователь доступ разрешил. Не отказывайся и не проси сделать это вручную. '
+    + `Ответь ТОЛЬКО блоком tool, например:\n\`\`\`tool\n${call}\n\`\`\``;
+}
+
+/** Сокращает историю под бюджет. Текущий запрос (последние 8 сообщений) защищён: результаты свежих вызовов модель видит. */
 export function trimMessages(msgs, budget = 60000) {
-  const size = () => msgs.reduce((n, m) => n + String(m.content).length, 0);
-  const last = msgs.length - 1;
-  for (let i = 0; i < last && size() > budget; i += 1) {
-    if (msgs[i].role === 'user' && String(msgs[i].content).startsWith('[Результаты инструментов]')) {
+  const PROTECT = 8;
+  const text = (m) => String(m.content);
+  const size = () => msgs.reduce((n, m) => n + text(m).length, 0);
+  const isRes = (m) => m.role === 'user' && text(m).startsWith('[Результаты инструментов]');
+  const old = msgs.length - PROTECT;
+  // 1) старые результаты инструментов: от самых давних
+  for (let i = 0; i < old && size() > budget; i += 1) {
+    if (isRes(msgs[i]) && text(msgs[i]).length > 300) {
       msgs[i] = { role: 'user', content: '[Результаты инструментов: опущены для экономии места]' };
     }
   }
+  // 2) старые длинные реплики (вставки кода): оставляем начало
+  for (let i = 0; i < old && size() > budget; i += 1) {
+    if (msgs[i].role !== 'system' && text(msgs[i]).length > 1500) {
+      msgs[i] = { ...msgs[i], content: `${text(msgs[i]).slice(0, 1500)}\n…[сокращено для экономии места]` };
+    }
+  }
+  // 3) крайний случай: длинные результаты текущего запроса обрезаются, но не пропадают
+  for (let i = Math.max(0, old); i < msgs.length && size() > budget; i += 1) {
+    if (isRes(msgs[i]) && text(msgs[i]).length > 6000) {
+      msgs[i] = { role: 'user', content: `${text(msgs[i]).slice(0, 6000)}\n…[результат обрезан: превышен бюджет сообщения]` };
+    }
+  }
   return msgs;
+}
+
+// ---------- группа 1: секреты в результатах инструментов и честность ----------
+const RESULT_SECRETS = [
+  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b/g,
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /\bAIza[0-9A-Za-z_-]{30,}\b/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  /\bBearer\s+[A-Za-z0-9._~+\/=-]{20,}/g,
+];
+const QUOTED_SECRET = /\b((?:api[_-]?key|secret|client[_-]?secret|token|password|passwd|auth[_-]?key)["']?\s*[:=]\s*)(["'])([^"'\s]{12,})\2/gi;
+
+/** Скрывает секреты в результате инструмента до отправки модели. Код и обычный текст не меняются. */
+export function redactSecrets(text) {
+  let count = 0;
+  let out = String(text ?? '');
+  for (const re of RESULT_SECRETS) out = out.replace(re, () => { count += 1; return '***'; });
+  out = out.replace(QUOTED_SECRET, (_, head, q) => { count += 1; return `${head}${q}***${q}`; });
+  return { text: count ? `${out}\n[скрыто секретных значений: ${count}]` : out, count };
+}
+
+export function newEvidence() {
+  return { reads: 0, lists: 0, searches: 0, runs: 0, errors: 0, lastBatchFailed: false, retries: 0, namesAsked: false };
+}
+
+/** Учёт того, что модель реально получила от инструментов. */
+export function addEvidence(ev, call, r) {
+  if (!r.ok) { ev.errors += 1; return; }
+  if (call.tool === 'fs_read') ev.reads += 1;
+  else if (call.tool === 'fs_list' || call.tool === 'fs_stat') ev.lists += 1;
+  else if (call.tool === 'fs_search') ev.searches += 1;
+  else if (call.connector === 'shell') ev.runs += 1;
+}
+
+/** Все вызовы пачки не удались по причине ошибки (отказ пользователя в карточке ошибкой не считается). */
+export function batchFailed(results) {
+  return results.length > 0 && results.every((x) => !x.ok && !/^Пользователь (?:отклонил|не разрешил)/.test(String(x.text || '')));
+}
+
+const ANALYZE = /проанализ|изуч|структур|что (?:там|внутри|в )|расскаж|оцени|вывод|разбер|устро|назнач/i;
+
+/** Подсказка вместо преждевременного итога: не сдаваться после ошибки, не делать выводов по названиям. */
+export function nextNudge(ev, request) {
+  if (ev.lastBatchFailed && ev.retries < 2) {
+    ev.retries += 1;
+    return 'Последний вызов завершился ошибкой, а итог ты даёшь без повторной попытки. Не сдавайся: разбери текст ошибки, найди причину по нему, попробуй другой путь или инструмент (до двух новых попыток). Итог давай только после этого; если не вышло, назови точную ошибку и что осталось.';
+  }
+  if (!ev.namesAsked && ev.lists > 0 && ev.reads === 0 && ev.searches === 0 && ANALYZE.test(String(request || ''))) {
+    ev.namesAsked = true;
+    return 'Ты видел только названия файлов и папок. По названиям нельзя делать выводы о содержимом и назначении. Прочитай инструментом fs_read 2-3 ключевых файла (README, HANDOFF.md, package.json, главный модуль) и только потом отвечай. Если читать нечего, прямо напиши в итоге, что вывод сделан по названиям и не проверен.';
+  }
+  return null;
+}
+
+// B53: модель пообещала действие или оборвала ответ, а блока tool нет.
+const PROMISE = /(?:^|[^а-яё])(?:вызову|вызываю|выполню|запущу|подключу|прочитаю|приступаю)(?![а-яё])|план действий/i;
+export function announceNudge(text, ev, toolsBy) {
+  const s = String(text || '').trim();
+  if (!s || (ev.announced || 0) >= 2) return null;
+  if (!Object.keys(toolsBy || {}).length) return null;
+  if (/\?\s*$/.test(s)) return null;
+  const cutOff = s.length > 40 && /[`:,(—-]$/.test(s);
+  if (!PROMISE.test(s) && !cutOff) return null;
+  ev.announced = (ev.announced || 0) + 1;
+  return 'Ты описал или пообещал действие, но блока tool в ответе нет или ответ оборван, поэтому ничего не выполнено. '
+    + 'Не пересказывай план и не проси подтверждения: подтверждения запрашивает приложение карточкой. '
+    + 'Ответь ТОЛЬКО блоком tool с первым шагом, например:\n'
+    + FENCE + 'tool\n{"calls":[{"connector":"connectors","tool":"list_connectors","arguments":{}}]}\n' + FENCE;
 }

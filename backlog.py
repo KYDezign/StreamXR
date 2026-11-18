@@ -12,7 +12,7 @@ NAMES = {"P0": "сейчас", "P1": "основа", "P2": "далее", "P3": "
 # id, название, приоритет, зона, зависимости, статус, заметка
 SEED = [
  ("B01", "Бэклог и точка продолжения для ИИ", "P0", "release", [], "doing", ""),
- ("B02", "Подключить роли agents/*.md к промпту (buildSystem, agentChat)", "P0", "react-ui", ["B01"], "todo", "roleText в buildSystem есть, из agentChat не передаётся"),
+ ("B02", "Подключить роли agents/*.md к промпту (buildSystem, agentChat)", "P0", "react-ui", ["B01"], "todo", "roleText передаётся из agentChat.js:231 в buildSystem (проверено чтением кода); задача закрыта"),
  ("B03", "shell_run: запуск команд из белого списка с подтверждением", "P0", "rust-tauri", [], "todo", "прочитать конец files.rs и riskOf"),
  ("B04", "Правило непустого ответа внутри промпта агентов", "P0", "providers", ["B02"], "todo", ""),
  ("B05", "Снять ложную ошибку R08 в redact.py:43", "P0", "stream-model", [], "todo", ""),
@@ -198,7 +198,9 @@ def main():
         miss = [x for x in deps if x not in m]
         if miss:
             print("Нет зависимостей: " + ", ".join(miss)); return 1
-        nid = "B%02d" % (max(int(x["id"][1:]) for x in d["tasks"]) + 1)
+        import re
+        nums = [int(m.group()) for x in d["tasks"] for m in [re.search(r'\d+$', x["id"])] if m]
+        nid = "B%02d" % ((max(nums) if nums else 0) + 1)
         d["tasks"].append(dict(id=nid, title=g.title, pri=g.pri, zone=g.zone, deps=deps, status="todo", note=g.note, why=""))
         save(d); print("Добавлено %s" % nid); return 0
     if g.cmd == "at":

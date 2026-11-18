@@ -26,3 +26,7 @@
 ## Передавать
 
 - Ошибки Rust -> `rust-tauri`. Ошибки JSX -> `react-ui`.
+
+Рой: для ускорения подключи agents/roy.md и реплику agents/roy-release.md.
+
+Автоматический контур (B42): `python dev_release.py` — проверки, сборка, тест-запуск, release/LATEST.json. Основной образ: per-machine в C:\Program Files\StreamXR. Баннер предлагает обновить; отложить можно во вкладке «Обновление».

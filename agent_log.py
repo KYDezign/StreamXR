@@ -1,7 +1,7 @@
 # agent_log.py: бортовой самописец агентов StreamXR
 # python agent_log.py add --role R --task T --files "a;b" --check "x=ок" --status записано --note N
 # python agent_log.py [--all] [--role R] [--stats]
-import argparse, json, re, sys, time
+import argparse, json, logging, re, sys, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 J = ROOT / "logs" / "agent_log.jsonl"
@@ -19,8 +19,8 @@ def steps():
     for line in J.read_text(encoding="utf-8").splitlines():
         try:
             out.append(json.loads(line))
-        except ValueError:
-            pass
+        except json.JSONDecodeError as e:
+            logging.warning(f"Ошибка декодирования JSON: {e}. Строка: {line}")
     return out
 
 def main():

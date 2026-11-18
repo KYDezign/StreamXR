@@ -1,0 +1,398 @@
+// Ядро СТРИМ: реестр агентов, моделей, навыков и решений внутри приложения.
+use serde::{Deserialize, Serialize};
+use std::io::Write;
+use tauri::Manager;
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SxAgent {
+    pub id: String,
+    pub name: String,
+    pub zone: String,
+    pub mission: String,
+    pub rules: Vec<String>,
+    pub prefer: String,
+    pub connectors: Vec<String>,
+    pub enabled: bool,
+    pub builtin: bool,
+    pub updated: u64,
+}
+
+impl Default for SxAgent {
+    fn default() -> Self {
+        SxAgent {
+            id: String::new(),
+            name: String::new(),
+            zone: String::new(),
+            mission: String::new(),
+            rules: Vec::new(),
+            prefer: "any".into(),
+            connectors: Vec::new(),
+            enabled: true,
+            builtin: false,
+            updated: 0,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SxSkill {
+    pub id: String,
+    pub name: String,
+    pub triggers: Vec<String>,
+    pub enabled: bool,
+    pub source: String,
+    pub updated: u64,
+}
+
+impl Default for SxSkill {
+    fn default() -> Self {
+        SxSkill {
+            id: String::new(),
+            name: String::new(),
+            triggers: Vec::new(),
+            enabled: true,
+            source: "manual".into(),
+            updated: 0,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SxModel {
+    pub id: String,
+    pub provider: String,
+    pub role: String,
+    pub ctx: u32,
+    pub note: String,
+    pub local: bool,
+    pub available: bool,
+}
+
+impl Default for SxModel {
+    fn default() -> Self {
+        SxModel {
+            id: String::new(),
+            provider: String::new(),
+            role: "worker".into(),
+            ctx: 8192,
+            note: String::new(),
+            local: false,
+            available: false,
+        }
+    }
+}
+
+fn sx_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn sx_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let dir = base.join("stream-core");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn sx_read<T: serde::de::DeserializeOwned>(p: &std::path::Path) -> Vec<T> {
+    match std::fs::read_to_string(p) {
+        Ok(t) => serde_json::from_str(&t).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+fn sx_write<T: Serialize>(p: &std::path::Path, v: &T) -> Result<(), String> {
+    let t = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
+    std::fs::write(p, t).map_err(|e| e.to_string())
+}
+
+const SEED: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
+    ("stream", "СТРИМ — ядро", "оркестрация", "Единая точка входа. Разбирает задачу, выбирает агентов и модель, выдаёт правила и доступы, проверяет итог и учится.", "Пользователь общается только с ядром.|Рабочая модель отвечает через ядро и по его правилам.|Не выдумывать результаты и доступы.|Каждое решение записывать в журнал.", "any", ""),
+    ("architect", "Архитектор", "разработка", "Проектирует изменения до кода: границы, связи, риски.", "Сначала читать текущий код.|Одно изменение — одна цель.|Не ломать публичные интерфейсы.", "cloud", ""),
+    ("coder", "Кодер", "разработка", "Вносит точечные правки по плану архитектора.", "Читать файл перед правкой.|Править точным фрагментом, не переписывать целиком.|Не оставлять заглушек.", "any", "files"),
+    ("reviewer", "Ревьюер", "качество", "Ищет дефекты, риски и нарушения правил.", "Проверять факты по коду, а не по названиям.|Отделять блокирующее от желательного.", "cloud", "files"),
+    ("verifier", "Верификатор", "качество", "Запускает проверки и отделяет новый дефект от старого долга.", "Сравнивать ошибки до и после правки.|Не заявлять о сборке без запуска.", "local", "files,shell"),
+    ("builder", "Сборщик", "сборка", "Собирает фронтенд и установщик, читает лог ошибок.", "Ошибки читать из лога сборки.|Версию поднимает скрипт сборки.", "local", "shell"),
+    ("release", "Релиз-инженер", "выпуск", "Готовит релиз, установку и откат.", "Установка только с подтверждения.|Сохранять копию перед изменением.", "local", "files,shell"),
+    ("providers", "Провайдеры", "модели", "Ведёт облачные и локальные модели, ключи и лимиты.", "Ключи только в хранилище системы.|Не переключать провайдера молча.", "any", ""),
+    ("react-ui", "Интерфейс", "интерфейс", "Правит React-часть: компоненты, состояния, разметку.", "Проверять якоря перед вставкой.|Не ломать прокрутку и раскладку.", "any", "files"),
+    ("rust-tauri", "Системный слой", "система", "Правит Rust: команды, сеть, файлы, процессы.", "Новая команда требует регистрации.|Никаких unwrap на внешних данных.", "cloud", "files,shell"),
+    ("mcp-connectors", "Коннекторы", "интеграции", "Подключает редакторы по MCP и следит за инструментами.", "Сначала список инструментов, потом вызов.|Вызывать только существующий инструмент.", "any", "unreal,blender,figma"),
+    ("stream-model", "Модель СТРИМ", "обучение", "Ведёт журнал опыта, поиск похожих случаев и навыки.", "Секреты вырезать до записи.|Оценка пользователя важнее догадки.", "local", "files"),
+    ("unreal", "Unreal Engine", "редактор", "Работает со сценой и ассетами через MCP.", "Остановить PIE перед записью.|Записи по одной.|Копия карты перед удалением.", "cloud", "unreal"),
+    ("blender", "Blender", "редактор", "Работает со сценой Blender через MCP.", "Проверить загрузку аддона.|Записи по одной с проверкой результата.", "any", "blender"),
+    ("figma", "Figma", "дизайн", "Читает макеты, переменные и компоненты.", "Чтение свободно, запись с разрешения.|Не выдумывать имена компонентов.", "any", "figma"),
+    ("office", "Документы", "офис", "Готовит документы и презентации.", "PowerPoint подключается последним.|Двоичные форматы через профильный инструмент.", "any", "office"),
+    ("backlog", "Бэклог", "план", "Ведёт задачи, приоритеты и точку продолжения.", "Одна группа задач за раз.|Не начинать новое до подтверждения.", "local", "files"),
+    ("repo-hygiene", "Чистота", "гигиена", "Убирает мусор в карантин, ничего не удаляет навсегда.", "Сомнительное не трогать.|Всегда оставлять манифест.", "local", "files,shell"),
+    ("ux-ui", "UX", "интерфейс", "Отвечает за понятность и обратную связь.", "Каждое действие показывает результат.|Пустые состояния объясняют следующий шаг.", "any", ""),
+    ("researcher", "Исследователь", "поиск", "Ищет и проверяет информацию, отделяет факт от оценки.", "Указывать источник.|Не выдавать предположение за факт.", "cloud", "web"),
+    ("analyst", "Аналитик", "анализ", "Разбирает проект и данные, даёт сухие выводы.", "Выводы только по прочитанным файлам.|Не судить по названиям папок.", "any", "files"),
+    ("montage", "Монтаж", "медиа", "Собирает проморолики и раскадровки.", "Сначала сценарий, потом сборка.", "any", "files"),
+];
+
+fn sx_seed(dir: &std::path::Path) -> Result<(), String> {
+    let marker = dir.join(".seeded");
+    if marker.exists() {
+        return Ok(());
+    }
+    let mut list: Vec<SxAgent> = Vec::new();
+    for (id, name, zone, mission, rules, prefer, conns) in SEED {
+        list.push(SxAgent {
+            id: (*id).into(),
+            name: (*name).into(),
+            zone: (*zone).into(),
+            mission: (*mission).into(),
+            rules: rules.split('|').map(|s| s.to_string()).collect(),
+            prefer: (*prefer).into(),
+            connectors: conns.split(',').filter(|s| !s.is_empty()).map(|s| s.to_string()).collect(),
+            enabled: true,
+            builtin: true,
+            updated: sx_now(),
+        });
+    }
+    sx_write(&dir.join("agents.json"), &list)?;
+    std::fs::write(&marker, b"1").map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn sx_agents(app: tauri::AppHandle) -> Result<Vec<SxAgent>, String> {
+    let dir = sx_root(&app)?;
+    sx_seed(&dir)?;
+    Ok(sx_read(&dir.join("agents.json")))
+}
+
+#[tauri::command]
+pub fn sx_agent_save(app: tauri::AppHandle, agent: SxAgent) -> Result<Vec<SxAgent>, String> {
+    let dir = sx_root(&app)?;
+    sx_seed(&dir)?;
+    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let mut a = agent;
+    if a.id.trim().is_empty() {
+        return Err("Не задан идентификатор агента.".into());
+    }
+    a.id = a.id.trim().to_string();
+    a.updated = sx_now();
+    match list.iter_mut().find(|x| x.id == a.id) {
+        Some(x) => {
+            a.builtin = x.builtin;
+            *x = a;
+        }
+        None => list.push(a),
+    }
+    sx_write(&dir.join("agents.json"), &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn sx_agent_toggle(app: tauri::AppHandle, id: String, enabled: bool) -> Result<Vec<SxAgent>, String> {
+    let dir = sx_root(&app)?;
+    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    if let Some(a) = list.iter_mut().find(|x| x.id == id) {
+        a.enabled = enabled;
+        a.updated = sx_now();
+    }
+    sx_write(&dir.join("agents.json"), &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn sx_agent_remove(app: tauri::AppHandle, id: String) -> Result<Vec<SxAgent>, String> {
+    let dir = sx_root(&app)?;
+    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    if let Some(a) = list.iter().find(|x| x.id == id) {
+        if a.builtin {
+            return Err("Штатного агента нельзя удалить, его можно выключить.".into());
+        }
+    }
+    list.retain(|x| x.id != id);
+    sx_write(&dir.join("agents.json"), &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn sx_agents_reset(app: tauri::AppHandle) -> Result<Vec<SxAgent>, String> {
+    let dir = sx_root(&app)?;
+    let _ = std::fs::remove_file(dir.join(".seeded"));
+    sx_seed(&dir)?;
+    Ok(sx_read(&dir.join("agents.json")))
+}
+
+#[tauri::command]
+pub fn sx_agent_import(app: tauri::AppHandle, id: String, name: String, text: String) -> Result<Vec<SxAgent>, String> {
+    let dir = sx_root(&app)?;
+    sx_seed(&dir)?;
+    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let key = id.trim().trim_end_matches(".md").to_string();
+    if key.is_empty() {
+        return Err("Пустой идентификатор.".into());
+    }
+    let mut rules: Vec<String> = Vec::new();
+    let mut mission = String::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with("- ") && t.len() > 3 {
+            rules.push(t[2..].trim().to_string());
+        } else if mission.is_empty() && !t.is_empty() && !t.starts_with('#') {
+            mission = t.to_string();
+        }
+    }
+    if rules.len() > 12 {
+        rules.truncate(12);
+    }
+    let agent = SxAgent {
+        id: key.clone(),
+        name: if name.trim().is_empty() { key.clone() } else { name.trim().to_string() },
+        zone: "импорт".into(),
+        mission,
+        rules,
+        prefer: "any".into(),
+        connectors: Vec::new(),
+        enabled: true,
+        builtin: false,
+        updated: sx_now(),
+    };
+    match list.iter_mut().find(|x| x.id == key) {
+        Some(x) => *x = agent,
+        None => list.push(agent),
+    }
+    sx_write(&dir.join("agents.json"), &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn sx_models(app: tauri::AppHandle, ollama: Option<Vec<String>>) -> Result<Vec<SxModel>, String> {
+    let dir = sx_root(&app)?;
+    let saved: Vec<SxModel> = sx_read(&dir.join("models.json"));
+    let local: Vec<String> = ollama.unwrap_or_default();
+    let mut out: Vec<SxModel> = vec![
+        SxModel { id: "GigaChat-3-Ultra".into(), provider: "gigachat".into(), role: "worker".into(), ctx: 32768, note: "Облако Сбера, сложные задачи".into(), local: false, available: true },
+        SxModel { id: "GigaChat-2-Max".into(), provider: "gigachat".into(), role: "worker".into(), ctx: 32768, note: "Облако Сбера, основной режим".into(), local: false, available: true },
+        SxModel { id: "router".into(), provider: "router".into(), role: "worker".into(), ctx: 32768, note: "RouterAPI, каталог моделей".into(), local: false, available: true },
+    ];
+    for name in local.iter() {
+        let embed = name.contains("embed") || name.contains("bge");
+        out.push(SxModel {
+            id: name.clone(),
+            provider: "ollama".into(),
+            role: if embed { "embed".into() } else { "worker".into() },
+            ctx: 16384,
+            note: if embed { "Эмбеддинги для поиска по опыту" } else { "Локальная модель Ollama" }.into(),
+            local: true,
+            available: true,
+        });
+    }
+    if !local.iter().any(|n| n.contains("bge")) {
+        out.push(SxModel { id: "bge-m3:latest".into(), provider: "ollama".into(), role: "embed".into(), ctx: 8192, note: "Нужна для поиска по опыту СТРИМ".into(), local: true, available: false });
+    }
+    for m in out.iter_mut() {
+        if let Some(s) = saved.iter().find(|x| x.id == m.id && x.provider == m.provider) {
+            m.role = s.role.clone();
+            m.ctx = s.ctx;
+            if !s.note.is_empty() {
+                m.note = s.note.clone();
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn sx_model_save(app: tauri::AppHandle, model: SxModel) -> Result<(), String> {
+    let dir = sx_root(&app)?;
+    let mut list: Vec<SxModel> = sx_read(&dir.join("models.json"));
+    match list.iter_mut().find(|x| x.id == model.id && x.provider == model.provider) {
+        Some(x) => *x = model,
+        None => list.push(model),
+    }
+    sx_write(&dir.join("models.json"), &list)
+}
+
+#[tauri::command]
+pub fn sx_skills(app: tauri::AppHandle) -> Result<Vec<SxSkill>, String> {
+    let dir = sx_root(&app)?;
+    Ok(sx_read(&dir.join("skills.json")))
+}
+
+#[tauri::command]
+pub fn sx_skill_get(app: tauri::AppHandle, id: String) -> Result<String, String> {
+    let dir = sx_root(&app)?;
+    let p = dir.join("skills").join(format!("{id}.md"));
+    Ok(std::fs::read_to_string(p).unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String) -> Result<Vec<SxSkill>, String> {
+    let dir = sx_root(&app)?;
+    let mut list: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
+    let mut s = skill;
+    if s.id.trim().is_empty() {
+        s.id = format!("skill-{}", sx_now());
+    }
+    s.id = s.id.trim().to_string();
+    s.updated = sx_now();
+    let sd = dir.join("skills");
+    std::fs::create_dir_all(&sd).map_err(|e| e.to_string())?;
+    std::fs::write(sd.join(format!("{}.md", s.id)), body).map_err(|e| e.to_string())?;
+    match list.iter_mut().find(|x| x.id == s.id) {
+        Some(x) => *x = s,
+        None => list.push(s),
+    }
+    sx_write(&dir.join("skills.json"), &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn sx_skill_remove(app: tauri::AppHandle, id: String) -> Result<Vec<SxSkill>, String> {
+    let dir = sx_root(&app)?;
+    let mut list: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
+    list.retain(|x| x.id != id);
+    let _ = std::fs::remove_file(dir.join("skills").join(format!("{id}.md")));
+    sx_write(&dir.join("skills.json"), &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn sx_decision_log(app: tauri::AppHandle, entry: serde_json::Value) -> Result<(), String> {
+    let dir = sx_root(&app)?;
+    let p = dir.join("decisions.jsonl");
+    let line = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&p).map_err(|e| e.to_string())?;
+    writeln!(f, "{line}").map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn sx_decisions(app: tauri::AppHandle, limit: Option<usize>) -> Result<Vec<serde_json::Value>, String> {
+    let dir = sx_root(&app)?;
+    let text = std::fs::read_to_string(dir.join("decisions.jsonl")).unwrap_or_default();
+    let n = limit.unwrap_or(40);
+    let mut out: Vec<serde_json::Value> = Vec::new();
+    for line in text.lines().rev().take(n) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+            out.push(v);
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn sx_core_info(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let dir = sx_root(&app)?;
+    sx_seed(&dir)?;
+    let agents: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let skills: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
+    let decisions = std::fs::read_to_string(dir.join("decisions.jsonl")).unwrap_or_default();
+    Ok(serde_json::json!({
+        "path": dir.to_string_lossy(),
+        "agents": agents.len(),
+        "agentsOn": agents.iter().filter(|a| a.enabled).count(),
+        "skills": skills.len(),
+        "decisions": decisions.lines().count(),
+    }))
+}

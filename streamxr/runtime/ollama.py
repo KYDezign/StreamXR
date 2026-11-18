@@ -64,7 +64,7 @@ class OllamaRuntime(LocalRuntime):
 
     def chat(self, model, messages):
         r = self._request("POST", "/api/chat", timeout=300,
-                          json={"model": model, "messages": messages, "stream": False})
+                          json={"model": model, "messages": messages, "stream": False, "num_ctx": 32768, "num_predict": 4096})
         if r.status_code != 200:
             raise self._fail(r, "Ollama вернула ошибку", model)
         d = r.json()
