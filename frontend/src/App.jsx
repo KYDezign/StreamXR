@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import AskCard from './AskCard';
 import FilesPanel from './FilesPanel';
 import StreamStatus from './StreamStatus';
+import ControlTree from './ControlTree';
 import { useAgent } from './agentChat';
 import './App.css';
 import BacklogPanel from './BacklogPanel.jsx';
@@ -28,6 +29,7 @@ const MODES = [
 
 const PERSONAL = [
   { id: 'stream-core', label: 'Ядро СТРИМ' },
+  { id: 'control', label: 'Управление' },
   { id: 'backlog', label: 'Бэклог проекта' },
   { id: 'connectors', label: 'Коннекторы' },
   { id: 'update', label: 'Обновление' },
@@ -910,7 +912,9 @@ function Section({ item, agent }) {
         <BacklogView />
       ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
         (item.id === 'stream-core' ? <StreamCorePanel /> : <LocalModelsPanel />)
-      ) : item.id === 'connectors' ? (
+      ) : item.id === 'control' ? (
+ <ControlTree />
+ ) : item.id === 'connectors' ? (
         <ConnectorsPanel />
       ) : item.id === 'stream' ? (
         <>

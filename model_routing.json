@@ -1,0 +1,24 @@
+{
+ "_note": "БЕЗ ПАУЗ: все текстовые классы на одной резидентной модели, переключений нет. Пауза возможна только при явной просьбе сверить скриншот (класс vision). Если готовы терпеть паузу ради качества кода — поставьте в code другую модель.",
+ "ollama": {
+  "vision": "qwen3-vl:8b",
+  "design": "qwen3:14b",
+  "code": "qwen3:14b",
+  "reason": "qwen3:14b",
+  "chat": "qwen3:14b"
+ },
+ "gigachat": {
+  "vision": "GigaChat-3-Ultra",
+  "design": "GigaChat-3-Ultra",
+  "code": "GigaChat-3-Ultra",
+  "reason": "GigaChat-3-Ultra",
+  "chat": "GigaChat-2-Max"
+ },
+ "router": {
+  "vision": "anthropic/claude-sonnet-5.5",
+  "design": "anthropic/claude-sonnet-5.5",
+  "code": "deepseek/deepseek-v4-pro",
+  "reason": "deepseek/deepseek-v4-pro",
+  "chat": "google/gemini-2.5-flash"
+ }
+}

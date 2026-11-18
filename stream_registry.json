@@ -1,12 +1,12 @@
 {
- "generated": "2026-11-18 13:49",
+ "generated": "2026-11-18 16:28",
  "versions": {
-  "package": "0.1.116",
-  "tauri": "0.1.116",
-  "cargo": "0.1.116"
+  "package": "0.1.118",
+  "tauri": "0.1.118",
+  "cargo": "0.1.118"
  },
  "state": {
-  "Последний запуск": "2026-11-18 13:18:31",
+  "Последний запуск": "2026-11-18 14:13:22",
   "Статус": "УСПЕХ",
   "Этап": "завершено",
   "Установщик": "D:\\XR\\StreamXR\\release\\StreamXR_0.1.99_x64-setup.exe"
@@ -247,6 +247,10 @@
    "trigger": "Когда применять: задача требует Unreal, Blender, Figma или Office, а коннектор не отвечает."
   },
   {
+   "id": "figma-spektr",
+   "trigger": ""
+  },
+  {
    "id": "figma-tokens",
    "trigger": ""
   },
@@ -342,9 +346,9 @@
   ]
  },
  "backlog": {
-  "total": 91,
+  "total": 94,
   "counts": {
-   "done": 35,
+   "done": 38,
    "doing": 11,
    "todo": 44,
    "blocked": 1

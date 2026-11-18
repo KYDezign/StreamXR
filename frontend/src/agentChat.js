@@ -143,6 +143,34 @@ try { out.figma_bridge = await invoke('figma_tools'); } catch { /* мост не
   return out;
 }
 
+
+// --- Автораспределение моделей по типу задачи (model_routing.json), без пауз: ---
+// --- все текстовые классы указывают на одну резидентную модель. ---
+const ROUTE_CLASSES = [
+  ['vision', /скрин|png|картин|фото|снимок|сверь визуально/i],
+  ['design', /figma|фигм|макет|экран|компонент|токен|дизайн|отрисуй|библиотек|спектр/i],
+  ['code', /код|скрипт|python|rust|javascript|функци|баг|ошибк|правк|рефактор|compile|build/i],
+  ['reason', /бэклог|backlog|план|задач|проанализ|сравни|архитект|причин|вывод|исслед/i],
+];
+function routeClass(text) {
+  const s = String(text || '');
+  for (const [id, re] of ROUTE_CLASSES) { if (re.test(s)) return id; }
+  return 'chat';
+}
+let routingCache = null;
+let routingCacheAt = 0;
+async function loadRouting() {
+  const now = Date.now();
+  if (routingCache && now - routingCacheAt < 60000) return routingCache;
+  try {
+    const raw = await invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/model_routing.json', max_lines: 200 } });
+    const body = String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n');
+    routingCache = JSON.parse(body);
+  } catch (e) { routingCache = {}; }
+  routingCacheAt = now;
+  return routingCache;
+}
+
 export function useAgent({ provider, model, providerLabel, projectName, modeLabel }) {
   const [events, setEvents] = useState([]);
   const [asks, setAsks] = useState({});
@@ -229,7 +257,8 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} }
   }
 
   /** Выполняет один вызов с нужными разрешениями. Возвращает { ok, text }. */
-  async function runCall(call, toolsBy, append, turnId) {
+  let currentTurnRoles = [];
+async function runCall(call, toolsBy, append, turnId) {
     const label = callLabel(call);
     const list = toolsBy[call.connector];
     if (!list) return { label, ok: false, text: `Программа «${call.connector}» не подключена.` };
@@ -270,7 +299,8 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} }
     const attempt = async () => {
       try { return { ok: true, text: await invokeCall(call, toolsBy) }; } catch (e) { return { ok: false, text: String(e) }; }
     };
-    let res = await attempt();
+    const t0call = Date.now();
+  let res = await attempt();
 
     if (!res.ok && call.connector === 'files') {
       if (/вне разрешённых|не выдан/.test(res.text)) {
@@ -306,7 +336,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} }
       }
     }
     const safe = redactSecrets(res.text);
-    return { label, ok: res.ok, text: safe.text };
+    return { label, ok: res.ok, text: safe.text, ms: Date.now() - t0call };
   }
 
   /** Один запрос пользователя: цикл «модель → инструменты → модель», пока не будет обычного ответа. */
@@ -328,6 +358,26 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} }
     if (redacted > 0) append({ role: 'system', content: `Из запроса убрано секретных данных: ${redacted}.` });
 
     const toolsBy = await loadToolsCached();
+  const routeCfg = await loadRouting();
+  const routeCls = routeClass(clean);
+  let routedModel = model;
+  const provTable = (routeCfg && routeCfg[provider]) || {};
+  const wantModel = provTable[routeCls] || provTable.chat || model;
+  if (wantModel && wantModel !== model) {
+    let allowed = true;
+    if (provider === 'ollama' || provider === 'local') {
+      const tags = await invoke('sx_ollama_tags').catch(() => null);
+      allowed = !!tags && (tags.models || []).some((m) => (m.name || m) === wantModel);
+    } else if (provider === 'router') {
+      const ids = await invoke('router_models').catch(() => []);
+      allowed = (ids || []).indexOf(wantModel) >= 0;
+    }
+    if (allowed) routedModel = wantModel;
+  }
+  if (routedModel !== model) {
+    append({ role: 'system', content: 'Маршрутизация: тип задачи «' + routeCls + '» → модель ' + routedModel + ' (авто, model_routing.json).' });
+  }
+
 
   // === SELF-PATH v2: короткие вопросы о себе — из реестра, без модели и веб-поиска ===
   const SELF_REGISTRY = 'D:/XR/StreamXR/stream_registry.md';
@@ -394,6 +444,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {} }
     const sxRoots = await invoke('fs_roots_get').catch(() => []);
     const sxRes = await sxOrchestrate({ text: clean, provider, model, toolsBy, roots: sxRoots, append });
     const sxPlanRef = sxRes.plan;
+  currentTurnRoles = (sxPlanRef && (sxPlanRef.agents || sxPlanRef.roles || sxPlanRef.targets)) || [];
     let sxInjected = false;
 
     const roots = await invoke('fs_roots_get').catch(() => []);
@@ -574,7 +625,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           msgs.push({ role: 'system', content: 'РЕЕСТР ФАКТОВ StreamXR. Агенты:\n' + al.join('\n') + '\nМодели:\n' + ml.join('\n') + '\nПОВЕДЕНИЕ: отвечай как старший ассистент — полно, структурировано, по фактам реестра; перечисляй ВСЕХ агентов и ВСЕ модели с назначением; не выдумывай и не повторяй шаблонные фразы; в конце один уточняющий вопрос.' });
         }
         msgs.push({ role: 'system', content: 'ПРАВИЛА ХОДА. (1) Для задач-ОБЪЯСНЕНИЙ (что умеешь, какие агенты, опиши модель): 2–3 коротких абзаца + вопрос «Что углубить?». Никаких списков длиннее 5 пунктов. (2) Для задач-ДЕЙСТВИЙ: 1–2 предложения ДО ОДНОГО блока вызовов ```tool\n{"calls":[…]}\n``` и НИЧЕГО после блока. (3) Максимум 6 предложений за ход. (4) Если ответ длинный — закончи мысль, пользователь спросит дальше. (5) Один шаг за ход.' });
-        reply = await invoke(command, { messages: trimMessages(msgs, 24000), model });
+        reply = await invoke(command, { messages: trimMessages(msgs, 24000), model: routedModel });
       } catch (error) {
         append({ role: 'assistant', content: `Запрос к провайдеру завершился ошибкой: ${String(error)}. Продолжение остановлено; уже выполненные действия не отменены. Проверьте подключение и повторите запрос.`, meta: `${providerLabel} · ${lastModel}`, turnId });
         return;
@@ -656,7 +707,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         }
         if (r.ok && riskOf(call.connector, call.tool) !== 'read') changed += 1;
         append({ role: 'tool', content: `${r.label} — ${r.ok ? 'готово' : 'ошибка'}`, failed: !r.ok });
-        await log(turnId, 'exec', { connector: call.connector, tool: call.tool, status: r.ok ? 'ok' : 'error' });
+        await log(turnId, 'exec', { connector: call.connector, tool: call.tool, status: r.ok ? 'ok' : 'error', ms: r.ms || 0, roles: currentTurnRoles });
       }
       msgs.push({ role: 'assistant', content: reply.text });
       evidence.lastBatchFailed = batchFailed(results);
