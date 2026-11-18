@@ -1,8 +1,15 @@
 <!doctype html>
 <meta charset="utf-8">
 <script>
-var BASE = 'http://127.0.0.1:8765';
+var BASE = 'http://localhost:8765';
+var lastErr = '';
+var connected = false;
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function report(text) {
+  if (text === lastErr) return;
+  lastErr = text;
+  parent.postMessage({ pluginMessage: { note: text } }, '*');
+}
 window.onmessage = async function (ev) {
   var m = ev.data && ev.data.pluginMessage;
   if (!m || !m.id) return;
@@ -12,16 +19,19 @@ window.onmessage = async function (ev) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(m)
     });
-  } catch (e) { /* мост недоступен */ }
+  } catch (e) { report('Bridge: не отправлен результат: ' + e); }
 };
 async function loop() {
   for (;;) {
     try {
       var r = await fetch(BASE + '/poll');
       var j = await r.json();
+      if (!connected) { connected = true; report('Bridge: связь с StreamXR есть'); }
       if (j && j.id) parent.postMessage({ pluginMessage: { id: j.id, cmd: j.cmd } }, '*');
-      await sleep(350);
+      await sleep(250);
     } catch (e) {
+      connected = false;
+      report('Bridge: нет связи с ' + BASE + ': ' + e);
       await sleep(1500);
     }
   }

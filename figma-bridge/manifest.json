@@ -5,9 +5,10 @@
   "main": "code.js",
   "ui": "ui.html",
   "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["http://127.0.0.1:8765", "http://localhost:8765"],
-    "devAllowedDomains": ["http://127.0.0.1:8765", "http://localhost:8765"],
+    "allowedDomains": ["none"],
+    "devAllowedDomains": ["http://localhost:8765"],
     "reasoning": "Локальный мост StreamXR на этом же компьютере"
   }
 }

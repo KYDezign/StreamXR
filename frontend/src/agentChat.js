@@ -152,6 +152,8 @@ export function useAgent({ provider, model, providerLabel, projectName, modeLabe
   useEffect(() => {
     invoke('journal_read', { limit: 800 }).then(setEvents).catch(() => {});
     invoke('journal_info').then(setJournalPath).catch(() => {});
+    invoke('figma_bridge_start').catch(() => {});
+    invoke('figma_bridge_start').catch(() => {});
   }, []);
 
   
