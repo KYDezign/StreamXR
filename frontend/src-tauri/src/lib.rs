@@ -1251,7 +1251,7 @@ fn start_release() -> Result<String, String> {
     ))
 }
 
-const SHELL_ALLOW: [&str; 12] = [
+const SHELL_ALLOW: [&str; 13] = [
     "python verify_python.py", "python programs.py",
     "python check_project.py",
     "python backlog.py",
