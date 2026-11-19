@@ -533,7 +533,26 @@ async function runCall(call, toolsBy, append, turnId) {
     const known = foldJournal(events);
     const prep = await prepareWithStream({ text: clean, cases: known, lexical: findSimilar(clean, known) });
     if (prep.notes.length) append({ role: 'system', content: `СТРИМ: ${prep.notes.join('; ')}.` });
-    const system = buildSystem({ toolsText: sum.text, experience: prep.experience, roleText: prep.roleText, project: projectName, mode: modeLabel, roots, request: clean });
+    const STREAM_DESC = `
+## КАК РАБОТАЕТ СТРИМ (внутренний процесс, отвечай по этим фактам)
+
+1. Разбор запроса: определяю тип задачи (chat, code, reason, vision, design) по ключевым словам.
+2. Выбор агентов и модели: оркестратор подбирает роли под задачу, модель выбирается из model_routing.json.
+3. Сбор фактов: читаю реальные данные через инструменты (backlog, fs_list, fs_read, sx_agents, sx_ollama_tags, mcp_status).
+4. План и выполнение: строю план из шагов, выполняю по одному за ход через блок ```tool\n{"calls":[...]}```.
+5. Проверка результата: читаю ответ инструмента, проверяю по фактам (не по словам модели).
+6. Итог: даю один финальный ответ с фактами из инструментов.
+7. Обучение: каждый обмен пишется в journal.jsonl. Оценки 👍/👎 поднимают уровень СТРИМ.
+8. Правила рассуждения: не выдумывай id, пути, аргументы; не повторяй провалившийся вызов; ничего не удаляй.
+`;
+  
+  // === ОПИСАНИЕ РАБОТЫ СТРИМ (подмешивается на вопросы о процессе) ===
+  const SELF_PROCESS_RE = /опиши процесс|как ты работаешь|как ты думаешь|как ты анализируешь|твой процесс|твоя логика|как работает стрим|процесс работы|алгоритм работы|рассуждени/i;
+  if (SELF_PROCESS_RE.test(clean)) {
+    msgs.push({ role: 'system', content: 'ПРАВИЛА РАССУЖДЕНИЯ (ответь по этим фактам, не выдумывай):\n' + STREAM_DESC });
+  }
+
+  const system = buildSystem({ toolsText: sum.text, experience: prep.experience, roleText: prep.roleText, project: projectName, mode: modeLabel, roots, request: clean });
 
     const msgs = [{ role: 'system', content: system + mistakesBlock(clean) }, ...payload];
     for (let i = msgs.length - 1; i >= 0; i -= 1) {
@@ -771,7 +790,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           continue;
         }
       }
-      if (!parsed && !autoSearched && toolsBy.web && /не знаю|не уверен|недостаточно|не удалось найти|нет данных/i.test(reply.text)) { autoSearched = true; msgs.push({ role: 'user', content: 'Ответ неточный: выполни web_search по запросу пользователя и уточни ответ фактами с источниками.' }); continue; }
+      if (!parsed && !autoSearched && toolsBy.web && !SELF_INTENT.test(clean) && /не знаю|не уверен|недостаточно|не удалось найти|нет данных/i.test(reply.text)) { autoSearched = true; msgs.push({ role: 'user', content: 'Ответ неточный: выполни web_search по запросу пользователя и уточни ответ фактами с источниками.' }); continue; }
       if (!parsed) {
         const stuck = parseAny(reply.text);
         let finalText = stuck ? (stuck.before || 'Модель не смогла завершить ответ: исчерпан лимит вызовов.') : reply.text;

@@ -23,8 +23,8 @@ app_version, sx_ollama_tags, mcp_status, figma_bridge_status, journal_level, bac
 
 ## 3. Backend (Rust)
 Модули: figma_bridge, files, local, mcp, ollama_tools, stream_core, sx_system
-Команд Tauri зарегистрировано: 73
-По модулям: figma_bridge=4, files=6, lib.rs=31, local=3, mcp=5, ollama_tools=4, stream_core=15, sx_system=5
+Команд Tauri зарегистрировано: 74
+По модулям: figma_bridge=4, files=6, lib.rs=31, local=4, mcp=5, ollama_tools=4, stream_core=15, sx_system=5
 
 ## 4. Инструменты
 shell_run, белый список (16): python verify_python.py, python programs.py, python check_project.py, python backlog.py, python -m py_compile, git status, git log, git diff, cargo check, python dev_release.py, python repo_hygiene.py, python ai_harness.py, python mistakes.py, python stream_self.py, python stream_selfknowledge.py, python auto_builder.py
