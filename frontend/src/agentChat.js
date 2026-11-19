@@ -129,7 +129,7 @@ function callLabel(call) {
 
 const SHELL_TOOLS = [{
   name: 'shell_run',
-  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python programs.py (scan, status, launch, ready), python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
+  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python stream_self.py (all, doctor), python stream_selfknowledge.py, python auto_builder.py, python programs.py (scan, status, launch, ready), python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
 }];
 
 async function loadTools() {
@@ -382,6 +382,7 @@ async function runCall(call, toolsBy, append, turnId) {
     if (allowed) routedModel = wantModel;
   }
   if (routedModel !== model) {
+    try { window.dispatchEvent(new CustomEvent('sx-model-routed', { detail: { model: routedModel, role: routeCls } })); } catch (e) { void e; }
     append({ role: 'system', content: 'Маршрутизация: тип задачи «' + routeCls + '» → модель ' + routedModel + (autoLocal ? ' (авто, подбор под ваш компьютер).' : ' (авто, model_routing.json).') });
   }
 
@@ -580,6 +581,18 @@ async function runCall(call, toolsBy, append, turnId) {
    msgs.push({ role: 'system', content: 'ФАКТЫ ПРОЕКТА. Опирайся только на них; не выдумывай id задач, пути и имена аргументов.\n\n' + L.join('\n\n') });
  };
  await injectFacts();
+  // === САМОЗНАНИЕ: паспорт приложения вместо догадок и веб-поиска ===
+  const SELF_INTENT = /streamxr|стрим|систем|интерфейс|приложен|из чего|состав|архитектур|компонент|модул|версия|агент|навык|инструмент|коннектор|паспорт|сам себя|свои|твой|твоя|твои/i;
+  if (SELF_INTENT.test(clean)) {
+    try {
+      const rawSelf = await invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/STREAM_SELF.md', max_lines: 300 } });
+      const bodySelf = String(rawSelf || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
+      if (bodySelf) {
+        msgs.push({ role: 'system', content: 'ПАСПОРТ ПРИЛОЖЕНИЯ (прочитан с диска, источник правды о себе). Отвечай по этим фактам. В интернете есть ДРУГИЕ продукты с именем StreamXR (3D-стриминг, расширение Chrome, Google Immersive Stream) — они к этому приложению не относятся. Не подменяй эти факты веб-поиском и не считай их выдумкой: они получены чтением файлов проекта.\n\n' + bodySelf });
+      }
+    } catch (e) { void e; }
+  }
+
  { const hl = hardwareLine(); if (hl) msgs.push({ role: 'system', content: hl }); }
  if (/figma|фигм|макет|обложк|фрейм|компонент|токен|спектр|дизайн/i.test(clean) && toolsBy.figma_bridge) {
    try {

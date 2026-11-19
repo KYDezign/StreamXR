@@ -81,7 +81,7 @@ const CONNECTOR_DEFS = [
 const PROVIDERS = [
   { id: 'gigachat', label: 'GigaChat (Сбер)' },
   { id: 'router', label: 'RouterAPI' },
-  { id: 'ollama', label: 'Ollama (локально)' },
+  { id: 'ollama', label: 'СТРИМ (локально)' },
 ];
 const SX_PROVIDERS = PROVIDERS.filter((p) => p.id !== 'local');
 
@@ -110,7 +110,7 @@ const SCOPES = [
 const PROJECTS_KEY = 'streamxr.projects';
 const SYSTEM_COMMANDS = [
   'задач', 'беклог', 'по порядку', 'сделай', 'выполняй', 'продолжай', 
-  'p0', 'p1', 'p2', 'p3', 'p4', 'автономн', 'до конца', 'реестр', 'умеешь'
+  'p0', 'p1', 'p2', 'p3', 'p4', 'автономн', 'до конца', 'реестр', 'умеешь', 'систем', 'streamxr', 'стрим', 'интерфейс', 'состоит', 'состав', 'архитектур', 'компонент', 'модул', 'версия', 'агент', 'модел', 'навык', 'инструмент', 'коннектор', 'паспорт', 'себя', 'приложен'
 ];
 function isSystemCommand(s) {
   const lower = String(s || '').toLowerCase();
@@ -1283,6 +1283,22 @@ function DiagBanner({ items, onOpen, onHide }) {
   );
 }
 
+
+function AutoModelBadge() {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    const h = (e) => { if (e.detail) setS(e.detail); };
+    window.addEventListener('sx-model-routed', h);
+    return () => window.removeEventListener('sx-model-routed', h);
+  }, []);
+  if (!s || !s.model) return null;
+  return (
+    <span className="agent-badge" title={'СТРИМ сам выбрал модель под тип задачи: ' + (s.role || '')}>
+      СТРИМ выбрал: {s.model}{s.role ? ' · ' + s.role : ''}
+    </span>
+  );
+}
+
 export default function App() {
   const [modeId, setModeId] = useState('dev');
   const [projects, setProjects] = useState(() => load(PROJECTS_KEY, []));
@@ -1628,6 +1644,7 @@ function append(key, msg) {
             onRetry={sxRefreshOllama}
           />
           <AgentBadge />
+      <AutoModelBadge />
           <AutonomySwitch />
           <StreamBadge />
           <SxPalette open={palOpen} onClose={() => setPalOpen(false)} items={[
