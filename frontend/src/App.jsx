@@ -1,4 +1,8 @@
 import StreamCorePanel from './StreamCorePanel';
+import LivePreloader from './LivePreloader';
+import LocalSetup from './LocalSetup';
+import LocalMap from './LocalMap';
+import AgentGraph from './AgentGraph';
 import LocalModelsPanel from './localModels';
 import { useEffect, useRef, useState } from 'react';
 import BacklogView from './BacklogView';
@@ -12,6 +16,7 @@ import ConceptPreview from './ConceptPreview';
 import ControlTree from './ControlTree';
 import { useAgent } from './agentChat';
 import './App.css';
+import './dockMount';
 import BacklogPanel from './BacklogPanel.jsx';
 
 window.addEventListener('error', (e) => {
@@ -30,6 +35,7 @@ const MODES = [
 
 const PERSONAL = [
   { id: 'stream-core', label: 'Ядро СТРИМ' },
+  { id: 'agent-map', label: 'Карта агентов' },
   { id: 'control', label: 'Управление' },
   { id: 'backlog', label: 'Бэклог проекта' },
   { id: 'connectors', label: 'Коннекторы' },
@@ -440,7 +446,7 @@ function Workspace({ mode, project, messages, busy, onSend, searchOn, onSearchOn
             </div>
           );
         })}
-        {busy && <div className="msg system">Думаю…</div>}
+        {busy && <LivePreloader />}
         <div ref={endRef} />
       </div>
       <div className="composer">
@@ -913,7 +919,9 @@ function Section({ item, agent }) {
       ) : item.id === 'backlog' ? (
         <BacklogView />
       ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
-        (item.id === 'stream-core' ? <StreamCorePanel /> : <LocalModelsPanel />)
+        (item.id === 'stream-core' ? <StreamCorePanel /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
+      ) : item.id === 'agent-map' ? (
+ <AgentGraph />
       ) : item.id === 'control' ? (
  <ControlTree />
  ) : item.id === 'concept' ? (
@@ -1295,19 +1303,7 @@ export default function App() {
   const [panelOn, setPanelOn] = useState(true);
 
   useEffect(() => { if (IN_TAURI) autoConnectAll(); }, []);
-useEffect(() => {
-  if (!IN_TAURI || provider !== 'ollama') return;
-  invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/model_routing.json', max_lines: 100 } })
-    .then((raw) => {
-      const body = String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n');
-      const cfg = JSON.parse(body);
-      const rec = cfg.ollama && cfg.ollama.recommended;
-      if (rec && ollamaModels.includes(rec) && model !== rec) {
-        setSel((s) => ({ ...s, model: rec }));
-      }
-    })
-    .catch(() => {});
-}, [provider, ollamaModels.length]);
+
 
   useEffect(() => save('streamxr.search', searchOn), [searchOn]);
   useEffect(() => save('streamxr.selection', sel), [sel]);
@@ -1399,6 +1395,20 @@ useEffect(() => {
       ? ollamaModels.map((id) => ({ id, label: id }))
       : GIGACHAT_MODELS;
   const model = modelList.some((m) => m.id === sel.model) ? sel.model : (modelList[0]?.id || '');
+useEffect(() => {
+  if (!IN_TAURI || provider !== 'ollama') return;
+  invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/model_routing.json', max_lines: 100 } })
+    .then((raw) => {
+      const body = String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n');
+      const cfg = JSON.parse(body);
+      const rec = cfg.ollama && cfg.ollama.recommended;
+      if (rec && ollamaModels.includes(rec) && model !== rec) {
+        setSel((s) => ({ ...s, model: rec }));
+      }
+    })
+    .catch(() => {});
+}, [provider, ollamaModels.length, model]);
+
   const configured = (provider === 'ollama' || provider === 'local') ? ollamaModels.length > 0 : !!keys[provider];
   useEffect(() => {
     if (!IN_TAURI) return undefined;

@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 
+mod ollama_tools;
 mod files;
 mod local;
 mod stream_core;
@@ -1400,10 +1401,17 @@ pub fn run() {
             app_version,
             check_update,
             run_installer,
-        figma_bridge::figma_tools, figma_bridge::figma_call, figma_bridge::figma_bridge_status, figma_bridge::figma_bridge_start
+        figma_bridge::figma_tools, figma_bridge::figma_call, figma_bridge::figma_bridge_status, figma_bridge::figma_bridge_start,
+        sx_system::sxl_sysinfo, sx_system::sxl_web_get, sx_system::sxl_pull, sx_system::sxl_gpu_now, sx_system::sxl_ollama,
+        ollama_tools::xr_ollama_pull,
+        ollama_tools::xr_view_read,
+        ollama_tools::xr_concepts_list,
+        ollama_tools::xr_view_latest,
     ])
         .run(tauri::generate_context!())
         .expect("error while running StreamXR");
 }
 
 mod figma_bridge;
+
+mod sx_system;

@@ -22,6 +22,10 @@ import {
   tryJsonLoose, announceNudge,
 } from './pipeline';
 import { prepareWithStream } from './streamLayer';
+import { live } from './liveStatus';
+import { verifyWithCloud } from './cloudVerify';
+import { pickLocalModel } from './modelAdvisor';
+import { hardwareLine } from './hardware';
 
 const MAX_ITER = 24;
 
@@ -340,10 +344,11 @@ async function runCall(call, toolsBy, append, turnId) {
   }
 
   /** Один запрос пользователя: цикл «модель → инструменты → модель», пока не будет обычного ответа. */
-  async function run({ payload, text, append }) {
+  async function runCore({ payload, text, append }) {
     const turnId = `t${Date.now()}`;
     const MAX_ITER = iterLimitFor();
     clearStop();
+    live.phase('Разбираю запрос');
     const command = sxChatCommand(provider);
     const { clean: cleanRaw, redacted } = sanitizeRequest(text);
     // B53: короткое подтверждение («да», «давай», «продолжай») продолжает предыдущий запрос, а не начинает новый
@@ -362,7 +367,9 @@ async function runCall(call, toolsBy, append, turnId) {
   const routeCls = routeClass(clean);
   let routedModel = model;
   const provTable = (routeCfg && routeCfg[provider]) || {};
-  const wantModel = provTable[routeCls] || provTable.chat || model;
+  const isLocalProv = provider === 'ollama' || provider === 'local';
+  const autoLocal = isLocalProv ? await pickLocalModel(routeCls).catch(() => '') : '';
+  const wantModel = autoLocal || provTable[routeCls] || provTable.chat || model;
   if (wantModel && wantModel !== model) {
     let allowed = true;
     if (provider === 'ollama' || provider === 'local') {
@@ -375,7 +382,7 @@ async function runCall(call, toolsBy, append, turnId) {
     if (allowed) routedModel = wantModel;
   }
   if (routedModel !== model) {
-    append({ role: 'system', content: 'Маршрутизация: тип задачи «' + routeCls + '» → модель ' + routedModel + ' (авто, model_routing.json).' });
+    append({ role: 'system', content: 'Маршрутизация: тип задачи «' + routeCls + '» → модель ' + routedModel + (autoLocal ? ' (авто, подбор под ваш компьютер).' : ' (авто, model_routing.json).') });
   }
 
 
@@ -442,9 +449,12 @@ async function runCall(call, toolsBy, append, turnId) {
   
 
     const sxRoots = await invoke('fs_roots_get').catch(() => []);
+    live.phase('Подбираю агентов и модель');
     const sxRes = await sxOrchestrate({ text: clean, provider, model, toolsBy, roots: sxRoots, append });
     const sxPlanRef = sxRes.plan;
   currentTurnRoles = (sxPlanRef && (sxPlanRef.agents || sxPlanRef.roles || sxPlanRef.targets)) || [];
+    live.agents(currentTurnRoles);
+    live.route({ cls: routeCls, model: routedModel, auto: !!autoLocal });
     let sxInjected = false;
 
     const roots = await invoke('fs_roots_get').catch(() => []);
@@ -570,6 +580,7 @@ async function runCall(call, toolsBy, append, turnId) {
    msgs.push({ role: 'system', content: 'ФАКТЫ ПРОЕКТА. Опирайся только на них; не выдумывай id задач, пути и имена аргументов.\n\n' + L.join('\n\n') });
  };
  await injectFacts();
+ { const hl = hardwareLine(); if (hl) msgs.push({ role: 'system', content: hl }); }
  if (/figma|фигм|макет|обложк|фрейм|компонент|токен|спектр|дизайн/i.test(clean) && toolsBy.figma_bridge) {
    try {
      const rawSkill = await invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/skills/figma-spektr/SKILL.md', max_lines: 200 } });
@@ -625,6 +636,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           msgs.push({ role: 'system', content: 'РЕЕСТР ФАКТОВ StreamXR. Агенты:\n' + al.join('\n') + '\nМодели:\n' + ml.join('\n') + '\nПОВЕДЕНИЕ: отвечай как старший ассистент — полно, структурировано, по фактам реестра; перечисляй ВСЕХ агентов и ВСЕ модели с назначением; не выдумывай и не повторяй шаблонные фразы; в конце один уточняющий вопрос.' });
         }
         msgs.push({ role: 'system', content: 'ПРАВИЛА ХОДА. (1) Для задач-ОБЪЯСНЕНИЙ (что умеешь, какие агенты, опиши модель): 2–3 коротких абзаца + вопрос «Что углубить?». Никаких списков длиннее 5 пунктов. (2) Для задач-ДЕЙСТВИЙ: 1–2 предложения ДО ОДНОГО блока вызовов ```tool\n{"calls":[…]}\n``` и НИЧЕГО после блока. (3) Максимум 6 предложений за ход. (4) Если ответ длинный — закончи мысль, пользователь спросит дальше. (5) Один шаг за ход.' });
+        live.phase('Думаю', routedModel);
         reply = await invoke(command, { messages: trimMessages(msgs, 24000), model: routedModel });
       } catch (error) {
         append({ role: 'assistant', content: `Запрос к провайдеру завершился ошибкой: ${String(error)}. Продолжение остановлено; уже выполненные действия не отменены. Проверьте подключение и повторите запрос.`, meta: `${providerLabel} · ${lastModel}`, turnId });
@@ -685,7 +697,28 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           append({ role: 'system', content: 'В этом запросе не выполнено ни одного изменения: подтверждения, что файл создан или изменён, нет. Проверьте результат сами или повторите запрос.' });
         }
         factsReport();
-        append({ role: 'assistant', content: finalText || 'Модель не сформировала итог. Выполненные действия не отменены; следующий шаг — проверить журнал и продолжить с последнего подтверждённого результата.', meta: `${providerLabel} · ${lastModel}`, turnId });
+        let outText = finalText || 'Модель не сформировала итог. Выполненные действия не отменены; следующий шаг — проверить журнал и продолжить с последнего подтверждённого результата.';
+        let outMeta = `${providerLabel} · ${lastModel}`;
+        // Локальный ответ сначала проходит облачную сверку. Всё верно: «Делаем так!». Не хватило знаний: исправленный облачный ответ.
+        if ((provider === 'ollama' || provider === 'local') && finalText && String(finalText).trim().length >= 40) {
+          live.phase('Проверяю ответ в облаке');
+          const v = await verifyWithCloud({ question: clean, answer: finalText, facts: { done: factsDone, fail: factsFail } }).catch(() => ({ ran: false, reason: 'error' }));
+          if (v.ran && v.verdict === 'ok') {
+            outText = `${finalText}\n\nПроверено в облаке (${v.via}): ответ верный. Делаем так!`;
+            outMeta += ' · проверено облаком';
+          } else if (v.ran && v.verdict === 'fix' && v.corrected) {
+            outText = `${v.corrected}\n\nЛокальный ответ не прошёл проверку в облаке${v.notes ? ': ' + v.notes : ''}. Выше исправленный ответ (${v.via}).`;
+            outMeta += ' · исправлено облаком';
+          } else if (v.ran) {
+            outText = `${finalText}\n\nОблако нашло замечания: ${v.notes || 'без пояснений'}.`;
+            outMeta += ' · есть замечания облака';
+          } else if (v.reason === 'no-cloud') {
+            append({ role: 'system', content: 'Облако не подключено: ответ не проверен. Подключите GigaChat или роутер, чтобы СТРИМ сверял локальные ответы.' });
+          } else if (v.reason === 'error') {
+            append({ role: 'system', content: 'Проверка в облаке не удалась, ответ показан без неё.' });
+          }
+        }
+        append({ role: 'assistant', content: outText, meta: outMeta, turnId });
         return;
       }
 
@@ -693,7 +726,9 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
       await log(turnId, 'plan', { steps: parsed.calls.map((c) => ({ connector: c.connector, tool: c.tool, risk: riskOf(c.connector, c.tool) })) });
       const results = [];
       for (const call of parsed.calls) {
+        const sid = live.stepStart(callLabel(call));
         const r = await runCall(call, toolsBy, append, turnId);
+        live.stepEnd(sid, r.ok, r.ms);
         results.push(r);
         addEvidence(evidence, call, r);
         if (!r.ok) noteMistake(r, log, turnId);
@@ -710,6 +745,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         await log(turnId, 'exec', { connector: call.connector, tool: call.tool, status: r.ok ? 'ok' : 'error', ms: r.ms || 0, roles: currentTurnRoles });
       }
       msgs.push({ role: 'assistant', content: reply.text });
+      live.phase('Читаю результаты инструментов');
       evidence.lastBatchFailed = batchFailed(results);
       {
         const sig = JSON.stringify(parsed.calls.map((c) => [c.connector, c.tool, c.arguments]));
@@ -725,6 +761,11 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         content: formatToolResults(results) + mistakeHints(results) + (iter + 1 >= MAX_ITER ? '\n\nЛимит вызовов исчерпан. Дай итоговый ответ по полученным данным без блока tool.' : ''),
       });
     }
+  }
+
+  async function run(args) {
+    live.begin();
+    try { return await runCore(args); } finally { live.end(); }
   }
 
   function rate(turnId, outcome) {
