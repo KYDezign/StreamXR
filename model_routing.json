@@ -1,12 +1,13 @@
 {
- "_note": "Автораспределение моделей по типу задачи. Поле recommended — модель по умолчанию для провайдера.",
+ "_note": "Все текстовые классы на одной резидентной модели — без пауз на перезагрузку. Модели взяты из фактически загруженных в Ollama.Vision — только по явной просьбе сверить скриншот. Правьте свободно, пересборка не нужна.",
  "ollama": {
-  "recommended": "qwen3:14b",
+  "recommended": "qwen3.5:9b",
+  "chat": "qwen3.5:9b",
+  "design": "qwen3.5:9b",
+  "code": "qwen3.5:9b",
+  "reason": "qwen3.5:9b",
   "vision": "qwen3-vl:8b",
-  "design": "qwen3:14b",
-  "code": "qwen2.5-coder:14b",
-  "reason": "qwen3:14b",
-  "chat": "qwen3.5:9b"
+  "embed": "bge-m3:latest"
  },
  "gigachat": {
   "recommended": "GigaChat-3-Ultra",

@@ -1,19 +1,19 @@
 # Паспорт приложения StreamXR
 
-Сформирован автоматически: 2026-11-19 14:31. Обновляется командой `python stream_self.py passport`.
+Сформирован автоматически: 2026-11-19 15:01. Обновляется командой `python stream_self.py passport`.
 
 ## 1. Что это
 
 Настольное ИИ-приложение: чат с облачными моделями (GigaChat, RouterAPI), локальный слой СТРИМ (опыт, подбор ролей), инструменты работы с файлами и подключение программ (Unreal Engine, Blender, Figma, PowerPoint) через MCP.
 
-Версия: **0.1.131**
+Версия: **0.1.133**
 Идентификатор: `com.streamxr.desktop`
 
 Где хранится версия:
 
-- `frontend/package.json` = 0.1.131
-- `frontend/src-tauri/Cargo.toml` = 0.1.131
-- `frontend/src-tauri/tauri.conf.json` = 0.1.131
+- `frontend/package.json` = 0.1.133
+- `frontend/src-tauri/Cargo.toml` = 0.1.133
+- `frontend/src-tauri/tauri.conf.json` = 0.1.133
 
 Версии Python-пакетов (отдельная нумерация): `streamxr/__init__.py` 0.1.0
 
@@ -23,13 +23,13 @@
 |---|---|---|
 | .css | 3 | 2069 |
 | .html | 5 | 979 |
-| .js | 15 | 3377 |
-| .json | 22 | 15882 |
+| .js | 15 | 3447 |
+| .json | 22 | 15892 |
 | .jsx | 19 | 4025 |
-| .md | 132 | 37565 |
+| .md | 132 | 37567 |
 | .ps1 | 4 | 268 |
-| .py | 92 | 13156 |
-| .rs | 10 | 3838 |
+| .py | 94 | 14055 |
+| .rs | 10 | 3839 |
 | .toml | 1 | 22 |
 | .txt | 10 | 913 |
 
@@ -52,7 +52,7 @@
 - `connection_status` (frontend/src-tauri/src/lib.rs)
 - `diagnose` (frontend/src-tauri/src/lib.rs)
 - `figma_bridge_start` (frontend/src-tauri/src/figma_bridge.rs)
-- `figma_bridge_status` (frontend/src-tauri/src/figma_bridge.rs) - из интерфейса не вызывается
+- `figma_bridge_status` (frontend/src-tauri/src/figma_bridge.rs)
 - `figma_call` (frontend/src-tauri/src/figma_bridge.rs)
 - `figma_tools` (frontend/src-tauri/src/figma_bridge.rs)
 - `fs_call` (frontend/src-tauri/src/files.rs)
@@ -192,15 +192,15 @@
 
 Упоминания по файлам (где живут модели и коннекторы):
 
-- **bge-m3**: 21 файл(ов), например `apply_dock_fix.py`
+- **bge-m3**: 23 файл(ов), например `apply_dock_fix.py`
 - **blender**: 27 файл(ов), например `apply_dock_fix.py`
-- **figma**: 32 файл(ов), например `apply_dock_fix.py`
-- **gigachat**: 25 файл(ов), например `auto_builder.py`
-- **keyring**: 6 файл(ов), например `auto_builder.py`
-- **mcp**: 30 файл(ов), например `apply_dock_fix.py`
-- **ollama**: 54 файл(ов), например `apply_dock_fix.py`
+- **figma**: 34 файл(ов), например `apply_dock_fix.py`
+- **gigachat**: 28 файл(ов), например `apply_selfknowledge_v3.py`
+- **keyring**: 7 файл(ов), например `apply_state_summary.py`
+- **mcp**: 32 файл(ов), например `apply_dock_fix.py`
+- **ollama**: 56 файл(ов), например `apply_dock_fix.py`
 - **powerpoint**: 16 файл(ов), например `auto_builder.py`
-- **qwen**: 21 файл(ов), например `apply_dock_fix.py`
+- **qwen**: 22 файл(ов), например `apply_dock_fix.py`
 - **routerapi**: 11 файл(ов), например `auto_builder.py`
 - **sqlite**: 5 файл(ов), например `auto_builder.py`
 - **unreal**: 24 файл(ов), например `apply_dock_fix.py`
@@ -259,4 +259,4 @@
 
 ## 8. Инструменты проекта (корень)
 
-`_add_tasks.py`, `add_newline.py`, `add_newline_script.py`, `agent_log.py`, `agent_pack.py`, `ai_harness.py`, `apply_dock_fix.py`, `apply_selfknowledge.py`, `auto_builder.py`, `backlog.py`, `check_project.py`, `collect_focus.py`, `collect_snapshot.py`, `ctx_to_utf8.py`, `dev_release.py`, `finish_session.py`, `fix_appjsx_regex.py`, `fix_appjsx_syntax.py`, `fix_auto_model_tdz.py`, `fix_dangling_simple.py`, `fix_dangling_useeffect.py`, `fix_dangling_v3.py`, `fix_shell_allow.py`, `fix_stream_reasoning.py`, `fix_tdz_exact.py`, `fix_tdz_final.py`, `fix_tdz_remove_office.py`, `fix_tdz_robust.py`, `logger.py`, `mistakes.py`, `model_loader.py`, `normalize_files.py`, `programs.py`, `release_pipeline.py`, `render_preview.py`, `repo_hygiene.py`, `run_fresh_and_stamp.py`, `setup_autonomy.py`, `setup_test_profile.py`, `show_concept.py`, `show_problem.py`, `skin_v3_fixed.py`, `stream_self.py`, `stream_selfknowledge.py`, `stream_status.py`, `strip_bom_and_build.py`, `style_audit.py`, `verify_python.py`
+`_add_tasks.py`, `add_newline.py`, `add_newline_script.py`, `agent_log.py`, `agent_pack.py`, `ai_harness.py`, `apply_dock_fix.py`, `apply_selfknowledge.py`, `apply_selfknowledge_v3.py`, `apply_state_summary.py`, `auto_builder.py`, `backlog.py`, `check_project.py`, `collect_focus.py`, `collect_snapshot.py`, `ctx_to_utf8.py`, `dev_release.py`, `finish_session.py`, `fix_appjsx_regex.py`, `fix_appjsx_syntax.py`, `fix_auto_model_tdz.py`, `fix_dangling_simple.py`, `fix_dangling_useeffect.py`, `fix_dangling_v3.py`, `fix_shell_allow.py`, `fix_stream_reasoning.py`, `fix_tdz_exact.py`, `fix_tdz_final.py`, `fix_tdz_remove_office.py`, `fix_tdz_robust.py`, `logger.py`, `mistakes.py`, `model_loader.py`, `normalize_files.py`, `programs.py`, `release_pipeline.py`, `render_preview.py`, `repo_hygiene.py`, `run_fresh_and_stamp.py`, `setup_autonomy.py`, `setup_test_profile.py`, `show_concept.py`, `show_problem.py`, `skin_v3_fixed.py`, `stream_self.py`, `stream_selfknowledge.py`, `stream_status.py`, `strip_bom_and_build.py`, `style_audit.py`, `verify_python.py`

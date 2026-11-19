@@ -367,39 +367,7 @@ async function runCall(call, toolsBy, append, turnId) {
   const SELF_ROOT3 = 'D:/XR/StreamXR';
   const SELF_INTENT3 = /streamxr|стрим|систем|интерфейс|приложен|из чего|состав|архитектур|компонент|модул|версия|агент|навык|инструмент|коннектор|паспорт|обуча|учишься|твой|твоя|твои|состояни/i;
   let selfBody3 = '';
-  if (SELF_INTENT3.test(clean)) {
-    const strip3 = (raw) => String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
-    const roots3 = await invoke('fs_roots_get').catch(() => []);
-    const norm3 = (s) => String(s || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
-    let has3 = (roots3 || []).some((r) => norm3(SELF_ROOT3).startsWith(norm3(r.path)));
-    if (!has3) {
-      const ch3 = await askUser({
-        title: 'Разрешить читать папку проекта StreamXR?',
-        detail: SELF_ROOT3 + '\n\nБез доступа я не могу прочитать свой паспорт и рассказать, из чего состою. Выдумывать состав не буду.',
-        options: [{ id: 'read', label: 'Только читать' }, { id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }],
-      }, append);
-      await log(turnId, 'decision', { kind: ch3 === 'no' ? 'reject' : 'approve', note: 'доступ к своему проекту' });
-      if (ch3 !== 'no') {
-        try { await invoke('fs_root_add', { path: SELF_ROOT3, write: ch3 === 'write' }); has3 = true; } catch (e) { void e; }
-      }
-    }
-    if (has3) {
-      try { selfBody3 = strip3(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_ROOT3 + '/STREAM_SELF.md', max_lines: 400 } })); } catch (e) { void e; }
-      let doc3 = '';
-      try { doc3 = strip3(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_ROOT3 + '/docs/SELF_REPORT.md', max_lines: 40 } })); } catch (e) { void e; }
-      if (selfBody3) {
-        const tail3 = doc3 ? ('\n\n--- Свежий отчёт самодиагностики ---\n' + doc3.split('\n').slice(0, 10).join('\n')) : '';
-        await log(turnId, 'request', { text: clean, project: projectName || '' });
-        append({ role: 'assistant', content: selfBody3 + tail3, meta: providerLabel + ' · паспорт приложения (факты с диска)', turnId });
-        return;
-      }
-      append({ role: 'system', content: 'Паспорт STREAM_SELF.md не прочитан. Соберите его командой: python stream_selfknowledge.py' });
-    } else {
-      await log(turnId, 'request', { text: clean, project: projectName || '' });
-      append({ role: 'assistant', content: 'Доступ к папке проекта не выдан, поэтому свой паспорт я прочитать не могу. Разрешите чтение ' + SELF_ROOT3 + ' — и я покажу версию, модули Rust, состав интерфейса, агентов, навыки и способ обучения по фактам с диска, а не по догадкам.', meta: providerLabel + ' · нет доступа', turnId });
-      return;
-    }
-  }
+  // (блок самознания перенесён ниже маршрутизации, см. САМОЗНАНИЕ v4)
 
   const routeCfg = await loadRouting();
   const routeCls = routeClass(clean);
@@ -487,7 +455,71 @@ async function runCall(call, toolsBy, append, turnId) {
 
   
 
-    const sxRoots = await invoke('fs_roots_get').catch(() => []);
+    
+  // === САМОЗНАНИЕ v4: живая сводка состояния, паспорт по запросу ===
+  if (SELF_INTENT3.test(clean)) {
+    const strip4 = (raw) => String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
+    const roots4 = await invoke('fs_roots_get').catch(() => []);
+    const norm4 = (s) => String(s || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
+    let has4 = (roots4 || []).some((r) => norm4(SELF_ROOT3).startsWith(norm4(r.path)));
+    if (!has4) {
+      const ch4 = await askUser({
+        title: 'Разрешить читать папку проекта StreamXR?',
+        detail: SELF_ROOT3 + '\n\nБез доступа я не могу прочитать свой паспорт и снять состояние. Выдумывать не буду.',
+        options: [{ id: 'read', label: 'Только читать' }, { id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }],
+      }, append);
+      await log(turnId, 'decision', { kind: ch4 === 'no' ? 'reject' : 'approve', note: 'доступ к своему проекту' });
+      if (ch4 !== 'no') { try { await invoke('fs_root_add', { path: SELF_ROOT3, write: ch4 === 'write' }); has4 = true; } catch (e) { void e; } }
+    }
+    if (!has4) {
+      await log(turnId, 'request', { text: clean, project: projectName || '' });
+      append({ role: 'assistant', content: 'Доступ к папке проекта не выдан. Разрешите чтение ' + SELF_ROOT3 + ' — и я покажу версию, подключённые редакторы, модели, задачи и уровень обучения по фактам.', meta: providerLabel + ' · нет доступа', turnId });
+      return;
+    }
+    let pass4 = '';
+    try { pass4 = strip4(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_ROOT3 + '/STREAM_SELF.md', max_lines: 400 } })); } catch (e) { void e; }
+    if (/паспорт целиком|полный паспорт|весь паспорт|все разделы/i.test(clean) && pass4) {
+      await log(turnId, 'request', { text: clean, project: projectName || '' });
+      append({ role: 'assistant', content: pass4, meta: providerLabel + ' · паспорт целиком', turnId });
+      return;
+    }
+    const ver4 = await invoke('app_version').catch(() => '');
+    const lvl4 = await invoke('journal_level').catch(() => null);
+    const tags4 = await invoke('sx_ollama_tags').catch(() => null);
+    const mcp4 = await invoke('mcp_status').catch(() => []);
+    const fb4 = await invoke('figma_bridge_status').catch(() => null);
+    const ag4 = await invoke('sx_agents').catch(() => []);
+    const sk4 = await invoke('sx_skills').catch(() => []);
+    let tasks4 = [];
+    try { const raw4 = await backlogCall('list_tasks', {}); const o4 = typeof raw4 === 'string' ? JSON.parse(raw4) : raw4; tasks4 = Array.isArray(o4) ? o4 : ((o4 && (o4.tasks || o4.items)) || []); } catch (e) { void e; }
+    let doc4 = '';
+    try { doc4 = strip4(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_ROOT3 + '/docs/SELF_REPORT.md', max_lines: 40 } })); } catch (e) { void e; }
+    const cnt4 = (st) => tasks4.filter((t) => String(t.status || 'todo') === st).length;
+    const loc4 = (tags4 && tags4.models) || [];
+    const L4 = [];
+    L4.push('**Состояние StreamXR сейчас**');
+    L4.push('Версия в окне: ' + (ver4 || 'не определена') + '. Отвечает: ' + providerLabel + ' · ' + routedModel + ' (тип задачи «' + routeCls + '»).');
+    L4.push('Ollama: ' + ((tags4 && tags4.available) ? ('работает, моделей ' + loc4.length) : 'не отвечает') + (loc4.length ? ' — ' + loc4.slice(0, 8).join(', ') : '') + '.');
+    L4.push('Редакторы: ' + ((mcp4 && mcp4.length) ? mcp4.join(', ') : 'ни один не подключён') + '; мост Figma: ' + ((fb4 && fb4.plugin) ? 'плагин на связи' : 'плагин не запущен') + '.');
+    L4.push('Агентов ' + ((ag4 || []).length) + ', навыков ' + ((sk4 || []).length) + ' — те же числа, что в панели «Ядро СТРИМ».');
+    if (tasks4.length) L4.push('Бэклог: ' + tasks4.length + ' задач — готово ' + cnt4('done') + ', в работе ' + cnt4('doing') + ', осталось ' + (tasks4.length - cnt4('done') - cnt4('doing')) + '.');
+    if (lvl4) L4.push('Обучение: уровень ' + lvl4.level + ', оценок ' + lvl4.total + ' (удачных ' + lvl4.ok + ', неудачных ' + lvl4.fail + '), до следующего уровня ' + Math.max(0, (lvl4.next_at || 0) - (lvl4.total || 0)) + '.');
+    const head4 = doc4.split('\n').find((l) => /Ошибок:/.test(l)) || '';
+    if (head4) L4.push('Самодиагностика: ' + head4.trim());
+    const warn4 = doc4.split('\n').filter((l) => /ВНИМАНИЕ|ОШИБКА/.test(l)).slice(0, 3);
+    if (warn4.length) L4.push('Требует внимания:\n' + warn4.map((l) => '- ' + l.replace(/^[-\s]*/, '')).join('\n'));
+    if (!pass4) L4.push('Паспорт STREAM_SELF.md не найден — соберите: python stream_selfknowledge.py');
+    if (/из чего|состав|интерфейс|модул|компонент|архитектур/i.test(clean) && pass4) {
+      const secs4 = pass4.split('\n## ').filter((s) => /^[23]\./.test(s)).map((s) => '## ' + s.trim());
+      if (secs4.length) L4.push('', secs4.join('\n\n'));
+    }
+    L4.push('', 'Скажи «паспорт целиком» — выведу все разделы: интерфейс, модули, инструменты, модели, обучение, команды самопроверки.');
+    await log(turnId, 'request', { text: clean, project: projectName || '' });
+    append({ role: 'assistant', content: L4.join('\n'), meta: providerLabel + ' · живое состояние (команды и файлы)', turnId });
+    return;
+  }
+
+  const sxRoots = await invoke('fs_roots_get').catch(() => []);
     live.phase('Подбираю агентов и модель');
     const sxRes = await sxOrchestrate({ text: clean, provider, model, toolsBy, roots: sxRoots, append });
     const sxPlanRef = sxRes.plan;

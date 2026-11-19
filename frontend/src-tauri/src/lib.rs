@@ -1411,6 +1411,7 @@ pub fn run() {
         ollama_tools::xr_view_read,
         ollama_tools::xr_concepts_list,
         ollama_tools::xr_view_latest,
+        local::ollama_chat,
     ])
         .run(tauri::generate_context!())
         .expect("error while running StreamXR");

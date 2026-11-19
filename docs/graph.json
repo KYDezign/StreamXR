@@ -524,6 +524,18 @@
    "frontend/src/agentChat.js",
    "frontend/src/cloudVerify.js"
   ],
+  "app_version": [
+   "frontend/src/App.jsx",
+   "frontend/src/agentChat.js"
+  ],
+  "journal_level": [
+   "frontend/src/App.jsx",
+   "frontend/src/StreamCorePanel.jsx",
+   "frontend/src/agentChat.js"
+  ],
+  "figma_bridge_status": [
+   "frontend/src/agentChat.js"
+  ],
   "sx_agents": [
    "frontend/src/AgentGraph.jsx",
    "frontend/src/ControlTree.jsx",
@@ -531,13 +543,14 @@
    "frontend/src/agentChat.js",
    "frontend/src/streamOrchestrator.js"
   ],
+  "sx_skills": [
+   "frontend/src/StreamCorePanel.jsx",
+   "frontend/src/agentChat.js",
+   "frontend/src/streamOrchestrator.js"
+  ],
   "sx_models": [
    "frontend/src/StreamCorePanel.jsx",
    "frontend/src/agentChat.js"
-  ],
-  "journal_level": [
-   "frontend/src/App.jsx",
-   "frontend/src/StreamCorePanel.jsx"
   ],
   "agent_stats": [
    "frontend/src/App.jsx"
@@ -560,9 +573,6 @@
    "frontend/src/App.jsx"
   ],
   "clear_router_key": [
-   "frontend/src/App.jsx"
-  ],
-  "app_version": [
    "frontend/src/App.jsx"
   ],
   "check_update": [
@@ -642,10 +652,6 @@
   ],
   "sx_core_info": [
    "frontend/src/StreamCorePanel.jsx"
-  ],
-  "sx_skills": [
-   "frontend/src/StreamCorePanel.jsx",
-   "frontend/src/streamOrchestrator.js"
   ],
   "sx_decisions": [
    "frontend/src/StreamCorePanel.jsx"
