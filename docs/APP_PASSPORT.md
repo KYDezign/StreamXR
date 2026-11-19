@@ -1,19 +1,19 @@
 # Паспорт приложения StreamXR
 
-Сформирован автоматически: 2026-11-19 15:01. Обновляется командой `python stream_self.py passport`.
+Сформирован автоматически: 2026-11-19 15:22. Обновляется командой `python stream_self.py passport`.
 
 ## 1. Что это
 
 Настольное ИИ-приложение: чат с облачными моделями (GigaChat, RouterAPI), локальный слой СТРИМ (опыт, подбор ролей), инструменты работы с файлами и подключение программ (Unreal Engine, Blender, Figma, PowerPoint) через MCP.
 
-Версия: **0.1.133**
+Версия: **0.1.134** (расходятся: 0.1.0, 0.1.134)
 Идентификатор: `com.streamxr.desktop`
 
 Где хранится версия:
 
-- `frontend/package.json` = 0.1.133
-- `frontend/src-tauri/Cargo.toml` = 0.1.133
-- `frontend/src-tauri/tauri.conf.json` = 0.1.133
+- `frontend/package.json` = 0.1.0
+- `frontend/src-tauri/Cargo.toml` = 0.1.134
+- `frontend/src-tauri/tauri.conf.json` = 0.1.134
 
 Версии Python-пакетов (отдельная нумерация): `streamxr/__init__.py` 0.1.0
 
@@ -23,15 +23,15 @@
 |---|---|---|
 | .css | 3 | 2069 |
 | .html | 5 | 979 |
-| .js | 15 | 3447 |
+| .js | 15 | 3466 |
 | .json | 22 | 15898 |
 | .jsx | 19 | 4025 |
 | .md | 132 | 37580 |
 | .ps1 | 4 | 268 |
-| .py | 94 | 14055 |
+| .py | 96 | 14362 |
 | .rs | 10 | 3839 |
 | .toml | 1 | 22 |
-| .txt | 10 | 913 |
+| .txt | 10 | 884 |
 
 Папки верхнего уровня: `_snapshot`, `agents`, `assets`, `concepts`, `docs`, `figma-bridge`, `frontend`, `knowledge`, `legacy`, `reports`, `scripts`, `skills`, `streamxr`, `tests`, `tools`, `view`
 
@@ -197,8 +197,8 @@
 - **figma**: 34 файл(ов), например `apply_dock_fix.py`
 - **gigachat**: 28 файл(ов), например `apply_selfknowledge_v3.py`
 - **keyring**: 7 файл(ов), например `apply_state_summary.py`
-- **mcp**: 32 файл(ов), например `apply_dock_fix.py`
-- **ollama**: 56 файл(ов), например `apply_dock_fix.py`
+- **mcp**: 33 файл(ов), например `apply_dock_fix.py`
+- **ollama**: 57 файл(ов), например `apply_dock_fix.py`
 - **powerpoint**: 16 файл(ов), например `auto_builder.py`
 - **qwen**: 22 файл(ов), например `apply_dock_fix.py`
 - **routerapi**: 11 файл(ов), например `auto_builder.py`
@@ -259,4 +259,4 @@
 
 ## 8. Инструменты проекта (корень)
 
-`_add_tasks.py`, `add_newline.py`, `add_newline_script.py`, `agent_log.py`, `agent_pack.py`, `ai_harness.py`, `apply_dock_fix.py`, `apply_selfknowledge.py`, `apply_selfknowledge_v3.py`, `apply_state_summary.py`, `auto_builder.py`, `backlog.py`, `check_project.py`, `collect_focus.py`, `collect_snapshot.py`, `ctx_to_utf8.py`, `dev_release.py`, `finish_session.py`, `fix_appjsx_regex.py`, `fix_appjsx_syntax.py`, `fix_auto_model_tdz.py`, `fix_dangling_simple.py`, `fix_dangling_useeffect.py`, `fix_dangling_v3.py`, `fix_shell_allow.py`, `fix_stream_reasoning.py`, `fix_tdz_exact.py`, `fix_tdz_final.py`, `fix_tdz_remove_office.py`, `fix_tdz_robust.py`, `logger.py`, `mistakes.py`, `model_loader.py`, `normalize_files.py`, `programs.py`, `release_pipeline.py`, `render_preview.py`, `repo_hygiene.py`, `run_fresh_and_stamp.py`, `setup_autonomy.py`, `setup_test_profile.py`, `show_concept.py`, `show_problem.py`, `skin_v3_fixed.py`, `stream_self.py`, `stream_selfknowledge.py`, `stream_status.py`, `strip_bom_and_build.py`, `style_audit.py`, `verify_python.py`
+`_add_tasks.py`, `add_newline.py`, `add_newline_script.py`, `agent_log.py`, `agent_pack.py`, `ai_harness.py`, `apply_dock_fix.py`, `apply_selfknowledge.py`, `apply_selfknowledge_v3.py`, `apply_state_summary.py`, `auto_builder.py`, `backlog.py`, `check_project.py`, `collect_focus.py`, `collect_snapshot.py`, `ctx_to_utf8.py`, `dev_release.py`, `finish_session.py`, `fix_appjsx_regex.py`, `fix_appjsx_syntax.py`, `fix_auto_model_tdz.py`, `fix_dangling_simple.py`, `fix_dangling_useeffect.py`, `fix_dangling_v3.py`, `fix_reasoning_v2.py`, `fix_reasoning_v3.py`, `fix_shell_allow.py`, `fix_stream_reasoning.py`, `fix_tdz_exact.py`, `fix_tdz_final.py`, `fix_tdz_remove_office.py`, `fix_tdz_robust.py`, `logger.py`, `mistakes.py`, `model_loader.py`, `normalize_files.py`, `programs.py`, `release_pipeline.py`, `render_preview.py`, `repo_hygiene.py`, `run_fresh_and_stamp.py`, `setup_autonomy.py`, `setup_test_profile.py`, `show_concept.py`, `show_problem.py`, `skin_v3_fixed.py`, `stream_self.py`, `stream_selfknowledge.py`, `stream_status.py`, `strip_bom_and_build.py`, `style_audit.py`, `verify_python.py`
