@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""stream_selfknowledge.py — собирает STREAM_SELF.md: факты о приложении для самого агента."""
-import datetime, json, re
+"""stream_selfknowledge.py — паспорт приложения: состав, интерфейс, обучение, команды."""
+import datetime, json, os, re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -15,129 +15,146 @@ def rd(p):
         return ''
 
 
-def version():
-    for rel in ('frontend/src-tauri/tauri.conf.json', 'frontend/package.json'):
-        try:
-            v = json.loads(rd(ROOT / rel)).get('version', '')
-            if v:
-                return v
-        except Exception:
-            continue
-    return 'не найдена'
-
-
-def identifier():
+def jget(rel, key, default=''):
     try:
-        return json.loads(rd(ROOT / 'frontend/src-tauri/tauri.conf.json')).get('identifier', 'com.streamxr.desktop')
+        return json.loads(rd(ROOT / rel)).get(key, default)
     except Exception:
-        return 'com.streamxr.desktop'
+        return default
 
 
-def block(text, start_marker, end_marker):
-    i = text.find(start_marker)
+def block(text, start, end):
+    i = text.find(start)
     if i < 0:
         return ''
-    j = text.find(end_marker, i)
+    j = text.find(end, i)
     return text[i:j if j > 0 else len(text)]
+
+
+def pairs(text, pat):
+    return re.findall(pat, text)
 
 
 def main():
     app = rd(SRC / 'App.jsx')
+    chat = rd(SRC / 'agentChat.js')
     lib = rd(RS / 'lib.rs')
+    ver = jget('frontend/src-tauri/tauri.conf.json', 'version') or jget('frontend/package.json', 'version') or '?'
+    ident = jget('frontend/src-tauri/tauri.conf.json', 'identifier', 'com.streamxr.desktop')
     L = []
-    L.append('# STREAM_SELF — паспорт приложения (факты с диска)')
-    L.append('Обновлён: ' + datetime.datetime.now().strftime('%Y-%m-%d %H:%M') + ' · версия ' + version())
-    L.append('')
-    L.append('## Кто я')
-    L.append('StreamXR — настольное приложение: Tauri v2 (Rust) + React в окне WebView2.')
-    L.append('Оркестратор внутри называется СТРИМ: выбирает агентов и модель, ведёт проекты, бэклог,')
-    L.append('навыки, журнал опыта, подключает редакторы и выполняет инструменты.')
-    L.append('ВНИМАНИЕ: в интернете есть ДРУГИЕ продукты с именем StreamXR (платформа 3D-стриминга,')
-    L.append('расширение Chrome для YouTube VR, Google Immersive Stream for XR). К этому приложению')
-    L.append('они отношения не имеют. Этот паспорт — источник правды о себе, веб-поиск тут не авторитет.')
-    L.append('')
-    L.append('## Режимы и разделы окна')
-    modes = re.findall(r"\{ id: '(\w+)', label: '([^']+)', hint", app)
-    if modes:
-        L.append('Режимы: ' + ', '.join(lbl for _, lbl in modes))
-    pers = block(app, 'const PERSONAL = [', '];')
-    secs = re.findall(r"id: '([^']+)', label: '([^']+)'", pers)
-    if secs:
-        L.append('Разделы: ' + ', '.join(lbl for _, lbl in secs))
-    L.append('Вкладки ядра: Агенты, Модели, Навыки, Инструменты, Обучение.')
-    L.append('Справа кнопки «Просмотр» (концепты и кадры редакторов) и «Модели» (локальные модели Ollama).')
-    L.append('')
-    L.append('## Состав интерфейса (frontend/src)')
-    comps = []
-    for p in sorted(SRC.glob('*.jsx')):
-        t = rd(p)
-        m = re.search(r'^//\s*(.+)$', t, re.M)
-        note = m.group(1).strip()[:70] if m else ''
-        comps.append('- ' + p.name + ((' — ' + note) if note else ''))
-    L += comps or ['- не найдено']
+    A = L.append
+    A('# STREAM_SELF — паспорт приложения StreamXR (факты с диска)')
+    A('Обновлён: ' + datetime.datetime.now().strftime('%Y-%m-%d %H:%M') + ' · версия ' + str(ver))
+    A('')
+    A('## 1. Кто я')
+    A('Я — StreamXR: настольное приложение на Tauri v2 (Rust) с интерфейсом React в окне WebView2.')
+    A('Внутри меня работает оркестратор СТРИМ: он разбирает запрос, подбирает агентов и модель,')
+    A('выдаёт правила хода, вызывает инструменты, проверяет результат по фактам и учится на оценках.')
+    A('Идентификатор приложения: ' + str(ident) + '. Проект лежит в D:/XR/StreamXR.')
+    A('ВНИМАНИЕ: в интернете есть другие продукты с именем StreamXR (3D-стриминг, расширение Chrome,')
+    A('Google Immersive Stream for XR). Ко мне они не относятся. Этот паспорт — источник правды о себе.')
+    A('')
+    A('## 2. Мой интерфейс: что видит пользователь')
+    modes = pairs(block(app, 'const MODES = [', '];'), r"label: '([^']+)'")
+    A('Режимы в верхней панели: ' + (', '.join(modes) or 'не найдены'))
+    pers = pairs(block(app, 'const PERSONAL = [', '];'), r"label: '([^']+)'")
+    A('Разделы в левой панели: ' + (', '.join(pers) or 'не найдены'))
+    A('Вкладки ядра: Агенты, Модели, Навыки, Инструменты, Обучение.')
+    A('Панель проекта справа: Паспорт, Состояние, Бэклог, Агенты, Структура.')
+    if (SRC / 'Dock.jsx').exists():
+        A('Справа у окна кнопки «Просмотр» (концепты и кадры редакторов) и «Модели» (локальные модели).')
+    A('В верхней панели: выбор провайдера и модели, плашка агентов, переключатель автономности,')
+    A('плашка уровня обучения СТРИМ и плашка автовыбора модели.')
+    comps = sorted(p.name for p in SRC.glob('*.jsx'))
+    A('Компоненты интерфейса (' + str(len(comps)) + '): ' + ', '.join(comps))
     js = sorted(p.name for p in SRC.glob('*.js'))
-    if js:
-        L.append('Логика (js): ' + ', '.join(js))
-    L.append('')
-    L.append('## Backend (Rust)')
-    mods = re.findall(r'^\s*(?:pub\s+)?mod\s+(\w+)\s*;', lib, re.M)
-    L.append('Модули: ' + (', '.join(sorted(set(mods))) or 'не найдены'))
+    A('Логика интерфейса (' + str(len(js)) + '): ' + ', '.join(js))
+    A('')
+    A('## 3. Из чего я состою технически')
+    mods = sorted(set(re.findall(r'^\s*(?:pub\s+)?mod\s+(\w+)\s*;', lib, re.M)))
+    A('Модули Rust: ' + (', '.join(mods) or 'не найдены'))
     gh = block(lib, 'generate_handler![', ']')
     cmds = [c.strip() for c in gh.replace('generate_handler![', '').split(',') if c.strip()]
-    L.append('Команд Tauri зарегистрировано: ' + str(len(cmds)))
-    groups = {}
+    A('Команд Tauri зарегистрировано: ' + str(len(cmds)))
+    grp = {}
     for c in cmds:
-        key = c.split('::')[0] if '::' in c else 'lib'
-        groups[key] = groups.get(key, 0) + 1
-    L.append('По модулям: ' + ', '.join(k + '=' + str(v) for k, v in sorted(groups.items())))
-    L.append('')
-    L.append('## Провайдеры и модели')
-    prov = block(app, 'const PROVIDERS = [', '];')
-    for pid, lbl in re.findall(r"id: '([^']+)', label: '([^']+)'", prov):
-        L.append('- ' + pid + ': ' + lbl)
-    L.append('Локальный контур: Ollama на 127.0.0.1:11434, ключ не нужен, данные не уходят в облако.')
-    L.append('Автовыбор модели по типу задачи: model_routing.json (роли chat/code/vision/embed).')
-    L.append('Индикатор выбранной модели — плашка «СТРИМ выбрал» в верхней панели.')
-    L.append('')
-    L.append('## Коннекторы редакторов')
-    cd = block(app, 'const CONNECTOR_DEFS = [', '];')
-    for cid, name in re.findall(r"id: '([^']+)',\s*\n\s*name: '([^']+)'", cd):
-        L.append('- ' + cid + ': ' + name)
-    L.append('Figma работает через свой мост figma_bridge (плагин StreamXR Bridge), а не Dev Mode MCP.')
-    L.append('')
-    L.append('## Агенты, навыки, инструменты')
-    agents = sorted(p.stem for p in (ROOT / 'agents').glob('*.md'))
-    L.append('Агентов: ' + str(len(agents)) + (' (например: ' + ', '.join(agents[:12]) + ')' if agents else ''))
-    skills = sorted(d.name for d in (ROOT / 'skills').glob('*') if d.is_dir())
-    L.append('Навыков: ' + str(len(skills)) + (' (' + ', '.join(skills[:14]) + ')' if skills else ''))
+        k = c.split('::')[0] if '::' in c else 'lib.rs'
+        grp[k] = grp.get(k, 0) + 1
+    A('По модулям: ' + ', '.join(k + '=' + str(v) for k, v in sorted(grp.items())))
+    A('Ключевые группы: работа с файлами (files), подключения MCP (mcp), мост Figma (figma_bridge),')
+    A('локальные модели и загрузка (ollama_tools, sx_ollama_*), журнал и уровень (journal_*),')
+    A('ядро и агенты (stream_core), система и железо (sx_system), обновления (check_update, run_installer).')
+    A('')
+    A('## 4. Мои инструменты')
     sa = block(lib, 'SHELL_ALLOW', '];')
     allow = re.findall(r'"([^"]+)"', sa)
-    L.append('shell_run, белый список: ' + (', '.join(allow) or 'не найден'))
-    L.append('Файлы: fs_roots_get, fs_root_add, fs_tools, fs_call (fs_list, fs_read, fs_write, fs_edit, fs_search и др).')
-    L.append('Бэклог: backlog.json + python backlog.py. MCP: mcp_connect, mcp_tools, mcp_call.')
-    L.append('')
-    L.append('## Память и обучение')
-    L.append('Журнал: %APPDATA%/' + identifier() + '/journal.jsonl (события request/exec/decision/outcome).')
-    L.append('Уровень растёт по оценкам: 20 оценок — ур.1, 200 — ур.2, 1000 — ур.3.')
-    L.append('Поиск похожего опыта: локальная bge-m3 через local_embed.')
-    L.append('Паспорт себя пересобирается при каждой сборке (auto_builder вызывает stream_selfknowledge.py).')
-    L.append('')
-    L.append('## Как я себя анализирую, проверяю и собираю')
-    L.append('- python stream_selfknowledge.py — обновить этот паспорт.')
-    L.append('- python stream_self.py all — паспорт, граф связей, поиск ошибок, проверка установки (docs/).')
-    L.append('- python stream_self.py doctor — только поиск ошибок и несостыковок.')
-    L.append('- python verify_python.py и python check_project.py — контролёры, вердикт «можно устанавливать».')
-    L.append('- cargo check — проверка Rust до сборки.')
-    L.append('- python auto_builder.py — поднять версию, собрать, положить установщик в release/.')
-    L.append('Установка — вручную через раздел «Обновление» в окне. Номер версии в окне = факт установки.')
-    L.append('')
-    L.append('## Чего я не делаю')
-    L.append('Не выдумываю id, пути и аргументы: беру из ответов инструментов.')
-    L.append('Не повторяю провалившийся вызов с теми же аргументами.')
-    L.append('Не удаляю файлы: лишнее уходит в карантин.')
-    SELF_MD = ROOT / 'STREAM_SELF.md'
-    SELF_MD.write_text('\n'.join(L) + '\n', encoding='utf-8')
-    print('STREAM_SELF.md: строк ' + str(len(L)) + ', версия ' + version())
+    A('shell_run, белый список (' + str(len(allow)) + '): ' + (', '.join(allow) or 'не найден'))
+    A('Файлы: fs_roots_get, fs_root_add, fs_root_set_write, fs_tools, fs_call')
+    A('  внутри fs_call: fs_list, fs_read, fs_write, fs_edit, fs_search, fs_stat и другие.')
+    A('Бэклог: backlog.json и инструменты backlog.* (list_tasks, get_task, set_status, add_task).')
+    A('Коннекторы: connectors.list_connectors, connectors.connect_connector; MCP через mcp_call.')
+    fb = re.findall(r'"name"\s*:\s*"(figma_\w+)"', rd(RS / 'figma_bridge.rs'))
+    A('Мост Figma (figma_bridge): ' + (', '.join(sorted(set(fb))) if fb else 'figma_help, figma_info, figma_tree, figma_shot, figma_create, figma_update, figma_delete, figma_select, figma_page, figma_styles, figma_vars, figma_eval'))
+    A('Доступ к папкам выдаётся пользователем: чтение и запись отдельно, на каждую папку.')
+    A('')
+    A('## 5. Модели и как я их выбираю')
+    prov = pairs(block(app, 'const PROVIDERS = [', '];'), r"id: '([^']+)', label: '([^']+)'")
+    for pid, lbl in prov:
+        A('- ' + pid + ': ' + lbl)
+    A('Локальный контур: Ollama на 127.0.0.1:11434, ключ не нужен, данные не покидают компьютер.')
+    rt = rd(ROOT / 'model_routing.json')
+    if rt:
+        try:
+            j = json.loads(rt)
+            for p in ('ollama', 'gigachat', 'router'):
+                if isinstance(j.get(p), dict):
+                    A('Маршрутизация ' + p + ': ' + ', '.join(k + '=' + str(v) for k, v in j[p].items() if not k.startswith('_')))
+        except Exception:
+            A('Маршрутизация: model_routing.json есть, но не разобран.')
+    A('Тип задачи определяется по словам запроса: vision, design, code, reason, chat.')
+    A('Подбор учитывает память видеокарты; выбранная модель показывается плашкой в верхней панели.')
+    A('')
+    A('## 6. Как я обучаюсь сам')
+    A('Журнал: %APPDATA%/' + str(ident) + '/journal.jsonl — по строке JSON на событие.')
+    A('События хода: request (запрос), plan (шаги), decision (разрешения), exec (результат инструмента), outcome (оценка).')
+    A('Оценки 👍/👎 пишутся как outcome и поднимают уровень: 20 оценок — ур.1, 200 — ур.2, 1000 — ур.3.')
+    A('Уровни: сбор опыта → поиск по опыту → набор для дообучения → дообучение.')
+    A('Поиск похожего опыта: локальные эмбеддинги bge-m3 через local_embed, затем лексический запас.')
+    A('Найденные случаи подмешиваются в запрос как блок опыта — это обучение без изменения весов.')
+    A('Ошибки инструментов запоминаются (mistakes) и подсказывают, как не повторять провал.')
+    A('Честно: веса локальной модели пока не дообучаются; уровень 3 — подготовка набора для этого.')
+    A('')
+    A('## 7. Как я обучаю агентов и навыки')
+    ag = sorted(p.stem for p in (ROOT / 'agents').glob('*.md'))
+    A('Агенты — это файлы-инструкции agents/*.md, всего ' + str(len(ag)) + '.')
+    A('Примеры: ' + ', '.join(ag[:16]))
+    A('Оркестратор подбирает роли под задачу и вкладывает их текст в запрос; роль можно править в ядре.')
+    sk = sorted(d.name for d in (ROOT / 'skills').glob('*') if d.is_dir())
+    A('Навыки — папки skills/<имя>/SKILL.md, всего ' + str(len(sk)) + ': ' + ', '.join(sk[:16]))
+    A('Навык подмешивается в запрос по словам задачи (например figma-spektr при работе с Figma).')
+    A('Новый навык создаётся из удачного хода; так опыт превращается в постоянную инструкцию.')
+    A('Правки агентов и навыков вступают в силу сразу, без пересборки приложения.')
+    A('')
+    A('## 8. Как я себя анализирую, проверяю и собираю')
+    A('- python stream_selfknowledge.py — пересобрать этот паспорт.')
+    A('- python stream_self.py all — паспорт, граф связей, поиск ошибок, проверка установки (docs/).')
+    A('- python stream_self.py doctor — только ошибки и несостыковки, отчёт docs/SELF_REPORT.md.')
+    A('- python verify_python.py и python check_project.py — контролёры, вердикт «можно устанавливать».')
+    A('- cargo check — проверка Rust до сборки.')
+    A('- python auto_builder.py — поднять версию, собрать, положить установщик в release/.')
+    A('Установка — вручную через раздел «Обновление». Номер версии в окне = факт установки.')
+    A('Паспорт и граф пересобираются автоматически при каждой сборке.')
+    A('')
+    A('## 9. Мои правила')
+    A('Не выдумываю id, пути и аргументы: беру из ответов инструментов и паспорта.')
+    A('Не повторяю провалившийся вызов с теми же аргументами;blocked шаг пропускаю и иду дальше.')
+    A('Ничего не удаляю: лишнее уходит в карантин.')
+    A('Итог проверяю по фактическим результатам инструментов, а не по словам модели.')
+    A('')
+    A('## 10. Чего я не делаю')
+    A('Не подменяю факты о себе веб-поиском: в интернете одноимённые чужие продукты.')
+    A('Не выдаю предположение за проверенный факт: помечаю, что не проверено.')
+    (ROOT / 'STREAM_SELF.md').write_text('\n'.join(L) + '\n', encoding='utf-8')
+    print('STREAM_SELF.md: строк ' + str(len(L)) + ', версия ' + str(ver))
     return 0
 
 

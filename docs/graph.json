@@ -74,6 +74,10 @@
   ],
   [
    "frontend/src/App.jsx",
+   "frontend/src/dockMount.jsx"
+  ],
+  [
+   "frontend/src/App.jsx",
    "frontend/src/localModels.jsx"
   ],
   [
@@ -187,6 +191,10 @@
   [
    "frontend/src/cloudVerify.js",
    "frontend/src/pipeline.js"
+  ],
+  [
+   "frontend/src/dockMount.jsx",
+   "frontend/src/Dock.jsx"
   ],
   [
    "frontend/src/main.jsx",
@@ -482,6 +490,7 @@
   "shell_run": [
    "frontend/src/App.jsx",
    "frontend/src/ConceptPreview.jsx",
+   "frontend/src/Dock.jsx",
    "frontend/src/agentChat.js",
    "frontend/src/backlogLive.js"
   ],

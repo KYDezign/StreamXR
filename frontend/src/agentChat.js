@@ -363,6 +363,44 @@ async function runCall(call, toolsBy, append, turnId) {
     if (redacted > 0) append({ role: 'system', content: `Из запроса убрано секретных данных: ${redacted}.` });
 
     const toolsBy = await loadToolsCached();
+  // === САМОЗНАНИЕ v3: доступ к своему проекту и ответ из паспорта, без модели и облака ===
+  const SELF_ROOT3 = 'D:/XR/StreamXR';
+  const SELF_INTENT3 = /streamxr|стрим|систем|интерфейс|приложен|из чего|состав|архитектур|компонент|модул|версия|агент|навык|инструмент|коннектор|паспорт|обуча|учишься|твой|твоя|твои|состояни/i;
+  let selfBody3 = '';
+  if (SELF_INTENT3.test(clean)) {
+    const strip3 = (raw) => String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
+    const roots3 = await invoke('fs_roots_get').catch(() => []);
+    const norm3 = (s) => String(s || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
+    let has3 = (roots3 || []).some((r) => norm3(SELF_ROOT3).startsWith(norm3(r.path)));
+    if (!has3) {
+      const ch3 = await askUser({
+        title: 'Разрешить читать папку проекта StreamXR?',
+        detail: SELF_ROOT3 + '\n\nБез доступа я не могу прочитать свой паспорт и рассказать, из чего состою. Выдумывать состав не буду.',
+        options: [{ id: 'read', label: 'Только читать' }, { id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }],
+      }, append);
+      await log(turnId, 'decision', { kind: ch3 === 'no' ? 'reject' : 'approve', note: 'доступ к своему проекту' });
+      if (ch3 !== 'no') {
+        try { await invoke('fs_root_add', { path: SELF_ROOT3, write: ch3 === 'write' }); has3 = true; } catch (e) { void e; }
+      }
+    }
+    if (has3) {
+      try { selfBody3 = strip3(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_ROOT3 + '/STREAM_SELF.md', max_lines: 400 } })); } catch (e) { void e; }
+      let doc3 = '';
+      try { doc3 = strip3(await invoke('fs_call', { tool: 'fs_read', arguments: { path: SELF_ROOT3 + '/docs/SELF_REPORT.md', max_lines: 40 } })); } catch (e) { void e; }
+      if (selfBody3) {
+        const tail3 = doc3 ? ('\n\n--- Свежий отчёт самодиагностики ---\n' + doc3.split('\n').slice(0, 10).join('\n')) : '';
+        await log(turnId, 'request', { text: clean, project: projectName || '' });
+        append({ role: 'assistant', content: selfBody3 + tail3, meta: providerLabel + ' · паспорт приложения (факты с диска)', turnId });
+        return;
+      }
+      append({ role: 'system', content: 'Паспорт STREAM_SELF.md не прочитан. Соберите его командой: python stream_selfknowledge.py' });
+    } else {
+      await log(turnId, 'request', { text: clean, project: projectName || '' });
+      append({ role: 'assistant', content: 'Доступ к папке проекта не выдан, поэтому свой паспорт я прочитать не могу. Разрешите чтение ' + SELF_ROOT3 + ' — и я покажу версию, модули Rust, состав интерфейса, агентов, навыки и способ обучения по фактам с диска, а не по догадкам.', meta: providerLabel + ' · нет доступа', turnId });
+      return;
+    }
+  }
+
   const routeCfg = await loadRouting();
   const routeCls = routeClass(clean);
   let routedModel = model;
@@ -639,7 +677,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
       try {
         if (!sxInjected) { sxInjected = true; msgs.push({ role: 'system', content: sxRes.context }); }
         if (!traceShown) { traceShown = true; append({ role: 'system', content: 'РАССУЖДЕНИЕ\n1. Разобрал запрос: «' + String(clean).slice(0, 140) + '».\n2. Выбрал агентов и модель под задачу; локальная модель держит данные на компьютере.\n3. План: собрать факты инструментами, выполнить по одному шагу за ход, прочитать результаты.\n4. Итог проверю по фактическим результатам инструментов, не по словам модели.' }); }
-        if (!rosterInjected) {
+        if (!rosterInjected && !SELF_INTENT3.test(clean)) {
           rosterInjected = true;
           const ag = await invoke('sx_agents').catch(() => []);
           const md = await invoke('sx_models', { ollama: [] }).catch(() => []);
@@ -650,7 +688,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         }
         msgs.push({ role: 'system', content: 'ПРАВИЛА ХОДА. (1) Для задач-ОБЪЯСНЕНИЙ (что умеешь, какие агенты, опиши модель): 2–3 коротких абзаца + вопрос «Что углубить?». Никаких списков длиннее 5 пунктов. (2) Для задач-ДЕЙСТВИЙ: 1–2 предложения ДО ОДНОГО блока вызовов ```tool\n{"calls":[…]}\n``` и НИЧЕГО после блока. (3) Максимум 6 предложений за ход. (4) Если ответ длинный — закончи мысль, пользователь спросит дальше. (5) Один шаг за ход.' });
         live.phase('Думаю', routedModel);
-        reply = await invoke(command, { messages: trimMessages(msgs, 24000), model: routedModel });
+        reply = await invoke(command, { messages: trimMessages(msgs, 32000), model: routedModel });
       } catch (error) {
         append({ role: 'assistant', content: `Запрос к провайдеру завершился ошибкой: ${String(error)}. Продолжение остановлено; уже выполненные действия не отменены. Проверьте подключение и повторите запрос.`, meta: `${providerLabel} · ${lastModel}`, turnId });
         return;
@@ -713,7 +751,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         let outText = finalText || 'Модель не сформировала итог. Выполненные действия не отменены; следующий шаг — проверить журнал и продолжить с последнего подтверждённого результата.';
         let outMeta = `${providerLabel} · ${lastModel}`;
         // Локальный ответ сначала проходит облачную сверку. Всё верно: «Делаем так!». Не хватило знаний: исправленный облачный ответ.
-        if ((provider === 'ollama' || provider === 'local') && finalText && String(finalText).trim().length >= 40) {
+        if ((provider === 'ollama' || provider === 'local') && finalText && !SELF_INTENT3.test(clean) && String(finalText).trim().length >= 40) {
           live.phase('Проверяю ответ в облаке');
           const v = await verifyWithCloud({ question: clean, answer: finalText, facts: { done: factsDone, fail: factsFail } }).catch(() => ({ ran: false, reason: 'error' }));
           if (v.ran && v.verdict === 'ok') {
