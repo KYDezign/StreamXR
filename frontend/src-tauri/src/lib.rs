@@ -8,6 +8,7 @@ use tauri::{Manager, State};
 
 mod ollama_tools;
 mod files;
+mod screen;
 mod local;
 mod stream_core;
 mod mcp;
@@ -699,7 +700,11 @@ async fn sx_ollama_probe(model: String) -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
-async fn sx_ollama_chat(messages: Vec<ChatMessage>, model: String) -> Result<ChatReply, String> {
+async fn sx_ollama_chat(
+    messages: Vec<ChatMessage>,
+    model: String,
+    max_tokens: Option<u32>,
+) -> Result<ChatReply, String> {
     let model = model.trim().to_string();
     if model.is_empty() {
         return Err("Не выбрана локальная модель Ollama.".into());
@@ -713,7 +718,7 @@ async fn sx_ollama_chat(messages: Vec<ChatMessage>, model: String) -> Result<Cha
         "messages": msgs,
         "stream": false,
         "think": false,
-        "options": { "num_ctx": 16384, "num_predict": 8192, "temperature": 0.2 }
+        "options": { "num_ctx": 16384, "num_predict": max_tokens.unwrap_or(8192).clamp(128, 8192), "temperature": 0.2 }
     });
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(600))
@@ -1344,6 +1349,7 @@ pub fn run() {
             }
         })
         .manage(SxPulls::default())
+        .manage(screen::ScreenState::default())
         .invoke_handler(tauri::generate_handler![
             diagnose,
             release_note,
@@ -1402,6 +1408,9 @@ pub fn run() {
             files::fs_root_set_write,
             files::fs_tools,
             files::fs_call,
+    screen::screen_list,
+    screen::screen_capture,
+    screen::screen_selfcheck,
             app_version,
             check_update,
             run_installer,

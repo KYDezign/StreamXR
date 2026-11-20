@@ -227,6 +227,20 @@ function container(n) {
   return n;
 }
 
+function validateNodeSpec(spec, path) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw new Error(path + ': ожидается объект узла');
+  const type = up(spec.type || 'FRAME');
+  for (const key of ['x', 'y', 'width', 'height']) {
+    if (spec[key] !== undefined && !Number.isFinite(spec[key])) throw new Error(path + '.' + key + ': ожидается число');
+  }
+  if (spec.children === undefined) return;
+  if (!Array.isArray(spec.children)) throw new Error(path + '.children: ожидается массив');
+  if (spec.children.length && !['FRAME', 'COMPONENT'].includes(type)) {
+    throw new Error(path + ': ' + type + ' не поддерживает children. Используй FRAME.');
+  }
+  spec.children.forEach(function (child, index) { validateNodeSpec(child, path + '.children[' + index + ']'); });
+}
+
 async function build(spec, parent, ctx) {
   const t = up(spec.type || 'FRAME');
   let n;
@@ -243,6 +257,7 @@ async function build(spec, parent, ctx) {
   }
   else if (t === 'CLONE') n = (await nodeById(spec.source_id)).clone();
   else throw new Error('Неизвестный type: ' + spec.type);
+  ctx.created.push(n);
 
   if (parent === figma.currentPage && spec.x === undefined && figma.currentPage.children.length) {
     let maxX = -1e9;
@@ -317,9 +332,15 @@ async function run(tool, args) {
     const parent = args.parent_id ? await nodeById(args.parent_id) : figma.currentPage;
     const specs = Array.isArray(args.nodes) ? args.nodes : (args.nodes ? [args.nodes] : []);
     if (!specs.length) throw new Error('nodes пуст');
-    const ctx = { create: true, warn: [] };
+    specs.forEach(function (spec, index) { validateNodeSpec(spec, 'nodes[' + index + ']'); });
+    const ctx = { create: true, warn: [], created: [] };
     const made = [];
-    for (const s of specs) made.push(await build(s, parent, ctx));
+    try {
+      for (const spec of specs) made.push(await build(spec, parent, ctx));
+    } catch (error) {
+      for (const node of ctx.created.reverse()) if (!node.removed) node.remove();
+      throw error;
+    }
     if (parent === figma.currentPage || made.length) {
       figma.currentPage.selection = made;
       figma.viewport.scrollAndZoomIntoView(made);

@@ -1,5 +1,5 @@
 # STREAM_SELF — паспорт приложения StreamXR (факты с диска)
-Обновлён: 2026-11-19 15:22 · версия в исходниках 0.1.134
+Обновлён: 2026-11-20 13:33 · версия в исходниках 0.1.140
 
 ## 1. Кто я
 StreamXR — настольное приложение: Tauri v2 (Rust) + React в окне WebView2.
@@ -14,17 +14,17 @@ app_version, sx_ollama_tags, mcp_status, figma_bridge_status, journal_level, bac
 
 ## 2. Мой интерфейс
 Режимы: Разработка, Презентация, Монтаж, Вернуться в чат
-Разделы слева: Ядро СТРИМ, Карта агентов, Управление, Бэклог проекта, Коннекторы, Обновление, Справочники, Концепты
+Разделы слева: Ядро СТРИМ, Карта агентов, Управление, Экран, Бэклог проекта, Коннекторы, Обновление, Справочники, Концепты
 Вкладки ядра: Агенты, Модели, Навыки, Инструменты, Обучение.
 Панель проекта справа: Паспорт, Состояние, Бэклог, Агенты, Структура.
 Справа у окна кнопки «Просмотр» (концепты и кадры) и «Модели» (локальные модели).
-Компоненты (19): AgentGraph.jsx, App.jsx, AskCard.jsx, AutonomySwitch.jsx, BacklogPanel.jsx, BacklogView.jsx, ConceptPreview.jsx, ControlTree.jsx, Dock.jsx, FilesPanel.jsx, LivePreloader.jsx, LocalMap.jsx, LocalSetup.jsx, StreamCorePanel.jsx, StreamStatus.jsx, WebLabPanel.jsx, dockMount.jsx, localModels.jsx, main.jsx
+Компоненты (20): AgentGraph.jsx, App.jsx, AskCard.jsx, AutonomySwitch.jsx, BacklogPanel.jsx, BacklogView.jsx, ConceptPreview.jsx, ControlTree.jsx, Dock.jsx, FilesPanel.jsx, LivePreloader.jsx, LocalMap.jsx, LocalSetup.jsx, ScreenPanel.jsx, StreamCorePanel.jsx, StreamStatus.jsx, WebLabPanel.jsx, dockMount.jsx, localModels.jsx, main.jsx
 Логика (13): agentChat.js, autonomy.js, backlogLive.js, backlogOps.js, cloudVerify.js, hardware.js, liveStatus.js, localRouting.js, mistakes.js, modelAdvisor.js, pipeline.js, streamLayer.js, streamOrchestrator.js
 
 ## 3. Backend (Rust)
-Модули: figma_bridge, files, local, mcp, ollama_tools, stream_core, sx_system
-Команд Tauri зарегистрировано: 74
-По модулям: figma_bridge=4, files=6, lib.rs=31, local=4, mcp=5, ollama_tools=4, stream_core=15, sx_system=5
+Модули: figma_bridge, files, local, mcp, ollama_tools, screen, stream_core, sx_system
+Команд Tauri зарегистрировано: 77
+По модулям: figma_bridge=4, files=6, lib.rs=31, local=4, mcp=5, ollama_tools=4, screen=3, stream_core=15, sx_system=5
 
 ## 4. Инструменты
 shell_run, белый список (16): python verify_python.py, python programs.py, python check_project.py, python backlog.py, python -m py_compile, git status, git log, git diff, cargo check, python dev_release.py, python repo_hygiene.py, python ai_harness.py, python mistakes.py, python stream_self.py, python stream_selfknowledge.py, python auto_builder.py

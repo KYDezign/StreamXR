@@ -129,7 +129,7 @@ function callLabel(call) {
 
 const SHELL_TOOLS = [{
   name: 'shell_run',
-  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python stream_self.py (all, doctor), python stream_selfknowledge.py, python auto_builder.py, python programs.py (scan, status, launch, ready), python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
+  description: 'Запускает команду из белого списка в папке проекта. Основные: python ai_harness.py (state, read, find, edit, verify, build, log), python backlog.py (resume, show, next, add, done), python mistakes.py, python verify_python.py, python repo_hygiene.py --brief или apply --yes (только уверенные находки уходят в восстанавливаемый карантин), python stream_self.py (all, doctor), python stream_selfknowledge.py, python auto_builder.py, python programs.py (scan, status, launch, ready), python check_project.py. Точный список смотри в AI_STATE.md, раздел «Белый список shell_run». Символы |, >, &, ;, --output и перевод строки запрещены. Одна команда на вызов, без кавычек и знаков в конце.',
 }];
 
 async function loadTools() {
@@ -363,6 +363,8 @@ async function runCall(call, toolsBy, append, turnId) {
     if (redacted > 0) append({ role: 'system', content: `Из запроса убрано секретных данных: ${redacted}.` });
 
     const toolsBy = await loadToolsCached();
+    const figmaTask = /figma|фигм/i.test(clean);
+    const localTask = provider === 'ollama' || provider === 'local';
   // === САМОЗНАНИЕ v3: доступ к своему проекту и ответ из паспорта, без модели и облака ===
   const SELF_ROOT3 = 'D:/XR/StreamXR';
   const SELF_INTENT3 = /streamxr|стрим|систем|интерфейс|приложен|из чего|состав|архитектур|компонент|модул|версия|агент|навык|инструмент|коннектор|паспорт|обуча|учишься|твой|твоя|твои|состояни/i;
@@ -457,7 +459,7 @@ async function runCall(call, toolsBy, append, turnId) {
 
     
   // === САМОЗНАНИЕ v4: живая сводка состояния, паспорт по запросу ===
-  if (SELF_INTENT3.test(clean)) {
+  if (!figmaTask && SELF_INTENT3.test(clean)) {
     const strip4 = (raw) => String(raw || '').split('\n').filter((l) => !l.startsWith('— строки')).map((l) => l.replace(/^\s*\d+\|\s?/, '')).join('\n').trim();
     const roots4 = await invoke('fs_roots_get').catch(() => []);
     const norm4 = (s) => String(s || '').toLowerCase().replace(/\\/g, '/').replace(/\/+$/, '');
@@ -558,6 +560,7 @@ async function runCall(call, toolsBy, append, turnId) {
     const evidence = newEvidence();
     let formatRetried = false;
     let changed = 0;
+    const createdFigmaIds = [];
     // Автономность: факты по вызовам инструментов, а не по словам модели.
     const factsDone = [];
     const factsFail = [];
@@ -613,7 +616,6 @@ async function runCall(call, toolsBy, append, turnId) {
       if (start >= 0) { const c = repair(s.slice(start)); if (c) return [c]; }
       return null;
     };
-    let rosterInjected = false;
     let autoSearched = false;
     
     
@@ -728,18 +730,16 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
       try {
         if (!sxInjected) { sxInjected = true; msgs.push({ role: 'system', content: sxRes.context }); }
         if (!traceShown) { traceShown = true; append({ role: 'system', content: 'РАССУЖДЕНИЕ\n1. Разобрал запрос: «' + String(clean).slice(0, 140) + '».\n2. Выбрал агентов и модель под задачу; локальная модель держит данные на компьютере.\n3. План: собрать факты инструментами, выполнить по одному шагу за ход, прочитать результаты.\n4. Итог проверю по фактическим результатам инструментов, не по словам модели.' }); }
-        if (!rosterInjected && !SELF_INTENT3.test(clean)) {
-          rosterInjected = true;
-          const ag = await invoke('sx_agents').catch(() => []);
-          const md = await invoke('sx_models', { ollama: [] }).catch(() => []);
-          const purpose = { 'qwen3.5:9b': 'рабочая роль: ответы и рассуждения', 'bge-m3:latest': 'эмбеддинги для поиска опыта', 'llama3.1:8b': 'черновики и тексты', 'gemma3:12b': 'тексты и перевод', 'qwen2.5-coder:7b': 'код', 'mistral-nemo:12b': 'анализ', 'phi4:14b': 'рассуждения' };
-          const al = (ag || []).map((a) => '- ' + a.id + ' (' + (a.zone || '') + '): ' + (a.mission || a.desc || ''));
-          const ml = (md || []).map((m) => '- ' + m.id + ' [' + (m.local ? 'локально' : 'облако') + '] ' + (m.available ? 'загружена' : 'не загружена') + (purpose[m.id] ? ': ' + purpose[m.id] : ''));
-          msgs.push({ role: 'system', content: 'РЕЕСТР ФАКТОВ StreamXR. Агенты:\n' + al.join('\n') + '\nМодели:\n' + ml.join('\n') + '\nПОВЕДЕНИЕ: отвечай как старший ассистент — полно, структурировано, по фактам реестра; перечисляй ВСЕХ агентов и ВСЕ модели с назначением; не выдумывай и не повторяй шаблонные фразы; в конце один уточняющий вопрос.' });
-        }
+        // Роль и нужные сведения берутся из уже собранного контекста.
         msgs.push({ role: 'system', content: 'ПРАВИЛА ХОДА. (1) Для задач-ОБЪЯСНЕНИЙ (что умеешь, какие агенты, опиши модель): 2–3 коротких абзаца + вопрос «Что углубить?». Никаких списков длиннее 5 пунктов. (2) Для задач-ДЕЙСТВИЙ: 1–2 предложения ДО ОДНОГО блока вызовов ```tool\n{"calls":[…]}\n``` и НИЧЕГО после блока. (3) Максимум 6 предложений за ход. (4) Если ответ длинный — закончи мысль, пользователь спросит дальше. (5) Один шаг за ход.' });
         live.phase('Думаю', routedModel);
-        reply = await invoke(command, { messages: trimMessages(msgs, 32000), model: routedModel });
+        const options = { messages: trimMessages(msgs, 32000), model: routedModel };
+        if (figmaTask && localTask) options.maxTokens = formatRetried ? 1024 : 3072;
+        reply = await invoke(command, options);
+        if (takeStop()) {
+          append({ role: 'system', content: 'Остановлено вами. Уже выполненные шаги не отменены.' });
+          return;
+        }
       } catch (error) {
         append({ role: 'assistant', content: `Запрос к провайдеру завершился ошибкой: ${String(error)}. Продолжение остановлено; уже выполненные действия не отменены. Проверьте подключение и повторите запрос.`, meta: `${providerLabel} · ${lastModel}`, turnId });
         return;
@@ -767,12 +767,17 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         msgs.push({ role: 'user', content: refusalNudge(clean) });
         continue;
       }
-      if (!parsed && (hasToolMarkup(reply.text) || String(reply.text).indexOf('"calls"') >= 0) && !formatRetried && iter < MAX_ITER) {
-        // вызов оформлен в непонятном формате: один раз просим повторить блоком tool
-        formatRetried = true;
-        msgs.push({ role: 'assistant', content: reply.text });
-        msgs.push({ role: 'user', content: formatNudge() });
-        continue;
+      if (!parsed && (hasToolMarkup(reply.text) || /"calls"\s*:/.test(reply.text))) {
+        if (!formatRetried && iter < MAX_ITER) {
+          formatRetried = true;
+          msgs.push({ role: 'user', content: figmaTask
+            ? 'Последний вызов не выполнен: недопустимый JSON. Пересобери один короткий вызов в блоке tool. В координатах только числа, без выражений. У RECTANGLE нет children. Начни с небольшого фрейма и продолжай по фактическому ID.'
+            : formatNudge() });
+          continue;
+        }
+        factsReport();
+        append({ role: 'assistant', content: 'Вызов не выполнен: модель повторно вернула некорректный формат. Запрошенное этим вызовом действие не подтверждено.', meta: providerLabel, turnId });
+        return;
       }
       if (!parsed && iter < MAX_ITER) {
         const an = announceNudge(reply.text, evidence, toolsBy);
@@ -799,10 +804,13 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           append({ role: 'system', content: 'В этом запросе не выполнено ни одного изменения: подтверждения, что файл создан или изменён, нет. Проверьте результат сами или повторите запрос.' });
         }
         factsReport();
+        if (createdFigmaIds.length) {
+          append({ role: 'system', content: 'Figma подтвердила создание узлов: ' + createdFigmaIds.join(', ') });
+        }
         let outText = finalText || 'Модель не сформировала итог. Выполненные действия не отменены; следующий шаг — проверить журнал и продолжить с последнего подтверждённого результата.';
         let outMeta = `${providerLabel} · ${lastModel}`;
         // Локальный ответ сначала проходит облачную сверку. Всё верно: «Делаем так!». Не хватило знаний: исправленный облачный ответ.
-        if ((provider === 'ollama' || provider === 'local') && finalText && !SELF_INTENT3.test(clean) && String(finalText).trim().length >= 40) {
+        if (localTask && !figmaTask && finalText && !SELF_INTENT3.test(clean) && String(finalText).trim().length >= 40) {
           live.phase('Проверяю ответ в облаке');
           const v = await verifyWithCloud({ question: clean, answer: finalText, facts: { done: factsDone, fail: factsFail } }).catch(() => ({ ran: false, reason: 'error' }));
           if (v.ran && v.verdict === 'ok') {
@@ -832,6 +840,12 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         const r = await runCall(call, toolsBy, append, turnId);
         live.stepEnd(sid, r.ok, r.ms);
         results.push(r);
+        if (r.ok && call.connector === 'figma_bridge' && call.tool === 'figma_create') {
+          const created = tryJsonLoose(r.text)?.created;
+          if (Array.isArray(created)) {
+            createdFigmaIds.push(...created.map((node) => node.id).filter((id) => typeof id === 'string'));
+          }
+        }
         addEvidence(evidence, call, r);
         if (!r.ok) noteMistake(r, log, turnId);
         if (r.ok && riskOf(call.connector, call.tool) !== 'read') factsDone.push(r.label);

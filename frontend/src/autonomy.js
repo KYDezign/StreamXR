@@ -89,6 +89,7 @@ const SAFE_READ = [
 ];
 // ai_harness.py edit здесь нет: он правит любой файл по AI_PATCH.json, в том числе ядро, поэтому всегда с вопросом
 const SAFE_WRITE = [
+  /^python repo_hygiene\.py apply --yes$/,
   /^python mistakes\.py (add|learn|ingest|seen)\b/,
 ];
 const DESTRUCTIVE_NAME = /(delete|remove|destroy|clear|reset|drop|purge|wipe|erase|kill)/i;

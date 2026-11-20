@@ -47,6 +47,13 @@ const READ_NAME = /^(get|list|read|describe|find|search|query|inspect|view|show|
 export function riskOf(connector, tool) {
   if (connector === 'files') return FILES_RISK[tool] || 'read';
   if (connector === 'shell') return 'exec';
+  if (connector === 'figma_bridge') {
+    if (['figma_info', 'figma_tree', 'figma_help', 'figma_shot'].includes(tool)) return 'read';
+    if (['figma_styles', 'figma_vars'].includes(tool)) return 'write';
+    if (tool === 'figma_delete') return 'destructive';
+    if (tool === 'figma_eval') return 'exec';
+    return 'write';
+  }
   return READ_NAME.test(String(tool)) ? 'read' : 'write';
 }
 
@@ -207,6 +214,7 @@ export const SYSTEM_RULES = [
   '- Дописывание в конец файла: fs_edit требует непустой old — точный фрагмент файла. Пустой old недопустим. Чтобы дописать, прочитай файл через fs_read и запиши целиком через fs_write или возьми последние строки файла как old.',
   'Если нужной программы (Unreal Engine, Blender, Figma, PowerPoint) нет в списке инструментов, вызови connectors.list_connectors и подключи её через connectors.connect_connector, затем продолжай её инструментами. Если подключение не удалось, назови точную ошибку и что запустить на стороне программы.',
   'Если задача требует нескольких шагов, выполняй их подряд и не спрашивай «продолжить?», пока задача не решена или не возникла блокирующая ошибка. После каждой записи проверь результат чтением.',
+  'Поддерживай порядок в StreamXR: после изменений в проекте запускай python repo_hygiene.py --brief. Командой python repo_hygiene.py apply --yes можно перемещать только уверенные старые резервные копии и системный мусор в восстанавливаемый карантин. Кандидаты со средней уверенностью и свежие скрипты сначала проверь по git status, ссылкам и текущей задаче; не перемещай незакоммиченные исходники или пользовательские материалы. В конце коротко сообщи результат проверки и число элементов в карантине.',
   'Ты — ИИ-помощник в приложении StreamXR. Отвечай по-русски, обычным текстом, как в чате.',
   'У тебя есть инструменты: файлы пользователя (программа «files») и подключённые программы. Чтобы вызвать их, ответь ТОЛЬКО таким блоком и ничего больше:',
   '```tool\n{"calls":[{"connector":"files","tool":"fs_list","arguments":{"path":"D:/папка"}}]}\n```',

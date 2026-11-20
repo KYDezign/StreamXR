@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { sanitizeRequest } from './pipeline';
 
 const KEY = 'streamxr.cloudVerify';
-export function cloudVerifyOn() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
+export function cloudVerifyOn() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
 export function setCloudVerify(v) { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { void e; } }
 
 const GIGA = ['GigaChat-2-Max', 'GigaChat-2-Pro', 'GigaChat-2'];

@@ -18,6 +18,7 @@ import { useAgent } from './agentChat';
 import './App.css';
 import './dockMount';
 import BacklogPanel from './BacklogPanel.jsx';
+import ScreenPanel from './ScreenPanel.jsx';
 
 window.addEventListener('error', (e) => {
   const pre = document.createElement('pre');
@@ -37,6 +38,7 @@ const PERSONAL = [
   { id: 'stream-core', label: 'Ядро СТРИМ' },
   { id: 'agent-map', label: 'Карта агентов' },
   { id: 'control', label: 'Управление' },
+  { id: 'screen', label: 'Экран' },
   { id: 'backlog', label: 'Бэклог проекта' },
   { id: 'connectors', label: 'Коннекторы' },
   { id: 'update', label: 'Обновление' },

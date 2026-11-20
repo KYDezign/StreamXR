@@ -1,28 +1,30 @@
 # AI_STATE.md: срез состояния StreamXR для ИИ
 
-Создан: 2026-11-13 15:17
+Создан: 2026-11-20 11:30
 Читай этот файл первым. Потом только нужное для текущей задачи.
 
 ## Бэклог (из backlog.py resume)
 
 ПРОДОЛЖИТЬ С ЭТОГО МЕСТА
 
-В работе: [NB00] Скорость ответа ИИ: кэш инструментов, короткий промпт, стриминг (зона providers)
+В работе: [NB00] Скорость ответа ИИ: реализация стриминга из Rust в React (зона providers)
 В работе: [B38] Панель проекта: описание, структура, бэклог, состояние, инструменты, модели, агенты (зона react-ui)
 В работе: [B39] Боковая панель проекта рядом с чатом: дерево файлов, автозаполнение паспорта (зона react-ui)
-В работе: [B40] Роли ux-ui и инструментов: blender, figma, office (зона ux-ui)
 В работе: [B41] Рой: ядро roy.md и реплики зон, репликация знаний (зона stream-model)
 В работе: [B42] Автоматический релизный контур: тест-запуск, per-machine, баннер релиза, самодиагностика (зона release)
-Точка: frontend/src/pipeline.js:168
-Что дальше: buildSystem: добавить roleText, передать из agentChat.js:148 (задача B02)
+В работе: [B51] Синхронизация бэклога с фактическим состоянием (зона backlog)
+В работе: [B52] Полный ответ локальной модели (зона providers)
+В работе: [B53] Командная палитра Ctrl+K и быстрые переходы (зона react-ui)
+В работе: [B66] NB01 Создание бэклога и системы управления задачами (зона release)
+В работе: [B67] NB02 Создание системы управления зависимостями задач (зона release)
+В работе: [B90] Мост StreamXR <-> плагин Figma: чтение файла и экспорт PNG (зона mcp-connectors)
+Точка: D:/XR/StreamXR/backlog.json
 Последний шаг журнала: 2026-11-11 12:06:37, stream-model, Слой СТРИМ: локальный поиск по опыту и подбор роли через Ollama, статус записано
 
 Следующие готовые задачи:
-  [B06] P1: Чистый коммит, .gitignore, проверка следов ИИ (зона release)
-        коммитит пользователь
-  [B07] P1: Решение: оставить Tauri + React, графику PySide6 убрать (зона release)
-        рекомендация: Tauri
-  [B09] P1: GigaChat: проверить 4 модели, изучить доступность по тарифам (зона providers)
+  [B63] P0: Улучшить-оркестратор-агентов (зона agents)
+  [B12] P1: Правила записи в UE и обход блокировки экрана Windows (зона unreal)
+  [B13] P1: Отбор инструментов под лимит 7000 символов, расчёт максимума (зона mcp-connectors)
 
 Не перечитывать: HANDOFF и историю чата. Читать только файл из «Точки» и роль нужной зоны agents/<зона>.md.
 
@@ -82,21 +84,24 @@
 ## Ключевые места в коде
 
 **MAX_ITER** (1):
-  frontend/src/agentChat.js:15  const MAX_ITER = 16;
-**SHELL_ALLOW** (1):
-  frontend/src-tauri/src/lib.rs:846  const SHELL_ALLOW: [&str; 12] = [
+  frontend/src/agentChat.js:30  const MAX_ITER = 24;
+**SHELL_ALLOW** (2):
+  .stream_backup/20261119_105130/frontend/src-tauri/src/lib.rs:1254  const SHELL_ALLOW: [&str; 13] = [
+  frontend/src-tauri/src/lib.rs:1256  const SHELL_ALLOW: [&str; 16] = [
 **buildSystem** (1):
-  frontend/src/pipeline.js:213  export function buildSystem({ toolsText, experience, project, mode, roots, roleText: roleIn, request }) {
+  frontend/src/pipeline.js:307  export function buildSystem({ toolsText, experience, project, mode, roots, roleText: roleIn, request }) {
 **riskOf** (1):
   frontend/src/pipeline.js:47  export function riskOf(connector, tool) {
-**journal_level** (1):
-  frontend/src-tauri/src/lib.rs:587  fn journal_level(app: tauri::AppHandle) -> Result<StreamLevel, String> {
+**journal_level** (2):
+  .stream_backup/20261119_105130/frontend/src-tauri/src/lib.rs:995  fn journal_level(app: tauri::AppHandle) -> Result<StreamLevel, String> {
+  frontend/src-tauri/src/lib.rs:997  fn journal_level(app: tauri::AppHandle) -> Result<StreamLevel, String> {
 **mistakesBlock** (1):
   frontend/src/mistakes.js:31  export function mistakesBlock(request) {
 
 ## Белый список shell_run
 
   - python verify_python.py
+  - python programs.py
   - python check_project.py
   - python backlog.py
   - python -m py_compile
@@ -108,6 +113,9 @@
   - python repo_hygiene.py
   - python ai_harness.py
   - python mistakes.py
+  - python stream_self.py
+  - python stream_selfknowledge.py
+  - python auto_builder.py
 
 ## Известные ошибки (всегда действуют)
 
@@ -122,5 +130,5 @@
 
 ## Последний установщик
 
-  StreamXR_0.1.43_x64-setup.exe (3.1 МБ, 2026-11-13 15:11)
+  StreamXR_0.1.135_x64-setup.exe (3.4 МБ, 2026-11-19 15:30)
 

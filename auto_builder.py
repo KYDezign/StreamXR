@@ -306,6 +306,7 @@ def setup_tauri():
           'uuid = { version = "1", features = ["v4"] }\n'
           'keyring = { version = "3", features = ["windows-native"] }\n'
           'regex = "1"\nurlencoding = "2"\n'
+          'base64 = "0.22"\nscreenshots = "0.8"\nimage = "0.24"\n'
           'tokio = { version = "1", features = ["process", "io-util", "sync", "time", "rt"] }\n')
     write(SRC_TAURI_DIR / "build.rs", "fn main() {\n    tauri_build::build()\n}\n")
     write(SRC_TAURI_DIR / "src" / "main.rs",

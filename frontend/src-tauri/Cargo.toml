@@ -1,6 +1,6 @@
 [package]
 name = "streamxr"
-version = "0.1.134"
+version = "0.1.141"
 edition = "2021"
 
 [lib]
@@ -19,4 +19,7 @@ uuid = { version = "1", features = ["v4"] }
 keyring = { version = "3", features = ["windows-native"] }
 regex = "1"
 urlencoding = "2"
+base64 = "0.22"
+screenshots = "0.8"
+image = "0.24"
 tokio = { version = "1", features = ["process", "io-util", "sync", "time", "rt"] }

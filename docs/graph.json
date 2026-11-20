@@ -58,6 +58,10 @@
   ],
   [
    "frontend/src/App.jsx",
+   "frontend/src/ScreenPanel.jsx"
+  ],
+  [
+   "frontend/src/App.jsx",
    "frontend/src/StreamCorePanel.jsx"
   ],
   [
@@ -420,6 +424,9 @@
   "xr_view_read": "frontend/src-tauri/src/ollama_tools.rs",
   "xr_concepts_list": "frontend/src-tauri/src/ollama_tools.rs",
   "xr_view_latest": "frontend/src-tauri/src/ollama_tools.rs",
+  "screen_list": "frontend/src-tauri/src/screen.rs",
+  "screen_capture": "frontend/src-tauri/src/screen.rs",
+  "screen_selfcheck": "frontend/src-tauri/src/screen.rs",
   "sx_agents": "frontend/src-tauri/src/stream_core.rs",
   "sx_agent_save": "frontend/src-tauri/src/stream_core.rs",
   "sx_agent_toggle": "frontend/src-tauri/src/stream_core.rs",
@@ -548,10 +555,6 @@
    "frontend/src/agentChat.js",
    "frontend/src/streamOrchestrator.js"
   ],
-  "sx_models": [
-   "frontend/src/StreamCorePanel.jsx",
-   "frontend/src/agentChat.js"
-  ],
   "agent_stats": [
    "frontend/src/App.jsx"
   ],
@@ -650,7 +653,19 @@
   "sxl_gpu_now": [
    "frontend/src/modelAdvisor.js"
   ],
+  "screen_list": [
+   "frontend/src/ScreenPanel.jsx"
+  ],
+  "screen_capture": [
+   "frontend/src/ScreenPanel.jsx"
+  ],
+  "screen_selfcheck": [
+   "frontend/src/ScreenPanel.jsx"
+  ],
   "sx_core_info": [
+   "frontend/src/StreamCorePanel.jsx"
+  ],
+  "sx_models": [
    "frontend/src/StreamCorePanel.jsx"
   ],
   "sx_decisions": [

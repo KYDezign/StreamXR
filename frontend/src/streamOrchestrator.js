@@ -40,7 +40,7 @@ export function sxTargets(text) {
   const t = String(text || '').toLowerCase();
   const out = [];
   const add = (x) => { if (!out.includes(x)) out.push(x); };
-  if (/unreal|ue5|актор|сцен|blueprint|\.umap|\.uasset/.test(t)) add('unreal');
+  if (/unreal|ue5|актор|blueprint|\.umap|\.uasset|\b(?:ue|ue5)\b/.test(t)) add('unreal');
   if (/blender|блендер|меш|скульпт/.test(t)) add('blender');
   if (/figma|фигм|макет|дизайн-систем/.test(t)) add('figma');
   if (/powerpoint|презентац|слайд|word|excel|документ/.test(t)) add('office');
@@ -58,6 +58,11 @@ function pickAgents(reg, intent, targets) {
     const a = on.find((x) => x.id === id);
     if (a && !picked.includes(a)) picked.push(a);
   };
+  if (targets.includes('figma')) {
+    take('ux-ui');
+    take('figma');
+    take('verifier');
+  }
   targets.forEach((t) => take(t === 'files' ? 'analyst' : t === 'shell' ? 'builder' : t === 'web' ? 'researcher' : t));
   if (intent === 'разработка') { take('architect'); take('coder'); take('verifier'); }
   if (intent === 'анализ') take('analyst');
