@@ -1,5 +1,9 @@
 """Политика выпусков и Git для StreamXR."""
 import argparse
+import hashlib
+import shutil
+import tempfile
+from datetime import datetime
 import json
 import os
 import re
@@ -57,6 +61,53 @@ def trim(directory, apply=False):
         for path in paths:
             path.unlink()
     return paths
+
+
+def publish_verified_release(directory, installer, version):
+    """Публикует пакет после испытания сборки и затем применяет срок хранения."""
+    directory = Path(directory)
+    installer = Path(installer)
+    version_tuple(version)
+    name = f"StreamXR_{version}_x64-setup.exe"
+    if installer.name != name or not installer.is_file() or installer.stat().st_size == 0:
+        raise ValueError("Установщик не соответствует проверенной версии")
+    installed = installed_version()
+    manifest_path = directory / "LATEST.json"
+    destination = directory / name
+    if manifest_path.exists():
+        previous = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        if version_tuple(previous["version"]) > version_tuple(version):
+            raise ValueError("Публикация понижает текущую версию")
+
+    with installer.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+    if destination.exists():
+        with destination.open("rb") as existing:
+            if hashlib.file_digest(existing, "sha256").hexdigest() != digest:
+                raise ValueError("Для этой версии уже опубликован пакет с другой контрольной суммой")
+    else:
+        directory.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as pending:
+            package = Path(pending.name)
+        try:
+            shutil.copyfile(installer, package)
+            package.replace(destination)
+        finally:
+            package.unlink(missing_ok=True)
+
+    timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
+    note = {"version": version, "tested": True, "sha256": digest,
+            "ts": timestamp, "file": name, "size": destination.stat().st_size}
+    with tempfile.NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as pending:
+        manifest = Path(pending.name)
+    try:
+        manifest.write_text(json.dumps(note, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        manifest.replace(manifest_path)
+    finally:
+        manifest.unlink(missing_ok=True)
+    for old in obsolete(directory, installed):
+        old.unlink()
+    return note
 
 
 def git(*args):
