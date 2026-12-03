@@ -8,6 +8,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+from course_runtime import STAGE as COURSE_STAGE, MANIFEST as COURSE_MANIFEST, stage_runtime, verify_runtime, workers as course_workers
 from stream_ds import CSS, DS, ROOT, css_tokens, digest, load, plugin_styles
 
 FRONT = ROOT / "frontend"
@@ -65,7 +66,9 @@ def inputs():
         files.update(p for p in directory.rglob("*") if p.is_file())
     files.update((DS / "stream-ds.json", DS / "revision.json", NATIVE / "tauri.conf.json", NATIVE / "Cargo.toml", NATIVE / "build.rs"))
     files.update((DS / "previews").glob("*.png"))
-    files.update((NATIVE / path).resolve() for path in [*resources, *config["bundle"]["icon"]])
+    check(resources.get("target/figma-course/") == "resources/figma-course/", "Учебная служба отсутствует в составе установщика")
+    files.update(verify_runtime())
+    files.update((NATIVE / path).resolve() for path in [*resources, *config["bundle"]["icon"]] if path != "target/figma-course/")
     return {"version": version, "fileKey": catalog["source"], "inputs": {
         p.relative_to(ROOT).as_posix(): digest(p) for p in sorted(files)}}
 
@@ -88,7 +91,12 @@ def save(path, obj):
 
 
 def main(action, release):
+    if action == "prepare" or action == "native" and not release and not (COURSE_STAGE / COURSE_MANIFEST).exists():
+        stage_runtime()
     if action == "native":
+        print("cargo:rustc-env=STREAMXR_COURSE_SHA256=" + digest(COURSE_STAGE / COURSE_MANIFEST))
+        for path in (*course_workers().values(), COURSE_STAGE / COURSE_MANIFEST, ROOT / "scripts/course_runtime.py"):
+            print("cargo:rerun-if-changed=" + str(path))
         for variable, (source, _) in RESOURCES.items():
             print(f"cargo:rustc-env={variable}={digest(NATIVE / source)}")
             print("cargo:rerun-if-changed=" + source)

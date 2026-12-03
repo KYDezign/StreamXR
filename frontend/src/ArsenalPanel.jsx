@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { abilities, domains, standards, tools, workflow } from './arsenalCatalog.js';
 import { evidenceStatus, isaLevels, ramiHierarchy, ramiLayers, ramiPhases, reviewIndustrialProject, trainingProject } from './arsenal.js';
+import FigmaCourseProgress from './FigmaCourseProgress';
 import './ArsenalPanel.css';
 
-const modes = [['workflow', 'Маршрут'], ['abilities', 'Компетенции'], ['architecture', 'Архитектура']];
+const modes = [['workflow', 'Маршрут'], ['abilities', 'Компетенции'], ['architecture', 'Архитектура'], ['course', 'Обучение Figma']];
 const byId = new Map(abilities.map(item => [item.id, item]));
 const stepsById = new Map(workflow.map(step => [step.id, step]));
 const scopeNames = { deferred: 'Добыча отложена', optional: 'Отдельный проектный профиль' };
 
-export default function ArsenalPanel({ agents = [], skills = [], groups = [] }) {
-  const [mode, setMode] = useState('workflow');
+export default function ArsenalPanel({ initialAbility, agents = [], skills = [], groups = [] }) {
+  const [mode, setMode] = useState(initialAbility ? 'abilities' : 'workflow');
   const [activeStep, setActiveStep] = useState(workflow[0].id);
-  const [selectedId, setSelectedId] = useState('A5');
+  const [selectedId, setSelectedId] = useState(initialAbility || 'A5');
   const [domain, setDomain] = useState('');
   const [query, setQuery] = useState('');
   const step = stepsById.get(activeStep);
@@ -94,6 +95,7 @@ export default function ArsenalPanel({ agents = [], skills = [], groups = [] }) 
         </>
       )}
 
+      {mode === 'course' && <FigmaCourseProgress openAbility={openAbility} />}
       {mode === 'architecture' && <Architecture />}
     </section>
   );

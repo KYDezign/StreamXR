@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import WebLabPanel from './WebLabPanel';
 import KnowledgeLibrary from './KnowledgeLibrary';
 import ArsenalPanel from './ArsenalPanel';
+import FigmaCourseProgress from './FigmaCourseProgress';
 import MaturityOverview from './MaturityOverview';
 import { invoke } from '@tauri-apps/api/core';
 import { sxInvalidate } from './streamOrchestrator';
@@ -11,6 +12,7 @@ const IN_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in windo
 export const CORE_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['agents', 'Агенты'], ['models', 'Модели'], ['skills', 'Навыки'], ['tools', 'Инструменты'], ['learn', 'Обучение'], ['knowledge', 'Знания и перенос']];
 
 export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
+  const [courseAbility, setCourseAbility] = useState('');
   const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.__sxCoreTab) || 'overview');
   const [info, setInfo] = useState(null);
   const [agents, setAgents] = useState([]);
@@ -374,7 +376,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
 
       {tab === 'overview' && <MaturityOverview agents={agents} models={models} skills={skills}
         scope={scope} onNavigate={setTab} onOpenWork={onOpenWork} />}
-      {tab === 'arsenal' && <ArsenalPanel agents={agents} skills={skills} groups={tools.groups} />}
+      {tab === 'arsenal' && <ArsenalPanel initialAbility={courseAbility} agents={agents} skills={skills} groups={tools.groups} />}
 
       {tab === 'agents' && (
         <>
@@ -506,6 +508,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
 
       {tab === 'learn' && (
         <>
+          <FigmaCourseProgress openAbility={id => { setCourseAbility(id); setTab('arsenal'); }} />
           <div className="sx-learn2">
             <div className="sx-panel">
               <h4>Обратная связь в журнале</h4>

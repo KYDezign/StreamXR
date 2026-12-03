@@ -4,15 +4,31 @@ figma.showUI(__html__, { visible: true, width: 348, height: 284, title: 'StreamX
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
   figma_components: 'Поиск компонентов', figma_token_snapshot: 'Чтение токенов',
+  figma_exam_apply: 'Учебная практика · создание Auto Layout',
+  figma_exam_observe: 'Учебная практика · чтение фактических свойств',
   figma_read_text: 'Сверка подписей', figma_ds_text: 'Правка подписи оригинала', figma_shot: 'Снимок слоя', figma_create: 'Создание объектов', figma_update: 'Изменение объектов',
   figma_prototype: 'Связывание прототипа', figma_render_asis: 'Отрисовка экранов',
   figma_select: 'Выбор слоя', figma_styles: 'Работа со стилями', figma_vars: 'Работа с переменными',
   figma_page: 'Работа со страницами', figma_study_notes: 'Чтение учебных наблюдений'
 };
-let followLayer = false;
+const FOLLOW_SETTING = 'streamxr.followLayer.v1';
+let followLayer = true;
+const followReady = (async () => {
+  try { followLayer = (await figma.clientStorage.getAsync(FOLLOW_SETTING)) !== false; }
+  catch { /* Keep the initial setting if the preference store is unavailable. */ }
+})();
+let followSave = Promise.resolve();
 let lastOperation = null;
 function reportOperation() {
   figma.ui.postMessage({ session: bridgeSession, activity: lastOperation });
+}
+function reportExamStep(attempt, label, node) {
+  if (!lastOperation || lastOperation.examAttempt !== attempt) return;
+  const step = {label, time: Date.now()};
+  lastOperation.steps = [...(lastOperation.steps || []), step];
+  lastOperation.phase = label;
+  if (node) Object.assign(lastOperation, {nodeId:node.id, layer:node.name, page:pageOf(node)?.name});
+  reportOperation();
 }
 async function resolveLayer(id) {
   if (!id) return null;
@@ -77,7 +93,15 @@ async function studySelection(input){
 }
 figma.ui.onmessage = async function (msg) {
   if(msg?.studyPanel!==undefined){figma.ui.resize(348,msg.studyPanel?536:284);return;}
-  if (msg?.session === bridgeSession && typeof msg.follow === 'boolean') { followLayer = msg.follow; return; }
+  if (msg?.session === bridgeSession && typeof msg.follow === 'boolean') {
+    await followReady;
+    followLayer = msg.follow;
+    const setting = msg.follow;
+    followSave = followSave.then(() => figma.clientStorage.setAsync(FOLLOW_SETTING, setting))
+      .catch(() => figma.ui.postMessage({session:bridgeSession, notice:'Настройка действует до закрытия плагина. Сохранить её не удалось.'}));
+    await followSave;
+    return;
+  }
   if (msg?.session === bridgeSession && msg.showLayer === true) {
     try { if (await showLastLayer(true)) return; } catch {}
     figma.ui.postMessage({session: bridgeSession, notice: 'Слой больше недоступен.'});
@@ -87,14 +111,19 @@ figma.ui.onmessage = async function (msg) {
     try{figma.ui.postMessage({studyResult:await studySelection(msg.study)});}catch(error){figma.ui.postMessage({studyResult:String(error.message || error)});}return;
   }
   if (typeof msg?.statusRequest === 'string') {
-    figma.ui.postMessage({ nonce: msg.statusRequest, document: figma.root.name, session: bridgeSession });
+    await followReady;
+    figma.ui.postMessage({ nonce: msg.statusRequest, document: figma.root.name, session: bridgeSession, follow:followLayer });
     return;
   }
   if (msg?.session !== bridgeSession || !Number.isSafeInteger(msg.id) || msg.id <= 0 || !msg.cmd) return;
   const tool = msg.cmd.tool;
   const args = msg.cmd.args || {};
   const operation = Object.prototype.hasOwnProperty.call(observedTools, tool) ? {
-    id: msg.id, title: observedTools[tool], page: figma.currentPage.name, layer: '', nodeId: '', phase: 'В работе'
+    id: msg.id, title: observedTools[tool], page: figma.currentPage.name, layer: '', nodeId: '', phase: 'В работе',
+    ...(tool === 'figma_exam_apply' || tool === 'figma_exam_observe' ? {
+      examAttempt:args.attempt_id,
+      steps:tool === 'figma_exam_observe' && lastOperation?.examAttempt === args.attempt_id ? (lastOperation.steps || []).slice(0,3) : [],
+    } : {})
   } : null;
   if (operation) { lastOperation = operation; reportOperation(); }
   try {
@@ -111,7 +140,7 @@ figma.ui.onmessage = async function (msg) {
     const data = await run(tool, args);
     if (operation && lastOperation === operation) {
       const first = data?.updated?.find(item => item && item.id) || data?.created?.[0] || data?.existing?.[0];
-      const id = first?.id || data?.rows?.[0]?.id || target ||
+      const id = first?.id || data?.rows?.[0]?.id || data?.node_id || target ||
         (tool === 'figma_shot' ? figma.currentPage.selection[0]?.id : '');
       let layer = null;
       try { layer = await resolveLayer(id); } catch {}
@@ -956,7 +985,113 @@ async function changeOriginalText(args) {
   }
 }
 
+// This local component key belongs to the original training file. Duplicating a document
+// produces new local component keys. Node IDs or a matching file name alone are insufficient.
+const EXAM_FILE_KEY = 'z9bAMml3g1czzOJMVXsZNp';
+const EXAM_PAGE_ID = '3:69';
+const EXAM_ANCHOR = { id: '9:2', key: 'fda5f276278ddb04e91192fbe6966cf0338e1fea' };
+const EXAM_ATTEMPT = 'streamxr.autolayout.attempt.v1';
+const EXAM_REQUEST = 'streamxr.autolayout.request.v1';
+
+async function examPage(args) {
+  if (args.file_key !== EXAM_FILE_KEY || !/^[A-Za-z0-9_-]{1,80}$/u.test(args.attempt_id || ''))
+    throw new Error('Неверная привязка учебной попытки.');
+  const fileKey = nativeFileKey();
+  if (fileKey && fileKey !== EXAM_FILE_KEY) throw new Error('Откройте оригинал файла «Обучение».');
+  const anchor = await figma.getNodeByIdAsync(EXAM_ANCHOR.id);
+  if (anchor?.type !== 'COMPONENT' || anchor.remote || anchor.key !== EXAM_ANCHOR.key ||
+      anchor.parent?.id !== EXAM_PAGE_ID || anchor.parent.type !== 'PAGE')
+    throw new Error('Мост подключён к другому файлу. Откройте «Обучение» и запустите в нём StreamXR Bridge.');
+  const page = anchor.parent;
+  await page.loadAsync();
+  return page;
+}
+
+function examSpec(input) {
+  const integer = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+  if (!input || !['HORIZONTAL', 'VERTICAL'].includes(input.direction) ||
+      !integer(input.spacing, 0, 96) || !integer(input.padding, 0, 96) ||
+      !Array.isArray(input.children) || input.children.length < 2 || input.children.length > 8)
+    throw new Error('Нужны направление, отступы и от двух до восьми элементов Auto Layout.');
+  const children = input.children.map(child => {
+    if (typeof child?.name !== 'string' || !child.name.trim() || child.name.length > 64 ||
+        !integer(child.width, 8, 240) || !integer(child.height, 8, 160))
+      throw new Error('У учебного элемента должны быть имя, ширина и высота в допустимом диапазоне.');
+    return {name: child.name.trim(), width: child.width, height: child.height};
+  });
+  return {direction: input.direction, spacing: input.spacing, padding: input.padding, children};
+}
+
+function examReceipt(args, page, frame) {
+  return {file_key: EXAM_FILE_KEY, page_id: page.id, attempt_id: args.attempt_id, node_id: frame.id};
+}
+
+async function applyExam(args) {
+  const spec = examSpec(args.spec);
+  const page = await examPage(args);
+  reportExamStep(args.attempt_id, 'Подтверждена учебная страница');
+  await followReady;
+  if (followLayer && figma.currentPage.id !== page.id) await figma.setCurrentPageAsync(page);
+  const prior = page.children.filter(n => n.getPluginData(EXAM_ATTEMPT) === args.attempt_id);
+  const serialized = JSON.stringify(spec);
+  if (prior.length) {
+    if (prior.length !== 1 || prior[0].type !== 'FRAME' || prior[0].getPluginData(EXAM_REQUEST) !== serialized)
+      throw new Error('Эта попытка уже связана с другим состоянием.');
+    reportExamStep(args.attempt_id, 'Найден фрейм этой попытки', prior[0]);
+    return {...examReceipt(args, page, prior[0]), reused: true};
+  }
+  const y = page.children.reduce((bottom, n) => n.visible ? Math.max(bottom, n.y + n.height + 40) : bottom, 16);
+  const frame = figma.createFrame();
+  const createdChildren = [];
+  try {
+    page.appendChild(frame);
+    frame.name = 'Auto Layout · ' + args.attempt_id;
+    frame.x = 40;
+    frame.y = y;
+    frame.layoutMode = spec.direction;
+    frame.primaryAxisSizingMode = 'AUTO';
+    frame.counterAxisSizingMode = 'AUTO';
+    frame.itemSpacing = spec.spacing;
+    frame.paddingTop = frame.paddingBottom = frame.paddingLeft = frame.paddingRight = spec.padding;
+    frame.fills = [{type:'SOLID', color:{r:0.12,g:0.16,b:0.22}}];
+    reportExamStep(args.attempt_id, 'Настроены направление, интервалы и отступы', frame);
+    for (const child of spec.children) {
+      const node = figma.createRectangle();
+      createdChildren.push(node);
+      frame.appendChild(node);
+      node.name = child.name;
+      node.resize(child.width, child.height);
+      node.fills = [{type:'SOLID', color:{r:0.35,g:0.65,b:0.88}}];
+    }
+    frame.setPluginData(EXAM_REQUEST, serialized);
+    frame.setPluginData(EXAM_ATTEMPT, args.attempt_id);
+    reportExamStep(args.attempt_id, 'Добавлено элементов: ' + frame.children.length, frame);
+    if (followLayer) {
+      page.selection = [frame];
+      figma.viewport.scrollAndZoomIntoView([frame]);
+    }
+    return {...examReceipt(args, page, frame), reused: false};
+  } catch (error) {
+    for (const node of createdChildren) if (!node.removed && node.parent !== frame) node.remove();
+    if (!frame.removed) frame.remove();
+    throw error;
+  }
+}
+
+async function observeExam(args) {
+  const page = await examPage(args);
+  const node = typeof args.node_id === 'string' && await figma.getNodeByIdAsync(args.node_id);
+  if (!node || node.type !== 'FRAME' || node.parent?.id !== page.id || node.getPluginData(EXAM_ATTEMPT) !== args.attempt_id)
+    throw new Error('Не найден фрейм этой учебной попытки.');
+  reportExamStep(args.attempt_id, 'Фрейм открыт для независимого чтения', node);
+  return {...examReceipt(args,page,node), direction:node.layoutMode, spacing:node.itemSpacing, width:node.width, height:node.height,
+    padding:[node.paddingTop,node.paddingRight,node.paddingBottom,node.paddingLeft],
+    children:node.children.map(n => ({id:n.id,name:n.name,type:n.type,x:n.x,y:n.y,width:n.width,height:n.height}))};
+}
+
 async function run(tool, args) {
+  if (tool === 'figma_exam_apply') return applyExam(args);
+  if (tool === 'figma_exam_observe') return observeExam(args);
   if (tool === 'figma_practice_target') return practiceTarget(args);
   if (tool === 'figma_read_text') return readOriginalText(args);
   if (tool === 'figma_ds_text') return changeOriginalText(args);
@@ -972,6 +1107,7 @@ async function run(tool, args) {
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
+      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, apply:'figma_exam_apply', observe:'figma_exam_observe'},
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',
         'Значения токенов привязаны к ID режимов. Алиас хранит ссылку на переменную, внешние ссылки проверяются отдельно.'],
     };

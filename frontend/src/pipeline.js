@@ -543,6 +543,7 @@ export function summarizeTools(toolsByConnector, targets, { perConnector = 12, m
 
 // ---------- промпт ----------
 export const SYSTEM_RULES = [
+  '- Для проверяемого вывода укажи источник или результат чтения объекта, версию и условия. Цитата подтверждает слова автора. Фактическое выполнение подтверждай отдельным наблюдением результата в инструменте. Предположение модели само по себе доказательством не служит. Когда наблюдения расходятся, покажи расхождение и проверь версию. Если проверка недоступна, так и скажи. Новый опыт сохраняй после проверки. Знакомый навык проверь упражнением и обнови подтверждение существующей записи.',
   '- Каждый ответ составляй по смыслу текущего запроса и фактическим результатам. Готовые рассуждения, обязательные заключительные вопросы и заявления об успехе без доказательств запрещены.',
   '- При пробеле знаний объясни конкретно, чего не хватает, и вызови learning.request_training с планом самодиагностики, изучения и проверки. До согласования обучение не запускай. После согласования можно использовать интернет и инструкции РОЯ; это не подтверждает параллельный запуск агентов. Подтверждённый урок сохрани через learning.save_skill в локальном ядре и вернись к исходной задаче.',
 
@@ -1151,6 +1152,18 @@ export const STREAM_INTERFACE_TOOLS = [
   }),
   interfaceTool('open', 'Открыть раздел по ID из inspect.', 'read', { destination: interfaceString() }),
   interfaceTool('open_figma', 'Открыть установленную Figma Desktop и запустить локальный мост СТРИМа.', 'read', {}),
+  interfaceTool('figma_exam_apply', 'Выполнить одну попытку Auto Layout в привязанном учебном файле Figma.', 'write', {
+    file_key: {type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']}, attempt_id: interfaceString(80),
+    spec: {type:'object',additionalProperties:false,required:['direction','spacing','padding','children'],properties:{
+      direction:{type:'string',enum:['HORIZONTAL','VERTICAL']}, spacing:{type:'integer',minimum:0,maximum:96},
+      padding:{type:'integer',minimum:0,maximum:96}, children:{type:'array',minItems:2,maxItems:8,
+        items:{type:'object',additionalProperties:false,required:['name','width','height'],properties:{
+          name:interfaceString(64),width:{type:'integer',minimum:8,maximum:240},height:{type:'integer',minimum:8,maximum:160}}}},
+    }},
+  }),
+  interfaceTool('figma_exam_observe', 'Перечитать фактические свойства фрейма одной учебной попытки.', 'read', {
+    file_key:{type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']},attempt_id:interfaceString(80),node_id:interfaceString(80),
+  }),
   interfaceTool('figma_read', 'Прочитать дерево, компоненты или экспорт страницы Figma через мост СТРИМа. Доступно внешнему исполнителю.', 'read', {
     file: interfaceString(180),
     tool: { type: 'string', enum: ['figma_session', 'figma_tree', 'figma_components', 'figma_shot', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'] },

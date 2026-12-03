@@ -3224,6 +3224,9 @@ function StreamApp({ archive }) {
       const ui = uiCall('inspect');
       return withStaticFrame(() => inspectRenderedUi(renderedUi.current)).then(layout => runFigmaAction(tool, args, project, { ui, layout }));
     }
+    if (tool === 'figma_exam_apply' || tool === 'figma_exam_observe') {
+      return invoke('figma_call', { tool, arguments: args }).then(result => JSON.parse(result));
+    }
     if (['figma_read', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
       if (!external) throw new Error('Действие доступно через MCP внешнему исполнителю.');
       return runFigmaAction(tool, args, project);

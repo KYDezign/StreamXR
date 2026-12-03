@@ -1,0 +1,434 @@
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs::{self, OpenOptions},
+    io::ErrorKind,
+    path::{Component, Path, PathBuf},
+    process::{Command, Stdio},
+    sync::Mutex,
+};
+use tauri::{AppHandle, Manager};
+
+static CONTROL: Mutex<()> = Mutex::new(());
+const WORKERS: [(&str, &str); 3] = [
+    ("worker", "streamxr.runtime.figma_community_course"),
+    ("progress", "streamxr.runtime.figma_course_progress"),
+    ("practice", "streamxr.runtime.figma_course_practice"),
+];
+const MANIFEST: &str = "course-files.json";
+const FINGERPRINT: &str = env!("STREAMXR_COURSE_SHA256");
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Settings {
+    enabled: bool,
+    file_url: String,
+    model: String,
+}
+
+fn profile(app: &AppHandle) -> Result<PathBuf, String> {
+    match crate::data_dir_override() {
+        Some(dir) => Ok(dir),
+        None => app.path().app_data_dir().map_err(|e| e.to_string()),
+    }
+}
+
+fn folder(profile: &Path) -> PathBuf {
+    profile.join("stream-core/learning/figma-community")
+}
+
+fn read_json(path: &Path) -> Result<Option<Value>, String> {
+    match fs::read(path) {
+        Ok(data) => serde_json::from_slice(&data)
+            .map(Some)
+            .map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+fn settings(dir: &Path) -> Result<Settings, String> {
+    if let Some(config) = read_json(&dir.join("runtime-config.json"))? {
+        return serde_json::from_value(config).map_err(|e| format!("Настройки курса: {e}"));
+    }
+    let previous = read_json(&dir.join("status.json"))?;
+    let status = previous.as_ref();
+    Ok(Settings {
+        enabled: status.is_some() && !dir.join("pause").exists(),
+        file_url: status
+            .and_then(|v| v["figmaFileUrl"].as_str())
+            .unwrap_or_default()
+            .to_string(),
+        model: status
+            .and_then(|v| v["model"].as_str())
+            .unwrap_or("qwen3.5:9b")
+            .to_string(),
+    })
+}
+
+fn save(dir: &Path, settings: &Settings) -> Result<(), String> {
+    crate::core_store::atomic(
+        &dir.join("runtime-config.json"),
+        &serde_json::to_vec(settings).map_err(|e| e.to_string())?,
+    )
+}
+
+fn file_key(input: &str) -> Result<&str, String> {
+    let tail = input
+        .strip_prefix("https://www.figma.com/design/")
+        .or_else(|| input.strip_prefix("https://figma.com/design/"))
+        .ok_or("Укажите ссылку на учебный файл Figma Design.")?;
+    let key = tail.split(['/', '?', '#']).next().unwrap_or("");
+    if !(8..=128).contains(&key.len()) || !key.bytes().all(|c| c.is_ascii_alphanumeric()) {
+        return Err("В ссылке отсутствует ключ файла Figma.".into());
+    }
+    if key == "V64z9Zu1WugTBDLAkgxilK" {
+        return Err(
+            "Для упражнений нужен отдельный учебный файл. Этот файл содержит Stream DS.".into(),
+        );
+    }
+    Ok(key)
+}
+
+fn held(dir: &Path, worker: &str) -> Result<bool, String> {
+    let file = match OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(dir.join(format!("{worker}.lock")))
+    {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.to_string()),
+    };
+    match file.try_lock() {
+        Ok(()) => Ok(false),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(true),
+        Err(std::fs::TryLockError::Error(e)) => Err(e.to_string()),
+    }
+}
+
+fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
+    let status = read_json(&dir.join("status.json"))?.unwrap_or(Value::Null);
+    let enabled = config.enabled && !dir.join("pause").exists();
+    let worker = held(dir, "worker")?;
+    let practice = held(dir, "practice")?;
+    let progress = held(dir, "progress")?;
+    let problem = fs::read_to_string(dir.join("runtime-error.txt")).unwrap_or_default();
+    let message = if !problem.is_empty() && enabled {
+        problem.as_str()
+    } else if !enabled {
+        if dir.join("pause").exists() {
+            "Обучение приостановлено"
+        } else {
+            "Курс готов к запуску"
+        }
+    } else if status["state"] == "blocked" {
+        status["lastEvent"]
+            .as_str()
+            .unwrap_or("Учебная служба ожидает локальную модель")
+    } else if worker || practice || progress {
+        status["lastEvent"]
+            .as_str()
+            .unwrap_or("Учебная служба запущена")
+    } else {
+        "Ожидание запуска учебной службы"
+    };
+    Ok(
+        json!({"enabled":enabled,"fileUrl":config.file_url,"model":config.model,"message":message,
+        "workers":{"study":worker,"practice":practice,"projection":progress}}),
+    )
+}
+
+fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn course_package(app: &AppHandle, profile: &Path) -> Result<PathBuf, String> {
+    let source = app
+        .path()
+        .resource_dir()
+        .map_err(|e| e.to_string())?
+        .join("resources/figma-course");
+    let manifest =
+        fs::read(source.join(MANIFEST)).map_err(|e| format!("Комплект учебной службы: {e}"))?;
+    if hash(&manifest) != FINGERPRINT {
+        return Err("Состав учебной службы не соответствует установленному релизу.".into());
+    }
+    let expected: BTreeMap<String, String> =
+        serde_json::from_slice(&manifest).map_err(|e| e.to_string())?;
+    // Child processes may outlive this window. A running interpreter must never lock an installer resource.
+    let base = profile.join("runtime/figma-course");
+    fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+    let target = base.join(FINGERPRINT);
+    let scratch = if target.is_dir() {
+        None
+    } else {
+        Some(
+            tempfile::Builder::new()
+                .prefix(".prepare-")
+                .tempdir_in(&base)
+                .map_err(|e| e.to_string())?,
+        )
+    };
+    let read_from = if scratch.is_some() { &source } else { &target };
+    for (relative, digest) in &expected {
+        let relative = Path::new(relative);
+        if !relative
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+        {
+            return Err("Недопустимое имя файла в комплекте курса.".into());
+        }
+        let bytes = fs::read(read_from.join(relative))
+            .map_err(|e| format!("{}: {e}", relative.display()))?;
+        if hash(&bytes) != *digest {
+            return Err(format!(
+                "Контрольная сумма учебной службы не совпала: {}",
+                relative.display()
+            ));
+        }
+        if let Some(dir) = &scratch {
+            let path = dir.path().join(relative);
+            fs::create_dir_all(path.parent().ok_or("Пустой путь курса")?)
+                .map_err(|e| e.to_string())?;
+            fs::write(path, bytes).map_err(|e| e.to_string())?;
+        }
+    }
+    if let Some(dir) = scratch {
+        fs::rename(dir.path(), &target)
+            .map_err(|e| format!("Не удалось подготовить среду курса: {e}"))?;
+    }
+    Ok(target)
+}
+
+fn ensure(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Result<(), String> {
+    if !config.file_url.is_empty() {
+        file_key(&config.file_url)?;
+    }
+    let mut missing = Vec::new();
+    for (role, module) in WORKERS {
+        if !held(dir, role)? {
+            missing.push((role, module));
+        }
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let runtime = course_package(app, profile)?;
+    for (role, module) in missing {
+        let log =
+            fs::File::create(dir.join(format!("{role}-launch.log"))).map_err(|e| e.to_string())?;
+        let mut cmd = Command::new(runtime.join("python/python.exe"));
+        cmd.current_dir(&runtime).args(["-B", "-m", module]);
+        if role == "progress" {
+            cmd.arg(dir).arg("--watch");
+        } else {
+            cmd.arg("--profile")
+                .arg(profile)
+                .arg("--file")
+                .arg(&config.file_url)
+                .arg("--model")
+                .arg(&config.model);
+            if role == "practice" {
+                cmd.arg("--watch");
+            }
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .map_err(|e| format!("Запуск {module}: {e}"))?;
+    }
+    Ok(())
+}
+
+fn launch(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Result<(), String> {
+    let result = ensure(app, profile, dir, config);
+    let path = dir.join("runtime-error.txt");
+    if let Err(error) = &result {
+        let _ = crate::core_store::atomic(&path, error.as_bytes());
+    } else if path.exists() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
+pub(crate) fn selected(app: &AppHandle) -> Result<bool, String> {
+    let dir = folder(&profile(app)?);
+    Ok(settings(&dir)?.enabled && !dir.join("pause").exists())
+}
+
+pub(crate) fn resume(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let result = (|| {
+            let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
+            let base = profile(&app)?;
+            let dir = folder(&base);
+            let config = settings(&dir)?;
+            if config.enabled && !dir.join("pause").exists() {
+                launch(&app, &base, &dir, &config)?;
+            }
+            Ok::<(), String>(())
+        })();
+        if let Err(error) = result {
+            eprintln!("Курс Figma: {error}");
+        }
+    });
+}
+
+#[tauri::command]
+pub(crate) fn figma_course_runtime(app: AppHandle) -> Result<Value, String> {
+    let dir = folder(&profile(&app)?);
+    state(&dir, &settings(&dir)?)
+}
+
+#[tauri::command]
+pub(crate) async fn figma_course_start(
+    app: AppHandle,
+    file_url: Option<String>,
+    model: Option<String>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
+        let base = profile(&app)?;
+        let dir = folder(&base);
+        let mut config = settings(&dir)?;
+        let url = match file_url.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+            Some(value) => format!("https://www.figma.com/design/{}", file_key(value)?),
+            None => config.file_url.clone(),
+        };
+        let model = model.unwrap_or_else(|| config.model.clone());
+        if model.is_empty() || model.len() > 128 || model.chars().any(char::is_whitespace) {
+            return Err("Неверное имя локальной модели.".into());
+        }
+        if (config.file_url != url || config.model != model) && (held(&dir, "worker")? || held(&dir, "practice")?) {
+            return Err("Приостановите курс и дождитесь окончания текущего шага перед сменой файла или модели.".into());
+        }
+        config = Settings { enabled: true, file_url: url, model };
+        save(&dir, &config)?;
+        match fs::remove_file(dir.join("pause")) {
+            Ok(()) => {}
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
+        }
+        launch(&app, &base, &dir, &config)?;
+        state(&dir, &config)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub(crate) fn figma_course_pause(app: AppHandle) -> Result<Value, String> {
+    let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
+    let dir = folder(&profile(&app)?);
+    let mut config = settings(&dir)?;
+    crate::core_store::atomic(&dir.join("pause"), b"paused")?;
+    config.enabled = false;
+    save(&dir, &config)?;
+    state(&dir, &config)
+}
+
+fn desktop_url(url: &str, practice: Option<&Value>) -> Result<String, String> {
+    let key = file_key(url)?;
+    let mut target = format!("figma://file/{key}");
+    if let Some(proof) = practice.filter(|v| v["fileKey"] == key && v["verifiedNode"] == true) {
+        if let Some(id) = proof["nodeId"].as_str() {
+            let valid = id.split_once(':').is_some_and(|(a, b)| {
+                [a, b]
+                    .iter()
+                    .all(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))
+            });
+            if valid {
+                target.push_str(&format!("?node-id={}", id.replace(':', "-")));
+            }
+        }
+    }
+    Ok(target)
+}
+
+#[tauri::command]
+pub(crate) fn figma_course_show(app: AppHandle) -> Result<(), String> {
+    let dir = folder(&profile(&app)?);
+    let target = desktop_url(
+        &settings(&dir)?.file_url,
+        read_json(&dir.join("practice-status.json"))?.as_ref(),
+    )?;
+    #[cfg(windows)]
+    {
+        use windows::{
+            core::{w, HSTRING},
+            Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+        };
+        let value = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                &HSTRING::from(target),
+                None,
+                None,
+                SW_SHOWNORMAL,
+            )
+        };
+        if value.0 as isize <= 32 {
+            return Err(
+                "Не удалось открыть Figma Desktop. Проверьте установку и привязку приложения."
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        Err("Переход в Figma Desktop поддерживается в версии для Windows.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_open_own_bound_verified_node() {
+        let url = "https://www.figma.com/design/Testing123";
+        assert_eq!(
+            desktop_url(
+                url,
+                Some(&json!({"fileKey":"Different9","verifiedNode":true,"nodeId":"2:3"}))
+            )
+            .unwrap(),
+            "figma://file/Testing123"
+        );
+        assert_eq!(
+            desktop_url(
+                url,
+                Some(&json!({"fileKey":"Testing123","verifiedNode":true,"nodeId":"2:3"}))
+            )
+            .unwrap(),
+            "figma://file/Testing123?node-id=2-3"
+        );
+        assert!(file_key("https://www.figma.com.example/design/Testing123").is_err());
+        assert!(file_key("https://www.figma.com/design/V64z9Zu1WugTBDLAkgxilK").is_err());
+    }
+    #[test]
+    fn fresh_profile_is_idle_existing_profile_resumes_and_honors_pause() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(!settings(root.path()).unwrap().enabled);
+        fs::write(
+            root.path().join("status.json"),
+            br#"{"model":"from-profile","figmaFileUrl":"https://www.figma.com/design/Testing123"}"#,
+        )
+        .unwrap();
+        assert_eq!(settings(root.path()).unwrap().model, "from-profile");
+        assert!(settings(root.path()).unwrap().enabled);
+        fs::write(root.path().join("pause"), "").unwrap();
+        assert!(!settings(root.path()).unwrap().enabled);
+    }
+}

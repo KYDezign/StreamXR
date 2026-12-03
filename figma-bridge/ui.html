@@ -40,6 +40,7 @@
   .panel { margin:10px 0; padding:11px 12px; border:1px solid var(--figma-material-glass-edge); border-radius:var(--figma-radius-row); background:linear-gradient(130deg,var(--figma-material-pane-top),var(--figma-material-pane-bottom)); }
   #operation { font-size:14px; font-weight:600; }
   #location { min-height:17px; }
+  #examSteps ol { padding-left:18px; margin:4px 0; }
   .controls { margin-top:10px; } label,summary,button { cursor:pointer; }
   button,select,input:not([type=checkbox]) { border:1px solid var(--figma-material-glass-edge); border-radius:var(--figma-radius-compact); background:var(--figma-color-field); padding:4px 7px; color:var(--figma-color-primary-text); font:inherit; max-width:100%; }
   #layer:enabled { background:var(--figma-color-action); color:var(--figma-color-action-ink); } button:disabled { opacity:.55; cursor:default; }
@@ -49,14 +50,21 @@
 <header><strong><span class="mark" aria-hidden="true"><i style="--tile:#394189"></i><i style="--tile:#554cbc"></i><i style="--tile:#805cf3"></i><i style="--tile:#273354"></i><i style="--tile:#3c4089"></i><i style="--tile:#5953bb"></i><i style="--tile:#1b2433"></i><i style="--tile:#293353"></i><i style="--tile:#3c4089"></i></span>СТРИМ</strong><span id="status" aria-live="polite">Ожидание СТРИМа</span></header>
 <p id="document"></p>
 <p id="details">Запустите поручение в СТРИМе. Мост подключится автоматически.</p>
-<section class="panel" aria-label="Действие в редакторе"><div class="meta" id="phase">Ход работы</div><div id="operation" aria-live="polite">Ожидание поручения</div><p class="meta" id="location"></p><div class="controls"><label><input id="follow" type="checkbox"> Следовать за слоем</label><button id="layer" disabled>Показать слой</button></div></section>
+<section class="panel" aria-label="Действие в редакторе"><div class="meta" id="phase">Ход работы</div><div id="operation" aria-live="polite">Ожидание поручения</div><p class="meta" id="location"></p><div class="controls"><label><input id="follow" type="checkbox" checked disabled> Следовать за слоем</label><button id="layer" disabled>Показать слой</button></div></section>
+<details id="examSteps" hidden><summary>Шаги учебной попытки</summary><ol></ol></details>
 <details id="study"><summary>Исследование дизайна</summary>
 <form id="studyForm"><p><input name="query" aria-label="Тема поиска" placeholder="Например, atomic design"><button value="search">Искать в Community</button></p>
 <select name="topic" aria-label="Приём"><option value="layout">Auto Layout</option><option value="variants">Варианты компонентов</option><option value="composition">Вложенные компоненты</option><option value="tokens">Переменные</option><option value="prototype">Переходы</option><option value="scroll">Прокрутка</option></select>
 <p><input name="url" aria-label="Ссылка на файл" placeholder="Ссылка на файл Community"><input name="author" aria-label="Автор" placeholder="Автор"><input name="license" aria-label="Лицензия" placeholder="Лицензия из карточки"></p>
 <button value="example">Разобрать выделенное</button> <button value="practice">Проверить свой пример</button></form><output id="studyResult" aria-live="polite"></output></details>
 <script>
-document.querySelector('#study').ontoggle=e=>parent.postMessage({pluginMessage:{studyPanel:e.target.open}},'*');
+function resizePanel() {
+  const expanded = document.querySelector('#study').open ||
+    (!document.querySelector('#examSteps').hidden && document.querySelector('#examSteps').open);
+  parent.postMessage({pluginMessage:{studyPanel:expanded}},'*');
+}
+document.querySelector('#study').ontoggle=resizePanel;
+document.querySelector('#examSteps').ontoggle=resizePanel;
 document.querySelector('#studyForm').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const kind=e.submitter?.value || 'search';parent.postMessage({pluginMessage:{study:{...data,kind,topic:kind==='search'?data.query:data.topic}}},'*');};
 const base = 'http://localhost:8765';
 const status = document.querySelector('#status');
@@ -98,6 +106,15 @@ window.onmessage = async (event) => {
     el('operation').textContent=a.title;
     el('location').textContent=a.error || [a.page,a.layer].filter(Boolean).join(' / ');
     el('layer').disabled=!a.nodeId;
+    const steps=el('examSteps');
+    const rows=(a.steps || []).map(step=>{
+      const row=document.createElement('li');
+      row.textContent=step.label;
+      return row;
+    });
+    steps.querySelector('ol').replaceChildren(...rows);
+    steps.hidden=rows.length===0;
+    if (steps.hidden && steps.open) steps.open=false;
     return;
   }
   if (session && message?.session === session && message.notice) {
@@ -109,6 +126,8 @@ window.onmessage = async (event) => {
       && typeof message.session === 'string' && message.session) {
     documentLabel.textContent = 'Файл: ' + message.document;
     session = message.session;
+    el('follow').checked = message.follow !== false;
+    el('follow').disabled = false;
   }
   if (message?.session !== session || typeof message.ok !== 'boolean') return;
   const complete = pending.get(message.id);

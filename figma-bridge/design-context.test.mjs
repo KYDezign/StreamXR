@@ -77,6 +77,77 @@ test('capability handshake advertises the implemented reads', async () => {
 });
 
 
+test('exam attempts stay in the bound training file, retry once and read live geometry', async () => {
+  const file_key = 'z9bAMml3g1czzOJMVXsZNp';
+  const nodes = new Map();
+  function make(type, id) {
+    const data = new Map();
+    const n = {type, id, children:[], visible:true, y:0, height:32, x:0, width:48,
+      getPluginData:k=>data.get(k) || '', setPluginData:(k,v)=>data.set(k,v),
+      resize(w,h){this.width=w;this.height=h;},
+      appendChild(child){this.children.push(child);child.parent=this;}};
+    nodes.set(id,n);
+    return n;
+  }
+  const page = make('PAGE','3:69');
+  page.loadAsync = async () => {};
+  const anchor = make('COMPONENT','9:2');
+  anchor.key = 'fda5f276278ddb04e91192fbe6966cf0338e1fea';
+  anchor.visible = false;
+  page.appendChild(anchor);
+  const ops = {fileKey:'',getNodeByIdAsync:async id=>nodes.get(id),setCurrentPageAsync:async()=>{},
+    viewport:{scrollAndZoomIntoView(){}},createFrame:()=>make('FRAME','frame'),
+    createRectangle:()=>make('RECTANGLE','rect'+nodes.size)};
+  const input = {file_key,attempt_id:'attempt1',spec:{direction:'HORIZONTAL',padding:8,spacing:12,
+    children:[{name:'Раздел',width:64,height:32},{name:'Деталь',width:32,height:32}]}};
+  const call = bridge(ops);
+  const receipt = await call('figma_exam_apply',input);
+  assert.equal(receipt.reused,false);
+  assert.equal((await call('figma_exam_apply',input)).node_id,receipt.node_id);
+  assert.equal(page.children.length,2);
+  assert.equal(page.selection[0].id,receipt.node_id);
+  await assert.rejects(call('figma_exam_apply',{...input,spec:{...input.spec,padding:20}}));
+  const frame=nodes.get(receipt.node_id);
+  frame.paddingLeft=23;
+  frame.children[0].x=17;
+  const check=await call('figma_exam_observe',receipt);
+  assert.equal(check.padding[3],23);
+  assert.equal(check.children[0].x,17);
+  assert.equal(check.width,frame.width);
+  let moved = 0;
+  const muted = bridge({...ops,
+    clientStorage:{getAsync:async()=>false},
+    setCurrentPageAsync:async()=>{moved++;},viewport:{scrollAndZoomIntoView(){moved++;}},
+  });
+  const quiet = await muted('figma_exam_apply',{...input,attempt_id:'quiet'});
+  assert.equal(moved,0);
+  assert.equal((await muted('figma_exam_observe',quiet)).direction,'HORIZONTAL');
+  await assert.rejects(call('figma_exam_observe',{...receipt,attempt_id:'other'}));
+  await assert.rejects(bridge({...ops,fileKey:'V64z9Zu1WugTBDLAkgxilK'})('figma_exam_apply',input));
+  anchor.key='differentLocalComponent';
+  await assert.rejects(call('figma_exam_apply',input));
+});
+
+test('following starts enabled and keeps both saved choices across plugin sessions', async () => {
+  const settings=new Map();
+  const clientStorage={getAsync:async key=>settings.get(key),setAsync:async (key,value)=>settings.set(key,value)};
+  async function open(){
+    const received=[];
+    const ui={postMessage:msg=>received.push(msg)};
+    bridge({ui,clientStorage});
+    await ui.onmessage({statusRequest:'ready'});
+    return {ui,ready:received.at(-1)};
+  }
+  const first=await open();
+  assert.equal(first.ready.follow,true);
+  await first.ui.onmessage({session:first.ready.session,follow:false});
+  const second=await open();
+  assert.equal(second.ready.follow,false);
+  await second.ui.onmessage({session:second.ready.session,follow:true});
+  assert.equal((await open()).ready.follow,true);
+});
+
+
 test('Stream DS checks file identity, session, page and concurrent edits', async () => {
   const fileKey = 'V64z9Zu1WugTBDLAkgxilK';
   const page = { id: '3:71', type: 'PAGE' };

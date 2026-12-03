@@ -9,6 +9,11 @@
   margin: 18px auto 24px;
   min-width: 0;
 }
+.course-metrics { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 0; }
+.course-metrics b { color: var(--ar-accent); font-variant-numeric: tabular-nums; }
+.arsenal-course-abilities { display: grid; gap: 8px; list-style: none; padding: 0; }
+.arsenal-course-abilities li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.arsenal-course-abilities span { color: var(--ar-muted); }
 .arsenal h3, .arsenal h4, .arsenal h5, .arsenal p { margin: 0; }
 .arsenal h4 { font-size: 16px; }
 .arsenal p { color: var(--ar-muted); line-height: 1.55; }

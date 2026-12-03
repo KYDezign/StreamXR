@@ -8,6 +8,7 @@ use tauri::{Emitter, Manager, State};
 
 mod work_observer;
 mod study_runtime;
+mod figma_course;
 mod study_control;
 mod ollama_tools;
 mod files;
@@ -1892,11 +1893,17 @@ pub fn run() {
             if let Err(error) = stream_core::sx_skills(handle.clone()) {
                 eprintln!("Не удалось открыть библиотеку навыков: {error}");
             }
-            if let Err(error) = study_runtime::resume(handle) {
-                eprintln!("Не удалось восстановить учебный маршрут: {error}");
-            }
-            if let Err(error) = study_control::resume(handle) {
-                eprintln!("Не удалось восстановить контроль усвоения: {error}");
+            match figma_course::selected(handle) {
+                Ok(true) => figma_course::resume(handle),
+                Ok(false) => {
+                    if let Err(error) = study_runtime::resume(handle) {
+                        eprintln!("Не удалось восстановить учебный маршрут: {error}");
+                    }
+                    if let Err(error) = study_control::resume(handle) {
+                        eprintln!("Не удалось восстановить контроль усвоения: {error}");
+                    }
+                }
+                Err(error) => eprintln!("Не удалось прочитать учебный маршрут: {error}"),
             }
             #[cfg(windows)]
             if let Err(error) = start_installed_mcp(handle) {
@@ -2014,6 +2021,10 @@ pub fn run() {
             work_observer::work_editor_windows,
             work_observer::work_editor_preview,
             work_observer::work_source_open,
+            figma_course::figma_course_runtime,
+            figma_course::figma_course_start,
+            figma_course::figma_course_pause,
+            figma_course::figma_course_show,
             study_runtime::study_status,
             study_runtime::study_start,
             study_control::study_control_status,
