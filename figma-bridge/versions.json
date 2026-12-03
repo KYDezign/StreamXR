@@ -1,0 +1,12 @@
+{
+  "0.11.3": {
+    "code.js": "f274d26e8c8719b8c0b68fb3d4c2d0e8eb6606bc5b9f1a9c7b7773ed40e11137",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "5da59047907d133af33230d0c44691af9c825c9f571e1619b7ca2ec8e6722a34"
+  },
+  "0.11.4": {
+    "code.js": "e110640fa441ce0eabf285b4a949e9e16fa6330de222ba1e58f936e5b0874e96",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "987f5f4fc4a582077f4c82ea35885f2baedd772059e0877033e873fe9ba13fae"
+  }
+}

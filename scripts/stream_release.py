@@ -32,8 +32,8 @@ def check(condition, detail):
         raise ValueError(detail)
 
 
-def bridge_contract(version):
-    project = ROOT / "figma-bridge"
+def bridge_contract(project=None, register=False):
+    project = project or ROOT / "figma-bridge"
     manifest = load(project / "manifest.json")
     expected = {"id": "streamxr-bridge", "api": "1.0.0", "main": "code.js", "ui": "ui.html", "editorType": ["figma"], "documentAccess": "dynamic-page"}
     for name, value in expected.items():
@@ -42,7 +42,19 @@ def bridge_contract(version):
     check(access.get("allowedDomains") == ["none"] and access.get("devAllowedDomains") == ["http://localhost:8765"],
           "Изменились разрешения подключения Figma Bridge")
     releases = re.findall(r"""^const BRIDGE_RELEASE = ['"]([^'"]+)['"];""", (project / "code.js").read_text(encoding="utf-8"), re.MULTILINE)
-    check(releases == [version], "Версия Figma Bridge не совпадает с приложением")
+    check(len(releases) == 1 and re.fullmatch(r"\d+\.\d+\.\d+", releases[0]), "Отсутствует версия Figma Bridge")
+    version = releases[0]
+    registry = project / "versions.json"
+    entries = load(registry)
+    actual = {name: digest(project / name) for name in ("code.js", "ui.html", "manifest.json")}
+    if register and version not in entries:
+        parts = tuple(map(int, version.split(".")))
+        check(all(parts > tuple(map(int, old.split("."))) for old in entries), "Версия Bridge должна быть новее опубликованных")
+        save(registry, {**entries, version: actual}, indent=2)
+        return version
+    check(entries.get(version) == actual,
+          "Изменились файлы Figma Bridge. Обновите BRIDGE_RELEASE и выполните python scripts/stream_release.py register-bridge.")
+    return version
 
 
 def prepare_watchers():
@@ -60,7 +72,7 @@ def inputs():
         native_lock = tomllib.load(file)
     native_versions = [p["version"] for p in native_lock["package"] if p["name"] == crate["name"] and "source" not in p]
     version = config["version"]
-    bridge_contract(version)
+    bridge_contract()
     check(native_versions == [version], "Cargo.lock расходится с версией приложения")
     check(all(v == version for v in (package["version"], lock["version"], lock["packages"][""]["version"], crate["version"])),
           "Версии Tauri, Cargo, npm и package-lock расходятся")
@@ -92,6 +104,7 @@ def inputs():
     files.update((DS / "stream-ds.json", DS / "revision.json", NATIVE / "tauri.conf.json", NATIVE / "Cargo.toml", NATIVE / "Cargo.lock", NATIVE / "build.rs"))
     files.update((DS / "previews").glob("*.png"))
     check(resources.get("target/figma-course/") == "resources/figma-course/", "Учебная служба отсутствует в составе установщика")
+    files.add(ROOT / "figma-bridge/versions.json")
     files.update(verify_runtime())
     files.update([WATCH / "Cargo.toml", WATCH / "Cargo.lock", *(WATCH / "src").glob("*.rs")])
     files.update((Path(__file__).resolve(), ROOT / "scripts/stream_ds.py", ROOT / "core_knowledge.py"))
@@ -110,19 +123,26 @@ def compare(before, after, label):
     check(not changed, label + ": " + ", ".join(changed[:8]) + ". Пересоберите frontend командой npm run build.")
 
 
-def save(path, obj):
+def save(path, obj, indent=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as file:
-        json.dump(obj, file, ensure_ascii=False, sort_keys=True)
+        json.dump(obj, file, ensure_ascii=False, sort_keys=True, indent=indent)
+        if indent:
+            file.write("\n")
     os.replace(file.name, path)
 
 
 def main(action, release):
+    if action == "register-bridge":
+        print("Figma Bridge " + bridge_contract(register=True))
+        return
     if action == "prepare" or (action == "native" and not release):
         prepare_watchers()
     if action == "prepare" or action == "native" and not release and not (COURSE_STAGE / COURSE_MANIFEST).exists():
         stage_runtime()
     if action == "native":
+        print("cargo:rustc-env=STREAMXR_BRIDGE_VERSION=" + bridge_contract())
+        print("cargo:rerun-if-changed=" + str(ROOT / "figma-bridge/versions.json"))
         print("cargo:rustc-env=STREAMXR_COURSE_SHA256=" + digest(COURSE_STAGE / COURSE_MANIFEST))
         for path in (*course_workers().values(), COURSE_STAGE / COURSE_MANIFEST, ROOT / "scripts/course_runtime.py"):
             print("cargo:rerun-if-changed=" + str(path))
@@ -155,7 +175,7 @@ def main(action, release):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["prepare", "seal", "verify", "native"])
+    parser.add_argument("action", choices=["prepare", "seal", "verify", "native", "register-bridge"])
     parser.add_argument("--release", action="store_true")
     args = parser.parse_args()
     try:

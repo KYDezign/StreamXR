@@ -1,7 +1,7 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.11.3';
-figma.showUI(__html__, { visible: true, width: 348, height: 284, title: 'StreamXR Bridge' });
+const BRIDGE_RELEASE = '0.11.4';
+figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
   figma_components: 'Поиск компонентов', figma_token_snapshot: 'Чтение токенов',
@@ -99,7 +99,7 @@ figma.ui.onmessage = async function (msg) {
     figma.closePlugin('СТРИМ открывает установленное обновление моста.');
     return;
   }
-  if(msg?.studyPanel!==undefined){figma.ui.resize(348,msg.studyPanel?536:284);return;}
+  if(msg?.studyPanel!==undefined){figma.ui.resize(348,msg.studyPanel?536:355);return;}
   if (msg?.session === bridgeSession && typeof msg.follow === 'boolean') {
     await followReady;
     followLayer = msg.follow;
@@ -1262,7 +1262,7 @@ async function run(tool, args) {
   }
   if (tool === 'figma_capabilities') {
     return {
-      schemaVersion: DESIGN_BRIDGE_VERSION, bridgeVersion:BRIDGE_RELEASE, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
+      schemaVersion: DESIGN_BRIDGE_VERSION, bridgeVersion:BRIDGE_RELEASE, liveActivity:1, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
       local: true, documentAccess: 'dynamic-page',
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],

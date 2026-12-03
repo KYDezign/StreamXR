@@ -57,6 +57,14 @@ fn folder(profile: &Path) -> PathBuf {
     profile.join("stream-core/learning/figma-community")
 }
 
+pub(crate) fn activity_folder(app: &AppHandle) -> Result<PathBuf,String> {
+    Ok(folder(&profile(app)?))
+}
+
+pub(crate) fn activity_paused(dir: &Path) -> Result<bool,String> {
+    pause(dir).map(|state| state==Pause::User)
+}
+
 fn read_json(path: &Path) -> Result<Option<Value>, String> {
     match fs::read(path) {
         Ok(data) => serde_json::from_slice(&data)
@@ -129,6 +137,7 @@ fn held(dir: &Path, worker: &str) -> Result<bool, String> {
 
 fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
     let status = read_json(&dir.join("status.json"))?.unwrap_or(Value::Null);
+    let flow = read_json(&dir.join("live-activity.json"))?.unwrap_or(Value::Null);
     let pause = pause(dir)?;
     let enabled = config.enabled && pause != Pause::User;
     let worker = held(dir, "worker")?;
@@ -158,7 +167,7 @@ fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
         "Ожидание запуска учебной службы"
     };
     Ok(
-        json!({"enabled":enabled,"fileUrl":config.file_url,"model":config.model,"message":message,
+        json!({"activity":flow,"enabled":enabled,"fileUrl":config.file_url,"model":config.model,"message":message,
         "workers":{"study":worker,"practice":practice,"projection":progress,"mentor":mentor}}),
     )
 }
@@ -244,7 +253,7 @@ fn ensure(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Res
         let log =
             fs::File::create(dir.join(format!("{role}-launch.log"))).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(runtime.join("python/python.exe"));
-        cmd.current_dir(&runtime).args(["-B", "-m", module]);
+        cmd.current_dir(&runtime).env("STREAMXR_COURSE_GENERATION", FINGERPRINT).args(["-B", "-m", module]);
         if role == "mentor" {
             cmd.arg(dir);
         } else if role == "progress" {
@@ -274,39 +283,38 @@ fn ensure(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Res
     Ok(())
 }
 
-// Old interpreters can remain active across a visible installer restart. They observe the exact
-// same pause file as 0.11.1 and release their locks after recording the current operation.
-fn ready_for_release(dir: &Path) -> Result<bool, String> {
-    let pause = pause(dir)?;
-    if pause == Pause::User {
-        return Ok(false);
-    }
-    let generation = match fs::read(dir.join("runtime-generation")) {
-        Ok(value) => value,
-        Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
-        Err(e) => return Err(e.to_string()),
-    };
-    if generation == FINGERPRINT.as_bytes() && pause == Pause::None {
-        return Ok(true);
-    }
+// Only pre-generation workers use the historical neutral signal. New workers release
+// their own lock between operations when the desired generation changes.
+fn reconcile_generation(dir: &Path) -> Result<bool, String> {
+    let signal = pause(dir)?;
+    if signal == Pause::User { return Ok(false); }
+    let target = dir.join("runtime-generation");
+    let changed = fs::read(&target).unwrap_or_default() != FINGERPRINT.as_bytes();
+    let mut legacy = false;
     for (role, _) in WORKERS {
-        if held(dir, role)? {
-            if pause == Pause::None {
-                crate::core_store::atomic(&dir.join("pause"), UPDATE_PAUSE)?;
-            }
-            return Ok(false);
+        if held(dir, role)? && !dir.join(format!("{role}.generation")).is_file() {
+            legacy = true;
         }
     }
-    if pause == Pause::Update {
+    if legacy && signal == Pause::None {
+        crate::core_store::atomic(&dir.join("pause"), UPDATE_PAUSE)?;
+    }
+    if changed { crate::core_store::atomic(&target, FINGERPRINT.as_bytes())?; }
+    if !legacy && signal == Pause::Update {
         fs::remove_file(dir.join("pause")).map_err(|e| e.to_string())?;
     }
     Ok(true)
 }
 
 fn launch(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Result<(), String> {
-    let result = ensure(app, profile, dir, config).and_then(|()| {
-        crate::core_store::atomic(&dir.join("runtime-generation"), FINGERPRINT.as_bytes())
-    });
+    let result = (|| {
+        if fs::read(dir.join("runtime-generation")).unwrap_or_default() != FINGERPRINT.as_bytes() {
+            // Verify and stage all incoming bytes before asking any previous worker to yield.
+            course_package(app, profile)?;
+        }
+        if reconcile_generation(dir)? { ensure(app, profile, dir, config)?; }
+        Ok::<(), String>(())
+    })();
     let path = dir.join("runtime-error.txt");
     if let Err(error) = &result {
         let _ = crate::core_store::atomic(&path, error.as_bytes());
@@ -334,13 +342,10 @@ pub(crate) fn resume(app: &AppHandle) {
                 if !config.enabled || pause(&dir)? == Pause::User {
                     return Ok(30);
                 }
-                if !ready_for_release(&dir)? {
-                    return Ok(2);
-                }
+                launch(&app, &base, &dir, &config)?;
                 for (role, _) in WORKERS {
-                    if !held(&dir, role)? {
-                        launch(&app, &base, &dir, &config)?;
-                        break;
+                    if fs::read(dir.join(format!("{role}.generation"))).unwrap_or_default() != FINGERPRINT.as_bytes() {
+                        return Ok(1);
                     }
                 }
                 Ok(30)
@@ -384,12 +389,10 @@ pub(crate) async fn figma_course_start(
         }
         config = Settings { enabled: true, file_url: url, model };
         save(&dir, &config)?;
-        match fs::remove_file(dir.join("pause")) {
-            Ok(()) => {}
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(e.to_string()),
+        if pause(&dir)? == Pause::User {
+            fs::remove_file(dir.join("pause")).map_err(|e| e.to_string())?;
         }
-        if ready_for_release(&dir)? { launch(&app, &base, &dir, &config)?; }
+        launch(&app, &base, &dir, &config)?;
         resume(&app);
         state(&dir, &config)
     }).await.map_err(|e| e.to_string())?
@@ -518,18 +521,27 @@ fn open_course_target(target: String) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
-    fn upgrade_waits_for_the_old_worker_and_preserves_an_explicit_pause() {
+    fn update_hands_off_roles_independently_and_honours_user_pause() {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path();
         let old = fs::File::create(dir.join("worker.lock")).unwrap();
         old.lock().unwrap();
-        assert!(!ready_for_release(dir).unwrap());
+        assert!(reconcile_generation(dir).unwrap());
+        assert!(pause(dir).unwrap() == Pause::Update);
+        assert_eq!(fs::read(dir.join("runtime-generation")).unwrap(), FINGERPRINT.as_bytes());
+        let next = fs::File::create(dir.join("progress.lock")).unwrap();
+        next.lock().unwrap();
+        fs::write(dir.join("progress.generation"), FINGERPRINT).unwrap();
+        assert!(reconcile_generation(dir).unwrap()); // New projection can already own its role.
         assert!(pause(dir).unwrap() == Pause::Update);
         drop(old);
-        assert!(ready_for_release(dir).unwrap());
+        assert!(reconcile_generation(dir).unwrap());
+        assert!(pause(dir).unwrap() == Pause::None);
+        fs::write(dir.join("runtime-generation"), "previous").unwrap();
+        assert!(reconcile_generation(dir).unwrap());
         assert!(pause(dir).unwrap() == Pause::None);
         fs::write(dir.join("pause"), b"paused").unwrap();
-        assert!(!ready_for_release(dir).unwrap());
+        assert!(!reconcile_generation(dir).unwrap());
         assert_eq!(fs::read(dir.join("pause")).unwrap(), b"paused");
     }
     #[test]

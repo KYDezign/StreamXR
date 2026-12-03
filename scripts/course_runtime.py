@@ -27,7 +27,7 @@ def workers():
         "__init__.py", "config.py", "paths.py", "providers/__init__.py", "providers/base.py",
         "runtime/__init__.py", "runtime/base.py", "runtime/learning_evidence.py",
         "runtime/course_mentor.py", "runtime/course_mentor_dispatch.py", "runtime/course_mentor_mcp.py",
-        "runtime/figma_course_rules.json", "runtime/figma_course_progress.html",
+        "runtime/figma_activity_model.json", "runtime/figma_course_rules.json", "runtime/figma_course_progress.html",
     )]
     files.extend(sorted((package / "runtime").glob("figma_*.py")))
     required = {"figma_community_course.py", "figma_course_progress.py", "figma_course_practice.py", "figma_course_model.py", "figma_course_grid.py", "figma_lesson_journal.py",

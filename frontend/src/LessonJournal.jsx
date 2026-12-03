@@ -96,13 +96,14 @@ export default function LessonJournal({ lessons, current, busy, onShow, onOpenSo
       <h4>{lesson.title}</h4></div>
       {lessons.length > 1 && <label className="lesson-switch">Урок
         <select className="sc-input" value={selected} onChange={e => setSelected(e.target.value)}>
-          <option value="">Текущий урок</option>
+          <option value="">{active.state==='passed' ? 'Последний принятый урок' : 'Текущий урок'}</option>
           {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
         </select></label>}
     </header>
     <LessonSource lesson={lesson} onOpen={onOpenSource} />
     <div className="lesson-columns">
-      <section><h5>Упражнение СТРИМа</h5><p>{lesson.task || 'Ученик формулирует задание по материалу.'}</p>
+      <section><h5>Проверяемое упражнение СТРИМа</h5><p>{lesson.task || 'Ученик формулирует задание по материалу.'}</p>
+        {lesson.originalExercise && <details><summary>Первоначальная формулировка ученика</summary><p>{lesson.originalExercise}</p><p>Проверка этого макета охватывает переменную цвета и заливки.</p></details>}
         <h5>Ожидаемый результат упражнения</h5>
         {variable && <p>Связать слоёв: {spec.items.length} · переменная {spec.variableName} · {spec.initialColor} → {spec.secondColor}</p>}
         {content?.length > 0 && <p>{grid

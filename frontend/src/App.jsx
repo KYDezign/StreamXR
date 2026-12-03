@@ -2493,7 +2493,13 @@ function StreamApp({ archive }) {
         detectedAt: automatic ? detectedUpdate.current.at : null,
       });
     } catch (error) {
-      setUpdateError(String(error));
+      if (automatic && String(error).includes('STREAMXR_UPDATE_BUSY')) {
+        attemptedAutoUpdate.current = null;
+        save('streamxr.attemptedAutoUpdate', '');
+        detectedUpdate.current.at = Date.now();
+      } else {
+        setUpdateError(String(error).replace('STREAMXR_UPDATE_BUSY: ', ''));
+      }
       installingUpdate.current = false;
       setUpdatePending(false);
     }

@@ -95,7 +95,7 @@ export default function ArsenalPanel({ initialAbility, agents = [], skills = [],
         </>
       )}
 
-      {mode === 'course' && <FigmaCourseProgress openAbility={openAbility} />}
+      {mode === 'course' && <FigmaCourseProgress agents={agents} openAbility={openAbility} />}
       {mode === 'architecture' && <Architecture />}
     </section>
   );

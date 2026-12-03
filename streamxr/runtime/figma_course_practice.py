@@ -1,5 +1,6 @@
 """Run and independently check one supported kind of course exercise through the StreamXR app."""
 import argparse
+from . import figma_course_lifecycle as lifecycle
 import hashlib
 import json
 import math
@@ -199,9 +200,13 @@ def start_attempt(db, model, file_key, version=None):
         prefix={TECHNIQUE:"al-",grid.TECHNIQUE:"gr-",variables.TECHNIQUE:"vr-"}[technique]
         ident=prefix+hashlib.sha256((file_key+"|"+technique+"|"+source).encode()).hexdigest()[:20]
         with db:
-            db.execute("""insert or ignore into practice_attempts
+            issued=now()
+            added=db.execute("""insert or ignore into practice_attempts
               (id,source,technique,model,file_key,state,updated_at) values (?,?,?,?,?,'model_pending',?)""",
-                       (ident,source,technique,model,file_key,now()))
+                       (ident,source,technique,model,file_key,issued)).rowcount
+            if added:
+                db.execute("insert into practice_events(attempt_id,state,detail,created_at) values(?,?,?,?)",
+                           (ident,"assigned","Материал выбран для самостоятельной практики",issued))
     return db.execute("select * from practice_attempts where id=?",(ident,)).fetchone(),intake.source_note(db,note,source,technique)
 
 
@@ -367,6 +372,8 @@ def mentor_step(folder,db,row,note):
             packet["evidence"].update(correction=correction,initialReceipt=json.loads(row["initial_receipt"])["id"],
                                       resizeReceipt=row["resize_job"],corroboration=json.loads(row["corroboration"]))
         if row["technique"]==variables.TECHNIQUE:
+            packet["evidence"].update(originalExercise=note.get("originalExercise"),originalCriterion=note.get("originalCriterion"),
+                                      techniqueScope=note.get("assessmentScope"),scopeCorrection=note.get("scopeCorrection"))
             packet["evidence"].update(initialReceipt=json.loads(row["initial_receipt"])["id"],
                                       updateReceipt=row["resize_job"],variableId=readback["variableId"],collectionId=readback["collectionId"])
         with db:
@@ -400,7 +407,8 @@ def mentor_step(folder,db,row,note):
         with db:
             record_practice(db,technique=row["technique"],finding=finding,verified=True,attempt_id=artifact_attempt(row),
                             source=row["source"],artifact=link,verdict=verdict)
-            db.execute("update notes set level='practice_verified' where source=?",(row["source"],))
+            if row["technique"]!=variables.TECHNIQUE or not variables.different_note_scope(note.get("originalExercise"),note.get("originalCriterion")):
+                db.execute("update notes set level='practice_verified' where source=?",(row["source"],))
             move(db,row["id"],"passed","Упражнение принято наставником по всем критериям",
                  review=json.dumps(review,ensure_ascii=False),retry_at=0)
         return
@@ -466,7 +474,7 @@ def describe_missing_adapter(folder,db,file_key):
 
 
 def step(folder,db,args):
-    if (folder/"pause").exists():
+    if lifecycle.user_paused(folder):
         message(folder,"paused","Фоновое обучение приостановлено")
         return
     file_key=re.search(r"^https://www\.figma\.com/design/([a-zA-Z0-9]+)(?:[/?#]|$)",args.file or "")
@@ -516,16 +524,24 @@ def step(folder,db,args):
         message(folder,"model_generating","Локальная модель проектирует свой пример по изученному материалу",**extra)
         try:
             payload={**dict(note),"mentorFeedback":row["feedback"]}
+            if row["state"]=="waiting_for_model" and row["diagnostic"]:
+                payload["previousValidationError"]=row["diagnostic"][:320]
             is_grid=row["technique"]==grid.TECHNIQUE
             if is_grid:
-                corroboration=json.loads(row["corroboration"]) if row["corroboration"] else grid.corroborate()
+                if row["corroboration"]:
+                    corroboration=json.loads(row["corroboration"])
+                elif note.get("locator"):
+                    corroboration={"source":note["source"],"quote":note["evidence"],"locator":note["locator"]}
+                else:
+                    corroboration=grid.corroborate()
                 payload["officialSource"]=corroboration
                 with db:
                     db.execute("update practice_attempts set corroboration=? where id=?",
                                (json.dumps(corroboration,ensure_ascii=False),ident))
             instruction={TECHNIQUE:PROMPT,grid.TECHNIQUE:grid.PROMPT,variables.TECHNIQUE:variables.PROMPT}[row["technique"]]
-            raw=CourseModel().chat(args.model,[{"role":"system","content":instruction},
-                                   {"role":"user","content":json.dumps(payload,ensure_ascii=False)}])
+            messages=[{"role":"system","content":instruction},{"role":"user","content":json.dumps(payload,ensure_ascii=False)}]
+            options={"schema":variables.MODEL_SCHEMA} if row["technique"]==variables.TECHNIQUE else {}
+            raw=CourseModel().chat(args.model,messages,**options)
             answer=json.loads(raw)
             correction=None
             if is_grid:
@@ -611,18 +627,19 @@ def run(args):
         lock.seek(0)
         try:msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:return
+        lifecycle.register(folder,"practice")
         with sqlite3.connect(folder/"catalog.sqlite3",timeout=12) as db:
             db.row_factory=sqlite3.Row
             db.execute("pragma journal_mode=WAL")
             migrate_practice(db)
             from .course_mentor import recover_unread_reviews
             recover_unread_reviews(db)
-            while True:
+            while not lifecycle.at_boundary(folder):
                 try:
                     step(folder,db,args)
                 except (OSError,sqlite3.Error,ImportError,ValueError,KeyError) as exc:
                     message(folder,"waiting_for_runtime",str(exc)[:350])
-                if not args.watch or (folder/"pause").exists():return
+                if not args.watch or lifecycle.at_boundary(folder):return
                 time.sleep(6)
 
 

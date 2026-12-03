@@ -112,9 +112,16 @@ def lesson_cards(conn, tables, notes, sources=()):
                     (row["id"],row.get("revision",1))):
                 previous = unpack(packet)
                 history.append({"revision":number,"explanation":previous.get("learnerExplanation",""),"feedback":feedback})
-        result.append({"history":history,"id":row["id"],"source":row["source"],"title":note.get("skill") or note.get("title") or row["technique"],
+        exercise = correction.get("correctedExercise") or note.get("exercise")
+        criterion = note.get("criterion")
+        original_exercise = None
+        if spec.get("kind") == "shared_variable":
+            original_exercise = note.get("exercise")
+            exercise = "Создать общую переменную цвета, привязать к заливкам слоёв и изменить её значение один раз."
+            criterion = "После изменения у тех же слоёв сохраняется ID переменной, и Figma возвращает её новый цвет для каждого слоя."
+        result.append({"originalExercise":original_exercise if original_exercise!=exercise else None,"history":history,"id":row["id"],"source":row["source"],"title":note.get("skill") or note.get("title") or row["technique"],
             "sourceTitle":cited_title or source_titles.get(row["source"]) or original.get("title"),"sourceQuote":cited_text or original.get("evidence"),"authorAssignment":author,
-            "task":correction.get("correctedExercise") or note.get("exercise"),"criterion":note.get("criterion"),
+            "task":exercise,"criterion":criterion,
             "correction":correction.get("correction"),"model":row["model"],"state":row["state"],
             "statusText":row.get("diagnostic",""),"revision":row.get("revision",1),"spec":spec,
             "frames":frames,"nodeId":row.get("node_id"),"fileKey":row["file_key"],"verifiedNode":bool(frames),

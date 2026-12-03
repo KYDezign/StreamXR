@@ -1442,7 +1442,7 @@ fn check_update(app: tauri::AppHandle) -> UpdateInfo {
 }
 
 #[cfg(windows)]
-fn launch_update(release: PublishedRelease, path: &std::path::Path, current_user: bool) -> Result<(), String> {
+fn launch_update(release: PublishedRelease, path: &std::path::Path, current_user: bool, background: bool) -> Result<(), String> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
     use std::os::windows::ffi::OsStrExt;
@@ -1471,7 +1471,11 @@ fn launch_update(release: PublishedRelease, path: &std::path::Path, current_user
 
     let verb: Vec<u16> = (if current_user { "open" } else { "runas" }).encode_utf16().chain([0]).collect();
     let file: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    let flags = if current_user { "/P /UPDATE /R" } else { "/S /UPDATE /R" };
+    let flags = match (current_user, background) {
+        (true, true) => "/S /UPDATE /R /ARGS --background-update",
+        (true, false) => "/P /UPDATE /R",
+        (false, _) => "/S /UPDATE /R",
+    };
     let args: Vec<u16> = flags.encode_utf16().chain([0]).collect();
     let code = unsafe {
         ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), args.as_ptr(),
@@ -1499,6 +1503,7 @@ async fn run_installer(app: tauri::AppHandle, path: String, automatic: Option<bo
         if std::path::Path::new(&path) != expected {
             return Err("Обновление изменилось. Проверьте список версий ещё раз.".into());
         }
+        let bridge_guard = figma_bridge::begin_update().map_err(|error| format!("STREAMXR_UPDATE_BUSY: {error}"))?;
         let next = release.version.clone();
         let source = if automatic == Some(true) { "automatic" } else { "manual" };
         let mut event = json!({"kind":"update_install","source":source,"from":current,"to":next,"stage":"requested","t":now_ms()});
@@ -1506,7 +1511,7 @@ async fn run_installer(app: tauri::AppHandle, path: String, automatic: Option<bo
             event["detectedAt"] = json!(detected_at);
         }
         journal_append(app.clone(), event.clone())?;
-        let result = tauri::async_runtime::spawn_blocking(move || launch_update(release, &expected, current_user))
+        let result = tauri::async_runtime::spawn_blocking(move || launch_update(release, &expected, current_user, automatic == Some(true)))
             .await.map_err(|error| error.to_string()).and_then(|value| value);
         event["stage"] = json!(if result.is_ok() { "launched" } else { "failed" });
         event["t"] = json!(now_ms());
@@ -1517,6 +1522,8 @@ async fn run_installer(app: tauri::AppHandle, path: String, automatic: Option<bo
             eprintln!("Не удалось сохранить результат запуска обновления: {error}");
         }
         result?;
+        // Tauri schedules exit; keep the bridge closed for the remaining lifetime of this process.
+        std::mem::forget(bridge_guard);
         app.exit(0);
         Ok(())
     }
@@ -1870,10 +1877,10 @@ pub fn run() {
         }
         return;
     }
-    let from_figma = std::env::args_os().any(|arg| arg == "--started-for-figma");
+    let background = std::env::args_os().any(|arg| arg == "--started-for-figma" || arg == "--background-update");
     #[cfg(windows)]
     let _primary = if current_user_install() {
-        match figma_startup::primary(!from_figma) {
+        match figma_startup::primary(!background) {
             Ok(Some(guard)) => Some(guard),
             Ok(None) => return,
             Err(error) => { eprintln!("Ошибка проверки запущенного СТРИМа: {error}"); return; }
@@ -1882,7 +1889,7 @@ pub fn run() {
     let mut context = tauri::generate_context!();
     #[cfg(windows)]
     installed_data::configure(&mut context);
-    if from_figma {
+    if background {
         if let Some(window) = context.config_mut().app.windows.iter_mut().find(|w| w.label == "main") {
             window.focus = false;
         }
@@ -1894,6 +1901,7 @@ pub fn run() {
         .manage(study_control::ControlRuntime::default())
         .setup(|app| {
             let handle = app.handle();
+            figma_bridge::attach_activity_source(handle);
             #[cfg(windows)]
             figma_bridge::watch_installed(handle);
             if let Err(error) = figma_startup::resume() {

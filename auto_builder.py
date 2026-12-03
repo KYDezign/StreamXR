@@ -225,13 +225,6 @@ def bump_version() -> str:
         cargo.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
     import re
-    bridge = FRONTEND_DIR.parent / "figma-bridge/code.js"
-    source = bridge.read_text(encoding="utf-8")
-    pattern = r"""^const BRIDGE_RELEASE = ['"][^'"]+['"];"""
-    source, count = re.subn(pattern, f"const BRIDGE_RELEASE = '{new}';", source, flags=re.MULTILINE)
-    if count != 1:
-        raise ValueError("Не найдена однозначная версия Figma Bridge")
-    write(bridge, source)
     native_lock = SRC_TAURI_DIR / "Cargo.lock"
     content, count = re.subn(r'(\[\[package\]\]\nname = "streamxr"\nversion = ")[^"]+', lambda m: m[1] + new,
                              native_lock.read_text(encoding="utf-8"))

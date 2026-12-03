@@ -17,9 +17,9 @@ class CourseModel:
     def list_models(self):
         return [item.get("name") or item.get("model") for item in self._json("/api/tags").get("models", [])]
 
-    def chat(self, model, messages):
+    def chat(self, model, messages, *, schema=None):
         response = self._json("/api/chat", {"model": model, "messages": messages, "stream": False,
-                    "format": "json", "options": {"num_ctx": 8192, "num_predict": 2048}, "think": False}, 240)
+                    "format": schema if schema is not None else "json", "options": {"num_ctx": 8192, "num_predict": 2048}, "think": False}, 240)
         text = response.get("message", {}).get("content")
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Локальная модель не вернула содержание")

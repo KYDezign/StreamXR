@@ -1,5 +1,6 @@
 """Figma-only background discovery using the local StreamXR model and public Figma sources."""
 import argparse
+from . import figma_course_lifecycle as lifecycle
 import html
 import json
 import msvcrt
@@ -16,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 from .figma_course_model import CourseModel
 from . import figma_course_sources as author
 from . import figma_course_intake as intake
+from . import figma_course_refresh as refresh
 
 COMMUNITY = "https://www.figma.com/community"
 DESIGN = "https://help.figma.com/hc/en-us/categories/360002042553"
@@ -170,6 +172,7 @@ def run(args):
             msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:
             raise SystemExit("Курс уже работает")
+        lifecycle.register(folder,"worker")
         db.executescript("""pragma journal_mode=WAL;
           create table if not exists sources(url text primary key,kind text not null,discovered_from text not null,
           title text, state text default 'queued', diagnostic text default '', attempts integer default 0);
@@ -181,26 +184,35 @@ def run(args):
         db.execute("update sources set state='queued' where state='reading'")
         db.commit()
         author.backfill(db)
+        with db:refresh.initialize(db,time.time())
         runtime = CourseModel()
-        while not (folder/"pause").exists():
+        while not lifecycle.at_boundary(folder):
             # Bound unrehearsed material. Pending mentors and unavailable adapters do not block independent research.
             backlog=db.execute("select count(*) from notes where level!='practice_verified'").fetchone()[0]
             row=intake.next_source(db,backlog,COMMUNITY,DESIGN)
+            maintenance=None
+            if not row:
+                with db:
+                    due=refresh.reserve(db,time.time())
+                if due:
+                    url,kind,maintenance=due
+                    row=(url,kind)
             if not row:
                 saved=folder/"status.json"
                 current_status=json.loads(saved.read_bytes()) if saved.is_file() else {}
                 if current_status.get("state")!="catalog_idle" or current_status.get("pid")!=os.getpid():
                     deferred=db.execute("select count(*) from sources where state='deferred'").fetchone()[0]
-                    detail=f"Каталог просмотрен. Отложено до освобождения очереди конспектов: {deferred}." if deferred else "Доступный каталог обработан. Ожидаю новых локальных источников."
+                    detail=f"Каталог просмотрен. Отложено до освобождения очереди конспектов: {deferred}." if deferred else refresh.idle_detail(db)
                     save_status(folder,db,args,"catalog_idle",{},detail)
                 # React promptly to pause; an idle catalogue performs no network or model calls.
                 for _ in range(10):
-                    if (folder/"pause").exists():break
+                    if lifecycle.at_boundary(folder):break
                     time.sleep(3)
                 continue
             url,kind=row
             current={"url":url,"title":"","topic":""}
-            db.execute("update sources set state='reading',attempts=attempts+1 where url=?",(url,))
+            if not maintenance:
+                db.execute("update sources set state='reading',attempts=attempts+1 where url=?",(url,))
             db.commit()
             save_status(folder,db,args,"discovering",current,"Читаю публичный источник")
             try:
@@ -225,8 +237,11 @@ def run(args):
                 if technique:
                     current["topic"]=intake.LESSONS[technique][0]
                     save_status(folder,db,args,"discovering",current,"Сохраняю источник и цитату для подходящего практического упражнения")
+                elif maintenance=="route":
+                    pass  # Only rematch source evidence after an adapter change; no repeated model exercise.
                 elif qualifying and backlog>=intake.CAPACITY and url not in intake.SEEDS:
                     with db:
+                        refresh.checked(db,url,kind,time.time())
                         db.execute("update sources set state='deferred',diagnostic=? where url=?",
                                    ("Конспекты ожидают практики; подтверждённая процедура для доступного адаптера не найдена",url))
                     save_status(folder,db,args,"discovering",current,"Материал сохранён в каталоге. Ищу независимое практическое задание.")
@@ -248,16 +263,20 @@ def run(args):
                     author.store(db,url,author.assignment(url,note["evidence"],page.published))
                     db.execute("insert or ignore into notes(source,direction,skill,evidence,exercise,criterion,model,created_at) values (?,?,?,?,?,?,?,?)",
                                (url,*(note[k] for k in keys),args.model,stamp()))
+                refresh.checked(db,url,kind,time.time())
                 db.execute("update sources set state='read',diagnostic='' where url=?",(url,))
                 db.commit()
                 save_status(folder,db,args,"discovering",current,"Источник разобран. Практический зачёт выставляется отдельно.")
             except Exception as exc:
                 reason=str(exc)[:260]
-                db.execute("update sources set state='unavailable',diagnostic=? where url=?",(reason,url))
+                refresh.checked(db,url,kind,time.time(),reason)
+                if maintenance not in {"route","index"}:
+                    db.execute("update sources set state='unavailable',diagnostic=? where url=?",(reason,url))
                 db.commit()
                 save_status(folder,db,args,"discovering",current,"Перехожу к следующему доступному источнику",reason)
             time.sleep(1.5)
-        save_status(folder,db,args,"idle",{},"Пауза фонового курса")
+        if lifecycle.user_paused(folder):
+            save_status(folder,db,args,"idle",{},"Пауза фонового курса")
 
 
 if __name__=="__main__":

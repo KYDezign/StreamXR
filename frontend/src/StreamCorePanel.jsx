@@ -508,7 +508,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
 
       {tab === 'learn' && (
         <>
-          <FigmaCourseProgress openAbility={id => { setCourseAbility(id); setTab('arsenal'); }} />
+          <FigmaCourseProgress agents={agents} openAbility={id => { setCourseAbility(id); setTab('arsenal'); }} />
           <div className="sx-learn2">
             <div className="sx-panel">
               <h4>Обратная связь в журнале</h4>
@@ -516,10 +516,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
               <div className="sx-stat"><span>Неудачных</span><b>{learn.fail}</b></div>
               <div className="sx-stat"><span>Оценок всего</span><b>{learn.total}</b></div>
             </div>
-            <div className="sx-panel">
-              <h4>Опыт по ролям</h4>
-              {(() => { const z = {}; (learn.decisions || []).forEach((d) => { const k = (d.agents && d.agents[0]) || 'ядро'; z[k] = (z[k] || 0) + 1; }); const ks = Object.keys(z); const mx = Math.max(1, ...ks.map((k) => z[k])); const cols = ['#14b8a6', '#22d3ee', '#3b82f6', '#a3e635', '#f59e0b', '#d946ef']; return ks.length ? <svg viewBox={'0 0 ' + (ks.length * 64 + 20) + ' 150'} width="100%" height="150">{ks.map((k, i) => { const h = Math.round(z[k] / mx * 100); return <g key={k}><rect x={i * 64 + 10} y={120 - h} width={40} height={h} rx={5} fill={cols[i % 6]} opacity="0.85" /><text x={i * 64 + 30} y={112 - h} textAnchor="middle" fontSize="11" fill="#e8eef5">{z[k]}</text><text x={i * 64 + 30} y={138} textAnchor="middle" fontSize="9" fill="#93a1b5">{k.slice(0, 9)}</text></g>; })}</svg> : <p className="muted">Пока нет решений для графика.</p>; })()}
-            </div>
+
           </div>
           <div className="sc-bar">
             <button className="sc-btn accent" onClick={learnFromJournal}>Разобрать опыт из журнала</button>

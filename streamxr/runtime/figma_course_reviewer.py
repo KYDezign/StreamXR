@@ -1,5 +1,6 @@
 """Drain durable mentor requests separately from the local learner."""
 import argparse
+from . import figma_course_lifecycle as lifecycle
 import ctypes
 from ctypes import wintypes
 import hashlib
@@ -76,13 +77,14 @@ def run(folder):
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
             return
+        lifecycle.register(folder,"mentor")
         api = event_api()
         event = api.CreateEventW(None, False, False, event_name(folder))
         if not event:
             raise ctypes.WinError(ctypes.get_last_error())
         db = None
         try:
-            while not (folder/"pause").exists():
+            while not lifecycle.at_boundary(folder):
                 try:
                     if db is None and (folder/"catalog.sqlite3").is_file():
                         db = sqlite3.connect(folder/"catalog.sqlite3", timeout=12)

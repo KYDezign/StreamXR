@@ -32,7 +32,7 @@ class ReleaseSourcesTest(unittest.TestCase):
                 auto_builder.setup_tauri()
             actual = json.loads((native / "tauri.conf.json").read_text(encoding="utf-8"))
             self.assertEqual("0.1.1", actual["version"])
-            self.assertEqual("const BRIDGE_RELEASE = '0.1.1';\n", bridge.read_text(encoding="utf-8"))
+            self.assertEqual("const BRIDGE_RELEASE = '0.1.0';\n", bridge.read_text(encoding="utf-8"))
             self.assertIn('version = "0.1.1"', (native / "Cargo.lock").read_text(encoding="utf-8"))
             self.assertEqual(config["app"], actual["app"])
             self.assertEqual(config["bundle"]["resources"], actual["bundle"]["resources"])

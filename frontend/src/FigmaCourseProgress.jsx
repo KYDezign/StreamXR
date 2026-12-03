@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import LessonJournal from './LessonJournal';
+import LearningDynamics from './LearningDynamics';
+import LiveLearningFlow from './LiveLearningFlow';
 import { summarizeFigmaCourse } from './figmaCourseArsenal.js';
 
 const evidenceLabels = { verified: 'Проверено в редакторе', source_only: 'Подтверждена цитата источника',
@@ -25,13 +27,24 @@ async function readKnowledge(path, fallback) {
 }
 
 async function reportData() {
-  const raw = await readKnowledge('learning/figma-course-input.json', null);
-  if (!raw) return readKnowledge('learning/figma-course.json', null);
-  const records = await readKnowledge('learning/arsenal-assessments.json', []);
-  if (!Array.isArray(records)) throw new Error('Недоступен реестр оценок Арсенала');
+  const [courseRead, registry, theory] = await Promise.allSettled([
+    readKnowledge('learning/figma-course-input.json', null),
+    readKnowledge('learning/arsenal-assessments.json', []),
+    invoke('study_control_status'),
+  ]);
+  if ([courseRead,registry,theory].every(result => result.status === 'rejected')) throw new Error('Журналы обучения недоступны');
+  const raw = courseRead.status === 'fulfilled' ? courseRead.value : null;
+  const records = registry.status === 'fulfilled' && Array.isArray(registry.value) ? registry.value : [];
+  const analytics = {activity:raw?.learningActivity ?? null, records, control:theory.status === 'fulfilled' ? theory.value : null,
+    partial:[courseRead,registry,theory].some(result=>result.status === 'rejected')};
+  if (!raw) {
+    const previous = await readKnowledge('learning/figma-course.json', null).catch(()=>null);
+    return {...previous,analytics};
+  }
   const report = summarizeFigmaCourse(raw.topics, records);
   report.abilities.forEach(item => { item.research = raw.assignments?.[item.id] ?? null; });
-  return { ...report, course:raw.course, lessons:raw.lessons ?? [], reviewCounts:raw.reviewCounts ?? {}, practice:raw.practice, verification:raw.verification, totalTopics:raw.totalTopics };
+  return { ...report, analytics, course:raw.course, lessons:raw.lessons ?? [], reviewCounts:raw.reviewCounts ?? {}, practice:raw.practice, verification:raw.verification, totalTopics:raw.totalTopics };
+
 }
 
 function displayTime(value) {
@@ -39,7 +52,7 @@ function displayTime(value) {
   return value && Number.isFinite(date.getTime()) ? date.toLocaleString('ru-RU') : '—';
 }
 
-export default function FigmaCourseProgress({ openAbility }) {
+export default function FigmaCourseProgress({ openAbility, agents = [] }) {
   const [report, setReport] = useState(null);
   const [runtime, setRuntime] = useState(null);
   const [warning, setWarning] = useState('');
@@ -77,7 +90,7 @@ export default function FigmaCourseProgress({ openAbility }) {
   const fileKnown = Boolean(runtime?.fileUrl || course?.file);
   return <section className="arsenal arsenal-detail" aria-label="Обучение Figma">
     <div className="arsenal-section-head"><div><h4>Обучение Figma</h4>
-      <p>{runtime?.message || course?.lastEvent || 'Ожидание данных курса'}</p></div>
+      {!runtime?.activity && <p>{runtime?.message || course?.lastEvent || 'Ожидание данных курса'}</p>}</div>
       <div className="arsenal-chips">
         {fileKnown && <button type="button" disabled={busy} onClick={() => act('figma_course_show')}>Показать в Figma</button>}
         {runtime && <button type="button" disabled={busy} onClick={() => act(runtime.enabled ? 'figma_course_pause' : 'figma_course_start')}>
@@ -86,6 +99,9 @@ export default function FigmaCourseProgress({ openAbility }) {
     {runtime && !fileKnown && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
       placeholder="https://www.figma.com/design/…" onChange={event => setFile(event.target.value)} /></label>}
     {error && <p role="alert">{error}</p>}{warning && <p role="status">{warning}</p>}
+    <LiveLearningFlow flow={runtime?.activity} enabled={runtime?.enabled} />
+    {report?.analytics && <LearningDynamics {...report.analytics} agents={agents} lessons={report.lessons || []}
+      openAbility={openAbility} onShow={attemptId => act('figma_course_show', {attemptId})} />}
     {Object.values(report?.reviewCounts ?? {}).some(count => count > 0) && <div className="course-metrics" aria-label="Очередь проверки">
       {(report.reviewCounts.ready ?? 0) > 0 && <span>Готовы к отправке <b>{report.reviewCounts.ready}</b></span>}
       <span>В очереди <b>{report.reviewCounts.queued ?? 0}</b></span>

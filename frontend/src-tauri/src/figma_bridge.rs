@@ -7,8 +7,59 @@ use std::time::{Duration, Instant};
 // Экспорт принадлежит выбранному проекту.
 
 const PORT: u16 = 8765;
+const BRIDGE_VERSION: &str = env!("STREAMXR_BRIDGE_VERSION");
 static JOB_READY: Condvar = Condvar::new();
 static RESULT_READY: Condvar = Condvar::new();
+static ACTIVITY_FOLDER: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+pub(crate) fn attach_activity_source(app:&tauri::AppHandle) {
+    if let Ok(folder)=crate::figma_course::activity_folder(app) { let _=ACTIVITY_FOLDER.set(folder); }
+}
+
+// Forward the three display rows. Keep logs, URLs and the model graph in the profile.
+fn visible_detail(value: &str) -> String {
+    let lowered=value.to_ascii_lowercase();
+    if value.contains(['\\','/','@','{','}']) || ["http:","https:","token","api_key","bearer ","sk-"].iter().any(|part| lowered.contains(part)) {
+        return String::new();
+    }
+    value.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(115).collect()
+}
+
+fn compact_activity(dir:&std::path::Path) -> serde_json::Value {
+    use serde_json::{json, Value};
+    let pause=crate::figma_course::activity_paused(dir).ok();
+    let missing=json!({"available":false,"paused":pause});
+    let Ok(file)=std::fs::File::open(dir.join("live-activity.json")) else {return missing;};
+    let mut bytes=Vec::new();
+    if file.take(65537).read_to_end(&mut bytes).is_err() || bytes.len()>65536 {return missing;}
+    let Ok(data)=serde_json::from_slice::<Value>(&bytes) else {return missing;};
+    if data["schemaVersion"]!=1 || data["model"]["version"]!=1 {return missing;}
+    let (Some(at),Some(rows))=(data["observedAt"].as_str(),data["lanes"].as_array()) else {return missing;};
+    let mut lanes=Vec::new();
+    for id in ["research","practice","mentor"] {
+        let Some(lane)=rows.iter().find(|lane|lane["id"]==id) else {return missing;};
+        let Some(phase)=lane["phase"].as_str() else {return missing;};
+        let Some(node)=data["model"]["nodes"].as_array().and_then(|nodes| nodes.iter().find(|node|node["id"]==phase)) else {return missing;};
+        let Some(role)=data["model"]["lanes"].as_array().and_then(|roles|roles.iter().find(|role|role["id"]==id)) else {return missing;};
+        lanes.push(json!({"id":id,"title":visible_detail(role["title"].as_str().unwrap_or("")),"phase":phase,"label":visible_detail(node["label"].as_str().unwrap_or("")),
+            "at":lane["at"].as_str().filter(|s|s.len()<=40),"detail":visible_detail(lane["detail"].as_str().unwrap_or(""))}));
+    }
+    json!({"available":true,"observedAt":at.chars().take(40).collect::<String>(),"staleAfterSeconds":90,
+        "paused":pause.unwrap_or(data["paused"]==true),"lanes":lanes})
+}
+
+fn panel_response(mut payload:serde_json::Value, subscribed:bool) -> String {
+    if subscribed {
+        static CACHE:OnceLock<Mutex<Option<(Instant,serde_json::Value)>>> = OnceLock::new();
+        if let (Some(folder),Ok(mut cache))=(ACTIVITY_FOLDER.get(),CACHE.get_or_init(||Mutex::new(None)).lock()) {
+            if cache.as_ref().is_none_or(|(last,_)|last.elapsed()>=Duration::from_secs(3)) {
+                *cache=Some((Instant::now(), compact_activity(folder)));
+            }
+            if let Some((_,activity))=cache.as_ref() { payload["background"]=activity.clone(); }
+        }
+    }
+    resp("200 OK",&payload.to_string())
+}
 
 #[tauri::command]
 pub async fn figma_open_desktop() -> Result<String, String> {
@@ -31,8 +82,7 @@ pub async fn figma_activate_plugin(app:tauri::AppHandle, expected_file: Option<S
         tauri::async_runtime::spawn_blocking(move || {
             {
                 let state=st().lock().unwrap();
-                let connected=state.files.values().any(|e|e.seen.elapsed()<Duration::from_secs(12) &&
-                    e.version==env!("CARGO_PKG_VERSION") && e.grid_resize &&
+                let connected=state.files.values().any(|e|e.seen.elapsed()<Duration::from_secs(12) && e.compatible() &&
                     expected_file.as_ref().is_none_or(|expected| e.name.to_lowercase()==expected.trim().to_lowercase()));
                 if connected {return Ok("Установленная версия StreamXR Bridge подключена.".to_string());}
             }
@@ -42,7 +92,7 @@ pub async fn figma_activate_plugin(app:tauri::AppHandle, expected_file: Option<S
             }
             let state = st().lock().unwrap();
             let client = state.client_for_file(&document,false).ok().flatten().and_then(|id|state.files.get(&id));
-            if client.is_some_and(|editor| editor.version==env!("CARGO_PKG_VERSION") && editor.grid_resize) {
+            if client.is_some_and(Editor::compatible) {
                 return Ok("Установленная версия StreamXR Bridge подключена.".to_string());
             }
             if !state.queue.is_empty() || !state.dispatched.is_empty() {return Err("Выполняется команда Figma.".to_string());}
@@ -114,8 +164,15 @@ struct Editor {
     seen: Instant,
 }
 
+impl Editor {
+    fn compatible(&self) -> bool {
+        self.version == BRIDGE_VERSION && self.grid_resize
+    }
+}
+
 struct State {
     started: bool,
+    updating: bool,
     seq: u64,
     queue: VecDeque<(u64, String, Option<String>)>,
     waiting: HashSet<String>,
@@ -158,7 +215,7 @@ impl State {
 fn st() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
     S.get_or_init(|| {
-        Mutex::new(State { started: false, seq: 0, queue: VecDeque::new(), waiting: HashSet::new(), timing: HashMap::new(), last_timing: None, results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: HashMap::new(), active_client: String::new(), files: HashMap::new(),watch_status:String::new(),reload_client:None })
+        Mutex::new(State { started: false, updating:false, seq: 0, queue: VecDeque::new(), waiting: HashSet::new(), timing: HashMap::new(), last_timing: None, results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: HashMap::new(), active_client: String::new(), files: HashMap::new(),watch_status:String::new(),reload_client:None })
     })
 }
 
@@ -201,6 +258,41 @@ fn resp(code: &str, body: &str) -> String {
 #[cfg(test)]
 mod delivery_tests {
     use super::*;
+    #[test]
+    fn activity_exposes_only_three_display_rows_and_actual_user_pause() {
+        use serde_json::json;
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        assert_eq!(compact_activity(dir)["available"],false);
+        let roles:Vec<_>=["research","practice","mentor"].into_iter().map(|id|json!({"id":id,"title":id})).collect();
+        let lanes:Vec<_>=["research","practice","mentor"].into_iter().map(|id|json!({"id":id,"phase":"study","detail":"https://example.test/private","at":null})).collect();
+        let source=json!({"schemaVersion":1,"observedAt":"2026-12-03T13:30:00Z","paused":false,"other":"secret",
+            "model":{"version":1,"nodes":[{"id":"study","label":"Изучение"}],"lanes":roles},"lanes":lanes});
+        std::fs::write(dir.join("live-activity.json"),source.to_string()).unwrap();
+        std::fs::write(dir.join("pause"),"").unwrap();
+        let report=compact_activity(dir);
+        assert_eq!(report["lanes"].as_array().unwrap().len(),3);
+        assert_eq!(report["lanes"][0]["label"],"Изучение");
+        assert_eq!(report["paused"],true);
+        assert!(!report.to_string().contains("private"));
+        assert!(report.get("other").is_none());
+        assert!(report.get("model").is_none());
+        std::fs::write(dir.join("pause"),"streamxr:finish-current-step-for-update").unwrap();
+        assert_eq!(compact_activity(dir)["paused"],false);
+    }
+    #[test]
+    fn editor_version_is_bound_to_the_packaged_bridge() {
+        let mut editor = Editor {
+            name:"Course".into(), key:"course".into(), version:BRIDGE_VERSION.into(),
+            grid_resize:true, seen:Instant::now(),
+        };
+        assert!(editor.compatible());
+        editor.grid_resize=false;
+        assert!(!editor.compatible());
+        editor.grid_resize=true;
+        editor.version.clear();
+        assert!(!editor.compatible());
+    }
     #[test]
     fn waiting_editor_receives_once_and_duplicate_reply_preserves_first_result() {
         let legacy = route("GET", "/poll?bridge=4&client=qa", "");
@@ -245,7 +337,15 @@ mod delivery_tests {
         let managed = "/poll?bridge=4&client=learner&name=Course&key=course&version=0.11.3&grid=1";
         st().lock().unwrap().reload_client=Some("learner".into());
         assert!(!route("GET",managed,"").contains("reload"));
+        assert!(commands_in_flight());
+        assert!(begin_update().is_err());
         st().lock().unwrap().dispatched.clear();
+        {
+            let _guard = begin_update().unwrap();
+            assert!(st().lock().unwrap().updating);
+            assert!(begin_update().is_err());
+        }
+        assert!(!st().lock().unwrap().updating);
         assert!(!route("GET",primary,"").contains("reload"));
         assert!(route("GET",managed,"").contains(r#""reload":true"#));
         assert!(!route("GET",managed,"").contains("reload"));
@@ -256,19 +356,48 @@ fn plugin_alive() -> bool {
     st().lock().unwrap().last_poll.map(|t| t.elapsed().as_secs() < 12).unwrap_or(false)
 }
 
+pub(crate) fn commands_in_flight() -> bool {
+    st().lock()
+        .map(|state| !state.queue.is_empty() || !state.dispatched.is_empty())
+        .unwrap_or(true)
+}
+
+const UPDATE_BUSY: &str = "СТРИМ устанавливает обновление. Повторите команду Figma после перезапуска.";
+
+pub(crate) struct UpdateGuard(());
+
+impl Drop for UpdateGuard {
+    fn drop(&mut self) {
+        if let Ok(mut state) = st().lock() { state.updating = false; }
+    }
+}
+
+pub(crate) fn begin_update() -> Result<UpdateGuard, String> {
+    let mut state = st().lock().map_err(|_| "Не удалось проверить состояние моста Figma.")?;
+    if state.updating { return Err(UPDATE_BUSY.into()); }
+    if !state.queue.is_empty() || !state.dispatched.is_empty() {
+        return Err("Дождитесь завершения текущей команды Figma.".into());
+    }
+    state.updating = true;
+    Ok(UpdateGuard(()))
+}
+
 fn route(method: &str, path: &str, body: &str) -> String {
     if method == "OPTIONS" { return resp("204 No Content", ""); }
     if path.starts_with("/ping") {
         let report = figma_bridge_status(None).unwrap_or(serde_json::Value::Null);
         return resp("200 OK", &report.to_string());
     }
-    if let Some(client) = path.strip_prefix("/heartbeat?client=") {
+    if let Some(query) = path.strip_prefix("/heartbeat?client=") {
+        let client=query.strip_suffix("&activity=1").unwrap_or(query);
         let mut state = st().lock().unwrap();
+        let subscribed=client!=query && state.files.get(client).is_some_and(Editor::compatible);
         if let Some(editor) = state.files.get_mut(client) { editor.seen = Instant::now(); }
         if client == state.active_client && !client.is_empty() && !state.dispatched.is_empty() {
             state.last_poll = Some(Instant::now());
         }
-        return resp("200 OK", "{}");
+        drop(state);
+        return panel_response(serde_json::json!({}),subscribed);
     }
     if path.starts_with("/poll") {
         let mut g = st().lock().unwrap();
@@ -278,6 +407,8 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let client = query.get("client").map(|v| v.as_ref()).unwrap_or("");
         let fast = query.get("wait").is_some_and(|v| v == "1");
         let named = protocol == 4 && !client.is_empty() && client.len() <= 96 && query.contains_key("name");
+        let subscribed = named && query.get("activity").is_some_and(|value|value=="1") &&
+            query.get("version").is_some_and(|value|value==BRIDGE_VERSION);
         if named {
             g.files.retain(|_, editor| editor.seen.elapsed() < Duration::from_secs(30));
             let name = query["name"].chars().take(300).collect();
@@ -306,13 +437,16 @@ fn route(method: &str, path: &str, body: &str) -> String {
             g.waiting.remove(client);
         }
         let Some(index) = g.job_for(client) else {
+            drop(g);
+            if subscribed {return panel_response(serde_json::json!({"id":0,"wait":fast}),true);}
             return resp("200 OK", if fast { "{\"id\":0,\"wait\":true}" } else { "{\"id\":0}" });
         };
         let (id,cmd,_) = g.queue.remove(index).unwrap();
         g.dispatched.insert(id, named.then(|| client.to_string()));
         if let Some(stamp) = g.timing.get_mut(&id) { stamp.2 = Some(Instant::now()); }
         let raw: serde_json::Value = serde_json::from_str(&cmd).unwrap_or(serde_json::Value::Null);
-        return resp("200 OK", &serde_json::json!({"id": id, "cmd": raw}).to_string());
+        drop(g);
+        return panel_response(serde_json::json!({"id": id, "cmd": raw}),subscribed);
     }
     if path.starts_with("/result") && method == "POST" {
         let v: serde_json::Value = match serde_json::from_str(body) {
@@ -429,7 +563,7 @@ pub fn watch_installed(app:&tauri::AppHandle) {
             if let Err(error) = ensure_started() { report(&error); continue; }
             let Some((hwnd, name)) = crate::figma_menu::foreground_document() else {
                 let mut state=st().lock().unwrap();
-                let active=state.files.values().find(|e|e.seen.elapsed()<Duration::from_secs(12) && e.version==env!("CARGO_PKG_VERSION") && e.grid_resize);
+                let active=state.files.values().find(|e|e.seen.elapsed()<Duration::from_secs(12) && e.compatible());
                 state.watch_status=active.map(|e|format!("Подключено · {} · {}",e.name,e.version)).unwrap_or_else(||"Ожидание активного документа Figma.".into());
                 continue;
             };
@@ -438,11 +572,12 @@ pub fn watch_installed(app:&tauri::AppHandle) {
                 if !verified { report("Файлы установленного моста не прошли проверку. Восстановите установку СТРИМа."); continue; }
             }
             let mut state = st().lock().unwrap();
+            if state.updating { continue; }
             let matching:Vec<_> = state.files.iter().filter(|(_,e)| e.seen.elapsed()<Duration::from_secs(12) && e.name==name).collect();
             let key = format!("{:?}/{}",hwnd.0,name);
             if matching.len()>1 {state.watch_status="Открыто несколько одноимённых файлов Figma.".into(); continue;}
             if let Some((_,e)) = matching.first() {
-                if e.version == env!("CARGO_PKG_VERSION") && e.grid_resize {
+                if e.compatible() {
                     state.watch_status=format!("Подключено · {} · {}",name,e.version);
                     attempts.remove(&key);
                     continue;
@@ -493,7 +628,8 @@ pub fn figma_bridge_status(expected_file: Option<String>) -> Result<serde_json::
         "plugin": alive,
         "protocol": if alive { protocol } else { 0 },
         "queued": queued,
-        "longPoll": true, "fileRouting": true, "lastTiming": timing, "watch":watch, "bridgeVersion":env!("CARGO_PKG_VERSION"),
+        "longPoll": true, "fileRouting": true, "lastTiming": timing, "watch":watch,
+        "bridgeVersion":BRIDGE_VERSION, "appVersion":env!("CARGO_PKG_VERSION"), "activityProtocol":1,
         "url": format!("http://localhost:{}", PORT)
     }))
 }
@@ -533,6 +669,7 @@ pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_js
     }
     let id = {
         let mut g = st().lock().unwrap();
+        if g.updating {return Err(UPDATE_BUSY.into());}
         let exam = matches!(tool.as_str(),"figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable" | "figma_exam_observe");
         let target = if exam {
             let key = arguments.get("file_key").and_then(|v| v.as_str()).ok_or("Не указан файл учебной попытки.")?;

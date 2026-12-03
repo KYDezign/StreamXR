@@ -15,7 +15,7 @@ SEEDS = {FIRST: PADDING, grid.SOURCE: grid.TECHNIQUE, variables.SOURCE: variable
 # A single source passage must connect the operation, its operands and the outcome.
 # A graph about layout grids or a list mentioning variables cannot qualify.
 MATCHES = {
-    PADDING: (r"\bauto[- ]layout\b", r"\bpadding\b", r"\b(edges?|sides?|border|insets?)\b",
+    PADDING: (r"\bauto[- ]layout\b", r"\bpadding\b", r"\b(edges?|sides?|boundar(?:y|ies)|border|insets?)\b",
               r"\b(child(?:ren)?|contents?|objects?|layers?|items?)\b"),
     grid.TECHNIQUE: (r"\bgrid(?:[- ]auto[- ]layout|[- ]flow)\b|\bauto[- ]layout grid\b",
                      r"\bcolumns?\b", r"\b(spans?|spanning|fractional|flexible|resize[ds]?|resizing)\b"),
@@ -49,7 +49,7 @@ def next_source(db, backlog, community, design):
         (backlog,CAPACITY,FIRST,community,design)).fetchone()
 
 
-def match_passage(db, body, published):
+def match_passage(db, body, published, title):
     if published is None:
         blocks=[{"text":body,"plain":body}]
     else:
@@ -72,7 +72,12 @@ def match_passage(db, body, published):
                 # Old local stores know one previously verified literal. Require its operation terms as well.
                 exact=(technique==PADDING and prior==excerpt and "padding" in excerpt.casefold()
                        and "auto layout" in excerpt.casefold() and known_practice(db,technique))
-                if affirmative or exact:
+                # Some instructions refer to native Grid by its full name in the page title.
+                # The passage itself must instruct spanning cells and explicitly link it to parent resizing.
+                native_span=(technique==grid.TECHNIQUE and re.search(r"grid auto[- ]layout",title,re.I)
+                    and all(re.search(word,excerpt,re.I) for word in
+                            (r"\bspan\b",r"\bcells?\b",r"\bgrid\b",r"\bparent\b",r"\bresiz(?:e|ed|ing)\b")))
+                if affirmative or exact or native_span:
                     return source,technique,excerpt
     return None
 
@@ -80,22 +85,26 @@ def match_passage(db, body, published):
 def route_source(db, url, body, published=None, title=""):
     if url in SEEDS:
         return None
-    matched=match_passage(db,body,published)
+    matched=match_passage(db,body,published,title)
     if not matched:
         return None
     reference,technique,excerpt=matched
     schema(db)
-    if published is not None:
-        author.store(db,url,author.assignment(url,excerpt,published))
-    equivalent=db.execute("""select source from practice_target_sources where technique=? and excerpt=?
-        and equivalent_source is null and source<>? order by rowid limit 1""",(technique,excerpt,url)).fetchone()
-    equivalent_url=equivalent[0] if equivalent else None
     locator=url+"#:~:text="+quote(" ".join(excerpt.split()[:10]),safe="")
+    prior=db.execute("select evidence from notes where source=?",(url,)).fetchone()
+    # The same long article may already have a separate learner note on a different operation.
+    # A fragment resolves to this exact passage without granting credit to the unrelated note.
+    target=locator if prior and prior[0]!=excerpt else url
+    if published is not None:
+        author.store(db,target,author.assignment(url,excerpt,published))
+    equivalent=db.execute("""select source from practice_target_sources where technique=? and excerpt=?
+        and equivalent_source is null and source<>? order by rowid limit 1""",(technique,excerpt,target)).fetchone()
+    equivalent_url=equivalent[0] if equivalent else None
     db.execute("""insert or ignore into practice_target_sources values(?,?,?,?,?,?)""",
-               (url,title[:240],excerpt,locator,technique,equivalent_url))
+               (target,title[:240],excerpt,locator,technique,equivalent_url))
     if not equivalent_url:
         db.execute("""insert or ignore into practice_targets(source,reference_source,technique) values(?,?,?)""",
-                   (url,reference,technique))
+                   (target,reference,technique))
     return technique
 
 
@@ -105,4 +114,11 @@ def source_note(db, note, url, technique):
     result={**dict(note),"source":url}
     if proof:
         result.update(title=proof[0],evidence=proof[1],locator=proof[2],skill=LESSONS[technique][0],exercise=LESSONS[technique][1])
+    if technique==variables.TECHNIQUE:
+        original=note["exercise"]; criterion=note["criterion"]
+        result.update(originalExercise=original,originalCriterion=criterion,
+            exercise=LESSONS[technique][1],
+            criterion="Одна переменная типа COLOR привязана к заливкам двух или более исходных слоёв. При изменении цвета ID связей сохраняются, и оба чтения подтверждают значения.",
+            assessmentScope="shared_color_to_fill",
+            scopeCorrection="Практическая проверка относится к COLOR → Fill. Другие типы переменных и свойства требуют отдельной проверки.")
     return result

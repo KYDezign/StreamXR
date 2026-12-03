@@ -1,5 +1,6 @@
 """Publish a local, read-only view and verified snapshots of the Figma learning catalogue."""
 import argparse
+from . import figma_course_lifecycle as lifecycle
 import ctypes
 from ctypes import wintypes
 from contextlib import closing
@@ -99,6 +100,19 @@ def copy_catalog(folder):
         temp_path.unlink(missing_ok=True)
 
 
+def assessed_source_notes(conn,tables,notes):
+    """Old releases marked a Number→Fill note passed after a different Color→Fill exam."""
+    if "practice_attempts" not in tables:
+        return notes
+    from . import figma_course_variables as variables
+    only_color={row[0] for row in conn.execute("""select source from practice_attempts where state='passed'
+        group by source having count(distinct technique)=1 and min(technique)=?""",(variables.TECHNIQUE,))}
+    return [{**note,"recordedLevel":note["level"],"level":"awaiting_practice","assessmentScope":"original_unverified",
+             "assessmentLimit":"В Figma проверена цветовая переменная. Исходное упражнение о числовой переменной ожидает отдельной проверки."}
+            if note.get("level")=="practice_verified" and note["source"] in only_color and
+               variables.different_note_scope(note.get("exercise"),note.get("criterion")) else note for note in notes]
+
+
 def snapshot(folder):
     status = read_json(folder/"status.json")
     with closing(read_db(folder/"catalog.sqlite3")) as conn:
@@ -107,8 +121,11 @@ def snapshot(folder):
         notes = rows(conn,"""select n.source,n.direction,n.skill,n.evidence,n.exercise,n.criterion,n.level,n.created_at,s.title
                        from notes n join sources s on s.url=n.source order by n.created_at desc,n.source""")
         exists = {r[0] for r in conn.execute("select name from sqlite_master where type='table'")}
+        notes = assessed_source_notes(conn, exists, notes)
         from .figma_lesson_journal import lesson_cards
         lessons = lesson_cards(conn, exists, notes, sources)
+        from .figma_course_activity import cached_projection
+        activity = cached_projection(conn, exists)
         review_counts = {}
         if {"course_mentor_reviews","practice_attempts"}.issubset(exists):
             review_counts = dict(conn.execute("""SELECT r.status, COUNT(*) FROM course_mentor_reviews r
@@ -119,6 +136,14 @@ def snapshot(folder):
         passed = conn.execute("select count(distinct source) from practice_attempts where state='passed'").fetchone()[0] if "practice_attempts" in exists else 0
         verdicts = dict(conn.execute("select status,count(*) from course_verifications group by status")) if "course_verifications" in exists else {}
         practice = read_json(folder/"practice-status.json")
+        from .figma_course_flow import live_flow
+        try:
+            pause_value=(folder/"pause").read_bytes()
+        except FileNotFoundError:
+            pause_value=None
+        flow=live_flow(conn,exists,status,practice,alive_research=process_alive(status.get("pid")),
+                       alive_practice=process_alive(practice.get("pid")),
+                       paused=pause_value not in (None,b"streamxr:finish-current-step-for-update"))
         if "practice_attempts" in exists and practice.get("attemptId"):
             attempt = conn.execute("select state,diagnostic,node_id,verdict,updated_at from practice_attempts where id=?",(practice["attemptId"],)).fetchone()
             if attempt:
@@ -128,7 +153,7 @@ def snapshot(folder):
                                     verdict=json.loads(result).get("status"),evidenceRefs=json.loads(result).get("evidenceRefs",[]))
     status.setdefault("counts",{})["mastered"] = passed
     return {"observedAt":now(), "status":status, "alive":process_alive(status.get("pid")),
-            "sources":sources,"notes":notes,"lessons":lessons,"reviewCounts":review_counts,"practice":practice,"verdicts":verdicts,
+            "sources":sources,"notes":notes,"lessons":lessons,"flow":flow,"learningActivity":activity,"reviewCounts":review_counts,"practice":practice,"verdicts":verdicts,
             "arsenal":read_json(folder/"arsenal-progress.json"),"backup":read_json(folder/"backup.json")}
 
 
@@ -143,9 +168,10 @@ def write_raw(folder, data):
             if rule.search(terms):
                 classifications[key] += 1
     live_state=status.get("state","waiting_for_research")
-    if (folder/"pause").exists():live_state="paused"
+    if lifecycle.user_paused(folder):live_state="paused"
     elif data["alive"] is False and live_state in {"discovering","studying"}:live_state="stopped"
     topics=[{**{k:n[k] for k in ("source","skill","direction","title","exercise","criterion","level")},
+             **{k:n[k] for k in ("recordedLevel","assessmentScope","assessmentLimit") if k in n},
              "learnedAt":n["created_at"],"verification":"verified" if n["level"]=="practice_verified" else "source_only"} for n in notes[:20]]
     counts=status["counts"]; verdicts=data["verdicts"]
     states={k:verdicts.get(k,0) for k in ("verified","contradicted","conflicting","unverified")}
@@ -155,7 +181,7 @@ def write_raw(folder, data):
             "updatedAt":status.get("updatedAt"),"lastEvent":status.get("lastEvent",""),"lastError":status.get("lastError",""),
             "state":live_state,"file":status.get("figmaFileUrl","")},"totalTopics":len(notes),"topics":topics,
             "directions":status.get("directions",[]),"assignments":classifications,"practice":data["practice"],
-            "verification":states,"reviewCounts":data.get("reviewCounts",{}),"lessons":data.get("lessons",[])}
+            "verification":states,"learningActivity":data.get("learningActivity",{}),"reviewCounts":data.get("reviewCounts",{}),"lessons":data.get("lessons",[])}
     target=folder.parents[1]/"knowledge"/"learning"/"figma-course-input.json"
     target.parent.mkdir(parents=True,exist_ok=True)
     encoded=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf8")
@@ -179,7 +205,7 @@ def publish(folder, watch):
                         break
             except sqlite3.Error:
                 pass
-        if not watch or (folder/"pause").exists():
+        if not watch or lifecycle.at_boundary(folder):
             return
         time.sleep(3)
     with (folder/"progress.lock").open("a+b") as guard:
@@ -188,6 +214,7 @@ def publish(folder, watch):
             msvcrt.locking(guard.fileno(),msvcrt.LK_NBLCK,1)
         except OSError:
             raise SystemExit("Просмотр уже обновляется")
+        lifecycle.register(folder,"progress")
         atomic(folder/"progress.html",Path(__file__).with_suffix(".html").read_bytes())
         previous_backup = 0.0
         last_generation = None
@@ -207,11 +234,12 @@ def publish(folder, watch):
                     sync_problem = ""
                 previous_sync = time.monotonic()
             data = snapshot(folder)
+            atomic(folder/"live-activity.json",json.dumps(data.pop("flow"),ensure_ascii=False,separators=(",",":")).encode("utf8"))
             write_raw(folder,data)
             data["arsenalSyncError"] = sync_problem
             identity = (len(data["notes"]),len(data["sources"]),data["status"].get("updatedAt"),data["practice"].get("updatedAt"))
             terminal = data["alive"] is False
-            if (time.monotonic() - previous_backup > 300 or terminal or not watch or (folder/"pause").exists()) and identity != last_generation:
+            if (time.monotonic() - previous_backup > 300 or terminal or not watch or lifecycle.at_boundary(folder)) and identity != last_generation:
                 try:
                     data["backup"] = copy_catalog(folder)
                     last_generation = identity
@@ -219,7 +247,7 @@ def publish(folder, watch):
                 except (ValueError, OSError, sqlite3.Error) as exc:
                     data["backupError"] = str(exc)
             write_progress(folder,data)
-            if not watch or (folder/"pause").exists():
+            if not watch or lifecycle.at_boundary(folder):
                 return
             time.sleep(8 if not terminal else 20)
 

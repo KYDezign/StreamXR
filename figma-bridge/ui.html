@@ -46,11 +46,22 @@
   #layer:enabled { background:var(--figma-color-action); color:var(--figma-color-action-ink); } button:disabled { opacity:.55; cursor:default; }
   :focus-visible { outline:2px solid var(--figma-color-focus); outline-offset:2px; }
   input[type=checkbox] { vertical-align:middle; accent-color:var(--figma-color-action); } details { margin-top:10px; }
+  .activity { margin:10px 0; border-block:1px solid var(--figma-material-glass-edge); padding:8px 0; }
+  .activity summary { color:var(--figma-color-primary-text); font-weight:600; }
+  .activity #freshness { float:right; font-weight:400; color:var(--figma-color-secondary-text); }
+  #lanes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:7px 0; }
+  #lanes span,#lanes strong { display:block; overflow-wrap:anywhere; }
+  #lanes span { font-size:11px; color:var(--figma-color-secondary-text); }
+  #lanes strong { font-size:12px; font-weight:550; }
+  #lanes .working { border-left:2px solid var(--figma-color-focus); padding-left:6px; }
+  #laneNotes p { margin:5px 0; }
+  #laneNotes time { color:var(--figma-color-secondary-text); white-space:nowrap; }
 </style>
 <header><strong><span class="mark" aria-hidden="true"><i style="--tile:#394189"></i><i style="--tile:#554cbc"></i><i style="--tile:#805cf3"></i><i style="--tile:#273354"></i><i style="--tile:#3c4089"></i><i style="--tile:#5953bb"></i><i style="--tile:#1b2433"></i><i style="--tile:#293353"></i><i style="--tile:#3c4089"></i></span>СТРИМ</strong><span id="status" aria-live="polite">Ожидание СТРИМа</span></header>
 <p id="document"></p>
 <p id="details">Запустите поручение в СТРИМе. Мост подключится автоматически.</p>
 <section class="panel" aria-label="Действие в редакторе"><div class="meta" id="phase">Ход работы</div><div id="operation" aria-live="polite">Ожидание поручения</div><p class="meta" id="location"></p><div class="controls"><label><input id="follow" type="checkbox" checked disabled> Следовать за слоем</label><button id="layer" disabled>Показать слой</button></div></section>
+<section class="activity" aria-label="Фоновая работа СТРИМа"><details id="backgroundDetails"><summary>Фоновое обучение <span id="freshness">Ожидание связи</span></summary><div id="laneNotes"></div></details><div id="lanes" aria-label="Состояние участников"></div></section>
 <details id="examSteps" hidden><summary>Шаги учебной попытки</summary><ol></ol></details>
 <details id="study"><summary>Исследование дизайна</summary>
 <form id="studyForm"><p><input name="query" aria-label="Тема поиска" placeholder="Например, atomic design"><button value="search">Искать в Community</button></p>
@@ -59,12 +70,13 @@
 <button value="example">Разобрать выделенное</button> <button value="practice">Проверить свой пример</button></form><output id="studyResult" aria-live="polite"></output></details>
 <script>
 function resizePanel() {
-  const expanded = document.querySelector('#study').open ||
+  const expanded = document.querySelector('#study').open || document.querySelector('#backgroundDetails').open ||
     (!document.querySelector('#examSteps').hidden && document.querySelector('#examSteps').open);
   parent.postMessage({pluginMessage:{studyPanel:expanded}},'*');
 }
 document.querySelector('#study').ontoggle=resizePanel;
 document.querySelector('#examSteps').ontoggle=resizePanel;
+document.querySelector('#backgroundDetails').ontoggle=resizePanel;
 document.querySelector('#studyForm').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const kind=e.submitter?.value || 'search';parent.postMessage({pluginMessage:{study:{...data,kind,topic:kind==='search'?data.query:data.topic}}},'*');};
 const base = 'http://localhost:8765';
 const status = document.querySelector('#status');
@@ -80,11 +92,60 @@ const el = id => document.getElementById(id);
 el('follow').onchange = () => parent.postMessage({pluginMessage:{session, follow:el('follow').checked}}, '*');
 el('layer').onclick = () => parent.postMessage({pluginMessage:{session, showLayer:true}}, '*');
 const pending = new Map();
+let lastSnapshot = null;
+let lastRendered = '';
+
+function renderBackground(snapshot, online) {
+  if (snapshot) lastSnapshot = snapshot;
+  const data = lastSnapshot;
+  const timestamp = Date.parse(data?.observedAt);
+  const age = Date.now() - timestamp;
+  const stale = !Number.isFinite(age) || age < -5000 || age > 90000;
+  const timeOf = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '';
+  const state = !online ? 'Нет связи' : data?.paused ? 'Пауза' : !data?.available ? 'Нет данных' : stale ? 'Данные устарели' : 'В эфире';
+  const historical = !online || stale || !data?.available;
+  const rows = Array.isArray(data?.lanes) ? data.lanes : [];
+  const stamp = timeOf(data?.observedAt);
+  const key = JSON.stringify([state,historical,stamp,rows]);
+  if (key === lastRendered) return;
+  lastRendered = key;
+  el('freshness').textContent = state + (stamp ? ' · ' + stamp : '');
+  const cards = [];
+  const notes = [];
+  for (const lane of rows) {
+    const card = document.createElement('div');
+    if (!historical && !data.paused && ['search','study','analysis','practice','review','revision'].includes(lane.phase)) card.className='working';
+    const title = document.createElement('span');
+    title.textContent = lane.title;
+    const phase = document.createElement('strong');
+    phase.textContent = data.paused && online ? 'Пауза' : lane.label;
+    card.append(title,phase);
+    cards.push(card);
+    if (lane.detail) {
+      const note = document.createElement('p');
+      note.textContent = lane.title + ' · ' + lane.detail + ' ';
+      const time=document.createElement('time');
+      time.textContent = timeOf(lane.at);
+      note.append(time);
+      notes.push(note);
+    }
+  }
+  if (historical || !rows.length || (data.paused && online)) {
+    const note=document.createElement('p');
+    note.className='meta';
+    note.textContent = !online ? 'СТРИМ недоступен. Показаны последние полученные сведения.' :
+      data?.paused ? 'Обучение приостановлено пользователем.' : data?.available ? 'Время последнего отчёта указано справа.' : 'Участники ещё не передали состояние.';
+    notes.unshift(note);
+  }
+  el('lanes').replaceChildren(...cards);
+  el('laneNotes').replaceChildren(...notes);
+}
 
 function show(ready, text) {
   status.textContent = ready ? 'Подключено' : 'Ожидание СТРИМа';
   status.dataset.ready = String(ready);
   details.textContent = text;
+  renderBackground(null,ready);
 }
 
 async function request(path, options = {}) {
@@ -129,7 +190,7 @@ window.onmessage = async (event) => {
     documentLabel.textContent = 'Файл: ' + message.document;
     session = message.session;
     fileQuery = '&name=' + encodeURIComponent(message.document) + '&key=' + encodeURIComponent(message.routeKey || '')
-      + '&version=' + encodeURIComponent(message.bridgeVersion || '') + '&grid=' + (message.gridResize === true ? '1' : '0');
+      + '&version=' + encodeURIComponent(message.bridgeVersion || '') + '&grid=' + (message.gridResize === true ? '1' : '0') + '&activity=1';
     el('follow').checked = message.follow !== false;
     el('follow').disabled = false;
   }
@@ -166,6 +227,7 @@ window.onmessage = async (event) => {
       }
       const job = await request('/poll?bridge=4&client=' + encodeURIComponent(session) + (routed ? fileQuery : '') + (longPoll ? '&wait=1' : ''));
       if (!Number.isInteger(job?.id)) throw new Error('Неверный ответ локального моста');
+      if (job.background) renderBackground(job.background,true);
       if (job.reload === true && !pending.size) {
         parent.postMessage({pluginMessage:{session, closeForUpdate:true}}, '*');
         return;
@@ -174,7 +236,11 @@ window.onmessage = async (event) => {
       show(true, 'Локальный мост подключён.');
       if (job.id) {
         const done = new Promise(resolve => {
-          const heartbeat = longPoll ? setInterval(() => { void request('/heartbeat?client=' + encodeURIComponent(session)).catch(() => {}); }, 2000) : null;
+          const heartbeat = longPoll ? setInterval(() => {
+            void request('/heartbeat?client=' + encodeURIComponent(session) + (routed ? '&activity=1' : ''))
+              .then(reply=>{if(reply.background)renderBackground(reply.background,true);})
+              .catch(()=>renderBackground(null,false));
+          }, 2000) : null;
           const finish = () => { clearInterval(heartbeat); clearTimeout(timer); resolve(); };
           const timer = setTimeout(() => { pending.delete(job.id); finish(); }, job.cmd?.tool==='figma_render_asis' ? 250000 : 120000);
           pending.set(job.id, finish);

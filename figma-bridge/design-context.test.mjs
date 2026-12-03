@@ -78,6 +78,33 @@ test('capability handshake advertises the implemented reads', async () => {
   assert.equal(report.training.resize,'figma_exam_resize');
   assert.equal(report.training.updateVariable,'figma_exam_update_variable');
   assert.match(report.bridgeVersion,/^\d+\.\d+\.\d+$/);
+  assert.equal(report.liveActivity,1);
+});
+
+test('passive activity distinguishes live, delayed, paused and offline Figma panels', () => {
+  const html = readFileSync(new URL('./ui.html',import.meta.url),'utf8');
+  const model = html.slice(html.indexOf('let lastSnapshot ='),html.indexOf('function show(ready'));
+  const element = () => ({children:[],append(...children){this.children.push(...children);},
+    replaceChildren(...children){this.children=children;}});
+  const fields = {freshness:element(),lanes:element(),laneNotes:element()};
+  const context = vm.createContext({document:{createElement:element},el:id=>fields[id]});
+  const draw=vm.runInContext(model+'\nrenderBackground',context);
+  const source={available:true,paused:false,observedAt:new Date().toISOString(),lanes:[
+    {id:'research',phase:'search',title:'Исследователь',label:'Поиск',detail:'Ищет урок'},
+    {id:'practice',phase:'analysis',title:'Ученик',label:'Анализ'},
+    {id:'mentor',phase:'idle',title:'Наставник',label:'Ожидание'},
+  ]};
+  draw(source,true);
+  assert.match(fields.freshness.textContent,/В эфире/);
+  assert.equal(fields.lanes.children.length,3);
+  assert.equal(fields.lanes.children[0].className,'working');
+  draw({...source,observedAt:new Date(Date.now()-95000).toISOString()},true);
+  assert.match(fields.freshness.textContent,/Данные устарели/);
+  assert.equal(fields.lanes.children[0].className,undefined);
+  draw({...source,paused:true},true);
+  assert.match(fields.freshness.textContent,/Пауза/);
+  draw(null,false);
+  assert.match(fields.freshness.textContent,/Нет связи/);
 });
 
 
