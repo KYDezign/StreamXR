@@ -1,0 +1,3454 @@
+{
+  "source": "V64z9Zu1WugTBDLAkgxilK",
+  "collections": [
+    {
+      "id": "VariableCollectionId:3:2",
+      "name": "01 · База",
+      "modes": [
+        {
+          "name": "Значение",
+          "modeId": "3:0"
+        }
+      ],
+      "defaultModeId": "3:0"
+    },
+    {
+      "id": "VariableCollectionId:3:23",
+      "name": "02 · Роли",
+      "modes": [
+        {
+          "name": "Тёмное стекло",
+          "modeId": "3:1"
+        },
+        {
+          "name": "Светлое стекло",
+          "modeId": "3:2"
+        }
+      ],
+      "defaultModeId": "3:1"
+    },
+    {
+      "id": "VariableCollectionId:3:38",
+      "name": "03 · Размеры",
+      "modes": [
+        {
+          "name": "Значение",
+          "modeId": "3:3"
+        }
+      ],
+      "defaultModeId": "3:3"
+    },
+    {
+      "id": "VariableCollectionId:70:51",
+      "name": "04 · Состояние прототипа",
+      "modes": [
+        {
+          "name": "Mode 1",
+          "modeId": "70:0"
+        }
+      ],
+      "defaultModeId": "70:0"
+    }
+  ],
+  "variables": [
+    {
+      "id": "VariableID:3:3",
+      "name": "palette/night",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.07058823853731155,
+          "g": 0.08235294371843338,
+          "b": 0.11764705926179886,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:4",
+      "name": "palette/slate",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.10980392247438431,
+          "g": 0.12156862765550613,
+          "b": 0.16862745583057404,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:5",
+      "name": "palette/raised",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.15294118225574493,
+          "g": 0.16470588743686676,
+          "b": 0.21960784494876862,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:6",
+      "name": "palette/borderDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.2549019753932953,
+          "g": 0.2823529541492462,
+          "b": 0.364705890417099,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:7",
+      "name": "palette/ink",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.1882352977991104,
+          "g": 0.2078431397676468,
+          "b": 0.2862745225429535,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:8",
+      "name": "palette/muted",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.6627451181411743,
+          "g": 0.7137255072593689,
+          "b": 0.7960784435272217,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:9",
+      "name": "palette/pale",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.843137264251709,
+          "g": 0.886274516582489,
+          "b": 0.9490196108818054,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:10",
+      "name": "palette/white",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:11",
+      "name": "palette/cloud",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.9607843160629272,
+          "g": 0.9725490212440491,
+          "b": 0.9921568632125854,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:12",
+      "name": "palette/mist",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.9098039269447327,
+          "g": 0.9333333373069763,
+          "b": 0.9686274528503418,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:13",
+      "name": "palette/ash",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.30980393290519714,
+          "g": 0.3607843220233917,
+          "b": 0.4431372582912445,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:14",
+      "name": "palette/blue",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0,
+          "g": 0.5372549295425415,
+          "b": 1,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:15",
+      "name": "palette/blueDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0,
+          "g": 0.35686275362968445,
+          "b": 0.6823529601097107,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:16",
+      "name": "palette/focusLight",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0,
+          "g": 0.35686275362968445,
+          "b": 0.6823529601097107,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:17",
+      "name": "palette/bad",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.9764705896377563,
+          "g": 0.529411792755127,
+          "b": 0.529411792755127,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:18",
+      "name": "palette/badDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.6392157077789307,
+          "g": 0.12941177189350128,
+          "b": 0.1568627506494522,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:19",
+      "name": "palette/wait",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.886274516582489,
+          "g": 0.7098039388656616,
+          "b": 0.42352941632270813,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:20",
+      "name": "palette/waitDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.5254902243614197,
+          "g": 0.3490196168422699,
+          "b": 0,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:21",
+      "name": "palette/good",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.5333333611488342,
+          "g": 0.8588235378265381,
+          "b": 0.5490196347236633,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:22",
+      "name": "palette/goodDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.1411764770746231,
+          "g": 0.4274509847164154,
+          "b": 0.21960784494876862,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:24",
+      "name": "color/canvas",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:3"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:11"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:25",
+      "name": "color/panel",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:4"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:10"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:26",
+      "name": "color/field",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.6039215922355652,
+          "g": 0.7019608020782471,
+          "b": 0.7764706015586853,
+          "a": 0.08500000089406967
+        },
+        "3:2": {
+          "r": 0.9333333373069763,
+          "g": 0.95686274766922,
+          "b": 0.9764705896377563,
+          "a": 0.7200000286102295
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:27",
+      "name": "color/selected",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.7058823704719543,
+          "g": 0.7960784435272217,
+          "b": 0.8588235378265381,
+          "a": 0.12999999523162842
+        },
+        "3:2": {
+          "r": 0.7921568751335144,
+          "g": 0.8470588326454163,
+          "b": 0.8941176533699036,
+          "a": 0.6600000262260437
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:28",
+      "name": "color/line",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:6"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:9"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:29",
+      "name": "color/primaryText",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:9"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:7"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:30",
+      "name": "color/heading",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:10"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:3"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:31",
+      "name": "color/secondaryText",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:8"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:13"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:32",
+      "name": "color/action",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.09019608050584793,
+          "g": 0.4117647111415863,
+          "b": 0.7137255072593689,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.0784313753247261,
+          "g": 0.3764705955982208,
+          "b": 0.658823549747467,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:33",
+      "name": "color/actionInk",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        },
+        "3:2": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:34",
+      "name": "color/focus",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:14"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:15"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:35",
+      "name": "color/error",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:17"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:18"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:36",
+      "name": "color/waiting",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:19"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:20"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:37",
+      "name": "color/positive",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:21"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:3:22"
+        }
+      }
+    },
+    {
+      "id": "VariableID:3:39",
+      "name": "radius/panel",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 12
+      }
+    },
+    {
+      "id": "VariableID:3:40",
+      "name": "radius/field",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 8
+      }
+    },
+    {
+      "id": "VariableID:3:41",
+      "name": "radius/row",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 6
+      }
+    },
+    {
+      "id": "VariableID:3:42",
+      "name": "radius/compact",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 4
+      }
+    },
+    {
+      "id": "VariableID:3:43",
+      "name": "radius/action",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 10
+      }
+    },
+    {
+      "id": "VariableID:3:44",
+      "name": "space/1",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 4
+      }
+    },
+    {
+      "id": "VariableID:3:45",
+      "name": "space/2",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 8
+      }
+    },
+    {
+      "id": "VariableID:3:46",
+      "name": "space/3",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 12
+      }
+    },
+    {
+      "id": "VariableID:3:47",
+      "name": "space/4",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 16
+      }
+    },
+    {
+      "id": "VariableID:3:48",
+      "name": "space/6",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 24
+      }
+    },
+    {
+      "id": "VariableID:3:49",
+      "name": "space/8",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 32
+      }
+    },
+    {
+      "id": "VariableID:3:50",
+      "name": "space/12",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 48
+      }
+    },
+    {
+      "id": "VariableID:3:51",
+      "name": "control/s",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 32
+      }
+    },
+    {
+      "id": "VariableID:3:52",
+      "name": "control/m",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 40
+      }
+    },
+    {
+      "id": "VariableID:3:53",
+      "name": "control/l",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 48
+      }
+    },
+    {
+      "id": "VariableID:3:54",
+      "name": "border/default",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 1
+      }
+    },
+    {
+      "id": "VariableID:3:55",
+      "name": "border/focus",
+      "collection": "VariableCollectionId:3:38",
+      "type": "FLOAT",
+      "values": {
+        "3:3": 2
+      }
+    },
+    {
+      "id": "VariableID:12:31",
+      "name": "material/glassSurfaceDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.11372549086809158,
+          "g": 0.14901961386203766,
+          "b": 0.20392157137393951,
+          "a": 0.9254902005195618
+        }
+      }
+    },
+    {
+      "id": "VariableID:12:32",
+      "name": "material/glassSurfaceLight",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.9372549057006836,
+          "g": 0.95686274766922,
+          "b": 0.9647058844566345,
+          "a": 0.9411764740943909
+        }
+      }
+    },
+    {
+      "id": "VariableID:12:33",
+      "name": "material/glassEdgeDark",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.7411764860153198,
+          "g": 0.7921568751335144,
+          "b": 0.8352941274642944,
+          "a": 0.2078431397676468
+        }
+      }
+    },
+    {
+      "id": "VariableID:12:34",
+      "name": "material/glassEdgeLight",
+      "collection": "VariableCollectionId:3:2",
+      "type": "COLOR",
+      "values": {
+        "3:0": {
+          "r": 0.2549019753932953,
+          "g": 0.33725491166114807,
+          "b": 0.38823530077934265,
+          "a": 0.27843138575553894
+        }
+      }
+    },
+    {
+      "id": "VariableID:12:35",
+      "name": "material/glassSurface",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:12:31"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:12:32"
+        }
+      }
+    },
+    {
+      "id": "VariableID:12:36",
+      "name": "material/glassEdge",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:12:33"
+        },
+        "3:2": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:12:34"
+        }
+      }
+    },
+    {
+      "id": "VariableID:48:95",
+      "name": "material/grid/point",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.7200000286102295,
+          "g": 0.800000011920929,
+          "b": 0.9200000166893005,
+          "a": 0.23999999463558197
+        },
+        "3:2": {
+          "r": 0.14000000059604645,
+          "g": 0.23000000417232513,
+          "b": 0.3199999928474426,
+          "a": 0.2199999988079071
+        }
+      }
+    },
+    {
+      "id": "VariableID:48:96",
+      "name": "material/glass/rim",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.8600000143051147,
+          "g": 0.9200000166893005,
+          "b": 1,
+          "a": 0.1899999976158142
+        },
+        "3:2": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 0.8199999928474426
+        }
+      }
+    },
+    {
+      "id": "VariableID:68:52",
+      "name": "material/pane/top",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.24313725531101227,
+          "g": 0.30588236451148987,
+          "b": 0.3686274588108063,
+          "a": 0.49000000953674316
+        },
+        "3:2": {
+          "r": 0.9058823585510254,
+          "g": 0.9411764740943909,
+          "b": 0.9647058844566345,
+          "a": 0.8100000023841858
+        }
+      }
+    },
+    {
+      "id": "VariableID:68:53",
+      "name": "material/pane/middle",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.10196078568696976,
+          "g": 0.13725490868091583,
+          "b": 0.18039216101169586,
+          "a": 0.6499999761581421
+        },
+        "3:2": {
+          "r": 0.9607843160629272,
+          "g": 0.9803921580314636,
+          "b": 0.9882352948188782,
+          "a": 0.7699999809265137
+        }
+      }
+    },
+    {
+      "id": "VariableID:68:54",
+      "name": "material/pane/bottom",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.10980392247438431,
+          "g": 0.18039216101169586,
+          "b": 0.239215686917305,
+          "a": 0.6399999856948853
+        },
+        "3:2": {
+          "r": 0.8117647171020508,
+          "g": 0.8705882430076599,
+          "b": 0.9098039269447327,
+          "a": 0.7900000214576721
+        }
+      }
+    },
+    {
+      "id": "VariableID:68:56",
+      "name": "material/edge/top",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.8392156958580017,
+          "g": 0.8941176533699036,
+          "b": 0.9411764740943909,
+          "a": 0.4099999964237213
+        },
+        "3:2": {
+          "r": 0.3843137323856354,
+          "g": 0.4901960790157318,
+          "b": 0.5686274766921997,
+          "a": 0.36000001430511475
+        }
+      }
+    },
+    {
+      "id": "VariableID:68:57",
+      "name": "material/edge/middle",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.7764706015586853,
+          "g": 0.8588235378265381,
+          "b": 0.9254902005195618,
+          "a": 0.12999999523162842
+        },
+        "3:2": {
+          "r": 0.45098039507865906,
+          "g": 0.5607843399047852,
+          "b": 0.6509804129600525,
+          "a": 0.1899999976158142
+        }
+      }
+    },
+    {
+      "id": "VariableID:68:58",
+      "name": "material/edge/bottom",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.6627451181411743,
+          "g": 0.7764706015586853,
+          "b": 0.8705882430076599,
+          "a": 0.23000000417232513
+        },
+        "3:2": {
+          "r": 0.3803921639919281,
+          "g": 0.49803921580314636,
+          "b": 0.5960784554481506,
+          "a": 0.2800000011920929
+        }
+      }
+    },
+    {
+      "id": "VariableID:70:52",
+      "name": "panel/chat",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "start"
+      }
+    },
+    {
+      "id": "VariableID:70:53",
+      "name": "panel/project",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "overview"
+      }
+    },
+    {
+      "id": "VariableID:70:54",
+      "name": "panel/core",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "overview"
+      }
+    },
+    {
+      "id": "VariableID:70:55",
+      "name": "panel/connect",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "overview"
+      }
+    },
+    {
+      "id": "VariableID:70:56",
+      "name": "panel/settings",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "overview"
+      }
+    },
+    {
+      "id": "VariableID:70:57",
+      "name": "panel/setup",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "overview"
+      }
+    },
+    {
+      "id": "VariableID:70:58",
+      "name": "chat/nextMode",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Обычный"
+      }
+    },
+    {
+      "id": "VariableID:70:59",
+      "name": "chat/sentMode",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Обычный"
+      }
+    },
+    {
+      "id": "VariableID:70:60",
+      "name": "observer/status",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Нет активной задачи"
+      }
+    },
+    {
+      "id": "VariableID:70:61",
+      "name": "observer/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Действия появятся после отправки запроса."
+      }
+    },
+    {
+      "id": "VariableID:72:165",
+      "name": "search/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "closed"
+      }
+    },
+    {
+      "id": "VariableID:72:166",
+      "name": "chat/answer",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Пройдите главный путь и восстановление после ошибки."
+      }
+    },
+    {
+      "id": "VariableID:72:167",
+      "name": "project/workspace",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Разработка"
+      }
+    },
+    {
+      "id": "VariableID:72:168",
+      "name": "settings/restartReady",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:76:51",
+      "name": "chat/nextAnswer",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Проверьте состояния компонентов, подписи и переходы. Затем передайте разработчику ссылку на согласованный фрейм."
+      }
+    },
+    {
+      "id": "VariableID:77:189",
+      "name": "material/workspace/top",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.0470588244497776,
+          "g": 0.10196078568696976,
+          "b": 0.14901961386203766,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.843137264251709,
+          "g": 0.886274516582489,
+          "b": 0.9137254953384399,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:77:190",
+      "name": "material/workspace/middle",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.054901961237192154,
+          "g": 0.07058823853731155,
+          "b": 0.0941176488995552,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.9490196108818054,
+          "g": 0.9647058844566345,
+          "b": 0.9725490212440491,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:77:191",
+      "name": "material/workspace/bottom",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.09019608050584793,
+          "g": 0.12156862765550613,
+          "b": 0.16470588743686676,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.8784313797950745,
+          "g": 0.9058823585510254,
+          "b": 0.9254902005195618,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:99:1165",
+      "name": "overview/project",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:99:1166",
+      "name": "overview/core",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:99:1167",
+      "name": "overview/connect",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:99:1168",
+      "name": "overview/settings",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:106:884",
+      "name": "chat/input",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Пусто"
+      }
+    },
+    {
+      "id": "VariableID:106:885",
+      "name": "observer/view",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Экран"
+      }
+    },
+    {
+      "id": "VariableID:106:886",
+      "name": "observer/run",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Последнее поручение"
+      }
+    },
+    {
+      "id": "VariableID:106:887",
+      "name": "observer/expanded",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:106:888",
+      "name": "shell/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:108:926",
+      "name": "project/input",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Проект"
+      }
+    },
+    {
+      "id": "VariableID:116:880",
+      "name": "connection/provider",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "GigaChat"
+      }
+    },
+    {
+      "id": "VariableID:125:311",
+      "name": "chat/modeMenu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:127:201",
+      "name": "data/series",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.3700000047683716,
+          "g": 0.6800000071525574,
+          "b": 1,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.07999999821186066,
+          "g": 0.3199999928474426,
+          "b": 0.6100000143051147,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:127:202",
+      "name": "data/second",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.6499999761581421,
+          "g": 0.5899999737739563,
+          "b": 0.9700000286102295,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.3499999940395355,
+          "g": 0.23999999463558197,
+          "b": 0.6800000071525574,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:134:60",
+      "name": "data/cyan",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.2862745225429535,
+          "g": 0.8470588326454163,
+          "b": 0.9137254953384399,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0,
+          "g": 0.4117647111415863,
+          "b": 0.4627451002597809,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:134:61",
+      "name": "data/blue",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.4627451002597809,
+          "g": 0.6470588445663452,
+          "b": 1,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.1568627506494522,
+          "g": 0.35686275362968445,
+          "b": 0.6745098233222961,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:134:62",
+      "name": "data/violet",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.7098039388656616,
+          "g": 0.6039215922355652,
+          "b": 1,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.4000000059604645,
+          "g": 0.25882354378700256,
+          "b": 0.6784313917160034,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:134:63",
+      "name": "data/rose",
+      "collection": "VariableCollectionId:3:23",
+      "type": "COLOR",
+      "values": {
+        "3:1": {
+          "r": 0.9490196108818054,
+          "g": 0.545098066329956,
+          "b": 0.7803921699523926,
+          "a": 1
+        },
+        "3:2": {
+          "r": 0.615686297416687,
+          "g": 0.21176470816135406,
+          "b": 0.4431372582912445,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:165:63",
+      "name": "header/chat",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "3 шага · последний запуск"
+      }
+    },
+    {
+      "id": "VariableID:165:479",
+      "name": "header/project",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "3 шага · последний запуск"
+      }
+    },
+    {
+      "id": "VariableID:165:527",
+      "name": "header/core",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "28 навыков · 58 агентов"
+      }
+    },
+    {
+      "id": "VariableID:165:581",
+      "name": "header/connect",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Сервисы и права"
+      }
+    },
+    {
+      "id": "VariableID:165:631",
+      "name": "header/settings",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "0.9.1 · установлена"
+      }
+    },
+    {
+      "id": "VariableID:170:64",
+      "name": "review/setup/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "check"
+      }
+    },
+    {
+      "id": "VariableID:170:65",
+      "name": "review/setup/title",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Проверка расположений"
+      }
+    },
+    {
+      "id": "VariableID:170:66",
+      "name": "review/setup/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Откройте «Установить СТРИМ» → «Проверить расположения». До записи файлов"
+      }
+    },
+    {
+      "id": "VariableID:170:67",
+      "name": "review/setup/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:68",
+      "name": "review/setup/sample",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:170:69",
+      "name": "review/setup/available",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:70",
+      "name": "review/setup/planned",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:147",
+      "name": "review/chat/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "running"
+      }
+    },
+    {
+      "id": "VariableID:170:148",
+      "name": "review/chat/title",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Обрабатываю запрос"
+      }
+    },
+    {
+      "id": "VariableID:170:149",
+      "name": "review/chat/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Откройте «Ответ» → «Команда сообщения 1». Ход работы"
+      }
+    },
+    {
+      "id": "VariableID:170:150",
+      "name": "review/chat/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:151",
+      "name": "review/chat/sample",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:170:152",
+      "name": "review/chat/available",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:153",
+      "name": "review/chat/planned",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:626",
+      "name": "review/project/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "graph"
+      }
+    },
+    {
+      "id": "VariableID:170:628",
+      "name": "review/project/title",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Карта процесса"
+      }
+    },
+    {
+      "id": "VariableID:170:629",
+      "name": "review/project/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Откройте «Ход работы» → «Карта процесса». Выбранный шаг"
+      }
+    },
+    {
+      "id": "VariableID:170:630",
+      "name": "review/project/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:631",
+      "name": "review/project/sample",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:170:632",
+      "name": "review/project/available",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:633",
+      "name": "review/project/planned",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:754",
+      "name": "review/core/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "lesson"
+      }
+    },
+    {
+      "id": "VariableID:170:755",
+      "name": "review/core/title",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Урок"
+      }
+    },
+    {
+      "id": "VariableID:170:756",
+      "name": "review/core/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Откройте «Обучение» → «Курс». Источник → раздел → урок"
+      }
+    },
+    {
+      "id": "VariableID:170:757",
+      "name": "review/core/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:758",
+      "name": "review/core/sample",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:170:759",
+      "name": "review/core/available",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:760",
+      "name": "review/core/planned",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:884",
+      "name": "review/connect/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "bridge"
+      }
+    },
+    {
+      "id": "VariableID:170:885",
+      "name": "review/connect/title",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Figma Bridge"
+      }
+    },
+    {
+      "id": "VariableID:170:886",
+      "name": "review/connect/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Откройте «Коннекторы и плагины» → «Figma Bridge». Сессия редактора"
+      }
+    },
+    {
+      "id": "VariableID:170:887",
+      "name": "review/connect/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:888",
+      "name": "review/connect/sample",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:170:889",
+      "name": "review/connect/available",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:890",
+      "name": "review/connect/planned",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:1003",
+      "name": "review/settings/state",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "ready"
+      }
+    },
+    {
+      "id": "VariableID:170:1004",
+      "name": "review/settings/title",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Обновление установлено"
+      }
+    },
+    {
+      "id": "VariableID:170:1005",
+      "name": "review/settings/detail",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "После этапа «Устанавливаю обновление» — автоматически. Пакет проверен"
+      }
+    },
+    {
+      "id": "VariableID:170:1006",
+      "name": "review/settings/menu",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:1007",
+      "name": "review/settings/sample",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:170:1008",
+      "name": "review/settings/available",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:170:1009",
+      "name": "review/settings/planned",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:179:214",
+      "name": "observer/showLayer",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:179:215",
+      "name": "observer/showWindow",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:179:216",
+      "name": "observer/followLabel",
+      "collection": "VariableCollectionId:70:51",
+      "type": "STRING",
+      "values": {
+        "70:0": "Следовать за агентом"
+      }
+    },
+    {
+      "id": "VariableID:179:217",
+      "name": "observer/follow",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    },
+    {
+      "id": "VariableID:180:100",
+      "name": "boot/normal",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": true
+      }
+    },
+    {
+      "id": "VariableID:180:101",
+      "name": "boot/error",
+      "collection": "VariableCollectionId:70:51",
+      "type": "BOOLEAN",
+      "values": {
+        "70:0": false
+      }
+    }
+  ],
+  "components": [
+    {
+      "id": "4:87",
+      "name": "Бренд / Знак",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:88",
+      "name": "Бренд / Горизонтальный логотип",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:100",
+      "name": "Иконка / plus",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:104",
+      "name": "Иконка / search",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:109",
+      "name": "Иконка / folder",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:113",
+      "name": "Иконка / message",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:119",
+      "name": "Иконка / paperclip",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:123",
+      "name": "Иконка / arrow-up",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:127",
+      "name": "Иконка / chevron-right",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:131",
+      "name": "Иконка / layers",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:137",
+      "name": "Иконка / circle-nodes",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:146",
+      "name": "Иконка / clock",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:151",
+      "name": "Иконка / file",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:158",
+      "name": "Иконка / sliders",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:163",
+      "name": "Иконка / book-open",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:167",
+      "name": "Иконка / check",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:171",
+      "name": "Иконка / triangle-exclamation",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:177",
+      "name": "Иконка / sun",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:182",
+      "name": "Иконка / moon",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:186",
+      "name": "Иконка / arrow-left",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "4:190",
+      "name": "Кнопка",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "4:191",
+          "name": "Состояние=Доступна"
+        },
+        {
+          "id": "4:193",
+          "name": "Состояние=Вторичная"
+        },
+        {
+          "id": "4:195",
+          "name": "Состояние=Фокус"
+        },
+        {
+          "id": "4:197",
+          "name": "Состояние=Недоступна"
+        }
+      ]
+    },
+    {
+      "id": "4:199",
+      "name": "Статус",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "4:200",
+          "name": "Состояние=В процессе"
+        },
+        {
+          "id": "4:202",
+          "name": "Состояние=Готово"
+        },
+        {
+          "id": "4:204",
+          "name": "Состояние=Ждёт вас"
+        },
+        {
+          "id": "4:206",
+          "name": "Состояние=Ошибка"
+        }
+      ]
+    },
+    {
+      "id": "48:97",
+      "name": "Материал / Координатная сетка",
+      "page": "02 · Атомы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "5:5",
+      "name": "Пункт навигации",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "5:6",
+          "name": "Состояние=Обычный"
+        },
+        {
+          "id": "5:18",
+          "name": "Состояние=Выбран"
+        },
+        {
+          "id": "5:26",
+          "name": "Состояние=Фокус"
+        }
+      ]
+    },
+    {
+      "id": "5:34",
+      "name": "Кнопка инструмента",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "5:35",
+          "name": "Состояние=Обычная"
+        },
+        {
+          "id": "5:42",
+          "name": "Состояние=Выбрана"
+        },
+        {
+          "id": "5:47",
+          "name": "Состояние=Недоступна"
+        }
+      ]
+    },
+    {
+      "id": "5:52",
+      "name": "Сессия / Строка",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "33:81",
+      "name": "Поиск / Верхняя панель",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "72:169",
+      "name": "Поиск / Меню",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "72:170",
+          "name": "Состояние=closed"
+        },
+        {
+          "id": "72:179",
+          "name": "Состояние=global"
+        },
+        {
+          "id": "72:201",
+          "name": "Состояние=local"
+        },
+        {
+          "id": "72:220",
+          "name": "Состояние=found"
+        },
+        {
+          "id": "72:239",
+          "name": "Состояние=empty"
+        },
+        {
+          "id": "89:905",
+          "name": "Состояние=localFound"
+        }
+      ]
+    },
+    {
+      "id": "5:64",
+      "name": "Файл / Вложение",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "73:189",
+      "name": "Поле / Данные формы",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "73:190",
+          "name": "Тип=Текст, Состояние=Обычное"
+        },
+        {
+          "id": "73:194",
+          "name": "Тип=Выбор, Состояние=Обычное"
+        },
+        {
+          "id": "73:202",
+          "name": "Тип=Путь, Состояние=Обычное"
+        },
+        {
+          "id": "79:414",
+          "name": "Тип=Текст, Состояние=Фокус"
+        },
+        {
+          "id": "79:420",
+          "name": "Тип=Выбор, Состояние=Выбор"
+        },
+        {
+          "id": "79:426",
+          "name": "Тип=Выбор, Состояние=Выбрано 1"
+        },
+        {
+          "id": "79:435",
+          "name": "Тип=Выбор, Состояние=Выбрано 2"
+        },
+        {
+          "id": "79:444",
+          "name": "Тип=Выбор, Состояние=Выбрано 3"
+        },
+        {
+          "id": "79:460",
+          "name": "Тип=Путь, Состояние=Выбор"
+        },
+        {
+          "id": "79:467",
+          "name": "Тип=Путь, Состояние=Выбрано 1"
+        },
+        {
+          "id": "79:474",
+          "name": "Тип=Путь, Состояние=Выбрано 2"
+        },
+        {
+          "id": "79:481",
+          "name": "Тип=Путь, Состояние=Выбрано 3"
+        }
+      ]
+    },
+    {
+      "id": "73:208",
+      "name": "Чат / Компактный ввод",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "73:209",
+          "name": "Состояние=Пусто"
+        },
+        {
+          "id": "73:233",
+          "name": "Состояние=Черновик"
+        },
+        {
+          "id": "73:253",
+          "name": "Состояние=Файл"
+        },
+        {
+          "id": "108:927",
+          "name": "Состояние=Проект"
+        },
+        {
+          "id": "108:939",
+          "name": "Состояние=Проект · черновик"
+        },
+        {
+          "id": "108:952",
+          "name": "Состояние=Проект · файл"
+        },
+        {
+          "id": "108:968",
+          "name": "Состояние=Проект · диктовка"
+        }
+      ]
+    },
+    {
+      "id": "37:119",
+      "name": "Сообщение / Команды автора",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "37:129",
+      "name": "Сообщение / Команды ответа",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "37:153",
+      "name": "Сообщение / Ход выполнения",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "37:154",
+          "name": "Состояние=В работе"
+        },
+        {
+          "id": "37:167",
+          "name": "Состояние=Чтение файла"
+        },
+        {
+          "id": "37:181",
+          "name": "Состояние=Поиск источника"
+        },
+        {
+          "id": "37:193",
+          "name": "Состояние=Завершено"
+        },
+        {
+          "id": "37:201",
+          "name": "Состояние=Раскрыто"
+        },
+        {
+          "id": "37:212",
+          "name": "Состояние=Ожидание"
+        },
+        {
+          "id": "37:225",
+          "name": "Состояние=Ошибка"
+        }
+      ]
+    },
+    {
+      "id": "44:145",
+      "name": "Чат / Режим ответа",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "44:146",
+          "name": "Режим=Обычный"
+        },
+        {
+          "id": "44:159",
+          "name": "Режим=TRUTHMODE"
+        },
+        {
+          "id": "44:172",
+          "name": "Режим=/human"
+        },
+        {
+          "id": "44:185",
+          "name": "Режим=REDTEAM"
+        },
+        {
+          "id": "44:198",
+          "name": "Режим=ELI10"
+        },
+        {
+          "id": "44:211",
+          "name": "Режим=FUTUREYOU"
+        }
+      ]
+    },
+    {
+      "id": "125:312",
+      "name": "Чат / Меню режима",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "5:61",
+      "name": "Карта / Узел",
+      "page": "03 · Молекулы",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "51:266",
+      "name": "Уведомление / Обновление установлено",
+      "page": "04 · Рабочие блоки",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "110:840",
+      "name": "Наблюдение / Деятельность и редактор",
+      "page": "04 · Рабочие блоки",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "110:841",
+          "name": "Вид=Экран"
+        },
+        {
+          "id": "110:864",
+          "name": "Вид=В работе"
+        },
+        {
+          "id": "110:887",
+          "name": "Вид=Шаги"
+        },
+        {
+          "id": "110:910",
+          "name": "Вид=Шаг"
+        },
+        {
+          "id": "110:933",
+          "name": "Вид=Результат"
+        },
+        {
+          "id": "110:956",
+          "name": "Вид=Запуски"
+        },
+        {
+          "id": "110:976",
+          "name": "Вид=Обучение"
+        },
+        {
+          "id": "110:999",
+          "name": "Вид=Источник"
+        },
+        {
+          "id": "110:1022",
+          "name": "Вид=Фон"
+        },
+        {
+          "id": "110:1045",
+          "name": "Вид=Окна"
+        },
+        {
+          "id": "110:1068",
+          "name": "Вид=Свёрнуто"
+        },
+        {
+          "id": "110:1088",
+          "name": "Вид=Нет окна"
+        },
+        {
+          "id": "110:1108",
+          "name": "Вид=Ошибка"
+        },
+        {
+          "id": "171:146",
+          "name": "Вид=Схема"
+        },
+        {
+          "id": "179:186",
+          "name": "Вид=Слой"
+        }
+      ]
+    },
+    {
+      "id": "171:63",
+      "name": "Наблюдение / Запрос, агент и редактор",
+      "page": "04 · Рабочие блоки",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "179:252",
+      "name": "Figma Bridge / Сопровождение слоя",
+      "page": "04 · Рабочие блоки",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "279:63",
+      "name": "Окно / Системные команды",
+      "page": "04 · Рабочие блоки",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "7:34",
+      "name": "Навигация / Боковая панель",
+      "page": "04 · Рабочие блоки",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "9:131",
+      "name": "Окно / Стандартное",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "9:215",
+      "name": "Окно / Компактное",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "69:291",
+      "name": "Рабочая панель / Чат",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "69:292",
+          "name": "Состояние=start"
+        },
+        {
+          "id": "69:314",
+          "name": "Состояние=draft"
+        },
+        {
+          "id": "69:331",
+          "name": "Состояние=file"
+        },
+        {
+          "id": "69:346",
+          "name": "Состояние=running"
+        },
+        {
+          "id": "69:364",
+          "name": "Состояние=reply"
+        },
+        {
+          "id": "69:381",
+          "name": "Состояние=actions"
+        },
+        {
+          "id": "69:411",
+          "name": "Состояние=copied"
+        },
+        {
+          "id": "69:421",
+          "name": "Состояние=rated"
+        },
+        {
+          "id": "69:442",
+          "name": "Состояние=voice"
+        },
+        {
+          "id": "69:463",
+          "name": "Состояние=micD"
+        },
+        {
+          "id": "69:475",
+          "name": "Состояние=micV"
+        },
+        {
+          "id": "69:487",
+          "name": "Состояние=denyD"
+        },
+        {
+          "id": "69:499",
+          "name": "Состояние=denyV"
+        },
+        {
+          "id": "69:511",
+          "name": "Состояние=record"
+        },
+        {
+          "id": "69:562",
+          "name": "Состояние=silent"
+        },
+        {
+          "id": "69:574",
+          "name": "Состояние=text"
+        },
+        {
+          "id": "69:586",
+          "name": "Состояние=listen"
+        },
+        {
+          "id": "69:635",
+          "name": "Состояние=speak"
+        },
+        {
+          "id": "69:686",
+          "name": "Состояние=pause"
+        },
+        {
+          "id": "89:878",
+          "name": "Состояние=sessions"
+        }
+      ]
+    },
+    {
+      "id": "69:800",
+      "name": "Рабочая панель / Проект",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "69:801",
+          "name": "Состояние=overview"
+        },
+        {
+          "id": "69:831",
+          "name": "Состояние=projects"
+        },
+        {
+          "id": "69:859",
+          "name": "Состояние=create"
+        },
+        {
+          "id": "69:877",
+          "name": "Состояние=connect"
+        },
+        {
+          "id": "69:892",
+          "name": "Состояние=passport"
+        },
+        {
+          "id": "69:914",
+          "name": "Состояние=sessions"
+        },
+        {
+          "id": "69:935",
+          "name": "Состояние=board"
+        },
+        {
+          "id": "69:965",
+          "name": "Состояние=task"
+        },
+        {
+          "id": "69:991",
+          "name": "Состояние=observer"
+        },
+        {
+          "id": "69:1021",
+          "name": "Состояние=graph"
+        },
+        {
+          "id": "69:1039",
+          "name": "Состояние=screen"
+        },
+        {
+          "id": "69:1056",
+          "name": "Состояние=log"
+        },
+        {
+          "id": "69:1071",
+          "name": "Состояние=team"
+        },
+        {
+          "id": "69:1099",
+          "name": "Состояние=files"
+        },
+        {
+          "id": "69:1112",
+          "name": "Состояние=background"
+        },
+        {
+          "id": "108:883",
+          "name": "Состояние=dialog"
+        },
+        {
+          "id": "116:1041",
+          "name": "Состояние=capture"
+        },
+        {
+          "id": "116:1059",
+          "name": "Состояние=captured"
+        }
+      ]
+    },
+    {
+      "id": "69:1184",
+      "name": "Рабочая панель / Ядро",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "69:1185",
+          "name": "Состояние=overview"
+        },
+        {
+          "id": "69:1215",
+          "name": "Состояние=learning"
+        },
+        {
+          "id": "69:1245",
+          "name": "Состояние=arsenal"
+        },
+        {
+          "id": "69:1263",
+          "name": "Состояние=source"
+        },
+        {
+          "id": "69:1280",
+          "name": "Состояние=lesson"
+        },
+        {
+          "id": "69:1298",
+          "name": "Состояние=proof"
+        },
+        {
+          "id": "69:1313",
+          "name": "Состояние=known"
+        },
+        {
+          "id": "69:1335",
+          "name": "Состояние=blocked"
+        },
+        {
+          "id": "69:1350",
+          "name": "Состояние=library"
+        },
+        {
+          "id": "69:1380",
+          "name": "Состояние=agents"
+        },
+        {
+          "id": "69:1398",
+          "name": "Состояние=tools"
+        },
+        {
+          "id": "69:1419",
+          "name": "Состояние=knowledge"
+        },
+        {
+          "id": "116:881",
+          "name": "Состояние=map"
+        },
+        {
+          "id": "116:898",
+          "name": "Состояние=mapAgent"
+        },
+        {
+          "id": "116:915",
+          "name": "Состояние=control"
+        },
+        {
+          "id": "116:933",
+          "name": "Состояние=refs"
+        },
+        {
+          "id": "116:950",
+          "name": "Состояние=concept"
+        },
+        {
+          "id": "116:968",
+          "name": "Состояние=spec"
+        },
+        {
+          "id": "116:987",
+          "name": "Состояние=mapped"
+        },
+        {
+          "id": "116:1004",
+          "name": "Состояние=skillIndex"
+        },
+        {
+          "id": "116:1023",
+          "name": "Состояние=modelIndex"
+        }
+      ]
+    },
+    {
+      "id": "69:1485",
+      "name": "Рабочая панель / Подключения",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "69:1486",
+          "name": "Состояние=overview"
+        },
+        {
+          "id": "69:1516",
+          "name": "Состояние=account"
+        },
+        {
+          "id": "69:1536",
+          "name": "Состояние=rights"
+        },
+        {
+          "id": "69:1558",
+          "name": "Состояние=denied"
+        },
+        {
+          "id": "69:1573",
+          "name": "Состояние=unlink"
+        },
+        {
+          "id": "69:1588",
+          "name": "Состояние=add"
+        },
+        {
+          "id": "69:1616",
+          "name": "Состояние=web"
+        },
+        {
+          "id": "69:1638",
+          "name": "Состояние=models"
+        },
+        {
+          "id": "69:1670",
+          "name": "Состояние=cloud"
+        },
+        {
+          "id": "69:1685",
+          "name": "Состояние=local"
+        },
+        {
+          "id": "69:1700",
+          "name": "Состояние=mentor"
+        },
+        {
+          "id": "69:1718",
+          "name": "Состояние=review"
+        },
+        {
+          "id": "69:1733",
+          "name": "Состояние=mcp"
+        },
+        {
+          "id": "69:1748",
+          "name": "Состояние=tools"
+        },
+        {
+          "id": "69:1772",
+          "name": "Состояние=bridge"
+        },
+        {
+          "id": "116:1076",
+          "name": "Состояние=providers"
+        },
+        {
+          "id": "116:1095",
+          "name": "Состояние=providers2"
+        },
+        {
+          "id": "116:1114",
+          "name": "Состояние=provider"
+        }
+      ]
+    },
+    {
+      "id": "69:1848",
+      "name": "Рабочая панель / Настройки",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "69:1849",
+          "name": "Состояние=overview"
+        },
+        {
+          "id": "69:1879",
+          "name": "Состояние=now"
+        },
+        {
+          "id": "69:1894",
+          "name": "Состояние=storage"
+        },
+        {
+          "id": "69:1924",
+          "name": "Состояние=move"
+        },
+        {
+          "id": "69:1944",
+          "name": "Состояние=moved"
+        },
+        {
+          "id": "69:1959",
+          "name": "Состояние=failed"
+        },
+        {
+          "id": "69:1971",
+          "name": "Состояние=update"
+        },
+        {
+          "id": "69:1993",
+          "name": "Состояние=policy"
+        },
+        {
+          "id": "69:2014",
+          "name": "Состояние=install"
+        },
+        {
+          "id": "69:2027",
+          "name": "Состояние=ready"
+        },
+        {
+          "id": "69:2039",
+          "name": "Состояние=later"
+        },
+        {
+          "id": "69:2051",
+          "name": "Состояние=restart"
+        },
+        {
+          "id": "69:2072",
+          "name": "Состояние=scheduled"
+        },
+        {
+          "id": "69:2081",
+          "name": "Состояние=activated"
+        },
+        {
+          "id": "69:2090",
+          "name": "Состояние=updateError"
+        },
+        {
+          "id": "69:2105",
+          "name": "Состояние=theme"
+        },
+        {
+          "id": "84:981",
+          "name": "Состояние=copying"
+        }
+      ]
+    },
+    {
+      "id": "69:2172",
+      "name": "Рабочая панель / Установка",
+      "page": "05 · Шаблоны и состояния",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "69:2173",
+          "name": "Состояние=overview"
+        },
+        {
+          "id": "69:2191",
+          "name": "Состояние=change"
+        },
+        {
+          "id": "69:2209",
+          "name": "Состояние=check"
+        },
+        {
+          "id": "69:2229",
+          "name": "Состояние=install"
+        },
+        {
+          "id": "69:2239",
+          "name": "Состояние=done"
+        },
+        {
+          "id": "69:2252",
+          "name": "Состояние=error"
+        },
+        {
+          "id": "157:970",
+          "name": "Состояние=install_files"
+        },
+        {
+          "id": "157:980",
+          "name": "Состояние=install_verify"
+        }
+      ]
+    },
+    {
+      "id": "128:65",
+      "name": "Аналитика / Задачи по приоритету",
+      "page": "09 · Data Visualization",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "128:119",
+      "name": "Аналитика / Распределение очереди",
+      "page": "09 · Data Visualization",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "128:141",
+      "name": "Аналитика / Обновление навыков",
+      "page": "09 · Data Visualization",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "128:171",
+      "name": "Аналитика / Учебные проверки",
+      "page": "09 · Data Visualization",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "135:82",
+      "name": "Аналитика / События бэклога",
+      "page": "09 · Data Visualization",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "38:31",
+      "name": "Данные / Временной ряд",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:32",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:45",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:52",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:65",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:72",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:85",
+      "name": "Данные / Спарклайн",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:86",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:99",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:106",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:119",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:126",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:304",
+      "name": "Данные / Столбцы по времени",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:305",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:324",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:331",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:350",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:357",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:736",
+      "name": "Данные / Интервал и порог",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:737",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:748",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:755",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:766",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:773",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:139",
+      "name": "Данные / Прогресс-бар",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:140",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:156",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:163",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:179",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:186",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:202",
+      "name": "Данные / Гейдж",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:203",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:214",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:221",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:232",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:239",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:376",
+      "name": "Данные / Кольцо",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:377",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:388",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:395",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:406",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:413",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:424",
+      "name": "Данные / Шкала процесса",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:425",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:438",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:445",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:458",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:465",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:478",
+      "name": "Данные / Шкала уровня",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:479",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:490",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:497",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:508",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:515",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:250",
+      "name": "Данные / Горизонтальные столбцы",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:251",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:264",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:271",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:284",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:291",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:526",
+      "name": "Данные / Матрица",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:527",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:556",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:563",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:592",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:599",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:628",
+      "name": "Данные / Показатель и изменение",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:629",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:639",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:646",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:656",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:663",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "38:673",
+      "name": "Данные / Граф связей",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "38:674",
+          "name": "Данные=Измерено"
+        },
+        {
+          "id": "38:690",
+          "name": "Данные=Нет данных"
+        },
+        {
+          "id": "38:697",
+          "name": "Данные=Устарело"
+        },
+        {
+          "id": "38:713",
+          "name": "Данные=Ошибка"
+        },
+        {
+          "id": "38:720",
+          "name": "Данные=Обновляется"
+        }
+      ]
+    },
+    {
+      "id": "137:585",
+      "name": "Голос / Звуковая волна",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT_SET",
+      "variants": [
+        {
+          "id": "137:201",
+          "name": "Фаза=Запись 1"
+        },
+        {
+          "id": "137:294",
+          "name": "Фаза=Запись 2"
+        },
+        {
+          "id": "137:387",
+          "name": "Фаза=Ответ 1"
+        },
+        {
+          "id": "137:480",
+          "name": "Фаза=Ответ 2"
+        },
+        {
+          "id": "137:573",
+          "name": "Фаза=Пауза"
+        },
+        {
+          "id": "137:579",
+          "name": "Фаза=Тишина"
+        }
+      ]
+    },
+    {
+      "id": "139:60",
+      "name": "Сводка / Бэклог проекта",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT",
+      "variants": []
+    },
+    {
+      "id": "139:81",
+      "name": "Сводка / Записи навыков",
+      "page": "10 · Варианты графиков",
+      "kind": "COMPONENT",
+      "variants": []
+    }
+  ],
+  "screens": [
+    {
+      "key": "install",
+      "title": "Установка",
+      "id": "49:2162"
+    },
+    {
+      "key": "chat",
+      "title": "Чат",
+      "id": "49:5493"
+    },
+    {
+      "key": "project",
+      "title": "Проект",
+      "id": "49:11011"
+    },
+    {
+      "key": "learning",
+      "title": "Ядро и обучение",
+      "id": "49:19787"
+    },
+    {
+      "key": "connections",
+      "title": "Подключения",
+      "id": "57:17479"
+    },
+    {
+      "key": "settings",
+      "title": "Настройки",
+      "id": "49:32876"
+    }
+  ],
+  "pages": [
+    {
+      "id": "0:1",
+      "name": "00 · Обложка"
+    },
+    {
+      "id": "3:66",
+      "name": "01 · Основы"
+    },
+    {
+      "id": "3:67",
+      "name": "02 · Атомы"
+    },
+    {
+      "id": "3:68",
+      "name": "03 · Молекулы"
+    },
+    {
+      "id": "3:69",
+      "name": "04 · Рабочие блоки"
+    },
+    {
+      "id": "3:70",
+      "name": "05 · Шаблоны и состояния"
+    },
+    {
+      "id": "3:71",
+      "name": "06 · Маршруты и покрытие"
+    },
+    {
+      "id": "3:72",
+      "name": "07 · Арсенал"
+    },
+    {
+      "id": "33:31",
+      "name": "08 · Рабочие экраны"
+    },
+    {
+      "id": "33:32",
+      "name": "09 · Data Visualization"
+    },
+    {
+      "id": "127:200",
+      "name": "10 · Варианты графиков"
+    },
+    {
+      "id": "212:63",
+      "name": "11 · Ревизия установленного СТРИМа"
+    }
+  ]
+}

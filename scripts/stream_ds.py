@@ -1,0 +1,86 @@
+"""Verify the native Stream DS archive and derive CSS from its Figma variable catalogue."""
+import argparse
+import hashlib
+import json
+import re
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DS = ROOT / "docs" / "design-system"
+CSS = ROOT / "frontend" / "src" / "ds-tokens.css"
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def variable_name(name):
+    name = re.sub(r"([a-z])([A-Z])", r"\1-\2", name)
+    return "--figma-" + name.replace("/", "-").lower()
+
+
+def css_tokens(catalog):
+    variables = [item for item in catalog["variables"] if item["type"] == "COLOR"]
+    names = {item["id"]: variable_name(item["name"]) for item in variables}
+    if len(set(names.values())) != len(names):
+        raise ValueError("Повтор имени переменной CSS")
+    collections = {item["id"]: item for item in catalog["collections"]}
+    rules = {":root": [], '[data-theme="light"]': []}
+    for item in variables:
+        collection = collections[item["collection"]]
+        for mode, value in item["values"].items():
+            if mode == collection["defaultModeId"]:
+                selector = ":root"
+            elif any(m["modeId"] == mode and "Светл" in m["name"] for m in collection["modes"]):
+                selector = '[data-theme="light"]'
+            else:
+                raise ValueError("Неизвестный режим " + mode)
+            if value.get("type") == "VARIABLE_ALIAS":
+                css = "var(" + names[value["id"]] + ")"
+            else:
+                rgb = " ".join(str(round(value[channel] * 255)) for channel in "rgb")
+                css = f"rgb({rgb} / {value.get('a', 1):.4g})"
+            rules[selector].append(f"  {names[item['id']]}: {css};")
+    return "/* Generated from docs/design-system/stream-ds.json by scripts/stream_ds.py */\n" + "\n".join(
+        selector + " {\n" + "\n".join(lines) + "\n}" for selector, lines in rules.items()
+    ) + "\n"
+
+
+def verify_archive():
+    record = load(DS / "archive.json")
+    catalog = load(DS / "stream-ds.json")
+    archive = DS / "Stream DS.fig"
+    if catalog["source"] != record["fileKey"] or archive.stat().st_size != record["bytes"] or digest(archive) != record["sha256"]:
+        raise ValueError("Архив и запись о ревизии расходятся. При checkout проверьте git lfs pull.")
+    with zipfile.ZipFile(archive) as source:
+        for name in ("canvas.fig", "thumbnail.png"):
+            if not source.getinfo(name).file_size:
+                raise ValueError(name)
+        if json.loads(source.read("meta.json"))["file_name"] != "Stream DS":
+            raise ValueError("Неожиданное имя документа")
+        for checksum in record["auditImages"]:
+            if hashlib.sha1(source.read("images/" + checksum)).hexdigest() != checksum:
+                raise ValueError("Изменён снимок " + checksum)
+    for screen in catalog["screens"]:
+        if not (DS / "previews" / (screen["key"] + ".png")).is_file():
+            raise ValueError(screen["title"])
+    print(f'{len(record["auditImages"])} снимков, {len(catalog["screens"])} экранов, SHA-256 {record["sha256"]}')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["verify", "tokens"])
+    args = parser.parse_args()
+    expected = css_tokens(load(DS / "stream-ds.json"))
+    if args.action == "tokens":
+        CSS.write_text(expected, encoding="utf-8", newline="\n")
+    else:
+        verify_archive()
+        if CSS.read_text(encoding="utf-8") != expected:
+            raise SystemExit("Токены устарели. Выполните python scripts/stream_ds.py tokens")

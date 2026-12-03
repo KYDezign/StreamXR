@@ -1,0 +1,1 @@
+docs/design-system/*.fig filter=lfs diff=lfs merge=lfs -text
