@@ -51,6 +51,8 @@ export function workspaceDiff(current, selected) {
         rows.push({label:label('Данные CSV'),before:present,after:target === present ? target + ' · содержимое изменится' : target});
       }
     }
+    const ruleName = widget => widget.interaction ? 'Фильтровать таблицу · минимум ' + widget.interaction.minCount : 'Без действия';
+    change(label('Выбор категории'),ruleName(a),ruleName(b));
     change(label('Группировка'), a.groupBy ? fieldText(a,sourceA) : '—', b.groupBy ? fieldText(b,sourceB) : '—');
   }
   const orderA = current.widgets.filter(w => next.has(w.id));

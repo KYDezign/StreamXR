@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const [port, expectedVersion, output, csvFixture, downloads, phase] = process.argv.slice(2);
 const csvProject = {id:'csv-test', name:'Приёмка CSV', path:''};
 const importedProject = {id:'restored-test', name:'Восстановленный CSV', path:''};
+const actionsProject = {id:'actions-test', name:'Перенос правила', path:''};
 const project = { id: 'builder-test', name: 'Тестовая поставка', path: '' };
 const projectRoot = 'project:' + project.name;
 
@@ -252,6 +253,114 @@ async function checkHistory() {
   console.log('Passed history in a new process: saved filter and CSV restored in both directions; chart and KPI agree.');
 }
 
+const categoryButton = value => 'document.querySelector('
+  + JSON.stringify('button[aria-label="Фильтровать по категории ' + value + '"]') + ')';
+const thresholdField = 'input[aria-label="Минимум записей"]';
+const actionField = 'select[aria-label="Действие при выборе категории"]';
+const historyForImported = () => native('sx_workspace_history',{projectRoot:'project:' + importedProject.name});
+
+async function openChartEditor() {
+  const editor = 'document.querySelector(".wb-widget:has(.wb-chart) .wb-edit")';
+  await until('chart editor', () => evaluate('Boolean(' + editor + ')'));
+  if (!await evaluate(editor + '.open')) await evaluate(editor + '.querySelector("summary").click()');
+}
+
+async function linkedCount(count) {
+  await until('linked table and KPI ' + count, async () =>
+    await rowCount() === count && await evaluate('document.querySelector(".wb-kpi strong")?.textContent') === String(count));
+  await chartTotal(3);
+}
+
+async function pickCategory(category, count) {
+  const selector = categoryButton(category);
+  await until('enabled chart category ' + category, () => evaluate('Boolean(' + selector + ' && !' + selector + '.disabled)'));
+  await evaluate(selector + '.click()');
+  await linkedCount(count);
+  assert.equal(await evaluate(selector + '.getAttribute("aria-pressed")'),'true');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".wb-widget tbody tr")].map(row => row.cells[0].textContent)'), Array(count).fill(category));
+}
+
+async function checkChartInteractions() {
+  if (await evaluate(button('История') + '.getAttribute("aria-expanded")') === 'true') await click('История');
+  await linkedCount(3);
+  await openChartEditor();
+  const mode = 'document.querySelector(' + JSON.stringify(actionField) + ')';
+  const threshold = 'document.querySelector(' + JSON.stringify(thresholdField) + ')';
+  assert.equal(await evaluate(mode + '.value'),'none');
+  await select('Действие при выборе категории','filter');
+  await until('enabled rule', () => evaluate(categoryButton('Данные') + ' && !' + categoryButton('Данные') + '.disabled'));
+  assert.equal(await evaluate(threshold + '.value'),'1');
+  const ruleRaw = await importedRaw();
+  const ruleVersions = await historyForImported();
+  await pickCategory('UX',2);
+  assert.equal(await importedRaw(),ruleRaw);
+  await pickCategory('Данные',1);
+  await click('Сбросить выбор');
+  await linkedCount(3);
+  assert.equal(await importedRaw(),ruleRaw);
+  assert.deepEqual(await historyForImported(),ruleVersions);
+  await evaluate('(()=>{const el=' + threshold + ';Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"2");el.dispatchEvent(new Event("input",{bubbles:true}));})()');
+  await click('Сохранить порог');
+  await until('threshold rejects one-record category', () => evaluate(categoryButton('Данные') + '?.disabled'));
+  assert.equal(await evaluate(categoryButton('UX') + '.disabled'),false);
+  const raw = await importedRaw();
+  const before = JSON.parse(ruleRaw), after = JSON.parse(raw);
+  assert.equal(before.widgets.find(w => w.type === 'chart').interaction.minCount,1);
+  assert.equal(after.widgets.find(w => w.type === 'chart').interaction.minCount,2);
+  assert.deepEqual(before.widgets.find(w => w.type === 'table'),after.widgets.find(w => w.type === 'table'));
+  assert.notDeepEqual(before,after,'the accepted threshold is part of the project document');
+  const versions = await historyForImported();
+  await pickCategory('UX',2);
+  assert.equal(await importedRaw(),raw);
+  assert.deepEqual(await historyForImported(),versions);
+
+  const actionDownloads = join(downloads,'category-rule');
+  await mkdir(actionDownloads,{recursive:true});
+  await command('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:actionDownloads});
+  if (!await evaluate('document.querySelector(".wb-file").open')) await evaluate('document.querySelector(".wb-file summary").click()');
+  await click('Экспорт JSON с данными CSV');
+  const file = join(actionDownloads,'stream-workspace.json');
+  const exported = await until('portable category rule', async () => {
+    try { return JSON.parse(await readFile(file,'utf8')); } catch { return null; }
+  });
+  assert.deepEqual(exported,after);
+  await writeFile(join(output,'interaction-expectations.json'), JSON.stringify({raw,versions},null,2));
+  // Leave UX selected. The next full process must display all three records.
+}
+
+async function checkInteractionsAfterRestart() {
+  const expected = JSON.parse(await readFile(join(output,'interaction-expectations.json'),'utf8'));
+  await openBuilder(importedProject.id);
+  await linkedCount(3);
+  assert.equal(await evaluate('Boolean(' + button('Сбросить выбор') + ')'),false);
+  assert.equal(await evaluate(categoryButton('UX') + '.getAttribute("aria-pressed")'),'false');
+  assert.equal(await importedRaw(),expected.raw);
+  assert.deepEqual(await historyForImported(),expected.versions);
+  await openChartEditor();
+  assert.equal(await evaluate('document.querySelector(' + JSON.stringify(actionField) + ').value'),'filter');
+  assert.equal(await evaluate('document.querySelector(' + JSON.stringify(thresholdField) + ').value'),'2');
+  assert.equal(await evaluate(categoryButton('Данные') + '.disabled'),true);
+  assert.equal(await evaluate(categoryButton('UX') + '.disabled'),false);
+  await select('Проект конструктора',actionsProject.id);
+  await until('empty imported rule project', () => evaluate('!!document.querySelector(".wb-start")'));
+  await loadFile('.wb-file input[type=file]',join(downloads,'category-rule','stream-workspace.json'));
+  await click('Применить схему');
+  await linkedCount(3);
+  const imported = await native('sx_project_read',{projectRoot:'project:' + actionsProject.name,name:'workspace.json'});
+  assert.deepEqual(JSON.parse(imported),JSON.parse(expected.raw));
+  assert.equal(await evaluate(categoryButton('Данные') + '.disabled'),true);
+  await pickCategory('UX',2);
+  if (await evaluate('Boolean(' + button('Скрыть до следующего запуска') + ')')) await click('Скрыть до следующего запуска');
+  const viewports = [await captureViewport(1320,840,'chart-action',3),await captureViewport(820,680,'chart-action',3)];
+  const reportPath=join(output,'workspace-report.json');
+  const report=JSON.parse(await readFile(reportPath,'utf8'));
+  report.interactions={initialRows:3, choices:[{category:'UX',rows:2,kpi:2},{category:'Данные',rows:1,kpi:1}],
+    resetRows:3, chartTotal:3, disabledAtThreshold2:['Данные'], portableRule:true, savedAfterRestart:true,
+    selectionClearedAfterRestart:true, unchangedHistory:true, viewports};
+  await writeFile(reportPath,JSON.stringify(report,null,2) + '\n');
+  console.log('Passed transient linked filters, saved threshold, JSON import and recovery after a complete restart.');
+}
+
 async function checkBuilder(version) {
   const labels = ['Уточнить подпись фильтра', 'Проверить восстановление проекта', 'Сверить итог по направлениям',
     'Обновить легенду графика', 'Подготовить макет таблицы', 'Описать состояние'];
@@ -260,7 +369,7 @@ async function checkBuilder(version) {
     status:i < 15 ? 'doing' : 'done', pri:i < 9 ? 'P1' : 'P2', zone:i % 3 ? 'Интерфейс' : 'Данные',
   }));
   await native('sx_project_write', {projectRoot, name:'backlog.json', content:JSON.stringify({tasks}), expectedContent:null});
-  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify(csvFixture ? [project, csvProject, importedProject] : [project])) + ')');
+  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify(csvFixture ? [project, csvProject, importedProject, actionsProject] : [project])) + ')');
   await command('Page.reload');
   await delay(450);
   await openBuilder();
@@ -317,8 +426,14 @@ try {
   const version = await native('app_version');
   assert.equal(version, expectedVersion);
   assert.equal((await native('figma_autostart_status')).available, false, 'must run with isolated profile');
-  if (phase === 'verify-history') await checkHistory();
-  else await checkBuilder(version);
+  if (phase === 'verify-interactions') {
+    await checkInteractionsAfterRestart();
+  } else if (phase === 'verify-history' || phase === 'prepare-interactions') {
+    await checkHistory();
+    if (phase === 'prepare-interactions') await checkChartInteractions();
+  } else {
+    await checkBuilder(version);
+  }
   const closeButton = 'document.querySelector(\'button[aria-label="Закрыть окно"]\')';
   assert.ok(await evaluate('Boolean(' + closeButton + ')'), 'packaged window close control');
   await evaluate('setTimeout(() => ' + closeButton + '.click(), 100); true');

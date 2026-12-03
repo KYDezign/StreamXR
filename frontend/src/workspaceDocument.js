@@ -23,7 +23,7 @@ function validGroup(table, key) {
 
 function validateTable(w, version) {
   const fields = ['id', 'type', 'title', 'source', 'filter', 'groupBy'];
-  if (w.source === 'csv' && version === 2) {
+  if (w.source === 'csv' && version >= 2) {
     if (!onlyFields(w, [...fields, 'dataset']) || !onlyFields(w.dataset, ['columns','rows'])) throw new Error('Проверьте структуру таблицы CSV.');
     validateDataset(w.dataset);
     if (!onlyFields(w.filter, ['column','value']) || !csvColumn(w.filter.column, w) ||
@@ -36,11 +36,11 @@ function validateTable(w, version) {
 }
 
 export function validateWorkspace(doc) {
-  if (!onlyFields(doc, ['schemaVersion', 'layout', 'widgets']) || ![1,2].includes(doc.schemaVersion) ||
+  if (!onlyFields(doc, ['schemaVersion', 'layout', 'widgets']) || ![1,2,3].includes(doc.schemaVersion) ||
       !['columns', 'rows'].includes(doc.layout) || !Array.isArray(doc.widgets) || doc.widgets.length > 64) {
     throw new Error('Формат рабочего пространства не поддерживается.');
   }
-  if (doc.schemaVersion === 2 && new TextEncoder().encode(JSON.stringify(doc)).length > MAX_DOCUMENT_BYTES) {
+  if (doc.schemaVersion >= 2 && new TextEncoder().encode(JSON.stringify(doc)).length > MAX_DOCUMENT_BYTES) {
     throw new Error('Суммарный размер рабочего пространства превышает 2 МБ.');
   }
   const ids = new Set();
@@ -54,9 +54,18 @@ export function validateWorkspace(doc) {
     if (w.type === 'table') {
       validateTable(w, doc.schemaVersion);
       tables.set(w.id, w);
-    } else if (w.type === 'chart' && onlyFields(w, ['id','type','title','groupBy','tableId'])) {
-      continue;
-    } else if (w.type !== 'kpi' || doc.schemaVersion !== 2 || !onlyFields(w, ['id','type','title','tableId'])) {
+    } else if (w.type === 'chart') {
+      const fields = ['id','type','title','groupBy','tableId'];
+      if (doc.schemaVersion >= 3) fields.push('interaction');
+      if (!onlyFields(w, fields)) throw new Error('Неизвестное свойство графика.');
+      if (Object.hasOwn(w,'interaction')) {
+        const rule = w.interaction;
+        if (!onlyFields(rule,['event','action','minCount']) || rule.event !== 'category.select' ||
+            rule.action !== 'filterBoundTable' || !Number.isSafeInteger(rule.minCount) || rule.minCount < 1 || rule.minCount > 1000000) {
+          throw new Error('Проверьте событие, действие и порог выбора категории.');
+        }
+      }
+    } else if (w.type !== 'kpi' || doc.schemaVersion < 2 || !onlyFields(w, ['id','type','title','tableId'])) {
       throw new Error('Тип или свойства виджета не поддерживаются.');
     }
   }
@@ -69,7 +78,7 @@ export function validateWorkspace(doc) {
 }
 
 function append(doc, widget, version = doc.schemaVersion) {
-  return validateWorkspace({ ...doc, schemaVersion:version, widgets:[...doc.widgets, widget] });
+  return validateWorkspace({ ...doc, schemaVersion:Math.max(doc.schemaVersion,version), widgets:[...doc.widgets, widget] });
 }
 
 export function addCsvTable(doc, title, {columns, rows}, id = crypto.randomUUID()) {
@@ -90,6 +99,16 @@ export function addWidget(doc, type, id = crypto.randomUUID()) {
 
 export function updateWidget(doc, id, patch) {
   return validateWorkspace({ ...doc, widgets: doc.widgets.map(w => w.id === id ? { ...w, ...patch } : w) });
+}
+
+export function setChartInteraction(doc, id, minCount) {
+  const chart = doc.widgets.find(w => w.id === id && w.type === 'chart');
+  if (!chart) throw new Error('Выберите график проекта.');
+  const next = {...chart};
+  if (minCount === null) delete next.interaction;
+  else next.interaction = {event:'category.select', action:'filterBoundTable', minCount};
+  return validateWorkspace({...doc, schemaVersion:minCount === null ? doc.schemaVersion : 3,
+    widgets:doc.widgets.map(w => w.id === id ? next : w)});
 }
 
 export function removeWidget(doc, id) {
@@ -116,18 +135,49 @@ export function visibleTasks(table, tasks) {
   return table.filter.status === 'all' ? tasks : tasks.filter(t => (t.status || 'todo') === table.filter.status);
 }
 
-export function groupName(row, field) {
-  if (Array.isArray(row)) return row[Number(field.slice(4))] || '(пусто)';
-  if (field === 'priority') return row.pri || 'Без приоритета';
-  if (field === 'area') return row.zone || 'Без направления';
-  return STATUS_NAMES[row.status || 'todo'] || row.status;
+function categoryValue(row, field) {
+  if (Array.isArray(row)) return row[Number(field.slice(4))];
+  if (field === 'priority') return row.pri || '';
+  if (field === 'area') return row.zone || '';
+  return row.status || 'todo';
 }
 
-export function distribution(tasks, field) {
+function categoryLabel(value, field) {
+  if (field === 'status') return STATUS_NAMES[value] || value;
+  const empty = field === 'area' ? 'Без направления' : field === 'priority' ? 'Без приоритета' : '(пусто)';
+  if (value === empty) return '«' + value + '»';
+  return value || empty;
+}
+
+export function groupName(row, field) {
+  return categoryLabel(categoryValue(row,field),field);
+}
+
+export function categories(rows, field) {
   const groups = new Map();
-  for (const task of tasks) {
-    const label = groupName(task, field);
-    groups.set(label, (groups.get(label) || 0) + 1);
+  for (const row of rows) {
+    const value = categoryValue(row, field);
+    groups.set(value,(groups.get(value) || 0) + 1);
   }
-  return [...groups].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
+  return [...groups].map(([value,count]) => ({value,count,label:categoryLabel(value,field)}))
+    .sort((a,b) => b.count - a.count || a.label.localeCompare(b.label,'ru'));
+}
+
+export function distribution(rows, field) {
+  return categories(rows,field).map(({label,count}) => [label,count]);
+}
+
+// A category click filters the table and its other widgets for this view only.
+export function workspaceViews(doc, tasks, selections) {
+  const views = new Map();
+  for (const table of doc.widgets.filter(w => w.type === 'table')) {
+    const rows = visibleTasks(table,tasks);
+    const selected = selections.get(table.id);
+    const chart = selected && doc.widgets.find(w => w.id === selected.chartId && w.tableId === table.id);
+    const eligible = chart?.interaction && chart.groupBy === selected.field;
+    const filtered = eligible ? rows.filter(row => categoryValue(row,chart.groupBy) === selected.value) : [];
+    const active = eligible && filtered.length >= chart.interaction.minCount;
+    views.set(table.id,{rows,visible:active ? filtered : rows,selected:active ? selected : null});
+  }
+  return views;
 }

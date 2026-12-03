@@ -43,7 +43,7 @@ def run_webview(program, node, root, version, output, csv_args, phase):
                 client.wait(timeout=15)
 
 
-def check(installer, version, output, csv, history):
+def check(installer, version, output, csv, history, interactions):
     installer = installer.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=True)
     output = output.resolve()
@@ -64,11 +64,14 @@ def check(installer, version, output, csv, history):
         program = root / "streamxr.exe"
         report["executableSha256"] = digest(program)
         csv_args = []
-        if csv or history:
+        if csv or history or interactions:
             fixture = root / "Проверка поставки.csv"
             fixture.write_text("Отдел;Статус\nUX;Готово\nДанные;В работе\nUX;Готово\n", encoding="utf8")
             csv_args = [str(fixture), str(root / "downloads")]
-        phases = ["prepare-history", "verify-history"] if history else [None]
+        if interactions:
+            phases = ["prepare-history", "prepare-interactions", "verify-interactions"]
+        else:
+            phases = ["prepare-history", "verify-history"] if history else [None]
         report["isolatedProcesses"] = [
             run_webview(program, node, root, version, output, csv_args, phase)
             for phase in phases
@@ -83,5 +86,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--csv", action="store_true", help="Also require the CSV, chart and KPI workflow")
     parser.add_argument("--history", action="store_true", help="Verify CSV and two-way history restore across complete app restarts")
+    parser.add_argument("--interactions", action="store_true", help="Also check chart-driven filters and portable thresholds across three app launches")
     arguments = parser.parse_args()
-    check(arguments.installer, arguments.version, arguments.output, arguments.csv, arguments.history)
+    check(arguments.installer, arguments.version, arguments.output, arguments.csv, arguments.history, arguments.interactions)

@@ -35,7 +35,14 @@
 .wb-chart { margin:var(--figma-space-4) 0 0; }
 .wb-chart figcaption { margin-bottom:10px; }
 .wb-bar { display:grid; grid-template-columns:minmax(80px,1.1fr) minmax(52px,2fr) minmax(30px,auto); gap:8px; align-items:center; margin:9px 0; font-size:13px; }
-.wb-bar>div { height:7px; border-radius:2px; background:var(--figma-color-field); }
+.wb-shell button.wb-bar { width:100%; text-align:left; color:var(--ds-text); background:transparent; border-color:transparent; padding:3px 5px; margin:3px 0; }
+.wb-shell button.wb-bar:is(:hover,:focus-visible,[aria-pressed="true"]):enabled { background:var(--ds-glass); border-color:var(--figma-material-glass-edge); }
+.wb-shell button.wb-bar[aria-pressed="true"] { box-shadow:inset 2px 0 var(--figma-data-cyan); }
+.wb-selection,.wb-rule { display:flex; flex-wrap:wrap; align-items:end; gap:var(--figma-space-3); margin:var(--figma-space-3) 0; }
+.wb-selection { align-items:center; }
+.wb-selection span { overflow-wrap:anywhere; }
+.wb-rule input { width:7rem; }
+.wb-bar>.wb-track { height:7px; border-radius:2px; background:var(--figma-color-field); }
 .wb-bar i { display:block; height:100%; background:var(--figma-data-cyan); border-radius:2px; }
 .wb-bar i[data-series="1"] { background:var(--figma-data-blue); }
 .wb-bar i[data-series="2"] { background:var(--figma-data-violet); }

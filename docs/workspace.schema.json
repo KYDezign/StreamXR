@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Рабочее пространство StreamXR",
-  "description": "Схема 1 хранит представления бэклога. Схема 2 также поддерживает локальный CSV и KPI. При первой операции с CSV или KPI сохраняются прежние виджеты, ID и привязки. Приложение дополнительно проверяет уникальность ID и заголовков, соответствие длины строк, ссылки на таблицы и наличие выбранных столбцов. Для версии 2 действует предел 2 МБ.",
+  "description": "Схема 1 хранит представления бэклога. Схема 2 также поддерживает локальный CSV и KPI. При первой операции с CSV или KPI сохраняются прежние виджеты, ID и привязки. Приложение дополнительно проверяет уникальность ID и заголовков, соответствие длины строк, ссылки на таблицы и наличие выбранных столбцов. Версия 3 добавляет для графика правило выбора категории с порогом числа записей. Оно фильтрует связанную таблицу и зависимые виджеты во время просмотра. Выбор категории в файл не записывается. Для версий 2 и 3 действует предел 2 МБ.",
   "oneOf": [
     {
       "type": "object",
@@ -67,6 +67,46 @@
               },
               {
                 "$ref": "#/$defs/chart"
+              },
+              {
+                "$ref": "#/$defs/kpi"
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "layout",
+        "widgets"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 3
+        },
+        "layout": {
+          "enum": [
+            "columns",
+            "rows"
+          ]
+        },
+        "widgets": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/backlogTable"
+              },
+              {
+                "$ref": "#/$defs/csvTable"
+              },
+              {
+                "$ref": "#/$defs/interactiveChart"
               },
               {
                 "$ref": "#/$defs/kpi"
@@ -289,6 +329,63 @@
               "$ref": "#/$defs/csvGroup"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "interactiveChart": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "tableId",
+        "type",
+        "groupBy"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "tableId": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "chart"
+        },
+        "groupBy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/backlogGroup"
+            },
+            {
+              "$ref": "#/$defs/csvGroup"
+            }
+          ]
+        },
+        "interaction": {
+          "type": "object",
+          "required": [
+            "event",
+            "action",
+            "minCount"
+          ],
+          "properties": {
+            "event": {
+              "const": "category.select"
+            },
+            "action": {
+              "const": "filterBoundTable"
+            },
+            "minCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

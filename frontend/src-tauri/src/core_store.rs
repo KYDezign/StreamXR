@@ -152,11 +152,11 @@ fn validate_csv_table(table: &Value) -> Result<usize, String> {
 fn validate_workspace(value: &Value) -> Result<(), String> {
     let object = value.as_object().ok_or("Ожидался объект конструктора проекта.")?;
     let version = value["schemaVersion"].as_u64();
-    if !matches!(version, Some(1 | 2)) || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
+    if !matches!(version, Some(1 | 2 | 3)) || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
         || object.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "widgets")) {
         return Err("Некорректная схема или раскладка конструктора проекта.".into());
     }
-    if version == Some(2) && serde_json::to_vec(value).map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
+    if version >= Some(2) && serde_json::to_vec(value).map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
         return Err("Рабочее пространство превышает 2 МБ.".into());
     }
     let widgets = value["widgets"].as_array().ok_or("В конструкторе нужен массив widgets.")?;
@@ -174,7 +174,7 @@ fn validate_workspace(value: &Value) -> Result<(), String> {
         }
         let allowed: &[&str] = match widget["type"].as_str() {
             Some("table") => {
-                let csv = version == Some(2) && widget["source"] == "csv";
+                let csv = version >= Some(2) && widget["source"] == "csv";
                 let columns = if csv { validate_csv_table(widget)? } else {
                     let filter = &widget["filter"];
                     if widget["source"] != "backlog" || filter.as_object().is_none_or(|fields| fields.len() != 1)
@@ -190,10 +190,20 @@ fn validate_workspace(value: &Value) -> Result<(), String> {
             }
             Some("chart") | Some("kpi") => {
                 let kpi = widget["type"] == "kpi";
-                if kpi && version != Some(2) { return Err("Для KPI требуется версия схемы 2.".into()); }
+                if kpi && version < Some(2) { return Err("Для KPI требуется версия схемы 2 или выше.".into()); }
                 let table = widget["tableId"].as_str().ok_or("Виджету нужна таблица проекта.")?;
                 linked.push((widget, table, kpi));
-                if kpi { &["id","type","title","tableId"] } else { &["id","type","title","tableId","groupBy"] }
+                if kpi { &["id","type","title","tableId"] }
+                else if version == Some(3) {
+                    if let Some(rule) = fields.get("interaction") {
+                        if rule.as_object().is_none_or(|fields| fields.len() != 3)
+                            || rule["event"] != "category.select" || rule["action"] != "filterBoundTable"
+                            || !rule["minCount"].as_u64().is_some_and(|n| (1..=1_000_000).contains(&n)) {
+                            return Err("Недопустимое правило выбора категории графика.".into());
+                        }
+                    }
+                    &["id","type","title","tableId","groupBy","interaction"]
+                } else { &["id","type","title","tableId","groupBy"] }
             }
             _ => return Err(format!("Неизвестный тип виджета {id}.")),
         };
@@ -1202,6 +1212,37 @@ mod tests {
     }
 
     #[test]
+    fn chart_interactions_survive_native_export_binding_and_history() {
+        let local = tempfile::tempdir().unwrap();
+        let copy = tempfile::tempdir().unwrap();
+        let dir = local.path();
+        let project = "project:charts";
+        let mut doc = workspace_fixture();
+        let chart_index = doc["widgets"].as_array().unwrap().iter().position(|w| w["type"] == "chart").unwrap();
+        let before = doc.to_string();
+        write_project_file(dir,project,"workspace.json",&before,None,None).unwrap();
+        let rule = json!({"event":"category.select","action":"filterBoundTable","minCount":2});
+        doc["widgets"][chart_index]["interaction"] = rule.clone();
+        assert!(validate_workspace(&doc).is_err());
+        doc["schemaVersion"] = json!(3);
+        let after = doc.to_string();
+        write_project_file(dir,project,"workspace.json",&after,Some(&before),None).unwrap();
+        let snapshot = export_data(dir).unwrap();
+        import_data(copy.path(), &snapshot).unwrap();
+        assert_eq!(read_json(&project_path(copy.path(),project,"workspace.json").unwrap(),Value::Null).unwrap(),doc);
+        let history = history::summaries(dir,project).unwrap();
+        let prior = history::version(dir,project,history[0]["id"].as_str().unwrap()).unwrap();
+        assert_ne!(prior["schemaVersion"],3);
+        for bad in [json!(null),json!({"event":"category.select","action":"filterBoundTable","minCount":0}),
+            json!({"event":"category.select","action":"filterBoundTable","minCount":1.9}),
+            json!({"event":"category.select","action":"other","minCount":2}),
+            json!({"event":"category.select","action":"filterBoundTable","minCount":2,"tableId":"elsewhere"})] {
+            doc["widgets"][chart_index]["interaction"] = bad;
+            assert!(validate_workspace(&doc).is_err());
+        }
+    }
+
+    #[test]
     fn workspace_history_recovers_after_interruption_and_stale_writes() {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path();
@@ -1262,7 +1303,7 @@ mod tests {
         assert!(validate_workspace(&unicode).is_err());
         assert!(validate_workspace(&json!({"schemaVersion":1,"layout":"rows","widgets":[]})).is_ok());
         for (pointer, bad) in [
-            ("/schemaVersion", json!(3)), ("/layout", json!("free")), ("/widgets", json!({})),
+            ("/schemaVersion", json!(4)), ("/layout", json!("free")), ("/widgets", json!({})),
             ("/widgets/0/id", json!("t1")), ("/widgets/1/id", json!("../outside")),
             ("/widgets/0/id", json!("x".repeat(81))), ("/widgets/0/title", json!("я".repeat(121))),
             ("/widgets/0/title", json!(" ")), ("/widgets/0/type", json!("html")), ("/widgets/0/groupBy", json!("bogus")),

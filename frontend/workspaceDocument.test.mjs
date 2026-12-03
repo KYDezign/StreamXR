@@ -1,8 +1,8 @@
 import test from 'node:test';
 import { workspaceDiff } from './src/workspaceDiff.js';
 import assert from 'node:assert/strict';
-import { addCsvTable, addWidget, distribution, emptyWorkspace, moveWidget, removeWidget, updateWidget,
-  validateWorkspace, visibleTasks } from './src/workspaceDocument.js';
+import { addCsvTable, addWidget, categories, distribution, emptyWorkspace, moveWidget, removeWidget, updateWidget,
+  setChartInteraction, validateWorkspace, visibleTasks, workspaceViews } from './src/workspaceDocument.js';
 
 const tasks = [{ id:'B1', pri:'P0', status:'doing', zone:'Продукт' },
   { id:'B2', pri:'P1', status:'done', zone:'Выпуск' },
@@ -56,12 +56,51 @@ test('previews row filters, actual data edits and widget order without copying p
   assert.deepEqual(workspaceDiff(before,before),[]);
 });
 
+test('a portable chart rule filters its dataset without persisting selections or conflating empty values', () => {
+  let doc = addCsvTable(emptyWorkspace(),'Отделы',{columns:['Имя'],rows:[[''],['(пусто)'],['UX'],['UX']]},'t');
+  doc = addWidget(addWidget(addWidget(doc,'chart','g'),'kpi','k'),'table','other');
+  const previous = JSON.stringify(doc);
+  doc = setChartInteraction(doc,'g',2);
+  assert.equal(doc.schemaVersion,3);
+  doc = addCsvTable(doc,'Другая таблица',{columns:['A'],rows:[['1']]},'last');
+  doc = addWidget(doc,'kpi','more');
+  assert.equal(validateWorkspace(JSON.parse(JSON.stringify(doc))).schemaVersion,3);
+  const beforeClicks = JSON.stringify(doc);
+  const pick = value => new Map([['t',{chartId:'g',field:'col:0',value}]]);
+  const selected = workspaceViews(doc,tasks,pick('UX'));
+  assert.deepEqual(selected.get('t').visible,[['UX'],['UX']]);
+  assert.equal(selected.get('t').rows.length,4);
+  assert.equal(selected.get('other').visible.length,3);
+  assert.equal(workspaceViews(doc,tasks,pick('')).get('t').selected,null);
+  assert.equal(workspaceViews(doc,tasks,new Map()).get('t').visible.length,4);
+  assert.equal(JSON.stringify(doc),beforeClicks);
+  doc = setChartInteraction(doc,'g',1);
+  assert.deepEqual(workspaceViews(doc,tasks,pick('')).get('t').visible,[['']]);
+  assert.deepEqual(workspaceViews(doc,tasks,pick('(пусто)')).get('t').visible,[['(пусто)']]);
+  assert.equal(new Set(categories(selected.get('t').rows,'col:0').map(x => x.label)).size,3);
+  assert.ok(workspaceDiff(JSON.parse(previous),doc).some(row => row.label.endsWith('Выбор категории')));
+  for (const n of [0,1.5,1000001,false]) assert.throws(() => setChartInteraction(doc,'g',n));
+  const disabled = setChartInteraction(doc,'g',null);
+  assert.equal(workspaceViews(disabled,tasks,pick('UX')).get('t').visible.length,4);
+  assert.ok(!Object.hasOwn(disabled.widgets.find(w => w.id === 'g'),'interaction'));
+});
+
+test('category rules intersect the existing backlog filter and keep stable status keys', () => {
+  let doc = addWidget(addWidget(emptyWorkspace(),'table','t'),'chart','g');
+  doc = updateWidget(doc,'t',{filter:{status:'doing'}});
+  doc = setChartInteraction(doc,'g',1);
+  const selections = new Map([['t',{chartId:'g',field:'status',value:'doing'}]]);
+  assert.deepEqual(workspaceViews(doc,tasks,selections).get('t').visible.map(t => t.id),['B1','B3']);
+  assert.equal(workspaceViews(updateWidget(doc,'g',{groupBy:'area'}),tasks,selections).get('t').selected,null);
+  assert.throws(() => validateWorkspace({...doc,schemaVersion:2}));
+});
+
 test('rejects broken links, duplicate IDs and embedded data without losing the original', () => {
   const doc = addWidget(emptyWorkspace(), 'table', 'table');
   assert.throws(() => addWidget(emptyWorkspace(), 'chart', 'chart'));
   assert.throws(() => addWidget(doc, 'table', 'table'));
   assert.throws(() => updateWidget(doc, 'table', { source:'another-project' }));
-  assert.throws(() => validateWorkspace({ ...doc, schemaVersion:3 }));
+  assert.throws(() => validateWorkspace({ ...doc, schemaVersion:4 }));
   assert.throws(() => validateWorkspace({ ...doc, rows:tasks }));
   assert.throws(() => updateWidget(doc, 'table', { groupBy:['status'] }));
   assert.throws(() => updateWidget(doc, 'table', { filter:{status:'all', rows:tasks} }));
