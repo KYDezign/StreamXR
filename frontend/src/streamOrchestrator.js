@@ -62,8 +62,11 @@ function pickAgents(reg, intent, targets) {
     if (a && !picked.includes(a)) picked.push(a);
   };
   if (targets.includes('figma')) {
+    take('roy-figma');
     take('ux-ui');
     take('figma');
+    if (intent === 'поиск' || intent === 'обучение') take('researcher');
+    if (intent === 'обучение') take('stream-model');
     take('reviewer');
     take('verifier');
     if (targets.includes('backlog')) take('backlog');
@@ -133,7 +136,7 @@ export function sxWorkerContext(plan, skillBodies) {
     L.push('- ' + a.name + ' [' + a.id + ']: ' + (a.mission || ''));
     (a.rules || []).slice(0, 6).forEach((r) => L.push('    * ' + r));
     const body = String(a.instruction || '').trim();
-    if (body) L.push('    Инструкция роли:\n' + body.slice(0, a.id === 'figma' || a.id === 'ux-ui' || a.id === 'roy' ? 1200 : 500));
+    if (body) L.push('    Инструкция роли:\n' + body.slice(0, a.id === 'figma' || a.id === 'ux-ui' || a.id === 'roy' || a.id === 'roy-figma' ? 1200 : 500));
   });
   // Контекст инструмента добавляется после инструкций назначенных ролей.
   const keys = Object.keys(plan.names || {});

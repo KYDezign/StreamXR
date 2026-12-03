@@ -449,7 +449,7 @@ const PERSONAL = [
   { id: 'accounts', label: 'Учётные записи' },
   { id: 'update', label: 'Обновление' },
   { id: 'refs', label: 'Справочники' },
-  { id: 'concept', label: 'Концепты' },
+  { id: 'concept', label: 'Эталон Stream DS' },
 ];
 
 // Порядок: Unreal Engine, Blender, Figma, PowerPoint (последним).
@@ -1745,7 +1745,16 @@ class SxBoundary extends Component {
   }
 }
 
-function Section({ item, agent, project, update, mcp, scope, onOpenWork }) {
+function HeaderActivity({ onOpen }) {
+  const [state, setState] = useState(live.get);
+  useEffect(() => live.subscribe(setState), []);
+  if (!state.active) return null;
+  const step = state.steps.findLast(item => item.state === 'run');
+  return <button type="button" className="ds-active-task" onClick={onOpen}
+    title="Открыть ход работы">{step?.label || state.phase || 'Выполняется поручение'}</button>;
+}
+
+function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavigate }) {
   return (
     <div className={'section' + (item.id === 'stream-core' ? ' sx-flat' : '')}>
       {item.id !== 'stream-core' && <h2>{item.label}</h2>}
@@ -1756,7 +1765,7 @@ function Section({ item, agent, project, update, mcp, scope, onOpenWork }) {
           ? <p className="muted">Привяжите папку проекта во вкладке «Паспорт».</p>
           : <BacklogView key={project?.path || 'default'} projectRoot={project?.path} />
       ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
-        (item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
+        (item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
       ) : item.id === 'screen' ? (
         <ScreenPanel />
       ) : item.id === 'agent-map' ? (
@@ -3418,9 +3427,9 @@ chatInFlight.current = true;
             <button type="button" className={'item' + (sectionId === 'stream-core' ? ' active' : '')}
               onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
             {[
-              ['Подключения', 'link', ['connectors', 'mcp', 'accounts']],
+              ['Подключения', 'link', ['connectors', 'mcp', 'accounts', 'mentors']],
               ['Процессы', 'folder', ['backlog', 'agent-map', 'control', 'screen']],
-              ['Настройки', 'sliders', ['mentors', 'refs', 'concept', 'update']],
+              ['Настройки', 'sliders', ['update']],
             ].map(([label, icon, ids]) => <details className="ds-nav-group" key={label} open={ids.includes(sectionId) || undefined}>
               <summary><NavIcon name={icon} />{label}</summary>
               {ids.map(id => <button key={id} type="button" className={'item' + (id === sectionId ? ' active' : '')}
@@ -3446,6 +3455,7 @@ chatInFlight.current = true;
             onClick={() => setNavigationOpen(v => !v)}>Меню</button>
           <div className="ds-location" aria-label="Текущий раздел" data-tauri-drag-region="">
             <strong data-tauri-drag-region="">{section?.label || (connectionProvider ? (SX_PROVIDERS.find(p => p.id === connectionProvider)?.label || connectionProvider) : project?.name || 'Свободный чат')}</strong></div>
+          <HeaderActivity onOpen={openWorkObserver} />
           <button className="ds-search" onClick={() => setPalOpen(true)} title="Поиск по разделам и проектам">
             <NavIcon name="search" /> Поиск <kbd>Ctrl K</kbd></button>
           <details className="ds-controls" onKeyDown={event => { if(event.key === 'Escape') event.currentTarget.open=false; }}>
@@ -3521,7 +3531,7 @@ chatInFlight.current = true;
               onChanged={(ok) => setKeys((k) => ({ ...k, [connectionProvider]: ok }))}
             />
           ) : section ? (
-        <SxBoundary><Section item={section} agent={agent} project={project} update={update}
+        <SxBoundary><Section item={section} agent={agent} project={project} update={update} onNavigate={setSectionId}
           scope={workScope} onOpenWork={openWorkObserver}
           mcp={{ link: mcpLink, onToggle: setMcpLink, stats: mcpStats, model, configured,
   config: MCP_CLIENT_CONFIG, onAuto: () => { mcpProjectInitialized.current = false; setMcpLink(true); setProjectId(projects.find(p=>/streamxr/i.test(String(p.name)))?.id || null); },

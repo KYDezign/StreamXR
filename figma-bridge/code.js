@@ -728,11 +728,28 @@ function readProperties(node, keys) {
 }
 
 async function designContext(args) {
-  const selection = figma.currentPage.selection;
-  const root = args.node_id ? await nodeById(args.node_id) : selection.length === 1 ? selection[0] : null;
-  if (!root || ['DOCUMENT', 'PAGE'].includes(root.type)) throw new Error('Укажите ID слоя или выделите ровно один узел.');
   const depth = boundedNumber(args.depth, 1, 0, 3);
   const limit = boundedNumber(args.limit, 24, 1, 50);
+  if (args.node_ids !== undefined) {
+    const ids = args.node_ids;
+    if (args.node_id || !Array.isArray(ids) || !ids.length || ids.length > 12 ||
+        ids.some(id => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== ids.length || limit < ids.length) {
+      throw new Error('Передайте от 1 до 12 разных ID и общий лимит не меньше числа слоёв.');
+    }
+    const share = Math.floor(limit / ids.length);
+    const remainder = limit % ids.length;
+    const roots = await Promise.all(ids.map(nodeById));
+    const reports = await Promise.all(roots.map((root, index) =>
+      readDesignContext(root, depth, share + Number(index < remainder))));
+    return { schemaVersion: DESIGN_BRIDGE_VERSION, file: figma.root.name, limit, reports };
+  }
+  const selection = figma.currentPage.selection;
+  const root = args.node_id ? await nodeById(args.node_id) : selection.length === 1 ? selection[0] : null;
+  return readDesignContext(root, depth, limit);
+}
+
+async function readDesignContext(root, depth, limit) {
+  if (!root || ['DOCUMENT', 'PAGE'].includes(root.type)) throw new Error('Укажите ID слоя или выделите ровно один узел.');
   const queue = [{ node: root, level: 0 }];
   const nodes = [];
   let truncated = false;
@@ -852,6 +869,7 @@ async function run(tool, args) {
     return {
       schemaVersion: DESIGN_BRIDGE_VERSION, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
       local: true, documentAccess: 'dynamic-page',
+      designContextBatch: { maxRoots: 12, maxNodes: 50 },
       read: ['figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',

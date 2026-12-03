@@ -67,7 +67,16 @@ def verify_archive():
         for checksum in record["auditImages"]:
             if hashlib.sha1(source.read("images/" + checksum)).hexdigest() != checksum:
                 raise ValueError("Изменён снимок " + checksum)
-    for screen in catalog["screens"]:
+    screens = catalog["screens"]
+    keys = {screen["key"] for screen in screens}
+    rows = load(DS / "revision.json")
+    if len(keys) != len(screens) or len({row["id"] for row in rows}) != len(rows):
+        raise ValueError("Повтор идентификатора экрана или наблюдения")
+    if any(row.get("screen") not in keys or not row.get("link") for row in rows):
+        raise ValueError("Наблюдение без свидетельства или целевого экрана")
+    if any(not screen.get("flow") or not screen.get("destinations") for screen in screens):
+        raise ValueError("Отсутствует описание маршрута из оригинала")
+    for screen in screens:
         if not (DS / "previews" / (screen["key"] + ".png")).is_file():
             raise ValueError(screen["title"])
     print(f'{len(record["auditImages"])} снимков, {len(catalog["screens"])} экранов, SHA-256 {record["sha256"]}')

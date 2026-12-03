@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import observations from '../../docs/design-system/revision.json';
 import design from '../../docs/design-system/stream-ds.json';
 
 const previews = import.meta.glob('../../docs/design-system/previews/*.png', { eager: true, import: 'default' });
@@ -30,6 +31,14 @@ export default function ConceptPreview() {
     </div>
     <img className="ds-concept-preview" src={previews['../../docs/design-system/previews/' + key + '.png']}
       alt={'Макет экрана «' + screen.title + '» из Stream DS'} />
+    <p>{screen.flow}</p>
+    <details><summary>Проверка сценария</summary>
+      <p>{screen.destinations.join(' · ')}</p>
+      <ul>{observations.filter(item => item.screen === key).map(item => <li key={item.id}>
+        <a href={original + '?node-id=' + item.link.replace(':', '-')} target="_blank" rel="noreferrer">{item.title}</a>
+        {' · ' + item.status}
+      </li>)}</ul>
+    </details>
     <details><summary>Компоненты библиотеки</summary>
       <label>Раздел <select value={page} onChange={event => setPage(event.target.value)}>
         {pages.map(name => <option key={name}>{name}</option>)}

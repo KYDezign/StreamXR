@@ -170,3 +170,15 @@ button,select,input,textarea,summary { font-family:inherit; }
 .ds-concept details { margin:12px 0; }
 .ds-concept summary { cursor:pointer; padding:6px 0; }
 .ds-concept a { color:var(--ds-focus); }
+
+.stream-ds .ds-active-task {
+  max-inline-size: min(24vw, 22rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--figma-color-primary-text);
+  border: 1px solid var(--figma-color-line);
+  background: transparent;
+  padding: 4px 10px;
+  font: inherit;
+}

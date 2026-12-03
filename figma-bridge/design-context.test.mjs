@@ -43,6 +43,20 @@ test('design context uses real IDs and bounds the scan', async () => {
   await assert.rejects(call('figma_design_context', { node_id: 'missing' }));
 });
 
+test('batch reads each requested layer once, preserving order and the total budget', async () => {
+  const reads = [];
+  const call = bridge({ getNodeByIdAsync: async id => {
+    reads.push(id);
+    return { id, name: id, type: 'FRAME', getPluginData: () => '', children: [{ id: id + '-child', type: 'RECTANGLE' }] };
+  } });
+  const { reports } = await call('figma_design_context', { node_ids: ['b', 'a'], limit: 3 });
+  assert.equal(reports.map(r => r.rootId).join(','), 'b,a');
+  assert.equal(reports.map(r => r.nodes.length).join(','), '2,1');
+  for (const args of [{ node_ids: [] }, { node_ids: ['a', 'a'] }, { node_ids: ['a', 'b'], limit: 1 },
+    { node_ids: ['a'], node_id: 'b' }]) await assert.rejects(call('figma_design_context', args));
+  assert.equal(reads.join(','), 'b,a');
+});
+
 test('token snapshot preserves mode and alias IDs when paginating', async () => {
   const call = bridge();
   const first = await call('figma_token_snapshot', { collection_id: 'c', limit: 1 });
