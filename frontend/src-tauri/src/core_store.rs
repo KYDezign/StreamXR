@@ -577,7 +577,10 @@ pub fn sx_mcp_poll(
             continue;
         }
         if let Some(action) = job["action"].as_str() {
-            if busy_chat == Some(true) && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task") {
+            if busy_chat == Some(true)
+                && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task")
+                && !crate::figma_course::background_exam_allowed(&app, action, &job["arguments"])
+            {
                 continue;
             }
             if !controls_ready || action.is_empty() || action.len() > 60 || !job["arguments"].is_object()

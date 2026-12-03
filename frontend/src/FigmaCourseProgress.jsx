@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { readKnowledge } from './readKnowledge.js';
 import LessonJournal from './LessonJournal';
 import LearningDynamics from './LearningDynamics';
 import LiveLearningFlow from './LiveLearningFlow';
@@ -8,23 +9,6 @@ import { summarizeFigmaCourse } from './figmaCourseArsenal.js';
 const evidenceLabels = { verified: 'Проверено в редакторе', source_only: 'Подтверждена цитата источника',
   conflicting: 'Наблюдения расходятся', contradicted: 'Опровергнуто проверкой',
   outdated: 'Нужна проверка новой версии', unverified: 'Недостаточно данных' };
-
-async function readKnowledge(path, fallback) {
-  const chunks = [];
-  let startLine = 1;
-  do {
-    let part;
-    try { part = await invoke('sx_knowledge_read', { path, startLine, maxLines: 1000 }); }
-    catch (error) {
-      if (startLine === 1 && /os error (2|3)\b|No such file/i.test(String(error))) return fallback;
-      throw error;
-    }
-    chunks.push(part.content);
-    startLine += 1000;
-    if (startLine > part.lines) break;
-  } while (true);
-  return JSON.parse(chunks.join('\n'));
-}
 
 async function reportData() {
   const [courseRead, registry, theory] = await Promise.allSettled([

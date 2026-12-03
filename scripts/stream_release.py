@@ -44,6 +44,8 @@ def bridge_contract(project=None, register=False):
     releases = re.findall(r"""^const BRIDGE_RELEASE = ['"]([^'"]+)['"];""", (project / "code.js").read_text(encoding="utf-8"), re.MULTILINE)
     check(len(releases) == 1 and re.fullmatch(r"\d+\.\d+\.\d+", releases[0]), "Отсутствует версия Figma Bridge")
     version = releases[0]
+    panel_versions = re.findall(r"""^const UI_RELEASE = ['"]([^'"]+)['"];""", (project / "ui.html").read_text(encoding="utf-8"), re.MULTILINE)
+    check(panel_versions == [version], "Версия интерфейса панели Figma Bridge расходится с кодом плагина")
     registry = project / "versions.json"
     entries = load(registry)
     actual = {name: digest(project / name) for name in ("code.js", "ui.html", "manifest.json")}

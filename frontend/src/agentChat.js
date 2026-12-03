@@ -17,6 +17,8 @@ function sxChatCommand(p) {
 // Чтение внутри разрешённых папок идёт сразу, доступ к новой папке и любые изменения подтверждает пользователь.
 // Каждый обмен пишется в журнал: так СТРИМ учится на запросах и их исходах.
 import { useEffect, useRef, useState } from 'react';
+import { readKnowledge } from './readKnowledge.js';
+import { selectLessonEvidence } from './lessonEvidence.js';
 import { arsenalResource } from './arsenal';
 import { effectiveTask, figmaCommandError, isFigmaWrite, inspectAsIs, jsonObject, normalizeAsIsGeometry, normalizeFigmaPaints, prepareFigmaWrite, resolveOutputPage, stepCriterion, stepDestinations, taskReport, unsupportedPlanStep, verifyFigmaWrite } from './workGuard';
 import { namedPrototypePage, runNamedPrototype, runUxReview } from './uxReview';
@@ -25,7 +27,7 @@ import { BACKLOG_TOOLS, applyApprovedWork, backlogCall, normalizeApprovedWork, r
 import { CONNECTOR_TOOLS, clearStop, connectorsCall, iterLimitFor, takeStop, getMode, decideCall, isTrusted, trustConnector, setAutoConnect, connectorSettings } from './autonomy';
 import { mistakesBlock, mistakeHints, noteMistake } from './mistakes';
 import {
-  STREAM_INTERFACE_TOOLS, figmaTaskBrief, isFigmaWorkRequest, resolveTaskRequest, sanitizeRequest, extractPaths, extractFigmaDocumentName, sameFigmaDocumentName, interfaceRevision, isRepositoryDevelopment, composeFigmaScreen, figmaScreenSchema, detectTargets, foldJournal, findSimilar, experienceBlock, summarizeTools,
+  STREAM_INTERFACE_TOOLS, figmaTaskBrief, isFigmaWorkRequest, mentionsFigmaEditor, resolveTaskRequest, sanitizeRequest, extractPaths, extractFigmaDocumentName, sameFigmaDocumentName, interfaceRevision, isRepositoryDevelopment, composeFigmaScreen, figmaScreenSchema, detectTargets, foldJournal, findSimilar, experienceBlock, summarizeTools,
   buildSystem, callDisposition, parseToolCalls, formatToolResults, riskOf, guessFolder, rootFor, isGood, isBad,
   FILE_INTENT, REFUSAL, TOOL_REMINDER, refusalNudge, trimMessages,
   resolveConnector, hasToolMarkup, claimsAction, formatNudge, markupFailText,
@@ -458,6 +460,10 @@ async function log(taskId, type, data, required = false) {
       return JSON.stringify(await invoke('web_search', { query: call.arguments.query }));
     }
     if (call.connector === 'core') {
+      if (call.tool === 'lesson_evidence') {
+        const report = await readKnowledge('learning/figma-course-input.json', null);
+        return JSON.stringify(selectLessonEvidence(report, call.arguments?.id));
+      }
       if (call.tool === 'arsenal') return JSON.stringify(arsenalResource(call.arguments));
       const commands = { info: 'sx_knowledge_info', list: 'sx_knowledge_list', read: 'sx_knowledge_read' };
       if (!commands[call.tool]) throw new Error('Нет внутреннего инструмента ' + call.tool);
@@ -1048,7 +1054,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const plannedFigma = Boolean(approvedReceipt && (approvedReceipt.editor === 'figma' || /\bfigma_bridge\./u.test(approvedReceipt.detail || '')));
     const editorPrompt = editorScope?.prompt || clean;
     const planningBacklog = !approvedReceipt && /^\s*(?:(?:стрим|streamxr)[,!\s]+)?(?:сначала\s+)?(?:обнови|пополни|составь|пересобери|сформируй)\s+(?:(?:наш|свой|рабочий|проектный|весь|единый|новый)\s+)*б[эе]клог(?=\s|[.,!:]|$)/iu.test(clean);
-    const figmaTask = !planningBacklog && !internalOnly && !comparison && !figmaExcluded && (plannedFigma || /figma|фигм/i.test(clean));
+    const figmaTask = !planningBacklog && !internalOnly && !comparison && !figmaExcluded && (plannedFigma || mentionsFigmaEditor(clean));
     const readOnly = !planRequired;
     const figmaCreateTask = figmaTask && !readOnly && !restrictions.figma && (/\bfigma_bridge\.figma_(?:page|create|update|prototype)\b/u.test(approvedReceipt?.detail || '')
       || (/создай|добавь|собери|сделай|разработай|отрисуй|нарисуй|спроектируй/iu.test(clean) && /фрейм|макет|экран|прототип|концепт/iu.test(clean)));
@@ -1148,6 +1154,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       { name: 'save_skill', description: 'Сохраняет подтверждённый урок в локальном ядре после согласованного обучения и фактических проверок. Затем нужно проверить исходную задачу.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, body: { type: 'string' }, triggers: { type: 'array', items: { type: 'string' } } }, required: ['name', 'body', 'triggers'] } },
     ];
     toolsBy.core = [
+      { name: 'lesson_evidence', description: 'Фактические размеры и проверка одной учебной работы. Передай точный ID попытки из журнала обучения.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
       { name: 'arsenal', description: 'Прочитать АРСЕНАЛ СТРИМа. overview: коды компетенций; competency: действия, роль и проверка по коду id; workflow: зависимости шагов и приёмка; architecture: ISA-95 / RAMI 4.0 и образец паспорта; review: проверить структуру переданного паспорта project.', inputSchema: { type: 'object', properties: { resource: { type: 'string', enum: ['overview', 'competency', 'workflow', 'architecture', 'review'] }, id: { type: 'string' }, project: { type: 'object' } } } },
       { name: 'info', description: 'Получить версию работающего окна, версию базы знаний, наличие опубликованного обновления и сведения о хранилище. Вызывай без аргументов.', inputSchema: { type: 'object', properties: {} } },
       { name: 'list', description: 'Найти внутренние материалы по части пути. Знания, роли, инструкции и снимки исходников source/ находятся здесь. Файлы текущего репозитория проверяй через files.', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
@@ -1854,7 +1861,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const taskProofs = new Map();
     // PATCH8_READ_PROOF: чтение через core/files/ui/shell — проверяемое доказательство шага.
     const READ_PROOF_TOOLS = {
-      core: ['read', 'list', 'info', 'arsenal'],
+      core: ['read', 'list', 'info', 'arsenal', 'lesson_evidence'],
       files: ['fs_read', 'fs_list', 'fs_stat', 'fs_search', 'fs_roots'],
       ui: ['inspect', 'describe', 'read_widgets', 'inspect_rendered', 'installation_report', 'execution_trace', 'verify_restore', 'reconcile_backlog', 'screen_map'],
       shell: ['shell_run'],

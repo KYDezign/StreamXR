@@ -8,5 +8,10 @@
     "code.js": "e110640fa441ce0eabf285b4a949e9e16fa6330de222ba1e58f936e5b0874e96",
     "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
     "ui.html": "987f5f4fc4a582077f4c82ea35885f2baedd772059e0877033e873fe9ba13fae"
+  },
+  "0.11.5": {
+    "code.js": "6b3bf1f15f29cfa266e4be106adcb8579d6151a27672cbcd4e981d61cf84dfef",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "ce0c9a9bb0ba9097f563cb2a301abc7ce23bb32846c755becfabb7eff1ad71bf"
   }
 }

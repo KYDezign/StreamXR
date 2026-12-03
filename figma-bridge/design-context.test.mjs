@@ -79,16 +79,20 @@ test('capability handshake advertises the implemented reads', async () => {
   assert.equal(report.training.updateVariable,'figma_exam_update_variable');
   assert.match(report.bridgeVersion,/^\d+\.\d+\.\d+$/);
   assert.equal(report.liveActivity,1);
+  assert.equal(report.renderReceipt,1);
 });
 
 test('passive activity distinguishes live, delayed, paused and offline Figma panels', () => {
   const html = readFileSync(new URL('./ui.html',import.meta.url),'utf8');
   const model = html.slice(html.indexOf('let lastSnapshot ='),html.indexOf('function show(ready'));
-  const element = () => ({children:[],append(...children){this.children.push(...children);},
+  const element = () => ({children:[],getBoundingClientRect:()=>({height:38}),append(...children){this.children.push(...children);},
     replaceChildren(...children){this.children=children;}});
   const fields = {freshness:element(),lanes:element(),laneNotes:element()};
-  const context = vm.createContext({document:{createElement:element},el:id=>fields[id]});
+  const frames=[];
+  const context = vm.createContext({document:{visibilityState:'visible',createElement:element},el:id=>fields[id],
+    requestAnimationFrame:callback=>frames.push(callback), UI_RELEASE:'test-ui'});
   const draw=vm.runInContext(model+'\nrenderBackground',context);
+  const receipt=vm.runInContext('receiptQuery',context);
   const source={available:true,paused:false,observedAt:new Date().toISOString(),lanes:[
     {id:'research',phase:'search',title:'Исследователь',label:'Поиск',detail:'Ищет урок'},
     {id:'practice',phase:'analysis',title:'Ученик',label:'Анализ'},
@@ -98,6 +102,13 @@ test('passive activity distinguishes live, delayed, paused and offline Figma pan
   assert.match(fields.freshness.textContent,/В эфире/);
   assert.equal(fields.lanes.children.length,3);
   assert.equal(fields.lanes.children[0].className,'working');
+  assert.match(receipt(),/ui=test-ui/);
+  assert.doesNotMatch(receipt(),/applied=/);
+  frames.shift()(); frames.shift()();
+  assert.match(decodeURIComponent(receipt()),new RegExp('applied='+source.observedAt.replace(/[.+]/g,'\\$&')));
+  context.document.visibilityState='hidden';
+  assert.doesNotMatch(receipt(),/applied=/);
+  context.document.visibilityState='visible';
   draw({...source,observedAt:new Date(Date.now()-95000).toISOString()},true);
   assert.match(fields.freshness.textContent,/Данные устарели/);
   assert.equal(fields.lanes.children[0].className,undefined);

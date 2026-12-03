@@ -149,6 +149,13 @@ export function sourcePageRole(name, project) {
   return 'reference';
 }
 
+export function mentionsFigmaEditor(text) {
+  const input = String(text || '');
+  if (/https?:\/\/(?:www\.)?figma\.com\//iu.test(input)) return true;
+  const withoutCodeFiles = input.replace(/[^\s<>"'«»\x60()]+\.(?:[cm]?[jt]sx?|rs|py|json|css|toml|html|md)\b/giu, ' ');
+  return /figma|фигм/iu.test(withoutCodeFiles);
+}
+
 export function isFigmaWorkRequest(text) {
   return /figma|фигм/iu.test(text) && /созда|сдела|добав|собер|отрис|разработ|доработ|продолж|спроект|исправ|переключ|открой|измени|переимен|экспорт/iu.test(text);
 }

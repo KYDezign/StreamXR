@@ -94,6 +94,21 @@ fn settings(dir: &Path) -> Result<Settings, String> {
     })
 }
 
+pub(crate) fn background_exam_allowed(app: &AppHandle, action: &str, args: &Value) -> bool {
+    if !matches!(action, "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable" | "figma_exam_observe") {
+        return false;
+    }
+    let Ok(dir) = activity_folder(app) else { return false };
+    let Ok(config) = settings(&dir) else { return false };
+    config.enabled && matches!(pause(&dir), Ok(Pause::None)) && exam_matches_course(&config.file_url, args)
+}
+
+fn exam_matches_course(url: &str, args: &Value) -> bool {
+    let Ok(key) = file_key(url) else { return false };
+    args["file_key"].as_str() == Some(key)
+        && args["attempt_id"].as_str().is_some_and(|id| !id.trim().is_empty())
+}
+
 fn save(dir: &Path, settings: &Settings) -> Result<(), String> {
     crate::core_store::atomic(
         &dir.join("runtime-config.json"),
@@ -520,6 +535,15 @@ fn open_course_target(target: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_exam_is_bound_to_the_configured_training_file_and_attempt() {
+        let url = "https://www.figma.com/design/ExampleTrainingFile";
+        assert!(exam_matches_course(url, &json!({"file_key":"ExampleTrainingFile","attempt_id":"grid-1"})));
+        assert!(!exam_matches_course(url, &json!({"file_key":"AnotherFile","attempt_id":"grid-1"})));
+        assert!(!exam_matches_course(url, &json!({"file_key":"ExampleTrainingFile"})));
+        assert!(!exam_matches_course("https://www.figma.com/design/V64z9Zu1WugTBDLAkgxilK",&json!({"file_key":"V64z9Zu1WugTBDLAkgxilK","attempt_id":"x"})));
+    }
     #[test]
     fn update_hands_off_roles_independently_and_honours_user_pause() {
         let root = tempfile::tempdir().unwrap();

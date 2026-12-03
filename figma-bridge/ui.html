@@ -79,6 +79,8 @@ document.querySelector('#examSteps').ontoggle=resizePanel;
 document.querySelector('#backgroundDetails').ontoggle=resizePanel;
 document.querySelector('#studyForm').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const kind=e.submitter?.value || 'search';parent.postMessage({pluginMessage:{study:{...data,kind,topic:kind==='search'?data.query:data.topic}}},'*');};
 const base = 'http://localhost:8765';
+// This is the version of the loaded iframe, independent of the plugin controller.
+const UI_RELEASE = '0.11.5';
 const status = document.querySelector('#status');
 const details = document.querySelector('#details');
 const documentLabel = document.querySelector('#document');
@@ -94,6 +96,33 @@ el('layer').onclick = () => parent.postMessage({pluginMessage:{session, showLaye
 const pending = new Map();
 let lastSnapshot = null;
 let lastRendered = '';
+let appliedReport = '';
+let pendingReport = '';
+
+function receiptQuery() {
+  const visible = document.visibilityState === 'visible';
+  return '&ui=' + encodeURIComponent(UI_RELEASE) + '&visible=' + (visible ? '1' : '0') +
+    (visible && appliedReport ? '&applied=' + encodeURIComponent(appliedReport) : '');
+}
+
+function confirmRendered(data, online) {
+  if (!online || document.visibilityState !== 'visible' || !data?.available || data.lanes?.length !== 3) {
+    pendingReport = '';
+    appliedReport = '';
+    return;
+  }
+  const stamp = data.observedAt;
+  if (!stamp || stamp === pendingReport || stamp === appliedReport) return;
+  pendingReport = stamp;
+  // The second frame runs after the browser had an opportunity to paint the first.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (pendingReport !== stamp) return;
+    pendingReport = '';
+    const lanes = el('lanes');
+    if (lastSnapshot?.observedAt === stamp && document.visibilityState === 'visible' &&
+        lanes.children.length === 3 && lanes.getBoundingClientRect().height > 0) appliedReport = stamp;
+  }));
+}
 
 function renderBackground(snapshot, online) {
   if (snapshot) lastSnapshot = snapshot;
@@ -107,7 +136,7 @@ function renderBackground(snapshot, online) {
   const rows = Array.isArray(data?.lanes) ? data.lanes : [];
   const stamp = timeOf(data?.observedAt);
   const key = JSON.stringify([state,historical,stamp,rows]);
-  if (key === lastRendered) return;
+  if (key === lastRendered) { confirmRendered(data,online); return; }
   lastRendered = key;
   el('freshness').textContent = state + (stamp ? ' · ' + stamp : '');
   const cards = [];
@@ -139,6 +168,7 @@ function renderBackground(snapshot, online) {
   }
   el('lanes').replaceChildren(...cards);
   el('laneNotes').replaceChildren(...notes);
+  confirmRendered(data,online);
 }
 
 function show(ready, text) {
@@ -147,6 +177,12 @@ function show(ready, text) {
   details.textContent = text;
   renderBackground(null,ready);
 }
+
+document.addEventListener('visibilitychange', () => {
+  appliedReport = '';
+  pendingReport = '';
+  confirmRendered(lastSnapshot, status.dataset.ready === 'true');
+});
 
 async function request(path, options = {}) {
   const controller = new AbortController();
@@ -225,7 +261,7 @@ window.onmessage = async (event) => {
         longPoll = status.longPoll === true;
         routed = status.fileRouting === true;
       }
-      const job = await request('/poll?bridge=4&client=' + encodeURIComponent(session) + (routed ? fileQuery : '') + (longPoll ? '&wait=1' : ''));
+      const job = await request('/poll?bridge=4&client=' + encodeURIComponent(session) + (routed ? fileQuery + receiptQuery() : '') + (longPoll ? '&wait=1' : ''));
       if (!Number.isInteger(job?.id)) throw new Error('Неверный ответ локального моста');
       if (job.background) renderBackground(job.background,true);
       if (job.reload === true && !pending.size) {
@@ -237,7 +273,7 @@ window.onmessage = async (event) => {
       if (job.id) {
         const done = new Promise(resolve => {
           const heartbeat = longPoll ? setInterval(() => {
-            void request('/heartbeat?client=' + encodeURIComponent(session) + (routed ? '&activity=1' : ''))
+            void request('/heartbeat?client=' + encodeURIComponent(session) + (routed ? '&activity=1' + receiptQuery() : ''))
               .then(reply=>{if(reply.background)renderBackground(reply.background,true);})
               .catch(()=>renderBackground(null,false));
           }, 2000) : null;

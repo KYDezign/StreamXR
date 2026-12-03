@@ -1377,6 +1377,17 @@ function FigmaBridgeCard() {
     setBusy(false);
   }
   if (!inTauri()) return null;
+  const panel = st?.panel;
+  const clock = panel?.appliedObservedAt && new Date(panel.appliedObservedAt);
+  const updatedAt = clock && Number.isFinite(+clock) ? clock.toLocaleTimeString('ru-RU') : '';
+  const reportAge = clock ? Date.now() - +clock : NaN;
+  const panelText = panel && ({
+    version_mismatch: `Мост · ${panel.controllerVersion || 'версия неизвестна'}. Панель · ${panel.uiVersion || 'версия неизвестна'}. Ожидается ${st.bridgeVersion}.`,
+    hidden: 'Панель Figma скрыта.',
+    no_data: 'Панель подключена. Ожидание отчёта обучения.',
+    awaiting_render: 'Отчёт отправлен. Ожидание отрисовки в Figma.',
+    confirmed: `Панель Figma подтвердила отрисовку отчёта${updatedAt ? ' за ' + updatedAt : ''}.${reportAge > 90000 ? ' Данные устарели.' : ''}`,
+  })[panel.state];
   return (
     <div className="conn">
       <div className="conn-head">
@@ -1391,6 +1402,7 @@ function FigmaBridgeCard() {
           finally {setBusy(false);}
         }}/> Запускать СТРИМ и Bridge вместе с Figma</label>}
       {st?.watch && <p className="hint" role="status">{st.watch}</p>}
+      {panelText && <p className="hint" role="status">{panelText}</p>}
       <div className="conn-row"><button onClick={start} disabled={busy}>{busy ? 'Проверяю…' : 'Проверить мост'}</button>
         <button disabled={busy || !st?.plugin} onClick={checkAction} title="Создать, изменить, перечитать и убрать учебный слой в оригинале Stream DS">Проверить действие</button></div>
       {proof && <p role="status">{proof}</p>}

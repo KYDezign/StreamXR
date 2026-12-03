@@ -48,14 +48,19 @@ fn compact_activity(dir:&std::path::Path) -> serde_json::Value {
         "paused":pause.unwrap_or(data["paused"]==true),"lanes":lanes})
 }
 
-fn panel_response(mut payload:serde_json::Value, subscribed:bool) -> String {
-    if subscribed {
+fn panel_response(mut payload:serde_json::Value, subscriber:Option<&str>) -> String {
+    if let Some(client) = subscriber {
         static CACHE:OnceLock<Mutex<Option<(Instant,serde_json::Value)>>> = OnceLock::new();
         if let (Some(folder),Ok(mut cache))=(ACTIVITY_FOLDER.get(),CACHE.get_or_init(||Mutex::new(None)).lock()) {
             if cache.as_ref().is_none_or(|(last,_)|last.elapsed()>=Duration::from_secs(3)) {
                 *cache=Some((Instant::now(), compact_activity(folder)));
             }
-            if let Some((_,activity))=cache.as_ref() { payload["background"]=activity.clone(); }
+            if let Some((_,activity))=cache.as_ref() {
+                if let Some(editor)=st().lock().unwrap().files.get_mut(client) {
+                    editor.panel.offer(activity["observedAt"].as_str());
+                }
+                payload["background"]=activity.clone();
+            }
         }
     }
     resp("200 OK",&payload.to_string())
@@ -156,17 +161,52 @@ fn open_figma_on_windows() -> Result<String, String> {
     Ok("СТРИМ запустил Figma Desktop.".into())
 }
 
+#[derive(Default)]
+struct PanelDelivery {
+    version: String,
+    visible: bool,
+    offered: VecDeque<String>,
+    applied: Option<String>,
+}
+
+impl PanelDelivery {
+    fn offer(&mut self, stamp: Option<&str>) {
+        let Some(stamp) = stamp else { self.offered.clear(); self.applied=None; return; };
+        if self.offered.back().map(String::as_str) != Some(stamp) {
+            if self.offered.len() == 4 { self.offered.pop_front(); }
+            self.offered.push_back(stamp.to_string());
+        }
+    }
+
+    fn receive(&mut self, version:&str, visible:bool, applied:Option<&str>) {
+        if self.version != version { *self=Self::default(); self.version=version.chars().take(32).collect(); }
+        self.visible=visible;
+        self.applied = applied.filter(|stamp| visible && self.offered.iter().any(|s| s==stamp)).map(str::to_string);
+    }
+}
+
 struct Editor {
     name: String,
     key: String,
     version: String,
     grid_resize: bool,
+    panel: PanelDelivery,
     seen: Instant,
 }
 
 impl Editor {
     fn compatible(&self) -> bool {
-        self.version == BRIDGE_VERSION && self.grid_resize
+        self.version == BRIDGE_VERSION && self.grid_resize && self.panel.version == BRIDGE_VERSION
+    }
+
+    fn panel_report(&self) -> serde_json::Value {
+        let phase=if !self.compatible() { "version_mismatch" }
+            else if !self.panel.visible { "hidden" }
+            else if self.panel.offered.is_empty() { "no_data" }
+            else if self.panel.applied.as_ref().is_some_and(|a|Some(a)==self.panel.offered.back()) { "confirmed" }
+            else { "awaiting_render" };
+        serde_json::json!({"state":phase,"controllerVersion":self.version,"uiVersion":self.panel.version,
+            "offeredObservedAt":self.panel.offered.back(),"appliedObservedAt":self.panel.applied})
     }
 }
 
@@ -284,9 +324,25 @@ mod delivery_tests {
     fn editor_version_is_bound_to_the_packaged_bridge() {
         let mut editor = Editor {
             name:"Course".into(), key:"course".into(), version:BRIDGE_VERSION.into(),
-            grid_resize:true, seen:Instant::now(),
+            grid_resize:true, panel:PanelDelivery::default(), seen:Instant::now(),
         };
+        assert_eq!(editor.panel_report()["state"],"version_mismatch");
+        editor.panel.receive(BRIDGE_VERSION,true,None);
         assert!(editor.compatible());
+        assert_eq!(editor.panel_report()["state"],"no_data");
+        editor.panel.offer(Some("current"));
+        editor.panel.receive(BRIDGE_VERSION,true,Some("another-session"));
+        assert_eq!(editor.panel_report()["state"],"awaiting_render");
+        editor.panel.receive(BRIDGE_VERSION,true,Some("current"));
+        assert_eq!(editor.panel_report()["state"],"confirmed");
+        editor.panel.offer(Some("newer"));
+        assert_eq!(editor.panel_report()["state"],"awaiting_render");
+        editor.panel.receive(BRIDGE_VERSION,false,Some("newer"));
+        assert_eq!(editor.panel_report()["state"],"hidden");
+        assert!(editor.panel.applied.is_none());
+        editor.panel.receive("old-ui",true,Some("current"));
+        assert_eq!(editor.panel_report()["state"],"version_mismatch");
+        editor.panel.receive(BRIDGE_VERSION,true,None);
         editor.grid_resize=false;
         assert!(!editor.compatible());
         editor.grid_resize=true;
@@ -388,16 +444,22 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let report = figma_bridge_status(None).unwrap_or(serde_json::Value::Null);
         return resp("200 OK", &report.to_string());
     }
-    if let Some(query) = path.strip_prefix("/heartbeat?client=") {
-        let client=query.strip_suffix("&activity=1").unwrap_or(query);
+    if path.starts_with("/heartbeat?") {
+        let Ok(url) = tauri::Url::parse(&format!("http://localhost{path}")) else {return resp("400 Bad Request","{}");};
+        let query: HashMap<_,_> = url.query_pairs().collect();
+        let client=query.get("client").map(|v|v.as_ref()).unwrap_or("");
         let mut state = st().lock().unwrap();
-        let subscribed=client!=query && state.files.get(client).is_some_and(Editor::compatible);
-        if let Some(editor) = state.files.get_mut(client) { editor.seen = Instant::now(); }
+        if let Some(editor) = state.files.get_mut(client) {
+            editor.seen = Instant::now();
+            editor.panel.receive(query.get("ui").map(|v|v.as_ref()).unwrap_or(""),
+                query.get("visible").is_some_and(|v|v=="1"),query.get("applied").map(|v|v.as_ref()));
+        }
+        let subscribed=query.get("activity").is_some_and(|v|v=="1") && state.files.get(client).is_some_and(Editor::compatible);
         if client == state.active_client && !client.is_empty() && !state.dispatched.is_empty() {
             state.last_poll = Some(Instant::now());
         }
         drop(state);
-        return panel_response(serde_json::json!({}),subscribed);
+        return panel_response(serde_json::json!({}),subscribed.then_some(client));
     }
     if path.starts_with("/poll") {
         let mut g = st().lock().unwrap();
@@ -407,21 +469,23 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let client = query.get("client").map(|v| v.as_ref()).unwrap_or("");
         let fast = query.get("wait").is_some_and(|v| v == "1");
         let named = protocol == 4 && !client.is_empty() && client.len() <= 96 && query.contains_key("name");
-        let subscribed = named && query.get("activity").is_some_and(|value|value=="1") &&
-            query.get("version").is_some_and(|value|value==BRIDGE_VERSION);
         if named {
             g.files.retain(|_, editor| editor.seen.elapsed() < Duration::from_secs(30));
             let name = query["name"].chars().take(300).collect();
             let key = query.get("key").map(|key| key.chars().take(100).collect()).unwrap_or_default();
             let version = query.get("version").map(|v|v.chars().take(32).collect()).unwrap_or_default();
             let grid_resize = query.get("grid").is_some_and(|v| v == "1");
-            g.files.insert(client.to_string(), Editor{name,key,version,grid_resize,seen:Instant::now()});
+            let mut panel=g.files.remove(client).filter(|e| e.version==version && e.key==key).map(|e|e.panel).unwrap_or_default();
+            panel.receive(query.get("ui").map(|v|v.as_ref()).unwrap_or(""),
+                query.get("visible").is_some_and(|v|v=="1"),query.get("applied").map(|v|v.as_ref()));
+            g.files.insert(client.to_string(), Editor{name,key,version,grid_resize,panel,seen:Instant::now()});
             if g.reload_client.as_deref() == Some(client) && g.queue.is_empty() && g.dispatched.is_empty() {
                 g.reload_client = None;
                 g.files.remove(client);
                 return resp("200 OK",r#"{"id":0,"reload":true}"#);
             }
         }
+        let subscribed=named && query.get("activity").is_some_and(|v|v=="1") && g.files.get(client).is_some_and(Editor::compatible);
         if !g.active_client.is_empty() && g.active_client != client
             && g.last_poll.is_some_and(|time| time.elapsed() < Duration::from_secs(4)) {
             if !named { return resp("200 OK", "{\"id\":0,\"busy\":true}"); }
@@ -438,7 +502,7 @@ fn route(method: &str, path: &str, body: &str) -> String {
         }
         let Some(index) = g.job_for(client) else {
             drop(g);
-            if subscribed {return panel_response(serde_json::json!({"id":0,"wait":fast}),true);}
+            if subscribed {return panel_response(serde_json::json!({"id":0,"wait":fast}),Some(client));}
             return resp("200 OK", if fast { "{\"id\":0,\"wait\":true}" } else { "{\"id\":0}" });
         };
         let (id,cmd,_) = g.queue.remove(index).unwrap();
@@ -446,7 +510,7 @@ fn route(method: &str, path: &str, body: &str) -> String {
         if let Some(stamp) = g.timing.get_mut(&id) { stamp.2 = Some(Instant::now()); }
         let raw: serde_json::Value = serde_json::from_str(&cmd).unwrap_or(serde_json::Value::Null);
         drop(g);
-        return panel_response(serde_json::json!({"id": id, "cmd": raw}),subscribed);
+        return panel_response(serde_json::json!({"id": id, "cmd": raw}),subscribed.then_some(client));
     }
     if path.starts_with("/result") && method == "POST" {
         let v: serde_json::Value = match serde_json::from_str(body) {
@@ -563,8 +627,12 @@ pub fn watch_installed(app:&tauri::AppHandle) {
             if let Err(error) = ensure_started() { report(&error); continue; }
             let Some((hwnd, name)) = crate::figma_menu::foreground_document() else {
                 let mut state=st().lock().unwrap();
-                let active=state.files.values().find(|e|e.seen.elapsed()<Duration::from_secs(12) && e.compatible());
-                state.watch_status=active.map(|e|format!("Подключено · {} · {}",e.name,e.version)).unwrap_or_else(||"Ожидание активного документа Figma.".into());
+                let active=state.files.values().filter(|e|e.seen.elapsed()<Duration::from_secs(12)).max_by_key(|e|e.seen);
+                state.watch_status=match active {
+                    Some(e) if e.compatible() => format!("Мост подключён · {} · {}",e.name,e.version),
+                    Some(_) => "Версия панели отличается. Для обновления откройте её документ в Figma.".into(),
+                    None => "Ожидание активного документа Figma.".into(),
+                };
                 continue;
             };
             if !verified {
@@ -619,16 +687,22 @@ pub fn figma_bridge_status(expected_file: Option<String>) -> Result<serde_json::
         Some(name) => st().lock().unwrap().client_for_file(name, false).is_ok_and(|client| client.is_some()),
         None => plugin_alive(),
     };
-    let (running, queued, protocol, timing, watch) = {
+    let (running, queued, protocol, timing, watch, panel) = {
         let state = st().lock().unwrap();
-        (state.started, state.queue.len(), state.plugin_protocol, state.last_timing.clone(), state.watch_status.clone())
+        let live=|e:&&Editor|e.seen.elapsed()<Duration::from_secs(12);
+        let editor=match expected_file.as_deref() {
+            Some(target) => state.client_for_file(target,false).ok().flatten().and_then(|client|state.files.get(&client)),
+            None => state.files.get(&state.active_client).filter(live)
+                .or_else(||state.files.values().filter(live).max_by_key(|e|e.seen)),
+        };
+        (state.started, state.queue.len(), state.plugin_protocol, state.last_timing.clone(), state.watch_status.clone(),editor.map(Editor::panel_report))
     };
     Ok(serde_json::json!({
         "running": running,
         "plugin": alive,
         "protocol": if alive { protocol } else { 0 },
         "queued": queued,
-        "longPoll": true, "fileRouting": true, "lastTiming": timing, "watch":watch,
+        "longPoll": true, "fileRouting": true, "lastTiming": timing, "watch":watch, "panel":panel,
         "bridgeVersion":BRIDGE_VERSION, "appVersion":env!("CARGO_PKG_VERSION"), "activityProtocol":1,
         "url": format!("http://localhost:{}", PORT)
     }))
