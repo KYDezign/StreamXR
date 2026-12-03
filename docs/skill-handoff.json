@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "product": "StreamXR",
-  "release": "0.13.0",
+  "release": "0.14.0",
   "state": "awaiting-transfer",
   "policy": {
     "owner": "Разработчик StreamXR",
@@ -12,18 +12,18 @@
   "methods": [
     {
       "id": "package-acceptance",
-      "revision": 1,
+      "revision": 2,
       "process": "Разработка и выпуск",
       "relatedSkill": "install-gate",
       "run": [
         "Собрать NSIS из проверенных исходников.",
-        "Запустить scripts/check_workspace_package.py для этого установщика, указав версию, каталог отчёта и --csv.",
+        "Запустить scripts/check_workspace_package.py для этого установщика, указав версию, каталог отчёта и --history. Сверить восстановление после полного перезапуска и обратный переход по таблице, графику и KPI.",
         "Сверить SHA-256 проверенного установщика с опубликованным, получить квитанцию обновления и прочитать версию открытого окна.",
         "Сверить пользовательские реестры и контрольные суммы рабочих ресурсов."
       ],
       "evidence": {
-        "version": "0.13.0",
-        "installerSha256": "ab2f470b6840bb376d675de91962dd371590ff68288a72f527df74ac19b8bad0",
+        "version": "0.14.0",
+        "installerSha256": "a132c0429655497a7551dc150403dee02ddff80b6d4db3cb2fb61deb90e5d612",
         "agents": 59,
         "skills": 47,
         "backlogItemsBeforeAcceptanceNote": 175
@@ -63,22 +63,26 @@
     },
     {
       "id": "workspace-safe-save",
-      "revision": 1,
+      "revision": 2,
       "process": "Разработка",
       "run": [
         "Открыть одну схему двумя независимыми читателями.",
         "Сохранить изменение с исходной ревизией из первого окна. Повторить со старой ревизией из второго.",
-        "Перечитать исходный объект и проверить, что выиграла одна согласованная запись. Восстановить снимок в пустом профиле."
+        "Перечитать исходный объект и проверить, что выиграла одна согласованная запись. Восстановить снимок в пустом профиле.",
+        "Сохранить отфильтрованную таблицу и снять фильтр. Закрыть приложение и запустить его снова с тем же профилем.",
+        "Открыть историю проекта. Сверить столбцы «Сейчас» и «После восстановления». Вернуть фильтр и проверить таблицу, график и KPI. Через историю вернуться к полному набору строк."
       ],
       "evidence": {
         "source": "frontend/src-tauri/src/core_store.rs",
         "checks": [
           "workspace_concurrent_writers_require_the_original_bytes",
           "workspace_only_project_restores_binds_and_keeps_local_edits",
-          "csv_tables_preserve_rows_bindings_and_filters_through_snapshot"
+          "csv_tables_preserve_rows_bindings_and_filters_through_snapshot",
+          "workspace_history_recovers_after_interruption_and_stale_writes",
+          "workspace_history_caps_previous_versions_and_ignores_same_content"
         ]
       },
-      "holdout": "Поменять порядок виджетов в двух окнах, затем повторить с другим проектом."
+      "holdout": "В другом проекте сохранить изменение порядка виджетов и значения фильтра. Перезапустить приложение, проверить направление обоих отличий и восстановить версию. Устаревшая параллельная запись должна сохранить действующую версию."
     },
     {
       "id": "figma-verified-action",

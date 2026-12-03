@@ -7,6 +7,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use tauri::Manager;
 
+#[path = "workspace_history.rs"]
+mod history;
+
 pub(crate) static STORE_LOCK: Mutex<()> = Mutex::new(());
 const SEED: &str = include_str!("knowledge_seed.factory.json");
 
@@ -990,7 +993,7 @@ fn bind_project_files(dir: &Path, old: &str, new: &str) -> Result<(), String> {
         copies.push((to, data));
     }
     for (path, data) in copies { write_json(&path, &data)?; }
-    Ok(())
+    history::bind(dir, old, new)
 }
 
 #[tauri::command]
@@ -1032,12 +1035,32 @@ fn validate_backlog_write(existing: Option<&str>, expected: Option<&str>, next: 
 }
 
 #[tauri::command]
-pub fn sx_project_write(
+pub async fn sx_project_write(
     app: tauri::AppHandle, project_root: String, name: String, content: String,
     expected_content: Option<String>, remove_task_id: Option<String>,
 ) -> Result<(), String> {
-    initialize(&app)?;
-    write_project_file(&root(&app)?, &project_root, &name, &content, expected_content.as_deref(), remove_task_id.as_deref())
+    tauri::async_runtime::spawn_blocking(move || {
+        initialize(&app)?;
+        write_project_file(&root(&app)?, &project_root, &name, &content, expected_content.as_deref(), remove_task_id.as_deref())
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn sx_workspace_history(app: tauri::AppHandle, project_root: String) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = root(&app)?;
+        let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+        history::summaries(&dir, &project_root)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn sx_workspace_version(app: tauri::AppHandle, project_root: String, id: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = root(&app)?;
+        let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+        history::version(&dir, &project_root, &id)
+    }).await.map_err(|e| e.to_string())?
 }
 
 fn write_project_file(dir: &Path, project: &str, name: &str, content: &str, expected: Option<&str>, remove_task_id: Option<&str>) -> Result<(), String> {
@@ -1057,6 +1080,7 @@ fn write_project_file(dir: &Path, project: &str, name: &str, content: &str, expe
                 return Err("Конструктор изменился. Обновите проект перед записью.".into());
             }
             validate_workspace(&data)?;
+            history::prepare(dir, project, existing.as_deref(), &data)?;
         } else {
             validate_backlog_write(existing.as_deref(), expected, &data, remove_task_id)?;
         }
@@ -1175,6 +1199,56 @@ mod tests {
             *invalid.pointer_mut(pointer).unwrap() = bad;
             assert!(validate_workspace(&invalid).is_err(), "{pointer}");
         }
+    }
+
+    #[test]
+    fn workspace_history_recovers_after_interruption_and_stale_writes() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let project = "project:history";
+        let a = workspace_fixture();
+        let mut b = a.clone();
+        b["layout"] = json!("rows");
+        let a_raw = serde_json::to_string_pretty(&a).unwrap();
+        let b_raw = b.to_string();
+        write_project_file(dir,project,"workspace.json",&a_raw,None,None).unwrap();
+        let initial = history::summaries(dir,project).unwrap();
+        assert_eq!(initial.len(), 1);
+        history::prepare(dir,project,Some(&a_raw),&b).unwrap(); // App stops before workspace write.
+        assert_eq!(history::summaries(dir,project).unwrap(),initial);
+        assert!(write_project_file(dir,project,"workspace.json",&b_raw,Some("stale"),None).is_err());
+        assert_eq!(history::summaries(dir,project).unwrap(),initial);
+        write_project_file(dir,project,"workspace.json",&b_raw,Some(&a_raw),None).unwrap();
+        let earlier = history::summaries(dir,project).unwrap();
+        let id = earlier[0]["id"].as_str().unwrap();
+        assert_eq!(history::version(dir,project,id).unwrap(),a);
+        assert!(history::version(dir,"project:other",id).is_err());
+        bind_project_files(dir,project,"D:/History Test").unwrap();
+        assert_eq!(history::version(dir,"D:/History Test",id).unwrap(),a);
+        write_project_file(dir,project,"workspace.json",&a_raw,Some(&b_raw),None).unwrap();
+        let after = history::summaries(dir,project).unwrap();
+        assert_eq!(history::version(dir,project,after[0]["id"].as_str().unwrap()).unwrap(),b);
+        assert!(!after.iter().any(|r| r["id"] == id));
+    }
+
+    #[test]
+    fn workspace_history_caps_previous_versions_and_ignores_same_content() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let project = "project:bounded";
+        let mut doc = workspace_fixture();
+        let mut raw = None;
+        for i in 0..25 {
+            doc["widgets"][0]["title"] = json!(format!("Диаграмма {i}"));
+            let next = doc.to_string();
+            write_project_file(dir,project,"workspace.json",&next,raw.as_deref(),None).unwrap();
+            raw = Some(next);
+        }
+        let rows = history::summaries(dir,project).unwrap();
+        assert_eq!(rows.len(),20);
+        assert_eq!(history::version(dir,project,rows[0]["id"].as_str().unwrap()).unwrap()["widgets"][0]["title"],"Диаграмма 23");
+        write_project_file(dir,project,"workspace.json",&serde_json::to_string_pretty(&doc).unwrap(),raw.as_deref(),None).unwrap();
+        assert_eq!(history::summaries(dir,project).unwrap(),rows);
     }
 
     #[test]

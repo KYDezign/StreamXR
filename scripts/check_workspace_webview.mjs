@@ -1,10 +1,11 @@
 // Companion to check_workspace_package.py. The port belongs to its disposable WebView2.
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [port, expectedVersion, output, csvFixture, downloads] = process.argv.slice(2);
+const [port, expectedVersion, output, csvFixture, downloads, phase] = process.argv.slice(2);
 const csvProject = {id:'csv-test', name:'Приёмка CSV', path:''};
 const importedProject = {id:'restored-test', name:'Восстановленный CSV', path:''};
 const project = { id: 'builder-test', name: 'Тестовая поставка', path: '' };
@@ -183,11 +184,75 @@ async function checkCsv() {
   return {inputRows:3, filtered:2, series, kpi:2, exported:true, imported:true, restored:true, viewports};
 }
 
-try {
-  await until('own native IPC', () => evaluate('!!window.__TAURI_INTERNALS__ && !!document.querySelector(".workspace")'));
-  const version = await native('app_version');
-  assert.equal(version, expectedVersion);
-  assert.equal((await native('figma_autostart_status')).available, false, 'must run with isolated profile');
+const importedRaw = () => native('sx_project_read', {projectRoot:'project:' + importedProject.name, name:'workspace.json'});
+
+async function prepareHistory() {
+  const filtered = JSON.parse(await importedRaw());
+  await select('Значение фильтра','null');
+  await chartTotal(3);
+  await chartSeries([['UX',2],['Данные',1]]);
+  const all = JSON.parse(await importedRaw());
+  assert.equal(all.widgets.find(w => w.type === 'table').filter.value, null);
+  assert.equal(filtered.widgets.find(w => w.type === 'table').filter.value, 'Готово');
+  await writeFile(join(output,'history-expectations.json'), JSON.stringify({filtered,all},null,2));
+}
+
+async function restoreThroughScreen(expected, basename) {
+  const key = 'project:' + importedProject.name;
+  const revisions = await native('sx_workspace_history', {projectRoot:key});
+  let match;
+  for (const revision of revisions) {
+    const data = await native('sx_workspace_version', {projectRoot:key, id:revision.id});
+    if (isDeepStrictEqual(data, expected)) {
+      match = revision;
+      break;
+    }
+  }
+  assert.ok(match, 'expected complete revision exists on disk');
+  const picker = 'document.querySelector(\'select[aria-label="Сохранённая версия"]\')';
+  if (await evaluate(button('История') + '.getAttribute("aria-expanded")') !== 'true') await click('История');
+  await until('retained revision in visible menu', () => evaluate(
+    'Boolean(' + picker + '?.querySelector(' + JSON.stringify('option[value="' + match.id + '"]') + '))'));
+  await select('Сохранённая версия', match.id);
+  const count = expected.widgets.find(w => w.type === 'table').filter.value === null ? 3 : 2;
+  const expectedLabels = count === 2 ? ['Статус · Все значения', 'Статус · «Готово»']
+    : ['Статус · «Готово»', 'Статус · Все значения'];
+  const diff = await until('filter difference in UI', async () => {
+    const values = await evaluate(`(() => {
+      const row = [...document.querySelectorAll(".wb-diff tbody tr")].find(r => /фильтр/i.test(r.querySelector("th")?.innerText));
+      return row && [...row.querySelectorAll("td")].map(cell => cell.innerText.trim());
+    })()`);
+    return isDeepStrictEqual(values,expectedLabels) && values;
+  });
+  await evaluate('document.querySelector(".wb-diff").scrollIntoView({block:"center"})');
+  const image = await command('Page.captureScreenshot', {format:'png', fromSurface:true});
+  await writeFile(join(output, basename + '.png'), Buffer.from(image.data,'base64'));
+  await click('Восстановить версию');
+  await chartTotal(count);
+  const series = await chartSeries(count === 2 ? [['UX',2]] : [['UX',2],['Данные',1]]);
+  await until('restored KPI', () => evaluate('document.querySelector(".wb-kpi strong")?.textContent === ' + JSON.stringify(String(count))));
+  assert.equal(await rowCount(),count);
+  assert.deepEqual(JSON.parse(await importedRaw()),expected);
+  return {id:match.id,preview:diff,count,series,kpi:count};
+}
+
+async function checkHistory() {
+  const previous = JSON.parse(await readFile(join(output,'history-expectations.json'),'utf8'));
+  await openBuilder(importedProject.id);
+  await chartTotal(3);
+  assert.deepEqual(JSON.parse(await importedRaw()),previous.all);
+  if (await evaluate('Boolean(' + button('Скрыть до следующего запуска') + ')')) await click('Скрыть до следующего запуска');
+  await command('Emulation.setDeviceMetricsOverride',{width:1320,height:840,deviceScaleFactor:1,mobile:false});
+  const restored = await restoreThroughScreen(previous.filtered,'history-restore');
+  const returned = await restoreThroughScreen(previous.all,'history-return');
+  const reportPath = join(output,'workspace-report.json');
+  const report = JSON.parse(await readFile(reportPath,'utf8'));
+  report.history = {reopened:true,restored,returned};
+  await writeFile(reportPath,JSON.stringify(report,null,2) + '\n');
+  console.log('Passed history in a new process: saved filter and CSV restored in both directions; chart and KPI agree.');
+}
+
+async function checkBuilder(version) {
   const labels = ['Уточнить подпись фильтра', 'Проверить восстановление проекта', 'Сверить итог по направлениям',
     'Обновить легенду графика', 'Подготовить макет таблицы', 'Описать состояние'];
   const tasks = Array.from({length:18}, (_, i) => ({
@@ -242,8 +307,21 @@ try {
   const report = {version, total:18, filtered:15, initialRows:12, areas, priorities, persisted: true,
     restore:restored.sections.map(({section,matches}) => ({section,matches})), viewports};
   if (csvFixture) report.csv = await checkCsv();
+  if (phase === 'prepare-history') await prepareHistory();
   await writeFile(join(output,'workspace-report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log('Passed workspace save, reload, backup restore, linked series and two window sizes.');
+}
+
+try {
+  await until('own native IPC', () => evaluate('!!window.__TAURI_INTERNALS__ && !!document.querySelector(".workspace")'));
+  const version = await native('app_version');
+  assert.equal(version, expectedVersion);
+  assert.equal((await native('figma_autostart_status')).available, false, 'must run with isolated profile');
+  if (phase === 'verify-history') await checkHistory();
+  else await checkBuilder(version);
+  const closeButton = 'document.querySelector(\'button[aria-label="Закрыть окно"]\')';
+  assert.ok(await evaluate('Boolean(' + closeButton + ')'), 'packaged window close control');
+  await evaluate('setTimeout(() => ' + closeButton + '.click(), 100); true');
 } finally {
   socket.close();
 }

@@ -2010,6 +2010,7 @@ pub fn run() {
             core_store::sx_project_bind,
             core_store::sx_project_read,
             core_store::sx_project_write,
+            core_store::sx_workspace_history, core_store::sx_workspace_version,
             core_store::sx_mcp_poll,
             core_store::sx_mcp_finish, core_store::sx_execution_trace, core_store::sx_verify_restore, core_store::sx_backlog_compare,
             stream_core::sx_agents,

@@ -19,7 +19,31 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def check(installer, version, output, csv):
+def run_webview(program, node, root, version, output, csv_args, phase):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    env = dict(os.environ, STREAMXR_PROFILE=root.name, STREAMXR_DATA_DIR=str(root / "data"),
+               WEBVIEW2_USER_DATA_FOLDER=str(root / "webview"),
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-address=127.0.0.1 --remote-debugging-port={port}")
+    probe = [node, str(Path(__file__).with_name("check_workspace_webview.mjs")),
+             str(port), version, str(output), *csv_args, *([phase] if phase else [])]
+    with subprocess.Popen([program, "--background-update"], cwd=root, env=env,
+                          creationflags=subprocess.CREATE_NO_WINDOW) as client:
+        try:
+            subprocess.run(probe, check=True, timeout=180)
+            # The probe clicks the packaged application's close button. A timed-out
+            # process is a failed cold start, even if the cleanup below succeeds.
+            if client.wait(timeout=18) != 0:
+                raise RuntimeError("The isolated StreamXR exited with an error")
+            return client.pid
+        finally:
+            if client.poll() is None:
+                client.terminate()
+                client.wait(timeout=15)
+
+
+def check(installer, version, output, csv, history):
     installer = installer.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=True)
     output = output.resolve()
@@ -39,25 +63,16 @@ def check(installer, version, output, csv):
                        check=True, stdout=subprocess.DEVNULL)
         program = root / "streamxr.exe"
         report["executableSha256"] = digest(program)
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            port = listener.getsockname()[1]
-        env = dict(os.environ, STREAMXR_PROFILE=root.name, STREAMXR_DATA_DIR=str(root / "data"),
-                   WEBVIEW2_USER_DATA_FOLDER=str(root / "webview"),
-                   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-address=127.0.0.1 --remote-debugging-port={port}")
-        with subprocess.Popen([program, "--background-update"], cwd=root, env=env,
-                              creationflags=subprocess.CREATE_NO_WINDOW) as client:
-            try:
-                probe = [node, str(Path(__file__).with_name("check_workspace_webview.mjs")),
-                         str(port), version, str(output)]
-                if csv:
-                    fixture = root / "Проверка поставки.csv"
-                    fixture.write_text("Отдел;Статус\nUX;Готово\nДанные;В работе\nUX;Готово\n", encoding="utf8")
-                    probe.extend([str(fixture), str(root / "downloads")])
-                subprocess.run(probe, check=True, timeout=180)
-            finally:
-                client.terminate()
-                client.wait(timeout=15)
+        csv_args = []
+        if csv or history:
+            fixture = root / "Проверка поставки.csv"
+            fixture.write_text("Отдел;Статус\nUX;Готово\nДанные;В работе\nUX;Готово\n", encoding="utf8")
+            csv_args = [str(fixture), str(root / "downloads")]
+        phases = ["prepare-history", "verify-history"] if history else [None]
+        report["isolatedProcesses"] = [
+            run_webview(program, node, root, version, output, csv_args, phase)
+            for phase in phases
+        ]
     (output / "package.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
 
 
@@ -67,5 +82,6 @@ if __name__ == "__main__":
     parser.add_argument("version")
     parser.add_argument("output", type=Path)
     parser.add_argument("--csv", action="store_true", help="Also require the CSV, chart and KPI workflow")
+    parser.add_argument("--history", action="store_true", help="Verify CSV and two-way history restore across complete app restarts")
     arguments = parser.parse_args()
-    check(arguments.installer, arguments.version, arguments.output, arguments.csv)
+    check(arguments.installer, arguments.version, arguments.output, arguments.csv, arguments.history)

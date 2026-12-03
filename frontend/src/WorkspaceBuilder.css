@@ -47,5 +47,11 @@
 .wb-import>.wb-control { max-width:26rem; }
 .wb-shell .wb-csv { table-layout:auto; }
 .wb-shell .wb-csv th,.wb-shell .wb-csv td { width:auto; min-width:7rem; max-width:22rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+.wb-history { padding:var(--figma-space-4); margin:12px 0; border:1px solid var(--figma-material-glass-edge); background:var(--ds-glass); }
+.wb-history h3 { margin:0 0 4px; }
+.wb-history small { color:var(--ds-muted); }
+.wb-history>.wb-control { max-width:28rem; margin:12px 0; }
+.wb-history .wb-diff th { width:auto; }
+.wb-history .wb-diff tbody th { position:static; background:transparent; overflow-wrap:anywhere; }
 .wb-kpi { color:var(--ds-muted); }
 .wb-kpi strong { display:block; color:var(--ds-heading); font-size:1.75rem; font-variant-numeric:tabular-nums; }

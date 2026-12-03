@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { workspaceDiff } from './src/workspaceDiff.js';
 import assert from 'node:assert/strict';
 import { addCsvTable, addWidget, distribution, emptyWorkspace, moveWidget, removeWidget, updateWidget,
   validateWorkspace, visibleTasks } from './src/workspaceDocument.js';
@@ -41,6 +42,18 @@ test('migrates a v1 project on first CSV import and keeps data and links when re
   assert.throws(() => updateWidget(restored,'groups',{groupBy:'col:9'}));
   assert.throws(() => removeWidget(restored,'inventory'));
   assert.throws(() => validateWorkspace({...restored,schemaVersion:1}));
+});
+
+test('previews row filters, actual data edits and widget order without copying private cells into history labels', () => {
+  const source = {columns:['Отдел'],rows:[['A'],['B']]};
+  const before = addWidget(addCsvTable(emptyWorkspace(),'Поставки',source,'t'),'kpi','k');
+  let after = updateWidget(before,'t',{filter:{column:0,value:'Все значения'},dataset:{columns:['Отдел'],rows:[['private'],['B']]}});
+  after = moveWidget(after,'k',-1);
+  const changes = workspaceDiff(before,after);
+  assert.deepEqual(changes.map(row => row.label), ['Поставки · Фильтр','Поставки · Данные CSV','Порядок виджетов']);
+  assert.notEqual(changes[0].before,changes[0].after);
+  assert.doesNotMatch(JSON.stringify(changes),/private/);
+  assert.deepEqual(workspaceDiff(before,before),[]);
 });
 
 test('rejects broken links, duplicate IDs and embedded data without losing the original', () => {

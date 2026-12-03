@@ -2,6 +2,7 @@ import { Component, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { readDb } from './backlogLive';
 import { STATUSES, STATUS_NAMES } from './backlogOps.js';
+import WorkspaceHistory from './WorkspaceHistory';
 import WorkspaceCsvImport, { CsvRows } from './WorkspaceCsvImport';
 import { addCsvTable, addWidget, distribution, emptyWorkspace, GROUPS, groupName, MAX_DOCUMENT_BYTES, moveWidget, removeWidget, tableFields,
   updateWidget, validateWorkspace, visibleTasks } from './workspaceDocument.js';
@@ -126,6 +127,7 @@ function ProjectCanvas({ projectRoot }) {
   const [reload, setReload] = useState(0);
   const [incoming, setIncoming] = useState(null);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [source, setSource] = useState({ tasks: [], loading: true, error: '' });
   const lock = useRef(false);
   const mounted = useRef(false);
@@ -159,7 +161,7 @@ function ProjectCanvas({ projectRoot }) {
     return () => { alive = false; mounted.current = false; clearInterval(timer); window.removeEventListener('streamxr-backlog', loadRows); };
   }, [projectRoot, reload]);
 
-  async function commit(transform, undo = false) {
+  async function commit(transform, undo = false, notice = 'Сохранено в проекте') {
     if (lock.current || !saved) return;
     lock.current = true; setBusy(true); setError('');
     try {
@@ -168,7 +170,7 @@ function ProjectCanvas({ projectRoot }) {
       await invoke('sx_project_write', { projectRoot, name:fileName, content:raw, expectedContent:saved.raw });
       if (mounted.current) {
         setPrevious(undo ? null : saved.doc); setSaved({ raw, doc:next });
-        setCsvOpen(false); setIncoming(null); setNotice(undo ? 'Изменение отменено' : 'Сохранено в проекте');
+        setCsvOpen(false); setIncoming(null); setNotice(undo ? 'Изменение отменено' : notice);
       }
     } catch (e) { if (mounted.current) setError(message(e)); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
@@ -208,8 +210,11 @@ function ProjectCanvas({ projectRoot }) {
             const file = e.target.files[0]; e.target.value = ''; void importLayout(file);
           }} />
         </div></details>
+        <button data-stream-action="click" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}>История</button>
         {previous && <button data-stream-action="click" disabled={busy} onClick={() => commit(() => previous, true)}>Отменить изменение</button>}
       </div>
+      {historyOpen && <WorkspaceHistory projectRoot={projectRoot} current={doc} busy={busy}
+        onRestore={version => commit(() => version, false, 'Версия восстановлена')} />}
       {csvOpen && <WorkspaceCsvImport busy={busy} onCancel={() => setCsvOpen(false)}
         onApply={(title,data) => commit(d => addCsvTable(d,title,data))} />}
       {incoming && <div className="wb-alert">Открыть схему в этом проекте? Виджетов в файле · {incoming.widgets.length}
