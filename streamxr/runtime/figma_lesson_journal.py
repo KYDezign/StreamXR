@@ -26,7 +26,7 @@ def measured_frame(row, receipt_field, job_field):
         return None
     fields = ("width","height","direction","layoutMode","padding","spacing","gridColumnCount","gridColumnGap","stage","kind","variableId","variableName","value")
     frame = {k:data[k] for k in fields if k in data}
-    frame["children"] = [{k:c[k] for k in ("name","x","y","width","height","resolvedColor","aliasId") if k in c}
+    frame["children"] = [{k:c[k] for k in ("name","x","y","width","height","resolvedColor","aliasId","characters","lineHeight","textAutoResize","textTruncation","horizontalSizing") if k in c}
                          for c in data.get("children",[]) if isinstance(c,dict)]
     return frame
 
@@ -115,6 +115,10 @@ def lesson_cards(conn, tables, notes, sources=()):
         exercise = correction.get("correctedExercise") or note.get("exercise")
         criterion = note.get("criterion")
         original_exercise = None
+        if row["technique"]=="figma.text.reflow":
+            from . import figma_course_reflow as reflow
+            exercise,criterion=reflow.EXERCISE,reflow.CRITERION
+            note={**note,"skill":reflow.TITLE}
         if spec.get("kind") == "shared_variable":
             original_exercise = note.get("exercise")
             exercise = "Создать общую переменную цвета, привязать к заливкам слоёв и изменить её значение один раз."

@@ -179,7 +179,7 @@ def run(args):
           create table if not exists notes(source text primary key, direction text,skill text,evidence text,exercise text,
           criterion text,model text,created_at text, level text default 'awaiting_practice');
           create table if not exists practice_targets (source text primary key,reference_source text not null,technique text not null);""")
-        for url in (FIRST, COMMUNITY, DESIGN):
+        for url in (FIRST, COMMUNITY, DESIGN, intake.reflow.SOURCE, intake.reflow.TRANSFER):
             enqueue(db,url,"начало курса")
         db.execute("update sources set state='queued' where state='reading'")
         db.commit()

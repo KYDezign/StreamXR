@@ -1,12 +1,12 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.11.5';
+const BRIDGE_RELEASE = '0.11.6';
 figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
   figma_components: 'Поиск компонентов', figma_token_snapshot: 'Чтение токенов',
   figma_exam_apply: 'Учебная практика · создание фрейма',
-  figma_exam_resize: 'Учебная практика · изменение ширины Grid',
+  figma_exam_resize: 'Учебная практика · изменение ширины фрейма',
   figma_exam_update_variable: 'Учебная практика · изменение переменной',
   figma_exam_observe: 'Учебная практика · чтение фактических свойств',
   figma_read_text: 'Сверка подписей', figma_ds_text: 'Правка подписи оригинала', figma_shot: 'Снимок слоя', figma_create: 'Создание объектов', figma_update: 'Изменение объектов',
@@ -1027,6 +1027,15 @@ async function examPage(args) {
 
 function examSpec(input) {
   const integer = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+  if (input?.kind === 'text_reflow') {
+    const {width, secondWidth, padding, characters} = input;
+    if (width !== 320 || secondWidth !== 1024 || !integer(padding, 12, 32) ||
+        typeof characters !== 'string' || characters.length < 90 || characters.length > 360 ||
+        characters !== characters.trim() || /[\r\n\t]/u.test(characters) ||
+        characters.split(/\s+/u).length < 12 || characters.split(/\s+/u).some(word => word.length > 28))
+      throw new Error('Для проверки переноса нужны две ширины 320 и 1024 px и один абзац из 12 или более слов.');
+    return {kind:'text_reflow', width, secondWidth, padding, characters};
+  }
   if (input?.kind === 'shared_variable') {
     const name = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 64 && !/[\r\n]/u.test(value);
     if (!name(input.variableName) || !/^#[0-9a-f]{6}$/iu.test(input.initialColor) || !/^#[0-9a-f]{6}$/iu.test(input.secondColor) ||
@@ -1119,6 +1128,34 @@ async function observeVariable(args, page, node, spec) {
     variableId:variable.id,variableName:variable.name,collectionId:collection.id,value,children};
 }
 
+async function createReflowText(frame, spec, createdChildren) {
+  const font = {family:'Inter',style:'Regular'};
+  await loadFace(font);
+  const text = figma.createText();
+  createdChildren.push(text);
+  frame.appendChild(text);
+  text.fontName = font;
+  text.fontSize = 16;
+  text.lineHeight = {unit:'PIXELS',value:24};
+  text.characters = spec.characters;
+  text.name = 'Подпись';
+  text.fills = [{type:'SOLID',color:{r:0.92,g:0.95,b:0.98}}];
+  text.layoutSizingHorizontal = 'FILL';
+  text.textAutoResize = 'HEIGHT';
+  text.textTruncation = 'DISABLED';
+}
+
+function observeReflow(args, page, frame, spec) {
+  return {...examReceipt(args,page,frame),kind:'text_reflow',
+    stage:frame.width === spec.width ? 'initial' : frame.width === spec.secondWidth ? 'resized' : 'changed',
+    layoutMode:frame.layoutMode,primaryAxisSizingMode:frame.primaryAxisSizingMode,
+    width:frame.width,height:frame.height,padding:[frame.paddingTop,frame.paddingRight,frame.paddingBottom,frame.paddingLeft],
+    children:frame.children.map(child => ({id:child.id,type:child.type,name:child.name,x:child.x,y:child.y,width:child.width,height:child.height,
+      ...(child.type === 'TEXT' && {characters:child.characters,textAutoResize:child.textAutoResize,textTruncation:child.textTruncation,
+        horizontalSizing:child.layoutSizingHorizontal,lineHeight:child.lineHeight?.unit === 'PIXELS' ? child.lineHeight.value : null,
+        missingFont:child.hasMissingFont,visible:child.visible && child.opacity > 0})}))};
+}
+
 async function applyExam(args) {
   const spec = examSpec(args.spec);
   const page = await examPage(args);
@@ -1141,6 +1178,7 @@ async function applyExam(args) {
     page.appendChild(frame);
     const grid = spec.kind === 'grid_resize';
     const sharedColor = spec.kind === 'shared_variable';
+    const reflow = spec.kind === 'text_reflow';
     let variable = null;
     if (sharedColor) {
       collection = figma.variables.createVariableCollection('Практика · ' + args.attempt_id);
@@ -1151,10 +1189,10 @@ async function applyExam(args) {
       frame.setPluginData(EXAM_VARIABLE,variable.id);
       frame.setPluginData(EXAM_COLLECTION,collection.id);
     }
-    frame.name = (grid ? 'Grid · ' : sharedColor ? 'Переменная · ' : 'Auto Layout · ') + args.attempt_id;
+    frame.name = (grid ? 'Grid · ' : sharedColor ? 'Переменная · ' : reflow ? 'Карточка · ' : 'Auto Layout · ') + args.attempt_id;
     frame.x = 40;
     frame.y = y;
-    frame.layoutMode = grid ? 'GRID' : sharedColor ? 'HORIZONTAL' : spec.direction;
+    frame.layoutMode = grid ? 'GRID' : sharedColor ? 'HORIZONTAL' : reflow ? 'VERTICAL' : spec.direction;
     if (grid) {
       const rows = Math.max(...spec.tiles.map(tile => tile.row)) + 1;
       frame.resize(spec.width, 2 * spec.margin + rows * spec.rowHeight + (rows - 1) * spec.gutter);
@@ -1166,6 +1204,10 @@ async function applyExam(args) {
         track.value = spec.rowHeight;
       }
       // The Plugin API creates equal FLEX column tracks in a new fixed GRID frame.
+    } else if (reflow) {
+      frame.resize(spec.width, 80);
+      frame.counterAxisSizingMode = 'FIXED';
+      frame.primaryAxisSizingMode = 'AUTO';
     } else {
       frame.primaryAxisSizingMode = 'AUTO';
       frame.counterAxisSizingMode = 'AUTO';
@@ -1175,7 +1217,8 @@ async function applyExam(args) {
     frame.paddingTop = frame.paddingBottom = frame.paddingLeft = frame.paddingRight = padding;
     frame.fills = [{type:'SOLID', color:{r:0.12,g:0.16,b:0.22}}];
     reportExamStep(args.attempt_id, sharedColor ? 'Создана общая цветовая переменная' : 'Настроены направление, интервалы и отступы', frame);
-    for (const child of grid ? spec.tiles : sharedColor ? spec.items : spec.children) {
+    if (reflow) await createReflowText(frame, spec, createdChildren);
+    for (const child of grid ? spec.tiles : sharedColor ? spec.items : spec.children || []) {
       const node = figma.createRectangle();
       createdChildren.push(node);
       if (grid) {
@@ -1218,10 +1261,12 @@ async function ownedExamFrame(args) {
 async function resizeExam(args) {
   const {page, node} = await ownedExamFrame(args);
   const spec = examSpec(JSON.parse(node.getPluginData(EXAM_REQUEST)));
-  if (spec.kind !== 'grid_resize' || node.layoutMode !== 'GRID' || ![spec.width,spec.secondWidth].includes(node.width))
-    throw new Error('Этот фрейм изменился или не предназначен для проверки Grid.');
+  const layout = {grid_resize:'GRID',text_reflow:'VERTICAL'}[spec.kind];
+  if (!layout || node.layoutMode !== layout || ![spec.width,spec.secondWidth].includes(node.width))
+    throw new Error('Фрейм изменился или не предназначен для проверки ширины.');
   if (node.width !== spec.secondWidth) node.resize(spec.secondWidth, node.height);
-  reportExamStep(args.attempt_id, 'Изменена ширина Grid: ' + node.width + ' px', node);
+  if (spec.kind === 'text_reflow') node.primaryAxisSizingMode = 'AUTO';
+  reportExamStep(args.attempt_id, 'Ширина фрейма · ' + node.width + ' px', node);
   return {...examReceipt(args,page,node), width:node.width};
 }
 
@@ -1230,6 +1275,7 @@ async function observeExam(args) {
   reportExamStep(args.attempt_id, 'Фрейм открыт для независимого чтения', node);
   const spec = JSON.parse(node.getPluginData(EXAM_REQUEST));
   if (spec.kind === 'shared_variable') return observeVariable(args,page,node,spec);
+  if (spec.kind === 'text_reflow') return observeReflow(args,page,node,spec);
   if (spec.kind === 'grid_resize') {
     const tracks = sizes => sizes.map(track => ({type:track.type, value:track.value}));
     const grid = node.layoutMode === 'GRID';
@@ -1267,7 +1313,7 @@ async function run(tool, args) {
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
-      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, kinds:['auto_layout_padding','grid_resize','shared_variable'],
+      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, kinds:['auto_layout_padding','grid_resize','shared_variable','text_reflow'],
         apply:'figma_exam_apply', observe:'figma_exam_observe', resize:'figma_exam_resize', updateVariable:'figma_exam_update_variable'},
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',
         'Значения токенов привязаны к ID режимов. Алиас хранит ссылку на переменную, внешние ссылки проверяются отдельно.'],

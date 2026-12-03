@@ -197,6 +197,30 @@ test('exam attempts stay in the bound training file, retry once and read live ge
   await assert.rejects(gridCall('figma_exam_resize',receipt));
   await assert.rejects(gridCall('figma_exam_apply',{...gridInput,attempt_id:'invalid',spec:{
     ...gridInput.spec,tiles:gridInput.spec.tiles.map(t=>({...t,col:0,row:0}))}}));
+  const reflowSpec={kind:'text_reflow',width:320,secondWidth:1024,padding:20,
+    characters:'После проверки задания можно открыть его в редакторе и сравнить размеры карточки с фактическим результатом измерений.'};
+  const textCall=bridge({...ops,loadFontAsync:async()=>{},createFrame:()=>make('FRAME','reflow-frame'),
+    createText:()=>Object.assign(make('TEXT','live-label'),{opacity:1,hasMissingFont:false})});
+  const reflowArgs={file_key,attempt_id:'wrap-1',spec:reflowSpec};
+  const reflow=await textCall('figma_exam_apply',reflowArgs);
+  assert.equal((await textCall('figma_exam_apply',reflowArgs)).reused,true);
+  const label=nodes.get('live-label');
+  assert.equal(label.layoutSizingHorizontal,'FILL');
+  assert.equal(label.textAutoResize,'HEIGHT');
+  const reading=await textCall('figma_exam_observe',reflow);
+  assert.equal(reading.children[0].characters,reflowSpec.characters);
+  assert.equal(reading.stage,'initial');
+  await textCall('figma_exam_resize',reflow);
+  label.characters+=' Внешняя правка';
+  label.textTruncation='ENDING';
+  const reread=await textCall('figma_exam_observe',reflow);
+  assert.equal(reread.stage,'resized');
+  assert.equal(reread.width,1024);
+  assert.equal(reread.children[0].id,reading.children[0].id);
+  assert.equal(reread.children[0].textTruncation,'ENDING');
+  assert.equal(reread.children[0].characters,label.characters);
+  await assert.rejects(textCall('figma_exam_apply',{...reflowArgs,spec:{...reflowSpec,characters:'Коротко'}}));
+
   const collection=make('VARIABLE_COLLECTION','collection'); collection.defaultModeId='mode';
   const variable=make('VARIABLE','variable');
   Object.assign(variable,{variableCollectionId:collection.id,resolvedType:'COLOR',valuesByMode:{},

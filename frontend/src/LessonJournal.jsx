@@ -8,6 +8,7 @@ const labels = {
   contradicted:'Измерения расходятся', unverified:'Недостаточно измерений',
 };
 const names = {auto_layout:'Направление макета', padding:'Внутренние отступы', spacing:'Расстояние и размер',
+  text_identity:'Тот же текстовый слой', text_bounds:'Границы подписи', text_reflow:'Перенос текста',
   explanation:'Объяснение ученика', native_grid:'Сетка Figma', variable:'Общая переменная', bindings:'Связи со слоями', propagation:'Обновление цвета', span:'Размещение по колонкам', responsive:'Изменение ширины'};
 
 const sourceStates = {
@@ -50,6 +51,14 @@ function LayerComparison({ frame }) {
       })}</tbody></table></div></details>;
 }
 
+function ReflowObservation({ frame }) {
+  const label = frame.children[0];
+  return <div className="lesson-measure"><h5>Карточка {size(frame.width)} × {size(frame.height)} px</h5>
+    {label && <p>Подпись {size(label.width)} × {size(label.height)} px · высота строки {size(label.lineHeight)} px</p>}
+    {label?.characters && <details><summary>Текст из Figma</summary><p>{label.characters}</p></details>}
+  </div>;
+}
+
 function VariableObservation({ frame, spec }) {
   const expected = frame.stage === 'changed' ? spec.secondColor : spec.initialColor;
   return <div className="lesson-measure"><h5>{frame.stage === 'changed' ? 'После смены значения' : 'Исходное значение'}</h5>
@@ -85,6 +94,7 @@ export default function LessonJournal({ lessons, current, busy, onShow, onOpenSo
   const spec = lesson.spec || {};
   const grid = spec.kind === 'grid_resize';
   const variable = spec.kind === 'shared_variable';
+  const reflow = spec.kind === 'text_reflow';
   const content = grid ? spec.tiles : spec.children;
   const complete = lesson.state === 'passed' && lesson.review?.status === 'passed';
   let memory = 'В журнале пока нет подтверждения этого приёма.';
@@ -105,6 +115,7 @@ export default function LessonJournal({ lessons, current, busy, onShow, onOpenSo
       <section><h5>Проверяемое упражнение СТРИМа</h5><p>{lesson.task || 'Ученик формулирует задание по материалу.'}</p>
         {lesson.originalExercise && <details><summary>Первоначальная формулировка ученика</summary><p>{lesson.originalExercise}</p><p>Проверка этого макета охватывает переменную цвета и заливки.</p></details>}
         <h5>Ожидаемый результат упражнения</h5>
+        {reflow && <><p>{spec.width} → {spec.secondWidth} px · отступ {spec.padding} px</p><p>{spec.characters}</p></>}
         {variable && <p>Связать слоёв: {spec.items.length} · переменная {spec.variableName} · {spec.initialColor} → {spec.secondColor}</p>}
         {content?.length > 0 && <p>{grid
           ? 'Сетка в '+spec.columns+' кол. · ширина '+spec.width+' → '+spec.secondWidth+' px · плиток '+content.length
@@ -116,7 +127,7 @@ export default function LessonJournal({ lessons, current, busy, onShow, onOpenSo
       <section><div className="lesson-result-head"><h5>Работа СТРИМа</h5>
         {lesson.verifiedNode && <button type="button" disabled={busy} onClick={() => onShow(lesson.id)}>К слою в Figma ↗</button>}</div>
         <p className="lesson-status" role="status">{labels[lesson.state] || lesson.statusText || 'В работе'}</p>
-        {lesson.frames.map((frame,index) => variable ? <VariableObservation key={index} frame={frame} spec={spec} /> : <Dimensions key={index} frame={frame} />)}
+        {lesson.frames.map((frame,index) => reflow ? <ReflowObservation key={index} frame={frame} /> : variable ? <VariableObservation key={index} frame={frame} spec={spec} /> : <Dimensions key={index} frame={frame} />)}
         {lesson.steps.length > 0 && <ol className="lesson-events">{lesson.steps.map(step => <li key={step}>{step}</li>)}</ol>}
       </section>
     </div>

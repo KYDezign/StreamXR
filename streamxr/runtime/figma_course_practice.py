@@ -16,6 +16,7 @@ from .figma_course_model import CourseModel
 from . import figma_course_intake as intake
 from . import figma_course_grid as grid
 from . import figma_course_variables as variables
+from . import figma_course_reflow as reflow
 from .figma_course_progress import atomic, now, read_json
 
 
@@ -159,7 +160,7 @@ def start_attempt(db, model, file_key, version=None):
     now_time=time.time()
     targets=db.execute("""select t.source,t.reference_source,t.technique,a.id,a.state,a.revision,a.retry_at,a.unsupported_version
         from practice_targets t left join practice_attempts a on a.source=t.source and a.technique=t.technique and a.file_key=?
-        where t.technique in (?,?,?) order by t.rowid""",(file_key,TECHNIQUE,grid.TECHNIQUE,variables.TECHNIQUE)).fetchall()
+        where t.technique in (?,?,?,?) order by t.rowid""",(file_key,TECHNIQUE,grid.TECHNIQUE,variables.TECHNIQUE,reflow.TECHNIQUE)).fetchall()
     padding_done=any(t[0]==FIRST and t[4]=="passed" for t in targets)
     reviews=[]; candidates=[]; resume=[]
     slots=review_slots(db)
@@ -195,9 +196,14 @@ def start_attempt(db, model, file_key, version=None):
     else:return None
     source,reference,technique,ident,*_=target
     note=db.execute("select source,skill,evidence,exercise,criterion from notes where source=?",(reference,)).fetchone()
+    if technique==reflow.TECHNIQUE:
+        # This passage can be a distinct exercise inside an already studied article.
+        proof=db.execute("select excerpt from practice_target_sources where source=? and technique=?",(source,technique)).fetchone()
+        if not proof:return None
+        note={"source":source,"skill":reflow.TITLE,"evidence":proof[0],"exercise":reflow.EXERCISE,"criterion":reflow.CRITERION}
     if not note:return None
     if not ident:
-        prefix={TECHNIQUE:"al-",grid.TECHNIQUE:"gr-",variables.TECHNIQUE:"vr-"}[technique]
+        prefix={TECHNIQUE:"al-",grid.TECHNIQUE:"gr-",variables.TECHNIQUE:"vr-",reflow.TECHNIQUE:"tx-"}[technique]
         ident=prefix+hashlib.sha256((file_key+"|"+technique+"|"+source).encode()).hexdigest()[:20]
         with db:
             issued=now()
@@ -273,11 +279,11 @@ def valid_nodes(row,readback):
 def measurements(row,readback):
     spec=json.loads(row["spec"])
     if row["technique"]==TECHNIQUE:return geometry(spec,readback)
-    adapter=grid if row["technique"]==grid.TECHNIQUE else variables
+    adapter={grid.TECHNIQUE:grid,variables.TECHNIQUE:variables,reflow.TECHNIQUE:reflow}[row["technique"]]
     if not row["initial_receipt"]:return adapter.metrics(spec,readback,"initial")
     first=json.loads(row["initial_receipt"])["data"]
     expected1,measured1=adapter.metrics(spec,first,"initial")
-    expected2,measured2=adapter.metrics(spec,readback,"resized" if adapter is grid else "changed")
+    expected2,measured2=adapter.metrics(spec,readback,"changed" if adapter is variables else "resized")
     expected={"initial."+k:v for k,v in expected1.items()}
     expected.update({"resized."+k:v for k,v in expected2.items()})
     observed={"initial."+k:v for k,v in measured1.items()}
@@ -286,6 +292,9 @@ def measurements(row,readback):
     if valid_nodes(row,first) and valid_nodes(row,readback):
         ids=lambda raw: {c["name"]:c["id"] for c in raw["children"]}
         observed["sameNodeIDs"]=ids(first)==ids(readback) and first["page_id"]==readback["page_id"]
+    if adapter is reflow:
+        expected["fewerLinesAtSecondWidth"]=True
+        observed["fewerLinesAtSecondWidth"]=reflow.compare_heights(first,readback)
     if adapter is variables:
         expected["sameVariableAndCollection"]=True
         if all(isinstance(r.get(k),str) and r[k] for r in (first,readback) for k in ("variableId","collectionId")):
@@ -297,13 +306,13 @@ def complete_exam(db,row,result):
     from .learning_evidence import evaluate_claim
     readback=result.get("data") or {}
     expected,observed=measurements(row,readback)
-    is_grid=row["technique"]==grid.TECHNIQUE
+    width_change=row["technique"] in (grid.TECHNIQUE,reflow.TECHNIQUE)
     two_stages=row["technique"]!=TECHNIQUE
     first_phase=two_stages and not row["initial_receipt"]
     scope=f'{row["file_key"]}/{row["node_id"]}@{artifact_attempt(row)}/{row["technique"]}'
     link="https://www.figma.com/design/"+row["file_key"]+"?node-id="+row["node_id"].replace(":","-")
     complete=valid_nodes(row,readback) and expected.keys()==observed.keys()
-    measured=grid.normalized(expected,observed) if is_grid else observed
+    measured=grid.normalized(expected,observed) if width_change else observed
     ref=link+"#receipt-"+row["observe_job"]
     if two_stages and not first_phase:ref += "-after-"+json.loads(row["initial_receipt"])["id"]
     refs=[{"kind":"readback","ref":ref,"scope":scope,"available":True,"value":measured}] if complete else []
@@ -311,8 +320,8 @@ def complete_exam(db,row,result):
     state=verdict["status"]
     encoded=json.dumps(result,ensure_ascii=False)
     if state=="verified" and first_phase:
-        move(db,row["id"],"resize_pending" if is_grid else "update_variable_pending",
-             "Первая геометрия подтверждена." if is_grid else "Общие привязки подтверждены. Проверю применение нового значения.",
+        move(db,row["id"],"resize_pending" if width_change else "update_variable_pending",
+             "Первая геометрия подтверждена." if width_change else "Общие привязки подтверждены. Проверю применение нового значения.",
              initial_receipt=encoded,observe_job=None,observe_receipt=None,retry_at=0)
         return
     if state=="verified":
@@ -342,7 +351,7 @@ def mentor_step(folder,db,row,note):
     expected,observed=measurements(row,readback)
     link="https://www.figma.com/design/"+row["file_key"]+"?node-id="+row["node_id"].replace(":","-")
     criteria,finding={TECHNIQUE:(CRITERIA,FINDING),grid.TECHNIQUE:(grid.CRITERIA,grid.FINDING),
-                      variables.TECHNIQUE:(variables.CRITERIA,variables.FINDING)}[row["technique"]]
+                      variables.TECHNIQUE:(variables.CRITERIA,variables.FINDING),reflow.TECHNIQUE:(reflow.CRITERIA,reflow.FINDING)}[row["technique"]]
     correction=json.loads(row["correction"]) if row["correction"] else {}
     if not review:
         from .figma_course_sources import lookup
@@ -371,6 +380,11 @@ def mentor_step(folder,db,row,note):
         if row["technique"]==grid.TECHNIQUE:
             packet["evidence"].update(correction=correction,initialReceipt=json.loads(row["initial_receipt"])["id"],
                                       resizeReceipt=row["resize_job"],corroboration=json.loads(row["corroboration"]))
+        if row["technique"]==reflow.TECHNIQUE:
+            first=json.loads(row["initial_receipt"])
+            packet["evidence"].update(initialReceipt=first["id"],resizeReceipt=row["resize_job"],
+                                     textHeights=[first["data"]["children"][0]["height"],readback["children"][0]["height"]],
+                                     initialWidth=first["data"]["width"],resizedWidth=readback["width"])
         if row["technique"]==variables.TECHNIQUE:
             packet["evidence"].update(originalExercise=note.get("originalExercise"),originalCriterion=note.get("originalCriterion"),
                                       techniqueScope=note.get("assessmentScope"),scopeCorrection=note.get("scopeCorrection"))
@@ -407,7 +421,7 @@ def mentor_step(folder,db,row,note):
         with db:
             record_practice(db,technique=row["technique"],finding=finding,verified=True,attempt_id=artifact_attempt(row),
                             source=row["source"],artifact=link,verdict=verdict)
-            if row["technique"]!=variables.TECHNIQUE or not variables.different_note_scope(note.get("originalExercise"),note.get("originalCriterion")):
+            if row["technique"]!=reflow.TECHNIQUE and (row["technique"]!=variables.TECHNIQUE or not variables.different_note_scope(note.get("originalExercise"),note.get("originalCriterion"))):
                 db.execute("update notes set level='practice_verified' where source=?",(row["source"],))
             move(db,row["id"],"passed","Упражнение принято наставником по всем критериям",
                  review=json.dumps(review,ensure_ascii=False),retry_at=0)
@@ -419,8 +433,9 @@ def mentor_step(folder,db,row,note):
 
 
 def ensure_capability(db,row,version):
-    is_grid=row["technique"]==grid.TECHNIQUE
-    kind,operation,action=("grid_resize","resize","figma_exam_resize") if is_grid else ("shared_variable","updateVariable","figma_exam_update_variable")
+    width_change=row["technique"] in (grid.TECHNIQUE,reflow.TECHNIQUE)
+    kind={grid.TECHNIQUE:"grid_resize",reflow.TECHNIQUE:"text_reflow",variables.TECHNIQUE:"shared_variable"}[row["technique"]]
+    operation,action=("resize","figma_exam_resize") if width_change else ("updateVariable","figma_exam_update_variable")
     if row["capability_receipt"]:
         return True
     if row["state"]=="waiting_for_grid_adapter" and version and row["capability_version"]==version and row["retry_at"]>time.time():
@@ -428,7 +443,7 @@ def ensure_capability(db,row,version):
     job=row["capability_job"]
     if not job:
         job=submit("figma_read",{"file":"Обучение","tool":"figma_capabilities","arguments":{}})
-        move(db,row["id"],"checking_grid_adapter" if is_grid else "checking_variable_adapter","Проверяю предоставленные плагином учебные действия",capability_job=job,retry_at=0)
+        move(db,row["id"],"checking_grid_adapter" if width_change else "checking_variable_adapter","Проверяю предоставленные плагином учебные действия",capability_job=job,retry_at=0)
         return False
     result=receipt("figma_read",job)
     if result is None:
@@ -441,7 +456,7 @@ def ensure_capability(db,row,version):
     reason=result.get("summary","")
     if result.get("status")=="answered":
         reason="Учебный Bridge не сообщил поддержку "+kind+" и "+action
-    move(db,row["id"],"waiting_for_grid_adapter" if is_grid else "waiting_for_variable_adapter",reason[:400],capability_job=None,capability_version=version,retry_at=time.time()+60)
+    move(db,row["id"],"waiting_for_grid_adapter" if width_change else "waiting_for_variable_adapter",reason[:400],capability_job=None,capability_version=version,retry_at=time.time()+60)
     return False
 
 
@@ -538,9 +553,13 @@ def step(folder,db,args):
                 with db:
                     db.execute("update practice_attempts set corroboration=? where id=?",
                                (json.dumps(corroboration,ensure_ascii=False),ident))
-            instruction={TECHNIQUE:PROMPT,grid.TECHNIQUE:grid.PROMPT,variables.TECHNIQUE:variables.PROMPT}[row["technique"]]
+            instruction={TECHNIQUE:PROMPT,grid.TECHNIQUE:grid.PROMPT,variables.TECHNIQUE:variables.PROMPT,reflow.TECHNIQUE:reflow.PROMPT}[row["technique"]]
+            if row["technique"]==reflow.TECHNIQUE:
+                previous=db.execute("select spec from practice_attempts where technique=? and file_key=? and id<>? and state='passed' order by updated_at desc limit 1",(reflow.TECHNIQUE,row["file_key"],ident)).fetchone()
+                if previous:payload["previousExercise"]=json.loads(previous[0])["characters"]
             messages=[{"role":"system","content":instruction},{"role":"user","content":json.dumps(payload,ensure_ascii=False)}]
             options={"schema":variables.MODEL_SCHEMA} if row["technique"]==variables.TECHNIQUE else {}
+            if row["technique"]==reflow.TECHNIQUE:options={"schema":reflow.SCHEMA}
             raw=CourseModel().chat(args.model,messages,**options)
             answer=json.loads(raw)
             correction=None
@@ -549,6 +568,10 @@ def step(folder,db,args):
                 correction={k:answer.get(k) for k in ("correctedExercise","correction")}
                 if any(not isinstance(value,str) or not 12<=len(value.strip())<=1500 for value in correction.values()):
                     raise ValueError("Ученик должен сопоставить свою идею с первоисточником и уточнить задание")
+            elif row["technique"]==reflow.TECHNIQUE:
+                spec=reflow.check_spec(answer)
+                if payload.get("previousExercise","").casefold()==spec["characters"].casefold():
+                    raise ValueError("Для переноса навыка требуется новый текст")
             else:
                 spec=variables.check_spec(answer) if row["technique"]==variables.TECHNIQUE else check_spec(answer)
             move(db,ident,"ready","Локальная модель подготовила проверяемые параметры",spec=json.dumps(spec,ensure_ascii=False),
@@ -561,13 +584,13 @@ def step(folder,db,args):
             if not ensure_capability(db,row,version):
                 return
         except (OSError,TimeoutError,ValueError,KeyError) as exc:
-            move(db,ident,"waiting_for_grid_adapter" if row["technique"]==grid.TECHNIQUE else "waiting_for_variable_adapter",str(exc)[:300],retry_at=time.time()+30)
+            move(db,ident,"waiting_for_variable_adapter" if row["technique"]==variables.TECHNIQUE else "waiting_for_grid_adapter",str(exc)[:300],retry_at=time.time()+30)
             return
     reading=bool(row["node_id"])
     resizing=row["technique"]!=TECHNIQUE and row["initial_receipt"] and not row["resize_receipt"]
     if resizing:
         field="resize_job"
-        action="figma_exam_resize" if row["technique"]==grid.TECHNIQUE else "figma_exam_update_variable"
+        action="figma_exam_update_variable" if row["technique"]==variables.TECHNIQUE else "figma_exam_resize"
     elif reading:
         field,action="observe_job","figma_exam_observe"
     else:

@@ -1161,7 +1161,7 @@ export const STREAM_INTERFACE_TOOLS = [
   }),
   interfaceTool('open', 'Открыть раздел по ID из inspect.', 'read', { destination: interfaceString() }),
   interfaceTool('open_figma', 'Открыть Figma Desktop и запустить мост в указанном открытом файле.', 'read', {file:interfaceString(180)}, []),
-  interfaceTool('figma_exam_apply', 'Выполнить учебную попытку Auto Layout, Grid или привязки переменной в учебном файле Figma.', 'write', {
+  interfaceTool('figma_exam_apply', 'Создать учебный пример в Figma для проверки Auto Layout, Grid, переноса текста или цветовой переменной.', 'write', {
     file_key: {type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']}, attempt_id: interfaceString(80),
     spec: {anyOf:[{type:'object',additionalProperties:false,required:['direction','spacing','padding','children'],properties:{
       direction:{type:'string',enum:['HORIZONTAL','VERTICAL']}, spacing:{type:'integer',minimum:0,maximum:96},
@@ -1176,13 +1176,16 @@ export const STREAM_INTERFACE_TOOLS = [
         items:{type:'object',additionalProperties:false,required:['name','col','span','row'],properties:{
           name:interfaceString(64),col:{type:'integer',minimum:0,maximum:11},span:{type:'integer',minimum:1,maximum:12},
           row:{type:'integer',minimum:0,maximum:15}}}},
+    }},{type:'object',additionalProperties:false,required:['kind','width','secondWidth','padding','characters'],properties:{
+      kind:{type:'string',enum:['text_reflow']},width:{type:'integer',enum:[320]},secondWidth:{type:'integer',enum:[1024]},
+      padding:{type:'integer',minimum:12,maximum:32},characters:{type:'string',minLength:90,maxLength:360},
     }},{type:'object',additionalProperties:false,required:['kind','variableName','initialColor','secondColor','items'],properties:{
       kind:{type:'string',enum:['shared_variable']},variableName:interfaceString(64),
       initialColor:{type:'string',pattern:'^#[0-9A-Fa-f]{6}$'},secondColor:{type:'string',pattern:'^#[0-9A-Fa-f]{6}$'},
       items:{type:'array',minItems:2,maxItems:4,items:{type:'object',additionalProperties:false,required:['name'],properties:{name:interfaceString(64)}}},
     }}]},
   }),
-  interfaceTool('figma_exam_resize', 'Установить вторую ширину учебного Grid для независимой проверки в Figma.', 'write', {
+  interfaceTool('figma_exam_resize', 'Установить вторую ширину учебной сетки или текстовой карточки для независимого чтения.', 'write', {
     file_key:{type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']},attempt_id:interfaceString(80),node_id:interfaceString(80),
   }),
   interfaceTool('figma_exam_update_variable', 'Изменить только значение общей цветовой переменной своей учебной попытки.', 'write', {

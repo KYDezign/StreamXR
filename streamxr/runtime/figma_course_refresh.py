@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 
 from .figma_course_intake import SEEDS
 
-ROUTING_VERSION="explicit-source-v2"
+ROUTING_VERSION="text-reflow-v3"
 HOUR=3600
 DAY=24*HOUR
-CANDIDATE=re.compile(r"auto[- ]layout|\bgrid\b|\bvariables?\b",re.I)
+CANDIDATE=re.compile(r"auto[- ]layout|\bgrid\b|\bvariables?\b|text dimensions|text layers|card and container",re.I)
 PERMANENT=re.compile(r"\b(?:HTTP\s*)?(?:404|410)\b|за пределы источников|exceeds 4 MB|Цитата модели|Модель не вернула|достаточно открытого учебного текста",re.I)
 
 

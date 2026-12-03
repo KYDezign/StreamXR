@@ -3,6 +3,7 @@ import re
 from urllib.parse import quote
 
 from . import figma_course_grid as grid
+from . import figma_course_reflow as reflow
 from . import figma_course_variables as variables
 from . import figma_course_sources as author
 from .figma_course_memory import known_practice
@@ -27,6 +28,7 @@ MATCHES = {
 REJECT = re.compile(r"\b(not|never|cannot|without|unsupported|except|don't|doesn't|can't)\b", re.I)
 ACTION = re.compile(r"\b(use[sd]?|set(?:s|ting)?|control[s]?|measure[sd]?|define[sd]?|adjust[s]?|add[s]?|creates?|appl(?:y|ied)|bind|span[s]?|resize[sd]?|distribute[s]?|allow[s]?|update[s]?)\b", re.I)
 LESSONS = {
+    reflow.TECHNIQUE: (reflow.TITLE, reflow.EXERCISE),
     PADDING: ("Отступы Auto Layout", "Собрать контейнер и проверить расстояния от границ и между слоями."),
     grid.TECHNIQUE: ("Адаптивная сетка Auto Layout", "Проверить ширину колонок и размещение плитки на двух размерах контейнера."),
     variables.TECHNIQUE: ("Общая цветовая переменная", "Привязать одну переменную к двум слоям, изменить цвет и проверить обе привязки."),
@@ -85,7 +87,12 @@ def match_passage(db, body, published, title):
 def route_source(db, url, body, published=None, title=""):
     if url in SEEDS:
         return None
-    matched=match_passage(db,body,published,title)
+    quote_text=reflow.passage(published)
+    # Body joins inline HTML runs with a space; source blocks retain the author's punctuation.
+    if quote_text and re.sub(r"\s+([:;,.!?])",r"\1",quote_text) in re.sub(r"\s+([:;,.!?])",r"\1",body):
+        matched=(url,reflow.TECHNIQUE,quote_text)
+    else:
+        matched=match_passage(db,body,published,title)
     if not matched:
         return None
     reference,technique,excerpt=matched
@@ -94,7 +101,8 @@ def route_source(db, url, body, published=None, title=""):
     prior=db.execute("select evidence from notes where source=?",(url,)).fetchone()
     # The same long article may already have a separate learner note on a different operation.
     # A fragment resolves to this exact passage without granting credit to the unrelated note.
-    target=locator if prior and prior[0]!=excerpt else url
+    existing=db.execute("select technique from practice_targets where source=?",(url,)).fetchone()
+    target=locator if (prior and prior[0]!=excerpt or existing and existing[0]!=technique) else url
     if published is not None:
         author.store(db,target,author.assignment(url,excerpt,published))
     equivalent=db.execute("""select source from practice_target_sources where technique=? and excerpt=?
@@ -114,6 +122,8 @@ def source_note(db, note, url, technique):
     result={**dict(note),"source":url}
     if proof:
         result.update(title=proof[0],evidence=proof[1],locator=proof[2],skill=LESSONS[technique][0],exercise=LESSONS[technique][1])
+    if technique==reflow.TECHNIQUE:
+        result.update(skill=reflow.TITLE,exercise=reflow.EXERCISE,criterion=reflow.CRITERION)
     if technique==variables.TECHNIQUE:
         original=note["exercise"]; criterion=note["criterion"]
         result.update(originalExercise=original,originalCriterion=criterion,
