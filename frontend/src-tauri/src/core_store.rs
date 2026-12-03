@@ -113,6 +113,55 @@ fn valid_id(id: &str) -> bool {
         && id.chars().all(|letter| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.'))
 }
 
+fn validate_workspace(value: &Value) -> Result<(), String> {
+    let object = value.as_object().ok_or("Ожидался объект конструктора проекта.")?;
+    if value["schemaVersion"].as_u64() != Some(1)
+        || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
+        || object.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "widgets")) {
+        return Err("Некорректная схема или раскладка конструктора проекта.".into());
+    }
+    let widgets = value["widgets"].as_array().ok_or("В конструкторе нужен массив widgets.")?;
+    if widgets.len() > 64 { return Err("В проекте допускается до 64 виджетов.".into()); }
+    let mut ids = BTreeSet::new();
+    let mut tables = BTreeSet::new();
+    let mut chart_sources = Vec::new();
+    for widget in widgets {
+        let fields = widget.as_object().ok_or("Ожидался объект виджета.")?;
+        // Widget IDs stay inside the document; they never become filesystem paths.
+        let id = widget["id"].as_str().filter(|id| !id.is_empty() && id.len() <= 80 && id.bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_' | b'.'))).ok_or("У виджета некорректный ID.")?;
+        if !ids.insert(id) { return Err(format!("Виджет {id} повторяется.")); }
+        if widget["title"].as_str().is_none_or(|name| name.trim().is_empty() || name.chars().count() > 120)
+            || !matches!(widget["groupBy"].as_str(), Some("status" | "priority" | "area")) {
+            return Err(format!("Проверьте заголовок и группировку виджета {id}."));
+        }
+        let allowed: &[&str] = match widget["type"].as_str() {
+            Some("table") => {
+                let filter = &widget["filter"];
+                if widget["source"] != "backlog" || filter.as_object().is_none_or(|fields| fields.len() != 1)
+                    || !matches!(filter["status"].as_str(), Some("all" | "todo" | "doing" | "blocked" | "done")) {
+                    return Err(format!("Проверьте источник и фильтр таблицы {id}."));
+                }
+                tables.insert(id);
+                &["id", "type", "title", "groupBy", "source", "filter"]
+            }
+            Some("chart") => {
+                let source = widget["tableId"].as_str().ok_or("Диаграмме нужна таблица проекта.")?;
+                chart_sources.push((id, source));
+                &["id", "type", "title", "groupBy", "tableId"]
+            }
+            _ => return Err(format!("Неизвестный тип виджета {id}.")),
+        };
+        if fields.keys().any(|key| !allowed.contains(&key.as_str())) {
+            return Err(format!("Неизвестное поле в виджете {id}."));
+        }
+    }
+    for (id, source) in chart_sources {
+        if !tables.contains(source) { return Err(format!("Для диаграммы {id} не найдена таблица {source}.")); }
+    }
+    Ok(())
+}
+
 fn validate_snapshot(snapshot: &Value) -> Result<(), String> {
     if snapshot["schemaVersion"] != 1 {
         return Err("Неподдерживаемая версия резервной копии.".into());
@@ -144,9 +193,11 @@ fn validate_snapshot(snapshot: &Value) -> Result<(), String> {
     }
     let projects = snapshot["projects"].as_object().ok_or("Нет списка проектов")?;
     for (key, project) in projects {
-        if !valid_id(key) || !project["backlog"]["tasks"].is_array() {
+        if !valid_id(key) || (project.get("backlog").is_none() && project.get("workspace").is_none())
+            || project.get("backlog").is_some_and(|backlog| !backlog["tasks"].is_array()) {
             return Err(format!("Некорректный проект {key}"));
         }
+        if let Some(workspace) = project.get("workspace") { validate_workspace(workspace)?; }
     }
     Ok(())
 }
@@ -241,6 +292,15 @@ fn import_data(dir: &Path, snapshot: &Value) -> Result<(), String> {
     }
     for (key, project) in snapshot["projects"].as_object().ok_or("Нет проектов")? {
         let folder = dir.join("projects").join(key);
+        if let Some(workspace) = project.get("workspace") {
+            let path = inside(dir, &format!("projects/{key}/workspace.json"))?;
+            if !path.exists() {
+                write_json(&path, workspace)?;
+            } else if read_json(&path, Value::Null)? != *workspace {
+                archive(dir, "workspaces", key, workspace)?;
+            }
+        }
+        if project.get("backlog").is_none() { continue; }
         let path = folder.join("backlog.json");
         if !path.exists() {
             write_json(&path, &project["backlog"])?;
@@ -303,6 +363,32 @@ fn sanitize(value: &mut Value) {
     }
 }
 
+// Redaction also runs over user-defined IDs. A masked ID must stay valid and
+// every chart must keep pointing to the same table after exporting.
+fn redact_workspace_ids(workspace: &mut Value) {
+    let widgets = workspace["widgets"].as_array_mut().expect("validated workspace");
+    let mut used: BTreeSet<String> = widgets.iter().filter_map(|w| w["id"].as_str().map(String::from)).collect();
+    let mut aliases = BTreeMap::new();
+    let mut number = 0;
+    for widget in widgets.iter_mut() {
+        let mut masked = widget["id"].clone();
+        sanitize(&mut masked);
+        if masked == widget["id"] { continue; }
+        let alias = loop {
+            number += 1;
+            let candidate = format!("redacted-widget-{number}");
+            if used.insert(candidate.clone()) { break candidate; }
+        };
+        aliases.insert(widget["id"].as_str().unwrap().to_owned(), alias.clone());
+        widget["id"] = json!(alias);
+    }
+    for widget in widgets {
+        if let Some(alias) = widget["tableId"].as_str().and_then(|id| aliases.get(id)) {
+            widget["tableId"] = json!(alias);
+        }
+    }
+}
+
 fn export_data(dir: &Path) -> Result<Value, String> {
     let skills = read_json(&dir.join("skills.json"), json!([]))?;
     let mut bodies = BTreeMap::new();
@@ -319,10 +405,23 @@ fn export_data(dir: &Path) -> Result<Value, String> {
         for entry in std::fs::read_dir(folder).map_err(|error| error.to_string())? {
             let entry = entry.map_err(|error| error.to_string())?;
             if entry.file_type().map_err(|error| error.to_string())?.is_dir() {
-                projects.insert(entry.file_name().to_string_lossy().into_owned(), json!({
-                    "backlog":read_json(&entry.path().join("backlog.json"),json!({"tasks":[]}))?,
-                    "log":read_json(&entry.path().join("backlog_log.json"),json!([]))?,
-                }));
+                let key = entry.file_name().to_string_lossy().into_owned();
+                if !valid_id(&key) { return Err(format!("Некорректный ID проекта {key}.")); }
+                let backlog = entry.path().join("backlog.json");
+                let log = entry.path().join("backlog_log.json");
+                let workspace = inside(dir, &format!("projects/{key}/workspace.json"))?;
+                let mut project = json!({});
+                if backlog.try_exists().map_err(|e| e.to_string())? || log.try_exists().map_err(|e| e.to_string())? {
+                    project["backlog"] = read_json(&backlog, json!({"tasks":[]}))?;
+                    project["log"] = read_json(&log, json!([]))?;
+                }
+                if workspace.try_exists().map_err(|e| e.to_string())? {
+                    let mut data = read_json(&workspace, Value::Null)?;
+                    validate_workspace(&data)?;
+                    redact_workspace_ids(&mut data);
+                    project["workspace"] = data;
+                }
+                if project != json!({}) { projects.insert(key, project); }
             }
         }
     }
@@ -759,6 +858,10 @@ fn project_key(value: &str) -> String {
 }
 
 fn project_path(dir: &Path, project: &str, name: &str) -> Result<PathBuf, String> {
+    if name == "workspace.json" {
+        if project.trim().is_empty() { return Err("Выберите проект для конструктора.".into()); }
+        return inside(dir, &format!("projects/{}/workspace.json", project_key(project)));
+    }
     if !["backlog.json","backlog_log.json"].contains(&name) {
         return Err("Неподдерживаемый файл состояния проекта.".into());
     }
@@ -817,14 +920,15 @@ fn bind_project_files(dir: &Path, old: &str, new: &str) -> Result<(), String> {
     if old.trim().is_empty() || new.trim().is_empty() { return Err("Нужны исходный проект и папка.".into()); }
     if project_key(old) == project_key(new) { return Ok(()); }
     let mut copies = Vec::new();
-    for name in ["backlog.json", "backlog_log.json"] {
+    for name in ["backlog.json", "backlog_log.json", "workspace.json"] {
         let from = project_path(dir, old, name)?;
         let to = project_path(dir, new, name)?;
         let data = read_json(&from, Value::Null)?;
         if data.is_null() { continue; }
+        if name == "workspace.json" { validate_workspace(&data)?; }
         let existing = read_json(&to, Value::Null)?;
         if existing == data { continue; }
-        if !existing.is_null() { return Err("У папки уже есть свой бэклог или журнал. Сверьте оба проекта перед объединением.".into()); }
+        if !existing.is_null() { return Err(format!("У папки уже есть свой {name}. Сверьте оба проекта перед объединением.")); }
         copies.push((to, data));
     }
     for (path, data) in copies { write_json(&path, &data)?; }
@@ -875,18 +979,29 @@ pub fn sx_project_write(
     expected_content: Option<String>, remove_task_id: Option<String>,
 ) -> Result<(), String> {
     initialize(&app)?;
+    write_project_file(&root(&app)?, &project_root, &name, &content, expected_content.as_deref(), remove_task_id.as_deref())
+}
+
+fn write_project_file(dir: &Path, project: &str, name: &str, content: &str, expected: Option<&str>, remove_task_id: Option<&str>) -> Result<(), String> {
     let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
-    let data: Value = serde_json::from_str(&content).map_err(|error|error.to_string())?;
+    let data: Value = serde_json::from_str(content).map_err(|error|error.to_string())?;
     if name == "backlog.json" && !data["tasks"].is_array() { return Err("Нет массива задач.".into()); }
     if name == "backlog_log.json" && !data.is_array() { return Err("Ожидался журнал изменений.".into()); }
-    let path = project_path(&root(&app)?, &project_root, &name)?;
-    if name == "backlog.json" {
+    let path = project_path(dir, project, name)?;
+    if matches!(name, "workspace.json" | "backlog.json") {
         let existing = match std::fs::read_to_string(&path) {
             Ok(raw) => Some(raw),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.to_string()),
         };
-        validate_backlog_write(existing.as_deref(), expected_content.as_deref(), &data, remove_task_id.as_deref())?;
+        if name == "workspace.json" {
+            if existing.as_deref() != expected {
+                return Err("Конструктор изменился. Обновите проект перед записью.".into());
+            }
+            validate_workspace(&data)?;
+        } else {
+            validate_backlog_write(existing.as_deref(), expected, &data, remove_task_id)?;
+        }
     }
     atomic(&path, content.as_bytes())
 }
@@ -969,6 +1084,138 @@ mod tests {
         write_json(&dest,&later).unwrap();
         assert!(bind_project_files(dir,from,to).is_err());
         assert_eq!(read_json(&dest,Value::Null).unwrap(),later);
+    }
+
+    fn workspace_fixture() -> Value {
+        json!({"schemaVersion":1,"layout":"columns","widgets":[
+            {"id":"chart.1","type":"chart","title":"По статусам","tableId":"t1","groupBy":"area"},
+            {"id":"t1","type":"table","title":"Задачи","source":"backlog","filter":{"status":"doing"},"groupBy":"status"}
+        ]})
+    }
+
+    #[test]
+    fn workspace_validates_schema_identifiers_and_table_references() {
+        let doc = workspace_fixture();
+        assert!(validate_workspace(&doc).is_ok());
+        let mut unicode = doc.clone();
+        unicode["widgets"][0]["title"] = json!("🌐".repeat(120));
+        assert!(validate_workspace(&unicode).is_ok());
+        unicode["widgets"][0]["title"] = json!("🌐".repeat(121));
+        assert!(validate_workspace(&unicode).is_err());
+        assert!(validate_workspace(&json!({"schemaVersion":1,"layout":"rows","widgets":[]})).is_ok());
+        for (pointer, bad) in [
+            ("/schemaVersion", json!(2)), ("/layout", json!("free")), ("/widgets", json!({})),
+            ("/widgets/0/id", json!("t1")), ("/widgets/1/id", json!("../outside")),
+            ("/widgets/0/id", json!("x".repeat(81))), ("/widgets/0/title", json!("я".repeat(121))),
+            ("/widgets/0/title", json!(" ")), ("/widgets/0/type", json!("html")), ("/widgets/0/groupBy", json!("bogus")),
+            ("/widgets/1/source", json!("files")), ("/widgets/1/filter/status", json!("invalid")),
+            ("/widgets/0/tableId", json!("chart.1")), ("/widgets/0/tableId", json!("missing"))
+        ] {
+            let mut invalid = doc.clone();
+            *invalid.pointer_mut(pointer).unwrap() = bad;
+            assert!(validate_workspace(&invalid).is_err(), "{pointer}");
+        }
+        let mut invalid = doc.clone();
+        invalid["widgets"][1]["tasks"] = json!([]);
+        assert!(validate_workspace(&invalid).is_err());
+        let mut many = doc;
+        many["widgets"] = json!((0..65).map(|n| json!({"id":n.to_string(),"type":"table","title":"T",
+            "source":"backlog","filter":{"status":"all"},"groupBy":"status"})).collect::<Vec<_>>());
+        assert!(validate_workspace(&many).is_err());
+        many["widgets"].as_array_mut().unwrap().pop();
+        assert!(validate_workspace(&many).is_ok());
+    }
+
+    #[test]
+    fn workspace_concurrent_writers_require_the_original_bytes() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let file = "workspace.json";
+        let project = "project:Constructor";
+        let initial = serde_json::to_string_pretty(&workspace_fixture()).unwrap();
+        write_project_file(dir, project, file, &initial, None, None).unwrap();
+        assert!(write_project_file(dir, project, file, &initial, None, None).is_err());
+        assert!(write_project_file(dir, project, file, &initial, Some(&workspace_fixture().to_string()), None).is_err());
+        let barrier = std::sync::Barrier::new(2);
+        let winners = std::thread::scope(|scope| {
+            let threads: Vec<_> = ["А", "Б"].into_iter().map(|title| {
+                let mut document = workspace_fixture();
+                document["widgets"][1]["title"] = json!(title);
+                let text = document.to_string();
+                let base = &initial;
+                let start = &barrier;
+                scope.spawn(move || {
+                    start.wait();
+                    write_project_file(dir, project, file, &text, Some(base), None).ok().map(|()| text)
+                })
+            }).collect();
+            threads.into_iter().filter_map(|t| t.join().unwrap()).collect::<Vec<_>>()
+        });
+        assert_eq!(winners.len(), 1);
+        let path = project_path(dir, project, file).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), winners[0]);
+        assert!(write_project_file(dir, project, file, "{}", Some(&winners[0]), None).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), winners[0]);
+    }
+
+    #[test]
+    fn workspace_export_redacts_sensitive_ids_without_breaking_charts() {
+        let folder = tempfile::tempdir().unwrap();
+        let dir = folder.path().join("stream-core");
+        let project = "project:redaction";
+        let mut doc = workspace_fixture();
+        let sensitive_id = format!("sk-{}", "A".repeat(24));
+        doc["widgets"][1]["id"] = json!(sensitive_id);
+        doc["widgets"][0]["tableId"] = json!(sensitive_id);
+        doc["widgets"][0]["id"] = json!("redacted-widget-1");
+        write_project_file(&dir,project,"workspace.json",&doc.to_string(),None,None).unwrap();
+        let data = export_data(&dir).unwrap();
+        let portable = &data["projects"][project_key(project)]["workspace"];
+        validate_workspace(portable).unwrap();
+        assert!(!portable.to_string().contains(&sensitive_id));
+        assert_eq!(portable["widgets"][1]["id"], portable["widgets"][0]["tableId"]);
+        assert_ne!(portable["widgets"][0]["id"], portable["widgets"][1]["id"]);
+    }
+
+    #[test]
+    fn workspace_only_project_restores_binds_and_keeps_local_edits() {
+        let temp = tempfile::tempdir().unwrap();
+        let first = temp.path().join("first/stream-core");
+        let other = temp.path().join("second/stream-core");
+        let project = "project:actions";
+        let key = project_key(project);
+        let incoming = workspace_fixture();
+        std::fs::create_dir_all(&first).unwrap();
+        write_project_file(&first, project, "workspace.json", &incoming.to_string(), None, None).unwrap();
+        let snapshot = export_data(&first).unwrap();
+        assert_eq!(snapshot["projects"][&key], json!({"workspace":incoming}));
+        import_data(&other, &snapshot).unwrap();
+        assert_eq!(export_data(&other).unwrap()["projects"], snapshot["projects"]);
+        assert!(!project_path(&other, project, "backlog.json").unwrap().exists());
+        let path = project_path(&other, project, "workspace.json").unwrap();
+        let raw = std::fs::read_to_string(&path).unwrap();
+        let mut local = incoming.clone();
+        local["layout"] = json!("rows");
+        write_project_file(&other, project, "workspace.json", &local.to_string(), Some(&raw), None).unwrap();
+        for _ in 0..2 { import_data(&other, &snapshot).unwrap(); }
+        assert_eq!(read_json(&path, Value::Null).unwrap(), local);
+        let mut conflicts = std::fs::read_dir(other.join("conflicts/workspaces")).unwrap();
+        let saved = conflicts.next().unwrap().unwrap().path();
+        assert_eq!(read_json(&saved, Value::Null).unwrap(), incoming);
+        assert!(conflicts.next().is_none());
+        let destination = "D:/Actions";
+        bind_project_files(&other, project, destination).unwrap();
+        assert_eq!(read_json(&project_path(&other,destination,"workspace.json").unwrap(),Value::Null).unwrap(),local);
+        let before = export_data(&other).unwrap()["projects"].clone();
+        let mut invalid = snapshot.clone();
+        invalid["projects"][&key]["workspace"]["widgets"][0]["tableId"] = json!("absent");
+        assert!(import_data(&other,&invalid).is_err());
+        assert_eq!(export_data(&other).unwrap()["projects"], before);
+        let mut older = snapshot;
+        older["projects"][&key] = json!({"backlog":{"tasks":[]},"log":[]});
+        import_data(&other, &older).unwrap();
+        assert_eq!(read_json(&path, Value::Null).unwrap(), local);
+        assert_eq!(export_data(&other).unwrap()["projects"][&key]["backlog"], json!({"tasks":[]}));
     }
 
     #[test]

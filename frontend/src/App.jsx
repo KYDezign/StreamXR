@@ -16,6 +16,7 @@ import LocalModelsPanel from './localModels';
 import { Component, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import BacklogView from './BacklogView';
+import WorkspaceBuilder from './WorkspaceBuilder';
 import ExecutionPlan from './ExecutionPlan';
 import { AutonomySwitch } from './AutonomySwitch';
 import { getMode, requestStop } from './autonomy';
@@ -448,6 +449,7 @@ const PERSONAL = [
   { id: 'control', label: 'Управление' },
   { id: 'screen', label: 'Экран' },
   { id: 'backlog', label: 'Бэклог проекта' },
+  { id: 'workspace-builder', label: 'Конструктор' },
   { id: 'connectors', label: 'Коннекторы' },
   { id: 'mcp', label: 'Связь с ИИ' },
   { id: 'mentors', label: 'Наставники' },
@@ -3678,7 +3680,7 @@ chatInFlight.current = true;
               onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
             {[
               ['Подключения', 'link', ['connectors', 'mcp', 'accounts', 'mentors']],
-              ['Процессы', 'folder', ['backlog', 'agent-map', 'control', 'screen']],
+              ['Процессы', 'folder', ['workspace-builder', 'backlog', 'agent-map', 'control', 'screen']],
               ['Настройки', 'sliders', ['update']],
             ].map(([label, icon, ids]) => <details className="ds-nav-group" key={label} open={ids.includes(sectionId) || undefined}>
               <summary><NavIcon name={icon} />{label}</summary>
@@ -3767,7 +3769,9 @@ chatInFlight.current = true;
         )}
 
         <section className="content" style={{ minHeight: 0, display: "flex", flexDirection: "column" }}>
-          {sectionId === 'work-observer' ? (
+          {sectionId === 'workspace-builder' ? (
+            <SxBoundary><WorkspaceBuilder projects={projects} project={project} onSelect={setProjectId} /></SxBoundary>
+          ) : sectionId === 'work-observer' ? (
             <SxBoundary><WorkObserver embeddedScope={workScope} onOverview={() => openCoreTab('overview')} /></SxBoundary>
           ) : sectionId === 'mentors' ? (
             <MentorPanel providerLabel={providerLabel} model={model} providers={providers} qwenBase={qwenBase} qwenKey={qwenKey} />

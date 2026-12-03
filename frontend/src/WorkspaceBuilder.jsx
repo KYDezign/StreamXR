@@ -1,0 +1,203 @@
+import { Component, useEffect, useRef, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { readDb } from './backlogLive';
+import { STATUSES, STATUS_NAMES } from './backlogOps.js';
+import { addWidget, distribution, emptyWorkspace, GROUPS, groupName, moveWidget, removeWidget,
+  updateWidget, validateWorkspace, visibleTasks } from './workspaceDocument.js';
+import './WorkspaceBuilder.css';
+
+const fileName = 'workspace.json';
+const missing = error => /os error 2\b/i.test(String(error));
+const message = error => String(error?.message || error);
+
+function Select({ label, value, options, onChange, disabled }) {
+  return <label className="wb-control">{label}
+    <select aria-label={label} data-stream-action="select" value={value} disabled={disabled}
+      onChange={e => onChange(e.target.value)}>
+      {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select>
+  </label>;
+}
+
+class WidgetBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed
+      ? <p role="alert">Данные этого виджета не удалось отобразить. <button onClick={() => this.setState({ failed: false })}>Повторить</button></p>
+      : this.props.children;
+  }
+}
+
+function TaskTable({ rows, groupBy }) {
+  const [limit, setLimit] = useState(12);
+  const sorted = [...rows].sort((a,b) => groupName(a, groupBy).localeCompare(groupName(b, groupBy), 'ru'));
+  if (!rows.length) return <p className="wb-empty">Под этот фильтр задач нет.</p>;
+  return <>
+    <div className="wb-table-scroll"><table><thead><tr><th>Задача</th><th>{GROUPS[groupBy]}</th></tr></thead>
+      <tbody>{sorted.slice(0, limit).map(t => <tr key={t.id}>
+        <td><small>{t.id}</small>{t.title}</td><td>{groupName(t, groupBy)}</td>
+      </tr>)}</tbody></table></div>
+    {limit < rows.length && <button data-stream-action="click" onClick={() => setLimit(n => n + 24)}>Показать ещё · {rows.length - limit}</button>}
+  </>;
+}
+
+function Bars({ rows, groupBy }) {
+  const series = distribution(rows, groupBy);
+  if (!series.length) return <p className="wb-empty">В связанной таблице нет строк по этому фильтру.</p>;
+  return <figure className="wb-chart"><figcaption>Число задач · всего {rows.length}</figcaption>
+    {series.map(([label, count], i) => <div className="wb-bar" key={label}>
+      <span>{label}</span><div aria-hidden="true"><i data-series={i % 4} style={{ width: (100 * count / series[0][1]) + '%' }} /></div><b>{count}</b>
+    </div>)}
+  </figure>;
+}
+
+function Widget({ widget: w, doc, tasks, sourceProblem, isLoading, busy, commit }) {
+  const tables = doc.widgets.filter(w => w.type === 'table');
+  const pos = doc.widgets.findIndex(item => item.id === w.id);
+  const table = w.type === 'table' ? w : tables.find(table => table.id === w.tableId);
+  const rows = visibleTasks(table, tasks);
+  const change = patch => commit(next => updateWidget(next, w.id, patch));
+  return <article className="wb-widget" aria-label={w.title}>
+    <header><div><small>{w.type === 'table' ? 'Таблица · Бэклог проекта' : 'График · ' + table.title}</small><h3>{w.title}</h3></div>
+      <details className="wb-edit"><summary aria-label={'Настроить ' + w.title}>Настроить</summary>
+        <form onSubmit={e => { e.preventDefault(); const title = new FormData(e.currentTarget).get('title').trim(); if (title) change({title}); }}>
+          <label>Название<input data-stream-action="fill" key={w.title} name="title" defaultValue={w.title} maxLength={120} required /></label>
+          <button data-stream-action="click" disabled={busy}>Переименовать</button>
+        </form>
+        <div className="wb-actions">
+          <button data-stream-action="click" disabled={busy || pos === 0} onClick={() => commit(d => moveWidget(d, w.id, -1))}>Раньше</button>
+          <button data-stream-action="click" disabled={busy || pos === doc.widgets.length - 1} onClick={() => commit(d => moveWidget(d, w.id, 1))}>Позже</button>
+          <button data-stream-action="click" disabled={busy} onClick={() => commit(d => removeWidget(d, w.id))}>Удалить виджет</button>
+        </div>
+      </details>
+    </header>
+    <div className="wb-filters">
+      {w.type === 'table'
+        ? <Select label="Фильтр статуса" value={w.filter.status} disabled={busy}
+          options={[['all','Все статусы'], ...STATUSES.map(key => [key, STATUS_NAMES[key]])]}
+          onChange={status => change({ filter: { status } })} />
+        : <Select label="Связанная таблица" value={w.tableId} options={tables.map(t => [t.id, t.title])}
+          disabled={busy} onChange={tableId => change({ tableId })} />}
+      <Select label={w.type === 'table' ? 'Группировка таблицы' : 'Группировка графика'} value={w.groupBy}
+        options={Object.entries(GROUPS)} disabled={busy} onChange={groupBy => change({ groupBy })} />
+    </div>
+    {sourceProblem ? <p role="alert">{sourceProblem}</p> : isLoading ? <p>Читаю задачи проекта…</p> :
+      w.type === 'table' ? <TaskTable key={w.filter.status} rows={rows} groupBy={w.groupBy} /> : <Bars rows={rows} groupBy={w.groupBy} />}
+  </article>;
+}
+
+function ProjectCanvas({ projectRoot }) {
+  const [saved, setSaved] = useState(null);
+  const [previous, setPrevious] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [incoming, setIncoming] = useState(null);
+  const [source, setSource] = useState({ tasks: [], loading: true, error: '' });
+  const lock = useRef(false);
+  const mounted = useRef(false);
+  const picker = useRef(null);
+  useEffect(() => {
+    let alive = true;
+    mounted.current = true;
+    async function loadDocument() {
+      try {
+        let raw = null;
+        try { raw = await invoke('sx_project_read', {projectRoot, name: fileName}); }
+        catch (e) { if (!missing(e)) throw e; }
+        const doc = raw === null ? emptyWorkspace() : validateWorkspace(JSON.parse(raw));
+        if (alive) { setSaved({ raw, doc }); setError(''); setPrevious(null); }
+      } catch (e) { if (alive) setError(message(e)); }
+    }
+    let reading = false;
+    async function loadRows() {
+      if (reading) return;
+      reading = true;
+      try {
+        const { db } = await readDb(projectRoot);
+        if (alive) setSource({ tasks: db.tasks, loading: false, error: '' });
+      } catch (e) {
+        if (alive) setSource({ tasks: [], loading: false, error: missing(e) ? 'У проекта пока нет бэклога.' : message(e) });
+      } finally { reading = false; }
+    }
+    loadDocument(); loadRows();
+    const timer = setInterval(loadRows, 8000);
+    window.addEventListener('streamxr-backlog', loadRows);
+    return () => { alive = false; mounted.current = false; clearInterval(timer); window.removeEventListener('streamxr-backlog', loadRows); };
+  }, [projectRoot, reload]);
+
+  async function commit(transform, undo = false) {
+    if (lock.current || !saved) return;
+    lock.current = true; setBusy(true); setError('');
+    try {
+      const next = validateWorkspace(transform(saved.doc));
+      const raw = JSON.stringify(next);
+      await invoke('sx_project_write', { projectRoot, name:fileName, content:raw, expectedContent:saved.raw });
+      if (mounted.current) {
+        setPrevious(undo ? null : saved.doc); setSaved({ raw, doc:next });
+        setIncoming(null); setNotice(undo ? 'Изменение отменено' : 'Сохранено в проекте');
+      }
+    } catch (e) { if (mounted.current) setError(message(e)); }
+    finally { lock.current = false; if (mounted.current) setBusy(false); }
+  }
+
+  function exportLayout() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(saved.doc, null, 2)], {type:'application/json'}));
+    const link = document.createElement('a'); link.href = url; link.download = 'stream-workspace.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  async function importLayout(file) {
+    if (!file) return;
+    setIncoming(null); setError('');
+    try {
+      if (file.size > 256 * 1024) throw new Error('Файл схемы превышает 256 КБ.');
+      const next = validateWorkspace(JSON.parse(await file.text()));
+      if (mounted.current) setIncoming(next);
+    } catch (e) { if (mounted.current) setError(message(e)); }
+  }
+
+  const doc = saved?.doc;
+  return <>
+    {error && <div role="alert" className="wb-alert">{error}
+      <button data-stream-action="click" disabled={busy} onClick={() => { setSaved(null); setReload(n => n + 1); }}>Перечитать</button></div>}
+    {doc && <>
+      <div className="wb-toolbar">
+        <button className="wb-primary" data-stream-action="click" disabled={busy || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'table'))}>Добавить таблицу</button>
+        <button data-stream-action="click" disabled={busy || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'chart'))}>Добавить график</button>
+        <Select label="Раскладка" value={doc.layout} disabled={busy} options={[['columns','Колонки'],['rows','По вертикали']]} onChange={layout => commit(d => ({...d,layout}))} />
+        <details className="wb-file"><summary>Файл</summary><div className="wb-actions">
+          <button data-stream-action="click" disabled={busy} onClick={exportLayout}>Экспорт схемы</button>
+          <button data-stream-action="click" disabled={busy} onClick={() => picker.current.click()}>Импорт схемы</button>
+          <input ref={picker} hidden type="file" accept=".json,application/json" onChange={e => {
+            const file = e.target.files[0]; e.target.value = ''; void importLayout(file);
+          }} />
+        </div></details>
+        {previous && <button data-stream-action="click" disabled={busy} onClick={() => commit(() => previous, true)}>Отменить изменение</button>}
+      </div>
+      {incoming && <div className="wb-alert">Открыть схему в этом проекте? Виджетов в файле · {incoming.widgets.length}
+        <button data-stream-action="click" disabled={busy} onClick={() => commit(() => incoming)}>Применить схему</button>
+        <button onClick={() => setIncoming(null)}>Отмена</button></div>}
+      <div role="status" className="wb-status">{busy ? 'Сохранение…' : notice}</div>
+      {!doc.widgets.length && <div className="wb-start"><h3>Добавьте первую таблицу</h3><p>Источником станет бэклог этого проекта. Затем можно связать таблицу с графиком.</p></div>}
+      <div className={'wb-canvas wb-' + doc.layout}>{doc.widgets.map(w =>
+        <WidgetBoundary key={w.id}><Widget widget={w} doc={doc} tasks={source.tasks} isLoading={source.loading}
+          sourceProblem={source.error} busy={busy} commit={commit} /></WidgetBoundary>)}</div>
+    </>}
+    {!doc && !error && <p role="status">Открываю рабочее пространство…</p>}
+  </>;
+}
+
+export default function WorkspaceBuilder({ projects, project, onSelect }) {
+  const root = project?.path || (project && 'project:' + project.name);
+  return <section className="section wb-shell">
+    <div className="wb-heading"><h2>Конструктор</h2>
+      <Select label="Проект конструктора" value={project ? String(project.id) : ''} options={[
+        ['', 'Выберите проект'], ...projects.map(p => [String(p.id), p.name])]}
+        onChange={id => onSelect(projects.find(p => String(p.id) === id)?.id ?? null)} />
+    </div>
+    {root ? <ProjectCanvas key={root} projectRoot={root} /> : <p className="wb-empty">Выберите проект, чтобы открыть его рабочее пространство.</p>}
+  </section>;
+}
