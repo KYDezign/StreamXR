@@ -712,21 +712,44 @@ fn backup(app: &AppHandle, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| "Некорректный путь.".to_string())?;
-    let name = path
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let tmp = parent.join(format!(".{}.streamxr.tmp", name));
-    fs::write(&tmp, content).map_err(|e| format!("Не удалось записать файл: {e}"))?;
-    if let Err(e) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(format!("Не удалось заменить файл: {e}"));
+fn write_atomic(path: &Path, content: &str, replace: bool) -> Result<(), String> {
+    let parent = path.parent().ok_or("Некорректный путь.")?;
+    let mut pending = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+    pending.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+    pending.as_file().sync_all().map_err(|e| e.to_string())?;
+    if replace { pending.persist(path) } else { pending.persist_noclobber(path) }
+        .map_err(|e| format!("Не удалось сохранить файл: {e}"))?;
+    verify_file_content(path, content.as_bytes()).map_err(|e| format!("Файл записан, нужна сверка текущего содержимого: {e}"))
+}
+
+fn verify_file_content(path: &Path, expected: &[u8]) -> std::io::Result<()> {
+    let mut file = fs::File::open(path)?;
+    let mut buffer = [0u8; 32 * 1024];
+    let mismatch = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Содержимое файла изменилось");
+    for chunk in expected.chunks(buffer.len()) {
+        file.read_exact(&mut buffer[..chunk.len()])?;
+        if &buffer[..chunk.len()] != chunk { return Err(mismatch()); }
     }
+    if file.read(&mut buffer[..1])? != 0 { return Err(mismatch()); }
     Ok(())
+}
+
+#[cfg(test)]
+mod verified_file_tests {
+    use super::*;
+    #[test]
+    fn readback_matches_disk_and_concurrent_create_preserves_first_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("result.txt");
+        let data = "й".repeat(40000);
+        write_atomic(&path, &data, false).unwrap();
+        assert!(write_atomic(&path, "other", false).is_err());
+        verify_file_content(&path, data.as_bytes()).unwrap();
+        assert!(verify_file_content(&path, &data.as_bytes()[..32]).is_err());
+        assert!(verify_file_content(&path, b"other").is_err());
+        write_atomic(&path, "", true).unwrap();
+        verify_file_content(&path, b"").unwrap();
+    }
 }
 
 fn t_edit(app: &AppHandle, a: &Value) -> Result<String, String> {
@@ -757,7 +780,7 @@ fn t_edit(app: &AppHandle, a: &Value) -> Result<String, String> {
         ));
     }
     backup(app, &r.path)?;
-    write_atomic(&r.path, &text.replacen(old.as_str(), new.as_str(), 1))?;
+    write_atomic(&r.path, &text.replacen(old.as_str(), new.as_str(), 1), true)?;
     audit(app, &format!("edit {}", shown(&r.path)));
     Ok(format!("Изменён {}. Копия сохранена.", shown(&r.path)))
 }
@@ -785,7 +808,7 @@ fn t_write(app: &AppHandle, a: &Value) -> Result<String, String> {
         }
         backup(app, &r.path)?;
     }
-    write_atomic(&r.path, &content)?;
+    write_atomic(&r.path, &content, exists)?;
     audit(app, &format!("write {} exists={}", shown(&r.path), exists));
     Ok(format!(
         "{} {} ({}).",

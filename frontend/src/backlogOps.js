@@ -1,5 +1,7 @@
 // Живой бэклог: чистые операции над содержимым backlog.json (без доступа к файлам).
 // Формат совместим с backlog.py: { tasks: [{id,title,pri,zone,deps,status,note,why}], resume: {file,line,note}, log: [...] }.
+import { sameMessage } from './chatSessions.js';
+
 export const PRI = ['P0', 'P1', 'P2', 'P3', 'P4'];
 export const PRI_NAMES = { P0: 'сейчас', P1: 'основа', P2: 'далее', P3: 'позже', P4: 'в конце' };
 export const STATUSES = ['todo', 'doing', 'done', 'blocked'];
@@ -108,7 +110,7 @@ export function addTask(db, a, by) {
   const pri = a.pri == null || a.pri === '' ? 'P2' : normalizePriority(a.pri);
   const id = nextId(db);
   const deps = cleanDeps(db, null, a.deps);
-  db.tasks.push({ id, title, pri, zone: String(a.zone || 'release').trim() || 'release', deps, status: 'todo', note: String(a.note || ''), why: '' });
+  db.tasks.push({ id, title, pri, zone: String(a.zone || 'release').trim() || 'release', deps, status: 'todo', note: String(a.note || ''), why: '', ...(a.origin ? { origin: a.origin } : {}) });
   addLog(db, by, 'add', id, title);
   return id;
 }
@@ -117,7 +119,7 @@ export function enqueueTask(db, args, by) {
   const title = String(args.title ?? '').trim();
   if (!title) throw new Error('Нужно название задачи (title).');
   const key = backlogTitleKey(title);
-  const existing = db.tasks.find((task) => task.status !== 'done' && backlogTitleKey(task.title) === key);
+  const existing = db.tasks.find(task => args.origin ? sameMessage(args.origin,task.origin) : task.status !== 'done' && backlogTitleKey(task.title) === key);
   if (existing) return { id: existing.id, status: existing.status, created: false };
   return { id: addTask(db, { ...args, title }, by), status: 'todo', created: true };
 }

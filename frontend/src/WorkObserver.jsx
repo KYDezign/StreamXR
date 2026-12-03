@@ -9,7 +9,7 @@ const STATUS = {
   running: 'В работе', waiting: 'Ожидает решения', ok: 'Выполнено',
   answered: 'Завершено', error: 'Ошибка', fail: 'Ошибка', invalid: 'Ошибка',
   blocked: 'Заблокировано', interrupted: 'Прервано', unverified: 'Требует проверки',
-  not_dispatched: 'Не отправлено',
+  not_dispatched: 'Не отправлено', acknowledged: 'Команда принята', verified: 'Результат сверен',
 };
 const CLOCK = new Intl.DateTimeFormat('ru', { timeStyle: 'medium' });
 
@@ -187,6 +187,8 @@ function StepDetails({ row }) {
       <p className="wo-meta">{[row.connector && row.tool ? row.connector + '.' + row.tool : '', authors?.join(', '), STATUS[row.status],
         row.ms > 0 ? row.ms + ' мс' : ''].filter(Boolean).join(' · ')}</p>
       {target && <p className="wo-target">{target}</p>}
+      {row.criterion && <p className="wo-meta">Ожидаемый результат · {row.criterion}</p>}
+      {row.verification && <p>{row.verification}</p>}
       {row.target && Object.keys(row.target).length > 1 && <details>
         <summary>Параметры</summary>
         <pre>{JSON.stringify(row.target, null, 2)}</pre>

@@ -1,8 +1,9 @@
 
-import { redactSecrets } from './pipeline.js';
+import { redactSecrets, riskOf } from './pipeline.js';
 
 const TARGET_FIELDS = ['path', 'query', 'name', 'title', 'url', 'node_id', 'page_id',
-  'page_name', 'resource', 'range', 'file', 'object_name', 'asset_path', 'tool', 'toolset', 'destination'];
+  'page_name', 'resource', 'range', 'file', 'object_name', 'asset_path', 'tool', 'toolset', 'destination',
+  'id', 'view', 'sheet', 'worksheet', 'workbook', 'document_id', 'object_id', 'cell', 'row_id', 'field'];
 const SECRET_FIELD = /(?:password|passwd|secret|token|api[_-]?key|authorization|cookie|credentials)/iu;
 
 export function workText(value, limit = 16000) {
@@ -18,14 +19,24 @@ export function callPreview(call) {
   const fields = Object.fromEntries(TARGET_FIELDS
     .filter((key) => ['string', 'number'].includes(typeof args[key]))
     .map((key) => [key, workText(args[key], 700)]));
-  for (const key of ['nodes', 'updates', 'objects']) {
+  for (const key of ['nodes', 'updates', 'objects', 'node_ids', 'edits']) {
     if (!Array.isArray(args[key])) continue;
     fields[key] = args[key].slice(0, 8).map((item) => ({
-      name: workText(item?.name || item?.node_id || item?.type || '', 180),
+      name: workText(typeof item === 'string' ? item : item?.name || item?.node_id || item?.type || '', 180),
     }));
     fields[key + '_count'] = args[key].length;
   }
   return fields;
+}
+
+export function operationStatus(call, report) {
+  if (!report?.ok) return 'error';
+  if (call.connector === 'files' && ['fs_write', 'fs_edit'].includes(call.tool)) return 'verified';
+  if (call.connector === 'ui' && call.tool === 'use_widget') {
+    try { if (JSON.parse(report.text).valueAccepted === true) return 'verified'; } catch {}
+    return 'acknowledged';
+  }
+  return riskOf(call.connector, call.tool, call.arguments) === 'read' || call.connector === 'model' ? 'ok' : 'acknowledged';
 }
 
 export function callResultPreview(result, call) {
@@ -75,8 +86,17 @@ export function rowTitle(row) {
 
 export function rowTarget(row) {
   const data = row.target || {};
-  return data.query || data.path || data.url || data.page_name || data.object_name
-    || data.asset_path || data.node_id || data.name || data.title || data.file
+  const location = [data.workbook || data.document_id || data.file, data.sheet || data.worksheet,
+    data.range || data.cell || data.row_id, data.field].filter(value => value !== undefined && value !== '');
+  if (location.length) return location.join(' / ');
+  if (data.view && data.id) return [data.view, data.id].join(' / ');
+  const group = ['node_ids', 'edits', 'updates', 'objects', 'nodes'].find(key => data[key + '_count'] > 0);
+  if (group) {
+    const names = data[group].slice(0, 2).map(item => item.name).filter(Boolean).join(', ');
+    return [data.page_name, names, data[group + '_count'] > 2 ? '+' + (data[group + '_count'] - 2) : ''].filter(Boolean).join(' · ');
+  }
+  return data.query || data.path || data.url || data.object_name || data.asset_path || data.node_id
+    || data.object_id || data.id || data.page_name || data.page_id || data.name || data.title
     || data.tool || data.destination || row.page || '';
 }
 
@@ -101,20 +121,25 @@ export function runRows(events, turn, active = true) {
   const list = events.filter((event) => event.taskId === turn);
   const started = new Map();
   const finished = new Map();
+  const checks = new Map();
   for (const event of list) {
     if (event.type === 'work_call_start') started.set(event.callId, event);
     if (event.type === 'work_call_finish') finished.set(event.callId, event);
+    if (event.type === 'verification' && event.callId) checks.set(event.callId, event);
   }
   const last = list.filter((event) => event.type === 'checkpoint').at(-1);
   const closed = !active || (last && last.status !== 'waiting');
   return list.flatMap((event, index) => {
     if (event.type === 'work_call_start') {
       const result = finished.get(event.callId);
-      return [{ ...event, ...result, t: event.t, key: event.callId, status: result?.status || (closed ? 'interrupted' : 'running') }];
+      const check = checks.get(event.callId);
+      return [{ ...event, ...result, t: event.t, key: event.callId, verification: check?.result,
+        status: check ? (check.status === 'ok' ? 'verified' : check.status) : result?.status || (closed ? 'interrupted' : 'running') }];
     }
     if (event.type === 'work_call_finish') {
       return started.has(event.callId) ? [] : [{ ...event, key: event.callId }];
     }
+    if (event.type === 'verification' && started.has(event.callId)) return [];
     if (event.type === 'exec') {
       if (event.callId && started.has(event.callId)) return [];
       return [{ ...event, key: 'event-' + index }];

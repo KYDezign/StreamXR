@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use tauri::Manager;
 
-static STORE_LOCK: Mutex<()> = Mutex::new(());
+pub(crate) static STORE_LOCK: Mutex<()> = Mutex::new(());
 const SEED: &str = include_str!("knowledge_seed.factory.json");
 
 fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -58,7 +58,7 @@ fn read_json(path: &Path, fallback: Value) -> Result<Value, String> {
     }
 }
 
-fn atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
     let parent = path.parent().ok_or("Нет папки назначения")?;
     std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -650,6 +650,44 @@ pub fn sx_mcp_finish(app: tauri::AppHandle, id: String, result: Value) -> Result
     Ok(())
 }
 
+fn chat_record(dir: &Path, session: &str, rows: Vec<Value>, expected: Option<String>) -> Result<String, String> {
+    if session.trim().is_empty() || session.len() > 512 { return Err("Некорректное имя сессии.".into()); }
+    let path = inside(dir, &format!("chats/{}.json", hash(session.as_bytes())))?;
+    let current = read_json(&path, Value::Null)?;
+    let revision = current["revision"].as_str();
+    if revision != expected.as_deref() || (!current.is_null() && current["session"] != session) {
+        return Err("Сессия изменилась в другом окне. Сохраните новый текст и откройте историю заново.".into());
+    }
+    let next = uuid::Uuid::new_v4().to_string();
+    write_json(&path, &json!({"session":session,"rows":rows,"revision":next}))?;
+    Ok(next)
+}
+
+#[tauri::command]
+pub fn sx_chat_save(app: tauri::AppHandle, session: String, rows: Vec<Value>, expected: Option<String>) -> Result<String, String> {
+    let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+    chat_record(&root(&app)?, &session, rows, expected)
+}
+
+#[tauri::command]
+pub fn sx_chat_sessions(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
+    let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+    let base = root(&app)?;
+    let dir = inside(&base, "chats/index")?.parent().ok_or("Нет папки истории")?.to_owned();
+    let mut records = Vec::new();
+    for item in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
+        let item = item.map_err(|e| e.to_string())?;
+        if !item.file_type().map_err(|e| e.to_string())?.is_file() || item.path().extension().and_then(|v| v.to_str()) != Some("json") { continue; }
+        let record = read_json(&item.path(), Value::Null)?;
+        let session = record["session"].as_str().ok_or("В истории отсутствует имя сессии")?;
+        if !record["rows"].is_array() || !record["revision"].is_string() || item.file_name().to_string_lossy() != format!("{}.json",hash(session.as_bytes())) {
+            return Err("Нарушена структура сохранённой сессии.".into());
+        }
+        records.push(record);
+    }
+    Ok(records)
+}
+
 fn project_key(value: &str) -> String {
     let normalized = value.replace('\\', "/").trim_end_matches('/').to_lowercase();
     if normalized.ends_with("/streamxr") || normalized == "project:streamxr" || normalized == "streamxr" {
@@ -710,6 +748,31 @@ pub fn sx_project_read(app: tauri::AppHandle, project_root: String, name: String
         if error.kind() == std::io::ErrorKind::NotFound { format!("os error 2: {error}") }
         else { error.to_string() }
     })
+}
+
+fn bind_project_files(dir: &Path, old: &str, new: &str) -> Result<(), String> {
+    if old.trim().is_empty() || new.trim().is_empty() { return Err("Нужны исходный проект и папка.".into()); }
+    if project_key(old) == project_key(new) { return Ok(()); }
+    let mut copies = Vec::new();
+    for name in ["backlog.json", "backlog_log.json"] {
+        let from = project_path(dir, old, name)?;
+        let to = project_path(dir, new, name)?;
+        let data = read_json(&from, Value::Null)?;
+        if data.is_null() { continue; }
+        let existing = read_json(&to, Value::Null)?;
+        if existing == data { continue; }
+        if !existing.is_null() { return Err("У папки уже есть свой бэклог или журнал. Сверьте оба проекта перед объединением.".into()); }
+        copies.push((to, data));
+    }
+    for (path, data) in copies { write_json(&path, &data)?; }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn sx_project_bind(app: tauri::AppHandle, source: String, destination: String) -> Result<(), String> {
+    initialize(&app)?;
+    let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+    bind_project_files(&root(&app)?, &source, &destination)
 }
 
 fn backlog_task_ids(data: &Value) -> Result<BTreeSet<&str>, String> {
@@ -818,6 +881,28 @@ Ok(json!({"restored":true,"backup":backup.to_string_lossy(),"conflicts":dir.join
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chat_revisions_and_project_binding_preserve_existing_work() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let rev = chat_record(dir, "none:dev", vec![json!({"id":"q","content":"Первый вопрос"})], None).unwrap();
+        assert!(chat_record(dir, "none:dev", vec![], None).is_err());
+        chat_record(dir, "none:dev", vec![], Some(rev.clone())).unwrap();
+        assert!(chat_record(dir, "none:dev", vec![], Some(rev)).is_err());
+        let from = "project:Демо";
+        let to = "D:/Демо";
+        let data = json!({"tasks":[{"id":"B01","origin":{"session":"none:dev","message":"q"}}]});
+        write_json(&project_path(dir,from,"backlog.json").unwrap(), &data).unwrap();
+        bind_project_files(dir,from,to).unwrap();
+        bind_project_files(dir,from,to).unwrap();
+        let dest = project_path(dir,to,"backlog.json").unwrap();
+        assert_eq!(read_json(&dest,Value::Null).unwrap(),data);
+        let later = json!({"tasks":[{"id":"B02"}]});
+        write_json(&dest,&later).unwrap();
+        assert!(bind_project_files(dir,from,to).is_err());
+        assert_eq!(read_json(&dest,Value::Null).unwrap(),later);
+    }
 
     #[test]
     fn backlog_write_preserves_live_ids_and_revision() {

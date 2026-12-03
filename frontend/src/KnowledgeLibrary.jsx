@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import SkillExchange from './SkillExchange.jsx';
 import { sxInvalidate } from './streamOrchestrator';
 
 export default function KnowledgeLibrary({ onImported }) {
@@ -41,6 +42,7 @@ export default function KnowledgeLibrary({ onImported }) {
         });
       }} /></label>
     </div>
+    <SkillExchange onImported={onImported} />
     <p role="status">{message}</p>
     <form onSubmit={(e) => { e.preventDefault(); run(refresh); }}>
       <input className="sc-input" value={query} onChange={(e) => setQuery(e.target.value)} data-stream-action="fill" placeholder="Поиск по пути материала" />

@@ -27,7 +27,9 @@ body:has(.wo:not(.wo-contained)) { margin: 0; overflow: hidden; background: #0d1
 .wo-row-content span, .wo time { font-size: 12px; color: #a6b0bd; }
 .wo-indicator { width: 7px; height: 7px; border-radius: 50%; background: #677585; }
 .wo-indicator.running, .wo-indicator.waiting { background: #f0bc6e; }
-.wo-indicator.ok, .wo-indicator.answered { background: #8bd1a9; }
+.wo-indicator.acknowledged { background: #87a9d2; }
+.wo-indicator.unverified { background: #f0bc6e; }
+.wo-indicator.ok, .wo-indicator.verified, .wo-indicator.answered { background: #8bd1a9; }
 .wo-indicator.error, .wo-indicator.fail, .wo-indicator.invalid, .wo-indicator.blocked { background: #ee9792; }
 .wo-live { white-space: nowrap; color: #9ce1b9; font-size: 12px; }
 .wo-live::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 2px; }

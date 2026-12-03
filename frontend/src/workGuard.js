@@ -255,6 +255,13 @@ export async function prepareFigmaWrite({ tool, args, schema, scope, session, re
   const matchingPages = (pages || []).filter(({ name }) => name === scope?.name);
   if (matchingPages.length > 1) throw new Error('В документе несколько страниц с этим именем. Нужна однозначная цель.');
   const page = matchingPages[0];
+  if (tool === 'figma_ds_text') {
+    if (asIsFrame || !session.canonicalStreamDS || !session.fileKey || args.file_key !== session.fileKey ||
+        args.session !== session.session || !page || args.page_id !== page.id || scope.source_pages?.some(source => source === page.id || source === page.name)) {
+      throw new Error('Правка подписей требует оригинал Stream DS, текущий сеанс и согласованную страницу назначения.');
+    }
+    return { args, page };
+  }
   const readNode = async (id, pageId, depth = 1) => {
     const tree = verifyDocument(await read(id, depth));
     const node = tree.node || (id === pageId && tree.rootPage?.id === pageId && Array.isArray(tree.nodes)
@@ -387,6 +394,15 @@ function hasUnobservableProperties(spec) {
 
 export async function verifyFigmaWrite(tool, args, response, context, read, { observablesOnly = false } = {}) {
   const receipt = jsonObject(response);
+  if (tool === 'figma_ds_text') {
+    const edits = args.edits || [args];
+    const rows = args.edits ? receipt?.rows : [receipt];
+    const ok = Array.isArray(rows) && rows.length === edits.length && edits.every((edit, i) => {
+      const row = rows[i];
+      return row?.id === edit.node_id && row.page === context.page?.id && row.characters === edit.after && typeof row.changed === 'boolean';
+    });
+    return { ok, confirmed: ok ? rows.map(row => row.id) : [], detail: ok ? 'Сверены подписи: ' + rows.length : 'Ответ Bridge расходится с заданными подписями.' };
+  }
   const index = await read();
   const { scope, session } = context;
   const page = index.pages?.find(({ name }) => name === scope?.name);

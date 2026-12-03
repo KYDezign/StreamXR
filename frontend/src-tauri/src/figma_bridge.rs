@@ -1,12 +1,14 @@
 // figma_bridge.rs v2 — локальный мост StreamXR <-> плагин Figma.
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 // Экспорт принадлежит выбранному проекту.
 
 const PORT: u16 = 8765;
+static JOB_READY: Condvar = Condvar::new();
+static RESULT_READY: Condvar = Condvar::new();
 
 #[tauri::command]
 pub async fn figma_open_desktop() -> Result<String, String> {
@@ -83,7 +85,10 @@ fn open_figma_on_windows() -> Result<String, String> {
 struct State {
     started: bool,
     seq: u64,
-    queue: Vec<(u64, String)>,
+    queue: VecDeque<(u64, String)>,
+    waiting_poll: bool,
+    timing: HashMap<u64, (String, Instant, Option<Instant>)>,
+    last_timing: Option<serde_json::Value>,
     results: HashMap<u64, (bool, String)>,
     last_poll: Option<Instant>,
     plugin_protocol: u8,
@@ -94,7 +99,7 @@ struct State {
 fn st() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
     S.get_or_init(|| {
-        Mutex::new(State { started: false, seq: 0, queue: Vec::new(), results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: std::collections::HashSet::new(), active_client: String::new() })
+        Mutex::new(State { started: false, seq: 0, queue: VecDeque::new(), waiting_poll: false, timing: HashMap::new(), last_timing: None, results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: std::collections::HashSet::new(), active_client: String::new() })
     })
 }
 
@@ -134,6 +139,30 @@ fn resp(code: &str, body: &str) -> String {
     )
 }
 
+#[cfg(test)]
+mod delivery_tests {
+    use super::*;
+    #[test]
+    fn waiting_editor_receives_once_and_duplicate_reply_preserves_first_result() {
+        let legacy = route("GET", "/poll?bridge=4&client=qa", "");
+        assert!(legacy.contains(r#"{"id":0}"#));
+        let receiver = std::thread::spawn(|| route("GET", "/poll?bridge=4&client=qa&wait=1", ""));
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while !st().lock().unwrap().waiting_poll {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(route("GET", "/poll?bridge=4&client=other", "").contains("busy"));
+        st().lock().unwrap().queue.push_back((7, r#"{"tool":"read"}"#.into()));
+        JOB_READY.notify_one();
+        assert!(receiver.join().unwrap().contains(r#""id":7"#));
+        route("POST", "/result", r#"{"id":7,"ok":true,"data":1}"#);
+        route("POST", "/result", r#"{"id":7,"ok":true,"data":2}"#);
+        assert_eq!(st().lock().unwrap().results[&7].1, "1");
+        assert!(route("GET", "/poll?bridge=4&client=qa", "").contains(r#"{"id":0}"#));
+    }
+}
+
 fn plugin_alive() -> bool {
     st().lock().unwrap().last_poll.map(|t| t.elapsed().as_secs() < 12).unwrap_or(false)
 }
@@ -144,9 +173,18 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let report = figma_bridge_status().unwrap_or(serde_json::Value::Null);
         return resp("200 OK", &report.to_string());
     }
+    if let Some(client) = path.strip_prefix("/heartbeat?client=") {
+        let mut state = st().lock().unwrap();
+        if client == state.active_client && !client.is_empty() && !state.dispatched.is_empty() {
+            state.last_poll = Some(Instant::now());
+        }
+        return resp("200 OK", "{}");
+    }
     if path.starts_with("/poll") {
         let mut g = st().lock().unwrap();
-        let client = path.strip_prefix("/poll?bridge=4&client=").unwrap_or("");
+        let fast = path.ends_with("&wait=1");
+        let query = path.strip_suffix("&wait=1").unwrap_or(path);
+        let client = query.strip_prefix("/poll?bridge=4&client=").unwrap_or("");
         if !g.active_client.is_empty() && g.active_client != client
             && g.last_poll.is_some_and(|time| time.elapsed() < Duration::from_secs(4)) {
             return resp("200 OK", "{\"id\":0,\"busy\":true}");
@@ -154,9 +192,18 @@ fn route(method: &str, path: &str, body: &str) -> String {
         g.active_client = client.to_string();
         g.last_poll = Some(Instant::now());
         g.plugin_protocol = if path.starts_with("/poll?bridge=4&client=") { 4 } else if path == "/poll?bridge=3" { 3 } else { 0 };
-        if g.queue.is_empty() { return resp("200 OK", "{\"id\":0}"); }
-        let (id, cmd) = g.queue.remove(0);
+        if fast && !client.is_empty() && g.queue.is_empty() {
+            if g.waiting_poll { return resp("200 OK", "{\"id\":0,\"busy\":true}"); }
+            g.waiting_poll = true;
+            let (state, _) = JOB_READY.wait_timeout_while(g, Duration::from_millis(1600), |s| s.queue.is_empty()).unwrap();
+            g = state;
+            g.waiting_poll = false;
+        }
+        let Some((id, cmd)) = g.queue.pop_front() else {
+            return resp("200 OK", if fast { "{\"id\":0,\"wait\":true}" } else { "{\"id\":0}" });
+        };
         g.dispatched.insert(id);
+        if let Some(stamp) = g.timing.get_mut(&id) { stamp.2 = Some(Instant::now()); }
         let raw: serde_json::Value = serde_json::from_str(&cmd).unwrap_or(serde_json::Value::Null);
         return resp("200 OK", &serde_json::json!({"id": id, "cmd": raw}).to_string());
     }
@@ -169,7 +216,14 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
         let data = v.get("data").cloned().unwrap_or(serde_json::Value::Null);
         let mut state = st().lock().unwrap();
-        if state.dispatched.contains(&id) { state.results.insert(id, (ok, data.to_string())); }
+        if state.dispatched.contains(&id) {
+            if let Some((tool, queued, Some(sent))) = state.timing.remove(&id) {
+                state.last_timing = Some(serde_json::json!({"tool":tool, "queueMs":sent.duration_since(queued).as_millis(),
+                    "executionAndReplyMs":sent.elapsed().as_millis()}));
+            }
+            state.results.entry(id).or_insert_with(|| (ok, data.to_string()));
+            RESULT_READY.notify_all();
+        }
         return resp("200 OK", "{\"ok\":true}");
     }
     resp("404 Not Found", "{\"error\":\"unknown path\"}")
@@ -249,15 +303,16 @@ pub fn figma_bridge_start() -> Result<String, String> {
 #[tauri::command]
 pub fn figma_bridge_status() -> Result<serde_json::Value, String> {
     let alive = plugin_alive();
-    let (running, queued, protocol) = {
+    let (running, queued, protocol, timing) = {
         let state = st().lock().unwrap();
-        (state.started, state.queue.len(), state.plugin_protocol)
+        (state.started, state.queue.len(), state.plugin_protocol, state.last_timing.clone())
     };
     Ok(serde_json::json!({
         "running": running,
         "plugin": alive,
         "protocol": if alive { protocol } else { 0 },
         "queued": queued,
+        "longPoll": true, "lastTiming": timing,
         "url": format!("http://localhost:{}", PORT)
     }))
 }
@@ -269,7 +324,7 @@ pub fn figma_tools() -> Result<serde_json::Value, String> {
         {"name":"figma_design_context","description":"Прочитать контекст выбранного узла: размещение, Auto Layout, компонент, свойства, переменные и проблемы для проверки. Один ID, выделение либо node_ids для пакетного чтения. limit — общий бюджет узлов.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"node_id":{"type":"string"},"node_ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":12,"uniqueItems":true},"depth":{"type":"integer","minimum":0,"maximum":3},"limit":{"type":"integer","minimum":1,"maximum":50}}}},
         {"name":"figma_token_snapshot","description":"Прочитать переменные с ID коллекций и режимов, значениями и ссылками. Поля: collection_id, query, offset, limit. Для продолжения передай next_offset.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"collection_id":{"type":"string"},"query":{"type":"string","maxLength":160},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":100}}}},
         {"name":"figma_study_notes","description":"Прочитать результаты явно выбранных примеров Figma Community и их практических проверок в StreamXR.","inputSchema":{"type":"object","additionalProperties":false,"properties":{}}},
-        {"name":"figma_ds_text","description":"Изменяет подпись в оригинале Stream DS по исходному тексту и сеансу. Возвращает прочитанное значение.","inputSchema":{"type":"object","properties":{"file_key":{"type":"string"},"session":{"type":"string"},"page_id":{"type":"string"},"node_id":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}},"required":["file_key","session","page_id","node_id","before","after"]}},
+        {"name":"figma_ds_text","description":"Изменить и проверить подписи оригинала за один вызов. Для серии укажите edits (до 32), общие страницу и сеанс. Для одиночной правки используйте node_id, before, after.","inputSchema":{"type":"object","properties":{"file_key":{"type":"string"},"session":{"type":"string"},"page_id":{"type":"string"},"node_id":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"},"edits":{"type":"array","minItems":1,"maxItems":32,"items":{"type":"object","properties":{"node_id":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}},"required":["node_id","before","after"]}}},"required":["file_key","session","page_id"],"oneOf":[{"required":["node_id","before","after"]},{"required":["edits"]}]}},
         {"name":"figma_session","description":"Проверяет ответ основного кода плагина и возвращает документ и ID сеанса. Только чтение.","inputSchema":{"type":"object","properties":{}}},
         {"name":"figma_help","description":"Справка по формату узлов и свойств для figma_create и figma_update. Прочитай перед первым созданием.","inputSchema":{"type":"object","properties":{}}},
         {"name":"figma_components","description":"Список компонентов и вариантов выбранной страницы. Перед INSTANCE найди подходящий компонент с instanceReady=true. page_id берётся из figma_page; query и offset необязательны.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"page_id":{"type":"string"},"query":{"type":"string"},"offset":{"type":"integer"}}}},
@@ -299,35 +354,26 @@ pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_js
         g.seq += 1;
         let id = g.seq;
         let cmd = serde_json::json!({"tool": tool, "args": arguments}).to_string();
-        g.queue.push((id, cmd));
+        g.timing.insert(id, (tool.clone(), Instant::now(), None));
+        g.queue.push_back((id, cmd));
+        JOB_READY.notify_one();
         id
     };
     let tid = id;
     let is_probe = tool == "figma_session" || tool == "figma_info";
     let rendering = tool == "figma_render_asis";
     let waited = tauri::async_runtime::spawn_blocking(move || -> Result<(bool, String), String> {
-        let deadline = Instant::now() + Duration::from_secs(if is_probe { 7 } else if rendering { 240 } else { 90 });
-        loop {
-            std::thread::sleep(Duration::from_millis(60));
-            let got = {
-                let mut state = st().lock().unwrap();
-                let result = state.results.remove(&tid);
-                if result.is_some() { state.dispatched.remove(&tid); }
-                result
-            };
-            if let Some(r) = got { return Ok(r); }
-            if Instant::now() > deadline {
-                let mut state = st().lock().unwrap();
-                state.queue.retain(|(q, _)| *q != tid);
-                state.results.remove(&tid);
-                let dispatched = state.dispatched.remove(&tid);
-                return Err(if dispatched {
-                    "Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа."
-                } else {
-                    "Плагин Figma не забрал команду из очереди. Проверьте активный экземпляр StreamXR Bridge."
-                }.to_string());
-            }
-        }
+        let timeout = Duration::from_secs(if is_probe { 7 } else if rendering { 240 } else { 90 });
+        let (mut state, _) = RESULT_READY.wait_timeout_while(st().lock().unwrap(), timeout, |s| !s.results.contains_key(&tid)).unwrap();
+        let dispatched = state.dispatched.remove(&tid);
+        if let Some(result) = state.results.remove(&tid) { return Ok(result); }
+        state.timing.remove(&tid);
+        state.queue.retain(|(q, _)| *q != tid);
+        Err(if dispatched {
+            "Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа."
+        } else {
+            "Плагин Figma не забрал команду из очереди. Проверьте активный экземпляр StreamXR Bridge."
+        }.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;

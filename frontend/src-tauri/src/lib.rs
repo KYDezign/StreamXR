@@ -14,6 +14,7 @@ mod files;
 mod screen;
 mod local;
 mod stream_core;
+mod voice;
 mod core_store;
 mod mcp;
 
@@ -1899,6 +1900,11 @@ pub fn run() {
             core_store::sx_knowledge_read,
             core_store::sx_knowledge_export,
             core_store::sx_knowledge_import,
+            voice::sx_voice_cancel,
+            voice::sx_voice_dictate,
+            core_store::sx_chat_sessions,
+            core_store::sx_chat_save,
+            core_store::sx_project_bind,
             core_store::sx_project_read,
             core_store::sx_project_write,
             core_store::sx_mcp_poll,

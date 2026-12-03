@@ -8,7 +8,7 @@ import {
 const FILTERS = [['open', 'Осталось'], ['doing', 'В работе'], ['done', 'Готово'], ['blocked', 'Блокировано'], ['all', 'Все']];
 const hhmmss = () => new Date().toTimeString().slice(0, 8);
 
-export default function BacklogView({ projectRoot }) {
+export default function BacklogView({ projectRoot, onOrigin }) {
   const [data, setData] = useState(null);
   const [log, setLog] = useState([]);
   const [err, setErr] = useState('');
@@ -142,7 +142,7 @@ export default function BacklogView({ projectRoot }) {
                   ) : (
                     <>
                       <b className="blv-id">{t.id}</b>
-                      <span className="blv-title">{t.title}{t.note ? <em className="blv-note-text"> — {t.note}</em> : null}</span>
+                      <span className="blv-title">{t.origin && onOrigin && <button type="button" onClick={() => onOrigin(t.origin)}>К сообщению</button>} {t.title}{t.note ? <em className="blv-note-text"> — {t.note}</em> : null}</span>
                       <span className="tag t-zone">{t.zone}</span>
                       <span className={`blv-state${waitingOf(t, m).length ? ' wait' : ''}`}>{stateOf(t, m)}</span>
                       <select className="sc-input blv-st" value={STATUSES.includes(t.status) ? t.status : 'todo'} onChange={(e) => changeStatus(t, e.target.value)}>

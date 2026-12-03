@@ -2,6 +2,11 @@ import StreamCorePanel, { CORE_TABS } from './StreamCorePanel';
 import WorkObserver from './WorkObserver';
 import WindowControls from './WindowControls';
 import NewProjectDialog from './NewProjectDialog';
+import ChatTransfer from './ChatTransfer';
+import VoiceInput from './VoiceInput';
+import { openChatArchive } from './chatArchive';
+import { acceptVerdict, checkWithModel, finishReview, openAnswerReview, reviewRequest } from './answerReview';
+import { attachmentPrompt, chatScope, readChatFiles, sessionRows } from './chatSessions';
 import LivePreloader from './LivePreloader';
 import LocalSetup from './LocalSetup';
 import LocalMap from './LocalMap';
@@ -549,12 +554,13 @@ function stripAsks(all) {
   return out;
 }
 
-function SxPalette({ open, onClose, items }) {
+function SxPalette({ open, onClose, items, searchMessages }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   useEffect(() => { if (open) { setQ(''); setSel(0); } }, [open]);
   if (!open) return null;
-  const list = (items || []).filter((it) => !q || (it.label + ' ' + (it.hint || '')).toLowerCase().includes(q.toLowerCase())).slice(0, 12);
+  const navigation = (items || []).filter(it => !q || (it.label + ' ' + (it.hint || '')).toLowerCase().includes(q.toLowerCase()));
+  const list = [...navigation.slice(0, q.trim() ? 7 : 12), ...(q.trim() ? searchMessages?.(q) || [] : [])].slice(0, 12);
   const run = (it) => { if (it) { it.run(); onClose(); } };
   return (
     <div className="sx-pal-scrim" onClick={onClose}>
@@ -744,10 +750,27 @@ const RESPONSE_MODES = {
   FUTUREYOU: 'Рассмотри решение с позиции будущего пользователя. Обозначь предположения, возможные последствия и обратимые шаги.'
 };
 
-function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear }) {
+function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
   const [text, setText] = useState('');
   const [queuing, setQueuing] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [readingFile, setReadingFile] = useState(false);
+  const fileInput = useRef(null);
   const canQueue = Boolean(project?.path && onQueue);
+  const [speaking, setSpeaking] = useState(null);
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  function readAloud(message) {
+    if (!window.speechSynthesis) { setNotice('В этой системе синтез речи недоступен.'); return; }
+    window.speechSynthesis.cancel(); setSpeaking(null);
+    if (speaking === message.id) return;
+    const speech = new SpeechSynthesisUtterance(message.content);
+    const voice = window.speechSynthesis.getVoices().find(v => /^ru/iu.test(v.lang) && v.localService);
+    if (!voice) { setNotice('Установите русский голос в параметрах речи Windows.'); return; }
+    speech.voice = voice; speech.lang = voice.lang;
+    speech.onend = () => setSpeaking(id => id === message.id ? null : id);
+    speech.onerror = e => { if (!['interrupted','canceled'].includes(e.error)) setNotice('Не удалось озвучить ответ.'); setSpeaking(id => id === message.id ? null : id); };
+    setSpeaking(message.id); window.speechSynthesis.speak(speech);
+  }
   const endRef = useRef(null);
   const areaRef = useRef(null);
   const historyRef = useRef(null);
@@ -785,21 +808,30 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [messages, busy]);
 
+  useEffect(() => {
+    if (!targetMessage) return;
+    const node = historyRef.current?.querySelector('[data-message-id="' + CSS.escape(targetMessage) + '"]');
+    node?.scrollIntoView({ block: 'center' }); node?.focus({ preventScroll: true });
+    onJumpDone();
+  }, [targetMessage]);
+
   async function submit() {
-    const value = text.trim();
+    if (readingFile || (!text.trim() && !files.length)) return;
+    const value = files.length ? attachmentPrompt(text, files) : text.trim();
     if (!value || queuing || (busy && !canQueue)) return;
     if (busy) {
       setQueuing(true);
       try {
         const queuedText = responseMode === 'Обычный' ? value : value + '\n\nРежим ответа: ' + responseMode + '. ' + RESPONSE_MODES[responseMode];
-        if (await onQueue(queuedText)) setText((current) => current.trim() === value ? '' : current);
+        if (await onQueue(queuedText)) { setText(''); setFiles([]); }
       } finally {
         setQueuing(false);
       }
       return;
     }
     setText('');
-    onSend(value, null, RESPONSE_MODES[responseMode]);
+    setFiles([]);
+    onSend(value, null, RESPONSE_MODES[responseMode], reviewMode);
   }
 
   if (mode.id === 'montage') {
@@ -815,6 +847,8 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
     <div className="workspace">
       <header className="ds-chat-head">
         <strong>{project?.name || 'Свободный чат'}</strong>
+        <select aria-label="Сессии чата" value={sessionKey} onChange={e => onSession(e.target.value)}>{sessions.map(s => <option key={s.key} value={s.key}>{s.label}{s.time ? ' · ' + new Date(s.time).toLocaleDateString() : ''}</option>)}</select>
+        <button type="button" onClick={onNewSession} title="Создать сессию">Новая сессия</button>
         <button type="button" aria-expanded={findOpen} onClick={() => setFindOpen(v => !v)}>Поиск в чате</button>
         {messages.length > 0 && <details><summary aria-label="Действия чата">•••</summary><button type="button" onClick={() => setConfirmClear(true)}>Очистить историю…</button></details>}
       </header>
@@ -837,9 +871,20 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
           if (m.role === 'ask') return <AskCard key={i} ask={agent.asks[m.askId]} onAnswer={agent.answer} />;
           if (m.role === 'tool') return <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg tool ${m.failed ? 'failed' : ''}`}>{m.content}</div>;
           return (
-            <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg ${m.role}`}>
+            <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
               {(m.role === 'assistant' || m.role === 'user') && <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>}
+              {(m.role === 'user' || m.role === 'assistant') && <button type="button" className="ds-copy-msg" onClick={() => onTransfer(m)}>В проект…</button>}
+              {m.role === 'assistant' && <button className="ds-copy-msg" type="button" onClick={() => readAloud(m)}>{speaking === m.id ? 'Остановить чтение' : 'Озвучить'}</button>}
+              {m.role === 'assistant' && !busy && <button type="button" className="ds-copy-msg" onClick={() => {
+                const question = messages.slice(0, i).findLast(row => row.role === 'user');
+                if (question) onSend(question.content, null, RESPONSE_MODES[responseMode], reviewMode);
+              }}>Повторить</button>}
+              {m.review && <details><summary>{m.review.label}</summary><p>{m.review.model} {m.review.note}</p>{m.review.correctionReason && <p>{m.review.correctionReason}</p>}{m.review.round === 2 && <p>Первый ответ: {m.review.original}</p>}
+                {m.review.status === 'accepted' && m.review.round === 2 && m.turnId && <button onClick={async () => {
+                  try { await onSaveLesson(m); setNotice('Урок сохранён в ядре и ждёт практической проверки.'); }
+                  catch (error) { setNotice(String(error.message || error)); }
+                }}>Сохранить урок</button>}</details>}
               {m.role === 'assistant' && m.meta && (
                 <div className="meta">
                   {m.meta}
@@ -855,7 +900,7 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
             </div>
           );
         })}
-        {busy && <LivePreloader />}
+        {busy && activeWork && <LivePreloader />}
         <div ref={endRef} />
       </div>
       <div className="composer">
@@ -873,13 +918,23 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
               }
             }}
           />
+          {!!files.length && <div className="chat-files">{files.map((f,i) => <button key={i} type="button" title="Убрать вложение" onClick={() => setFiles(list => list.filter((_,k) => k !== i))}>{f.name} ×</button>)}</div>}
+          <input hidden type="file" multiple ref={fileInput} accept=".txt,.md,.csv,.json,.log,.xml,.yaml,.yml,.html,.css,.js,.jsx,.ts,.tsx,.py,.rs,.toml,.ini,.sql" onChange={async e => {
+            const selected = [...e.target.files]; e.target.value = ''; setReadingFile(true);
+            try { const extra=await readChatFiles(selected); if([...files,...extra].reduce((n,f)=>n+new Blob([f.body]).size,0)>256*1024) throw Error('Общий размер вложений превышает 256 КБ.');
+              setFiles(list => [...list,...extra]); setNotice('');
+            } catch(err) { setNotice(String(err.message || err)); } finally {setReadingFile(false);}
+          }} />
           <div className="ds-compose-tools">
+            <button type="button" title="Прикрепить текст, код или CSV" aria-label="Прикрепить файл" disabled={readingFile} onClick={() => fileInput.current?.click()}>＋</button>
             <select aria-label="Режим ответа" value={responseMode} onChange={e => setResponseMode(e.target.value)}>{Object.keys(RESPONSE_MODES).map(m => <option key={m}>{m}</option>)}</select>
+            <button type="button" aria-pressed={reviewMode} title="Передавать вопрос и ответ выбранному наставнику" onClick={() => onReviewMode(!reviewMode)}>Наставник {reviewMode ? 'вкл.' : 'выкл.'}</button>
+            <VoiceInput disabled={busy || readingFile} onNotice={setNotice} onText={phrase => { setText(current => (current.trimEnd() + ' ' + phrase).trimStart()); areaRef.current?.focus(); }} />
             <span className="ds-copy-status" role="status">{notice}</span>
           <button
             className="send"
             onClick={submit}
-            disabled={queuing || (busy && !canQueue) || !text.trim()}
+            disabled={readingFile || queuing || (busy && !canQueue) || (!text.trim() && !files.length)}
             aria-label={busy && canQueue ? 'Добавить поручение в бэклог' : 'Отправить'}
             title={busy && canQueue ? 'Добавить в бэклог (Enter)' : 'Отправить (Enter), Shift+Enter — новая строка'}
           >
@@ -1754,16 +1809,14 @@ function HeaderActivity({ onOpen }) {
     title="Открыть ход работы">{step?.label || state.phase || 'Выполняется поручение'}</button>;
 }
 
-function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavigate }) {
+function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavigate, onOrigin }) {
   return (
     <div className={'section' + (item.id === 'stream-core' ? ' sx-flat' : '')}>
       {item.id !== 'stream-core' && <h2>{item.label}</h2>}
       {item.id === 'update' ? (
         <UpdatePanel {...update} />
       ) : item.id === 'backlog' ? (
-        project && !project.path
-          ? <p className="muted">Привяжите папку проекта во вкладке «Паспорт».</p>
-          : <BacklogView key={project?.path || 'default'} projectRoot={project?.path} />
+        <BacklogView key={project?.id || 'default'} projectRoot={project?.path || (project && 'project:' + project.name)} onOrigin={onOrigin} />
       ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
         (item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
       ) : item.id === 'screen' ? (
@@ -1906,7 +1959,7 @@ function ppTree(node) {
     </ul>
   );
 }
-function ProjectBacklog({ root }) {
+function ProjectBacklog({ root, onOrigin }) {
   const [db, setDb] = useState(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -1973,7 +2026,7 @@ function ProjectBacklog({ root }) {
             <li key={t.id} className={'bl-row pri-' + String(t.pri || 'P3').toLowerCase()}>
               <em className="bl-pri">{t.pri || '—'}</em>
               <b className="bl-id">{t.id}</b>
-              <span className="bl-title">{t.title}<br /><small>{stateOf(t, states)}</small></span>
+              <span className="bl-title">{t.title}<br /><small>{stateOf(t, states)}</small>{t.origin && <button onClick={() => onOrigin(t.origin)}>К сообщению</button>}</span>
             </li>
           ))}
         </ul>
@@ -2008,13 +2061,14 @@ function ProjectBacklog({ root }) {
   );
 }
 
-function ProjectPanel({ project, onPatch, providerLabel, model, routerModels }) {
+function ProjectPanel({ project, onPatch, providerLabel, model, routerModels, onOrigin }) {
   const [path, setPath] = useState(project.path || '');
   const [desc, setDesc] = useState(project.description || '');
   const [data, setData] = useState(null);
   const [astats, setAstats] = useState(null);
   const [busy, setBusy] = useState(false);
   const [ppTab, setPpTab] = useState('backlog');
+  const [bindError, setBindError] = useState('');
 
   async function loadAll(root) {
     setBusy(true);
@@ -2079,7 +2133,12 @@ function ProjectPanel({ project, onPatch, providerLabel, model, routerModels }) 
             const seg = String(r.path).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
             return seg.toLowerCase() === String(project.name || '').toLowerCase();
           });
-          if (hit) onPatch(project.id, { path: String(hit.path).replace(/\\/g, '/') });
+          if (hit) {
+            const destination = String(hit.path).replace(/\\/g, '/');
+            return invoke('sx_project_bind', { source: 'project:' + project.name, destination })
+              .then(() => { if (alive) onPatch(project.id, { path: destination }); })
+              .catch(e => { if (alive) setBindError(String(e)); });
+          }
         })
         .catch(() => {});
     }
@@ -2102,8 +2161,11 @@ function ProjectPanel({ project, onPatch, providerLabel, model, routerModels }) 
       const norm = (s) => String(s).toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '');
       const hit = roots.some((r) => norm(r.path) === norm(p) || norm(p).startsWith(norm(r.path) + '\\'));
       if (!hit) await invoke('fs_root_add', { path: p, write: false });
-    } catch (e) {}
-    onPatch(project.id, { path: p });
+      const result = await invoke('fs_call', { tool: 'fs_stat', arguments: { path: p } });
+      if (!String(result).split(/\r?\n/u).includes('тип: папка')) throw Error('Выберите существующую папку проекта.');
+      await invoke('sx_project_bind', { source: project.path || 'project:' + project.name, destination: p });
+      setBindError(''); onPatch(project.id, { path: p });
+    } catch (error) { setBindError(String(error.message || error)); }
   }
 
   return (
@@ -2123,6 +2185,7 @@ function ProjectPanel({ project, onPatch, providerLabel, model, routerModels }) 
             <button onClick={bindPath} disabled={busy || !path.trim()}>Привязать</button>
             <button className="ghost" onClick={() => project.path && loadAll(project.path)} disabled={busy || !project.path}>Обновить</button>
           </div>
+          {bindError && <p role="alert">{bindError}</p>}
           {!project.path && <p className="hint">Папка подберётся сама, если её имя совпадает с названием проекта и она разрешена в файловом коннекторе. Иначе укажите путь вручную.</p>}
           <h2 className="sub">Описание</h2>
           <textarea value={desc} rows={3} onChange={(e) => setDesc(e.target.value)} style={{ width: '100%' }} placeholder="Что это за проект, цель, особенности" />
@@ -2136,7 +2199,7 @@ function ProjectPanel({ project, onPatch, providerLabel, model, routerModels }) 
           <p>Версия: <b>{data && data.version ? data.version : 'не найдена'}</b>. Модель сейчас: <b>{providerLabel} · {model}</b>. В списках доступно моделей: {GIGACHAT_MODELS.length + routerModels.length}.</p>
         </div>
       )}
-      {ppTab === 'backlog' && <ProjectBacklog key={project.path || project.id} root={project.path || ('project:' + project.name)} />}
+      {ppTab === 'backlog' && <ProjectBacklog onOrigin={onOrigin} key={project.path || project.id} root={project.path || ('project:' + project.name)} />}
       {ppTab === 'agents' && (
         <div className="pp-sec">
           <h2 className="sub">Агенты</h2>
@@ -2218,10 +2281,32 @@ function AutoModelBadge() {
 }
 
 export default function App() {
+  const [archive, setArchive] = useState(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    openChatArchive(stripAsks(load(CHATS_KEY, {})), inTauri() ? invoke : null, localStorage)
+      .then(value => { if (active) setArchive(value); })
+      .catch(e => { if (active) setError(String(e.message || e)); });
+    return () => { active = false; };
+  }, [attempt]);
+  if (!archive) return <main className="empty" role="status">{error ? <><p>Не удалось открыть историю чата. {error}</p>
+    <button onClick={() => { setError(''); setAttempt(n => n + 1); }}>Повторить</button></> : <p>Открываю профиль…</p>}</main>;
+  return <StreamApp archive={archive} />;
+}
+
+function StreamApp({ archive }) {
   const [modeId, setModeId] = useState('dev');
   const [projects, setProjects] = useState(() => load(PROJECTS_KEY, []));
-  const [chats, setChats] = useState(() => stripAsks(load(CHATS_KEY, {})));
-  const [projectId, setProjectId] = useState(null);
+  const [chats, setChats] = useState(archive.initial);
+  const [historyError, setHistoryError] = useState('');
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const [projectId, setProjectId] = useState(() => {
+    const id = load('streamxr.currentProject', null);
+    return projects.some(item => item.id === id) ? id : null;
+  });
+  useEffect(() => save('streamxr.currentProject', projectId), [projectId]);
   const [sectionId, setSectionId] = useState(null);
   const [workConsoleOpen, setWorkConsoleOpen] = useState(false);
   const uiStateRef = useRef(null);
@@ -2262,7 +2347,12 @@ export default function App() {
   useEffect(() => save('streamxr.chadModels', chadModels), [chadModels]);
   useEffect(() => save('streamxr.yandexModels', yandexModels), [yandexModels]);
   useEffect(() => save(PROJECTS_KEY, projects), [projects]);
-  useEffect(() => save(CHATS_KEY, stripAsks(chats)), [chats]);
+  useEffect(() => {
+    let current = true;
+    archive.persist(chats).then(() => { if (current) setHistoryError(''); })
+      .catch(e => { if (current) setHistoryError(String(e.message || e)); });
+    return () => { current = false; };
+  }, [archive, chats, saveAttempt]);
 
   useEffect(() => {
     if (!inTauri()) return;
@@ -2484,9 +2574,121 @@ export default function App() {
   const project = projects.find((p) => p.id === projectId) || null;
   const section = PERSONAL.find((s) => s.id === sectionId)
     || (sectionId === 'conn-ollama' ? { id: 'conn-ollama', label: 'Локальные модели' } : null);
-  const chatKey = `${projectId || 'none'}:${modeId}`;
+  const scopeKey = chatScope(projectId, modeId);
+  const [activeSessions, setActiveSessions] = useState(() => load('streamxr.currentSessions', {}));
+  const [reviewSessions, setReviewSessions] = useState(() => load('streamxr.reviewSessions', {}));
+  const [jumpTo, setJumpTo] = useState(null);
+  const historyNow = useRef(chats); historyNow.current = chats;
+  function patchReview(session, message, review, expected) {
+    setChats(all => {
+      const rows = all[session] || [];
+      return { ...all, [session]: rows.map(row => {
+        if(row.id !== message || (expected && row.review?.id !== expected)) return row;
+        return { ...row, review, ...(review.status === 'accepted' && review.round === 2 ? {content:review.candidate} : {}) };
+      }) };
+    });
+  }
+  function handleReviewMcp(tool, args) {
+    const records = Object.entries(historyNow.current).flatMap(([key, rows]) => rows.filter(m => m.review?.via === 'mcp' && m.review.status === 'pending')
+      .map(m => ({ key, m, t:m.review })));
+    const addressed = records.filter(({t}) => String(t.target).toLowerCase() === String(args.client || '').trim().toLowerCase());
+    const record = tool === 'mentor_request' ? addressed.find(({t})=> t.expires > Date.now()) : addressed.find(({t})=>t.id===args.id);
+    if(!record) return null;
+    const {key,m,t}=record;
+    if(tool==='mentor_request') return { id:t.id, question:reviewRequest(t), target:t.target, deadline:t.expires, round:t.round };
+    if(!args.model?.trim()) throw Error('Укажите модель, которая проверила ответ.');
+    const next=acceptVerdict(t,maskHistoryText('assistant',args.reply),args.model.trim());
+    flushSync(()=>patchReview(key,m.id,next,t.id)); return {id:t.id,status:next.status};
+  }
+  useEffect(() => {
+    const expire = () => { for(const [key,rows] of Object.entries(historyNow.current)) for(const m of rows)
+      if(m.review?.status==='pending' && m.review.expires<=Date.now()) patchReview(key,m.id,finishReview(m.review,'Истекло время ожидания наставника.'),m.review.id); };
+    expire(); const interval=setInterval(expire,15000); return ()=>clearInterval(interval);
+  }, []);
+  async function saveMentorLesson(message) {
+    const { review, turnId } = message;
+    if (!turnId || review?.status !== 'accepted' || review.round !== 2) throw Error('Сначала завершите повторную проверку.');
+    const name = review.correctionReason.slice(0, 80);
+    const triggers = [...new Set(name.toLowerCase().match(/[а-яёa-z]{4,}/gu) || [])].slice(0, 5);
+    const id = 'mentor-' + String(turnId).replace(/[^a-zA-Z0-9_-]/gu, '-').slice(0, 100);
+    const body = ['Поручение ' + turnId, 'Замечание: ' + review.correctionReason, 'Исправление: ' + review.candidate,
+      'Повторную проверку выполнила модель ' + review.model + '. ' + review.note].join('\n\n');
+    await invoke('sx_skill_save', { skill: { id, name, triggers, enabled: false, source: 'journal-candidate' }, body, createOnly: true });
+    window.dispatchEvent(new Event('sx-core-reload'));
+  }
+  async function reviewAnswer(key, message, question, answer, config, workerModel) {
+    const update = ticket => patchReview(key,message,ticket);
+    try {
+      const channel=config.mode;
+      if(channel !== 'api' && channel !== 'mcp') throw Error('Выберите API или MCP в разделе «Подключения → Наставники».');
+      const dest=providers.find(p=>p.id===config.provider && p.configured && p.models.includes(config.model));
+      if(channel==='api' && !dest) throw Error('Выберите доступную модель наставника в подключениях.');
+      if(channel==='api' && config.model.toLowerCase()===String(workerModel).toLowerCase()) throw Error('Для независимой проверки выберите другую модель.');
+      if(/без облака|локально только|только локально|без интернета|не отправляй/iu.test(question) && (channel==='mcp' || dest?.id!=='ollama'))
+        throw Error('Для локального запроса выберите локального наставника.');
+      const ticket=openAnswerReview({ question:maskHistoryText('user',question), answer:maskHistoryText('assistant',answer),
+        workerModel, via:channel,target:channel==='mcp' ? config.external || 'Codex' : dest.label+' · '+config.model,model:config.model });
+      update(ticket);
+      if(channel==='mcp') return;
+      return await checkWithModel(ticket,async t=>{
+        const messages=[{role:'user',content:reviewRequest(t)}];
+        if(dest.id==='qwen'){
+          const res=await fetch(qwenBase.replace(/\/+$/u,'')+'/chat/completions',{method:'POST',
+            headers:{'Content-Type':'application/json',Authorization:'Bearer '+qwenKey},body:JSON.stringify({model:config.model,messages}),signal:AbortSignal.timeout(90000)});
+          if(!res.ok) throw Error('Наставник вернул HTTP '+res.status);
+          return maskHistoryText('assistant',(await res.json()).choices?.[0]?.message?.content);
+        }
+        const cmd={ollama:'sx_ollama_chat',gigachat:'gigachat_chat',router:'router_chat',chad:'chad_chat',yandex:'yandex_chat'}[dest.id];
+        return maskHistoryText('assistant',(await invoke(cmd,{model:config.model,messages,maxTokens:4000})).text);
+      },update);
+    } catch(e) { update({label:'Ответ не подтверждён',status:'unverified',note:String(e.message||e)}); }
+  }
+  const [handoff, setHandoff] = useState(null);
+  const [chatNotice, setChatNotice] = useState('');
+  const candidateSession = activeSessions[scopeKey];
+  const chatKey = candidateSession && Array.isArray(chats[candidateSession]) ? candidateSession : scopeKey;
+  useEffect(() => save('streamxr.currentSessions', activeSessions), [activeSessions]);
+  useEffect(() => save('streamxr.reviewSessions', reviewSessions), [reviewSessions]);
+  function chooseSession(key) { setActiveSessions(all => ({ ...all, [scopeKey]: key })); }
+  function newSession() {
+    const key = scopeKey + ':' + crypto.randomUUID();
+    setChats(all => ({ ...all, [key]: [] })); chooseSession(key);
+  }
+  function jumpToOrigin(origin) {
+    if (!chats[origin?.session]?.some(m => m.id === origin.message)) { setChatNotice('Исходное сообщение удалено из истории.'); return; }
+    const [owner, mode] = origin.session.split(':');
+    if (owner !== 'none' && !projects.some(p => String(p.id) === owner)) { setChatNotice('Исходный проект больше не подключён.'); return; }
+    setChatNotice(''); setProjectId(projects.find(p => String(p.id) === owner)?.id || null); setModeId(mode);
+    setActiveSessions(all => ({ ...all, [chatScope(owner,mode)]: origin.session })); setSectionId(null); setJumpTo(origin.message);
+  }
+  function searchMessages(query) {
+    const needle = query.trim().toLocaleLowerCase(), hits = [];
+    for (const [session, rows] of Object.entries(chats)) {
+      for (let i = rows.length - 1; i >= 0 && hits.length < 5; i--) {
+        const m = rows[i]; if (!['user','assistant'].includes(m.role) || !m.content?.toLocaleLowerCase().includes(needle)) continue;
+        hits.push({ id: m.id, label: m.content.slice(0,85), hint: sessionRows(chats,session.split(':').slice(0,2).join(':')).find(s=>s.key===session)?.label,
+          run: () => jumpToOrigin({ session, message: m.id }) });
+      }
+      if (hits.length === 5) break;
+    }
+    return hits;
+  }
+  async function transferMessage({ target, name, title }) {
+    const source = chats[handoff?.session]?.find(m => m.id === handoff.message.id);
+    if (!source || !title) throw Error('Исходное сообщение или название поручения недоступно.');
+    const existing = target ? projects.find(p => String(p.id) === target) : projects.find(p => p.name.toLowerCase() === name.toLowerCase());
+    if (!target && existing) throw Error('Проект с таким именем уже существует. Выберите его из списка.');
+    if (target && !existing) throw Error('Проект больше не доступен.');
+    const dest = existing || { id: crypto.randomUUID(), name };
+    const queued = await enqueueBacklogTask(dest.path || 'project:' + dest.name, { title, zone: 'проект', note: source.content,
+      origin: { session: handoff.session, message: source.id } });
+    if (!existing) setProjects(list => [...list,dest]);
+    append(handoff.session, { role: 'system', content: 'Поручение ' + queued.id + ' · ' + dest.name });
+    openProject(dest.id); setSectionId('backlog'); setChatNotice('');
+  }
   const mcpTick = useRef(null);
   const chatInFlight = useRef(false);
+  const runningSession = useRef(null);
   const mentorResume = useRef(null);
   const mentorResumeTick = useRef(null);
   const mcpPolling = useRef(false);
@@ -2507,25 +2709,13 @@ export default function App() {
     { id: 'conn-yandex', label: 'Настройки Yandex AI Studio' },
     { id: 'conn-ollama', label: 'Локальные модели' },
     { id: 'conn-qwen', label: 'Настройки Qwen' }];
-  const mcpProjectInitialized = useRef(false);
   useEffect(() => {
-    if (!inTauri() || !mcpLink) { mcpProjectInitialized.current = false; return; }
-    const initializeProject = !mcpProjectInitialized.current;
-    mcpProjectInitialized.current = true;
-    if (initializeProject && !projectId) {
-      const hit = projects.find((p) => /streamxr/i.test(String(p.name || '')));
-      if (hit) setProjectId(hit.id);
-      else {
-        const created = { id: String(Date.now()), name: 'StreamXR', path: 'D:/XR/StreamXR' };
-        setProjects((list) => [...list, created]);
-        setProjectId(created.id);
-      }
-    }
+    if (!inTauri() || !mcpLink) return;
     if (!configured) {
       const alt = providers.find((p) => p.id === 'ollama' && p.configured && p.models.length);
       if (alt) pickProvider(alt.id);
     }
-  }, [mcpLink, projectId, projects, configured]);
+  }, [mcpLink, configured, ollamaModels]);
 
   window.__sxMcpContext = { project: project?.name || '', model, configured };
   // Выбор свободного чата сохраняется при активном MCP.
@@ -2629,12 +2819,7 @@ export default function App() {
         if (owner?.id === item.id) return openExisting(item);
         if (owner) throw new Error('Эта папка уже связана с проектом «' + owner.name + '». Откройте его по ID.');
         if (item.path) throw new Error('Существующая привязка требует отдельного переноса проекта.');
-        try {
-          const { db } = await readDb('project:' + item.name);
-          if (db.tasks.length) throw new Error('У проекта уже есть задачи. Перенос в другую папку требует сверки бэклога.');
-        } catch (error) {
-          if (!/os error 2\b/iu.test(String(error))) throw error;
-        }
+        await invoke('sx_project_bind', { source: 'project:' + item.name, destination: path });
         const current = interfaceProjects.current.find(entry => entry.id === item.id);
         const collision = interfaceProjects.current.find(entry => identity(entry.path) === identity(path));
         if (!current || current.path || current.name !== item.name || collision) throw new Error('Привязка изменилась. Повторите проверку проектов.');
@@ -3051,7 +3236,7 @@ export default function App() {
     if (tool === 'mentor_history') return mentorHistory();
     if (tool === 'mentor_request' || tool === 'mentor_reply') {
       if (!external) throw new Error('Этот инструмент предназначен для внешнего наставника.');
-      return mentorMcp(tool, args);
+      return handleReviewMcp(tool,args) || mentorMcp(tool, args);
     }
     if (tool === 'inspect_rendered') return { view: uiStateRef.current.view, layout: inspectRenderedUi(renderedUi.current) };
     if (tool === 'core_inventory' || /^(read|update)_(skill|agent)$/.test(tool)) return coreInterfaceAction(tool, args);
@@ -3171,10 +3356,12 @@ function maskHistoryText(role, s) {
 }
 
 function append(key, msg) {
+  msg = { id: crypto.randomUUID(), time: Date.now(), ...msg };
   if (msg && typeof msg.content === 'string') {
     msg = { ...msg, content: maskHistoryText(msg.role, msg.content) };
   }
     setChats((all) => ({ ...all, [key]: [...(all[key] || []), msg] }));
+    return msg.id;
   }
 
   function rateMessage(index, turnId, outcome) {
@@ -3206,11 +3393,25 @@ function append(key, msg) {
     }
   }
 
-  async function send(content, mcpJob = null, responseInstruction = '') {
+  async function send(content, mcpJob = null, responseInstruction = '', reviewEnabled = false) {
     if (installingUpdate.current) return;
     if (chatInFlight.current && !mcpJob) return enqueueMessage(content);
     mentorResume.current = null;
     const key = chatKey;
+    runningSession.current = key;
+    const reviewConfig=reviewEnabled && !mcpJob ? mentorState() : null;
+    let lastAnswer;
+    function track(message) {
+      const id=append(key,message);
+      if(message.role==='assistant' && message.content?.trim()) lastAnswer={id,text:message.content,model:message.workerModel || model};
+    }
+    async function reviewResult(result){
+      if(reviewConfig && result?.status==='answered' && lastAnswer){
+        const t=await reviewAnswer(key,lastAnswer.id,content,lastAnswer.text,reviewConfig,lastAnswer.model);
+        return t?.status==='accepted' && t.round===2 ? {...result,summary:t.candidate} : result;
+      }
+      return result;
+    }
     const continuationKey = 'streamxr.continue.' + key;
     save(continuationKey, null);
     const history = [...(chats[key] || []), { role: 'user', content }];
@@ -3235,7 +3436,7 @@ function append(key, msg) {
       chatInFlight.current = true;
       setBusy(true);
       try {
-        return await agent.observeExchange(content, async () => {
+        return await agent.observeExchange(content, async (turnId) => {
           const r = await fetch(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + qwenKey },
@@ -3248,8 +3449,8 @@ function append(key, msg) {
           const d = await r.json();
           if (!r.ok || d.error) throw new Error((d.error && (d.error.message || d.error.code)) || ('HTTP ' + r.status));
           const text = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || JSON.stringify(d);
-          append(key, { role: 'assistant', content: text, meta: 'Qwen · ' + model });
-          return { status: 'answered', summary: maskHistoryText('assistant', text), steps: [] };
+          track({ role: 'assistant', turnId, content: text, meta: 'Qwen · ' + model });
+          return await reviewResult({ status: 'answered', summary: maskHistoryText('assistant', text), steps: [] });
         });
       } catch (e) {
         append(key, { role: 'system', content: 'Qwen: ' + String(e) });
@@ -3275,7 +3476,7 @@ chatInFlight.current = true;
       const prior = isTaskContinuation(content) && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider)
         ? await readCurrentApprovedWork(project.path) : null;
       const result = await agent.run({ payload, text: content, presearch, responseInstruction, append: (message) => {
-        append(key, message);
+        track(message);
         if (mcpJob && message.role === 'tool') steps.push(maskHistoryText('tool', message.content));
       } });
       if ((provider === 'ollama' || provider === 'local') && !/без облака|локально|без интернета|без внешн/iu.test(content)
@@ -3292,7 +3493,7 @@ chatInFlight.current = true;
           save(continuationKey, { plan: prior.receipt.key, id: next.id, model });
         }
       }
-      return { status: result.status, turnId: result.turnId, summary: maskHistoryText('assistant', result.summary), steps };
+      return await reviewResult({ status: result.status, turnId: result.turnId, summary: maskHistoryText('assistant', result.summary), steps });
     } catch (e) {
       append(key, { role: 'system', content: String(e) });
       return { status: 'error', summary: maskHistoryText('assistant', String(e)), steps: [] };
@@ -3309,6 +3510,7 @@ chatInFlight.current = true;
         || scope.model !== model || (provider !== 'ollama' && provider !== 'local')
         || !configured || installingUpdate.current || chatInFlight.current || mcpPolling.current || scope.lastTried === pick.id) return;
     scope.lastTried = pick.id;
+    runningSession.current = scope.key;
     chatInFlight.current = true;
     setBusy(true);
     let result;
@@ -3335,7 +3537,6 @@ chatInFlight.current = true;
   mcpTick.current = async () => {
     if (!inTauri() || !mcpLink || installingUpdate.current || mcpPolling.current) return;
     const reserved = !chatInFlight.current;
-    if (reserved) chatInFlight.current = true;
     mcpPolling.current = true;
     let job;
     try {
@@ -3346,12 +3547,11 @@ chatInFlight.current = true;
       setMcpStats((s) => ({ ...s, error: String(error).slice(0, 200) }));
     } finally {
       mcpPolling.current = false;
-      if (reserved && !job) chatInFlight.current = false;
     }
     setMcpStats((s) => ({ ...s, polls: s?.polls + 1 }));
     window.dispatchEvent(new CustomEvent('sx-mcp-stats', { detail: {
       polls: (window.__sxMcpPolls = (window.__sxMcpPolls || 0) + 1) } }));
-    if (!job && reserved && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider) && configured) {
+    if (!job && reserved && !chatInFlight.current && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider) && configured) {
       const key = 'streamxr.continue.' + chatKey;
       const queued = load(key, null);
       if (queued && queued.model === model && !document.querySelector('.composer textarea')?.value.trim()) {
@@ -3382,6 +3582,8 @@ chatInFlight.current = true;
         result = { status: 'error', summary: String(error.message || error), steps: [] };
         if (job.action === 'figma_capture_asis') append(chatKey, { role: 'tool', content: 'СТРИМ · AS-IS · ' + result.summary, failed: true });
       }
+    } else if (chatInFlight.current) {
+      result = { status: 'blocked', summary: 'Чат начал другое поручение. Повторите запрос после его завершения.', steps: [] };
     } else {
       result = await send(job.request, job);
     }
@@ -3392,7 +3594,6 @@ chatInFlight.current = true;
     } catch (error) {
       append(chatKey, { role: 'system', content: `Не удалось записать результат MCP ${job.id}: ${String(error)}` });
     } finally {
-      if (reserved) chatInFlight.current = false;
       setMcpStats((s) => ({ ...s, done: s.done + 1 }));
     }
   };
@@ -3484,7 +3685,7 @@ chatInFlight.current = true;
           {(!sectionId || !['stream-core', 'work-observer'].includes(sectionId)) && <><AgentBadge /><AutoModelBadge /></>}
           <AutonomySwitch />
             </div></details>
-          <SxPalette open={palOpen} onClose={() => setPalOpen(false)} items={[
+          <SxPalette searchMessages={searchMessages} open={palOpen} onClose={() => setPalOpen(false)} items={[
             ...MODES.filter(m => !m.unavailable).map((m) => ({ id: 'mode-' + m.id, label: 'Режим: ' + m.label, hint: m.hint || '', run: () => { setModeId(m.id); setSectionId(null); } })),
             ...PERSONAL.map((s) => ({ id: 'sec-' + s.id, label: 'Раздел: ' + s.label, hint: 'ядро и среда', run: () => setSectionId(s.id) })),
             ...projects.map((p) => ({ id: 'prj-' + p.id, label: 'Проект: ' + p.name, hint: 'переключить', run: () => { setProjectId(p.id); setSectionId(null); setPanelOn(true); } })),
@@ -3495,6 +3696,10 @@ chatInFlight.current = true;
             onClick={() => setPanelOn(v => !v)}>{panelOn ? 'Скрыть панель' : 'Ход работы'}</button>}
           {inTauri() && <WindowControls />}
         </header>
+        {historyError && <div role="alert" className="ds-chat-find">История пока не сохранена. {historyError}
+          <button onClick={() => setSaveAttempt(n => n + 1)}>Повторить сохранение</button></div>}
+        {chatNotice && <div role="status" className="ds-chat-find">{chatNotice}<button onClick={() => setChatNotice('')}>Закрыть</button></div>}
+        {handoff && <ChatTransfer projects={projects} message={handoff.message} onTransfer={transferMessage} onClose={() => setHandoff(null)} />}
         {projectDialogOpen && <NewProjectDialog onCreate={createNamedProject} onClose={() => setProjectDialogOpen(false)} />}
 
         <ReleaseBanner
@@ -3531,17 +3736,20 @@ chatInFlight.current = true;
               onChanged={(ok) => setKeys((k) => ({ ...k, [connectionProvider]: ok }))}
             />
           ) : section ? (
-        <SxBoundary><Section item={section} agent={agent} project={project} update={update} onNavigate={setSectionId}
+        <SxBoundary><Section onOrigin={jumpToOrigin} item={section} agent={agent} project={project} update={update} onNavigate={setSectionId}
           scope={workScope} onOpenWork={openWorkObserver}
           mcp={{ link: mcpLink, onToggle: setMcpLink, stats: mcpStats, model, configured,
-  config: MCP_CLIENT_CONFIG, onAuto: () => { mcpProjectInitialized.current = false; setMcpLink(true); setProjectId(projects.find(p=>/streamxr/i.test(String(p.name)))?.id || null); },
+  config: MCP_CLIENT_CONFIG, onAuto: () => { setMcpLink(true); if (!project) { const item = projects.find(p => p.path); if (item) openProject(item.id); else setProjectDialogOpen(true); } },
   onNavigate: (id) => setSectionId(id === 'workspace' ? null : id) }} /></SxBoundary>
       ) : (
         <div className="ds-workplace">
           {workConsoleOpen && <WorkLogPanel events={agent.events} projectName={project?.name || ''} />}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
             {busy && <div className="agent-progress"><span className="pulse-dot" /> Агент работает… <button className="stop-btn" onClick={requestStop}>Стоп</button></div>}
-            <Workspace onClear={() => setChats((all) => ({ ...all, [chatKey]: [] }))}
+            <Workspace key={chatKey} onSaveLesson={saveMentorLesson} activeWork={runningSession.current === chatKey} sessions={sessionRows(chats,scopeKey)} sessionKey={chatKey} onSession={chooseSession} onNewSession={newSession}
+              onTransfer={message => setHandoff({session:chatKey,message})} targetMessage={jumpTo} onJumpDone={() => setJumpTo(null)}
+              reviewMode={Boolean(reviewSessions[chatKey])} onReviewMode={value => setReviewSessions(all => ({ ...all, [chatKey]: value }))}
+              onClear={() => setChats((all) => ({ ...all, [chatKey]: [] }))}
               mode={mode}
               project={project}
               messages={messages}
@@ -3562,7 +3770,7 @@ chatInFlight.current = true;
               </div>}
               {sideTab === 'activity' || !project
                 ? <SxBoundary><WorkObserver embeddedScope={workScope} onOverview={() => openCoreTab('overview')} /></SxBoundary>
-                : <ProjectPanel project={project} onPatch={patchProject} providerLabel={providerLabel} model={model} routerModels={routerModels} />}
+                : <ProjectPanel onOrigin={jumpToOrigin} project={project} onPatch={patchProject} providerLabel={providerLabel} model={model} routerModels={routerModels} />}
             </aside>
           )}
         </div>

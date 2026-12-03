@@ -240,12 +240,12 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   const openSkill = async (s) => {
     const body = await invoke('sx_skill_get', { id: s.id }).catch(() => '');
     setControlId(''); setEvidence(''); setControls([]);
-    if (s.source === 'journal-candidate') {
+    if (['journal-candidate', 'shared-candidate'].includes(s.source)) {
       const cases = foldJournal(await invoke('journal_read', { limit: 600 }).catch(() => []));
-      const origin = cases.find(c => 'exp-' + String(c.id).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 100) === s.id);
+      const origin = cases.find(c => ['exp-', 'mentor-'].some(prefix => prefix + String(c.id).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 100) === s.id));
       const used = new Set((origin?.exec || []).filter(step => step.status === 'ok').map(step => step.connector + '/' + step.tool));
       setControls(cases.filter(c => c.id !== origin?.id && c.outcome === 'ok' && c.note.trim() && c.text !== origin?.text &&
-        c.exec.some(step => step.status === 'ok' && used.has(step.connector + '/' + step.tool))));
+        c.exec.some(step => step.status === 'ok' && (s.source === 'shared-candidate' || used.has(step.connector + '/' + step.tool)))));
     }
     setSkillEdit({ ...s, body });
   };
@@ -258,7 +258,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
 
   const acceptControl = async () => {
     const control = controls.find(c => c.id === controlId);
-    if (!control || !evidence.trim() || skillEdit?.source !== 'journal-candidate') return;
+    if (!control || !evidence.trim() || !['journal-candidate', 'shared-candidate'].includes(skillEdit?.source)) return;
     const { body, ...meta } = skillEdit;
     const record = body + '\n\nКонтрольное поручение ' + control.id + '\n' + control.text +
       '\nФакт проверки: ' + evidence.trim() + '\nИтог поручения: ' + control.note;
@@ -461,7 +461,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
           <div className="sc-grid">
             {skills.map((s) => (
               <div key={s.id} className="sc-card">
-                <div className="sc-card-top"><b>{s.name}</b><em className="sc-pill">{s.source === 'journal-candidate' ? 'Ждёт проверки' : s.source}</em></div>
+                <div className="sc-card-top"><b>{s.name}</b><em className="sc-pill">{['journal-candidate','shared-candidate'].includes(s.source) ? 'Ждёт проверки' : s.source}</em></div>
                 <div className="sc-tags">{(s.triggers || []).map((t) => <em key={t}>{t}</em>)}</div>
                 <div className="sc-card-actions">
                   <button className="sc-btn tiny" data-stream-action="click" onClick={() => openSkill(s)}>Править</button>
@@ -563,9 +563,9 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
         <div className="sc-overlay" onClick={() => setSkillEdit(null)}>
           <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
             <h3>Навык ядра</h3>
-            {skillEdit.source === 'journal-candidate' && <fieldset>
+            {['journal-candidate','shared-candidate'].includes(skillEdit.source) && <fieldset>
               <legend>Проверка на другом поручении</legend>
-              {controls.length ? <label>Успешное поручение с тем же инструментом<select className="sc-input" value={controlId}
+              {controls.length ? <label>Контрольное поручение с проверенным результатом<select className="sc-input" value={controlId}
                 onChange={e => setControlId(e.target.value)}><option value="">Выберите поручение</option>
                 {controls.map(c => <option key={c.id} value={c.id}>{c.text.slice(0, 100)}</option>)}</select></label>
                 : <p>Выполните контроль на другом объекте и оцените результат в журнале.</p>}

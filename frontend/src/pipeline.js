@@ -349,6 +349,11 @@ export function usesInternalToolsOnly(text) {
 export function toolChangedState(call, result, risk = riskOf(call.connector, call.tool, call.arguments)) {
   if (!result?.ok || risk === 'read') return false;
   if (call.connector === 'learning' && call.tool === 'request_training') return false;
+  if (call.connector === 'figma_bridge' && call.tool === 'figma_ds_text') {
+    if (typeof result.changed === 'boolean') return result.changed;
+    const receipt = tryJsonLoose(result.text);
+    return (receipt?.rows || [receipt]).some(row => row?.changed === true);
+  }
   if (call.connector === 'figma_bridge' && call.tool === 'figma_page' && call.arguments?.action === 'create' && call.arguments?.output_scope) {
     return tryJsonLoose(result.text)?.created === true;
   }

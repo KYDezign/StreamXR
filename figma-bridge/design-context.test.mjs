@@ -100,6 +100,23 @@ test('Stream DS checks file identity, session, page and concurrent edits', async
   await assert.rejects(clone('figma_create', {}), /копия/u);
 });
 
+test('batch text edits validate all layers and load each font once before changing the document', async () => {
+  const key='V64z9Zu1WugTBDLAkgxilK', page={id:'p',type:'PAGE'};
+  const nodes=Object.fromEntries(['a','b','c'].map(id=>[id,{id,type:'TEXT',parent:page,characters:id,
+    fontName:{family:'Inter',style:'Regular'},getRangeAllFontNames(){return [this.fontName]},getStyledTextSegments:()=>[{}]}]));
+  let loads=0, duringLoad=()=>{};
+  const call=bridge({fileKey:key,getNodeByIdAsync:async id=>nodes[id],loadFontAsync:async()=>{loads++;duringLoad()}});
+  const {session}=await call('figma_session',{});
+  const edit={file_key:key,session,page_id:'p',edits:[{node_id:'a',before:'a',after:'A'},{node_id:'b',before:'b',after:'B'}]};
+  await assert.rejects(call('figma_ds_text',{...edit,edits:[edit.edits[0],edit.edits[0]]}));
+  duringLoad=()=>{nodes.b.characters='коллега';};
+  await assert.rejects(call('figma_ds_text',edit));assert.equal(nodes.a.characters,'a');
+  nodes.b.characters='b';duringLoad=()=>{};loads=0;
+  const out=await call('figma_ds_text',edit);assert.equal(loads,1);
+  assert.equal(out.rows.map(r=>r.characters).join(''),'AB');
+  assert.equal((await call('figma_ds_text',edit)).rows.some(r=>r.changed),false);assert.equal(loads,1);
+});
+
 test('local main component identifies the original when fileKey is unavailable', async () => {
   const mark = { type: 'COMPONENT', key: 'cbd3b982abfa3403aab90a248d91e38c5b5dba07', remote: false };
   const call = bridge({ getNodeByIdAsync: async id => id === '4:87' ? mark : null });

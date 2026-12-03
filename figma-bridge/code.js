@@ -841,21 +841,47 @@ async function changeOriginalText(args) {
   if (args.file_key !== STREAM_DS_KEY || args.session !== bridgeSession || !(await streamDSIdentity()).canonicalStreamDS) {
     throw new Error('Сеанс записи не принадлежит оригиналу Stream DS. Откройте оригинал и перечитайте слой.');
   }
-  if (!args.page_id || !args.node_id || typeof args.before !== 'string' || typeof args.after !== 'string') {
-    throw new Error('Укажите страницу, текстовый слой, исходный и новый текст.');
+  const batch = args.edits !== undefined;
+  const edits = batch ? args.edits : [args];
+  if (!args.page_id || !Array.isArray(edits) || !edits.length || edits.length > 32 ||
+      edits.some(e => !e || typeof e.node_id !== 'string' || !e.node_id || typeof e.before !== 'string' || typeof e.after !== 'string') ||
+      new Set(edits.map(e => e.node_id)).size !== edits.length || (batch && (args.node_id || args.before !== undefined || args.after !== undefined))) {
+    throw new Error('Укажите страницу и от 1 до 32 разных подписей с исходным и новым текстом.');
   }
-  const node = await nodeById(args.node_id);
-  if (node.type !== 'TEXT' || pageOf(node)?.id !== args.page_id) throw new Error('Текстовый слой или его страница изменились.');
-  if (node.characters === args.after) return { id: node.id, characters: node.characters, changed: false };
-  if (node.characters !== args.before) throw new Error('Текст изменился. Перечитайте слой перед редактированием.');
-  const fonts = node.characters.length ? node.getRangeAllFontNames(0, node.characters.length) : [node.fontName];
-  if (fonts.length !== 1 || node.hasMissingFont || node.fontName === figma.mixed || node.getStyledTextSegments(['fontSize','fills','textStyleId','textDecoration','hyperlink','letterSpacing','lineHeight']).length > 1) {
-    throw new Error('Для этой подписи требуется редактирование отдельных стилей текста.');
+  const nodes = await Promise.all(edits.map(e => nodeById(e.node_id)));
+  const fonts = new Map();
+  function check(node, edit) {
+    if (node.removed || node.type !== 'TEXT' || pageOf(node)?.id !== args.page_id) throw new Error('Слой или страница изменились: ' + edit.node_id);
+    if (node.characters === edit.after) return false;
+    if (node.characters !== edit.before) throw new Error('Текст изменился. Перечитайте слой ' + edit.node_id);
+    const names = node.characters.length ? node.getRangeAllFontNames(0, node.characters.length) : [node.fontName];
+    if (names.length !== 1 || node.hasMissingFont || node.fontName === figma.mixed ||
+        node.getStyledTextSegments(['fontSize','fills','textStyleId','textDecoration','hyperlink','letterSpacing','lineHeight']).length > 1) {
+      throw new Error('Для этой подписи требуется редактирование отдельных стилей текста.');
+    }
+    return names[0];
   }
-  await figma.loadFontAsync(fonts[0]);
-  if (node.removed || node.characters !== args.before || pageOf(node)?.id !== args.page_id) throw new Error('Слой изменился во время подготовки записи.');
-  node.characters = args.after;
-  return { id: node.id, page: args.page_id, characters: node.characters, changed: true };
+  nodes.forEach((n,i) => { const font = check(n, edits[i]); if (font) fonts.set(JSON.stringify(font), font); });
+  await Promise.all([...fonts.values()].map(font => figma.loadFontAsync(font)));
+  const changes = nodes.map((node,i) => {
+    const font = check(node, edits[i]);
+    if (font && !fonts.has(JSON.stringify(font))) throw new Error('Шрифт изменился при подготовке правки.');
+    return Boolean(font);
+  });
+  const written = [];
+  try {
+    for (let i = 0; i < nodes.length; i++) {
+      if (changes[i]) { nodes[i].characters = edits[i].after; written.push(i); }
+    }
+    const rows = nodes.map((n,i) => {
+      if (n.characters !== edits[i].after) throw new Error('Правка не подтверждена: ' + n.id);
+      return { id:n.id, page:args.page_id, characters:n.characters, changed:changes[i] };
+    });
+    return batch ? {rows} : rows[0];
+  } catch (error) {
+    for (const i of written.reverse()) if (nodes[i].characters === edits[i].after) nodes[i].characters = edits[i].before;
+    throw error;
+  }
 }
 
 async function run(tool, args) {
@@ -869,7 +895,7 @@ async function run(tool, args) {
     return {
       schemaVersion: DESIGN_BRIDGE_VERSION, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
       local: true, documentAccess: 'dynamic-page',
-      designContextBatch: { maxRoots: 12, maxNodes: 50 },
+      designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',

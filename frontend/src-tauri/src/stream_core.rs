@@ -346,6 +346,7 @@ pub fn sx_model_save(app: tauri::AppHandle, model: SxModel) -> Result<(), String
 
 #[tauri::command]
 pub fn sx_skills(app: tauri::AppHandle) -> Result<Vec<SxSkill>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     let index = dir.join("skills.json");
     let mut skills: Vec<SxSkill> = if index.exists() {
@@ -395,9 +396,16 @@ fn skill_path(dir: &std::path::Path, id: &str) -> Result<std::path::PathBuf, Str
 }
 
 #[tauri::command]
-pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String) -> Result<Vec<SxSkill>, String> {
+pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String, create_only: Option<bool>) -> Result<Vec<SxSkill>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
-    let mut list: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
+    let index = dir.join("skills.json");
+    let mut list: Vec<SxSkill> = if index.exists() {
+        serde_json::from_slice(&std::fs::read(&index).map_err(|e| e.to_string())?).map_err(|e| format!("Не удалось прочитать реестр навыков: {e}"))?
+    } else { Vec::new() };
+    if create_only == Some(true) && list.iter().any(|existing| existing.id == skill.id) {
+        return Err("Этот навык уже сохранён. Существующая версия доступна в ядре.".into());
+    }
     let mut s = skill;
     if s.id.trim().is_empty() {
         s.id = format!("skill-{}", sx_now());
@@ -407,17 +415,18 @@ pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String) -> Res
     let path = skill_path(&dir, &s.id)?;
     let sd = dir.join("skills");
     std::fs::create_dir_all(&sd).map_err(|e| e.to_string())?;
-    std::fs::write(path, body).map_err(|e| e.to_string())?;
+    crate::core_store::atomic(&path, body.as_bytes())?;
     match list.iter_mut().find(|x| x.id == s.id) {
         Some(x) => *x = s,
         None => list.push(s),
     }
-    sx_write(&dir.join("skills.json"), &list)?;
+    crate::core_store::atomic(&index, &serde_json::to_vec_pretty(&list).map_err(|e| e.to_string())?)?;
     Ok(list)
 }
 
 #[tauri::command]
 pub fn sx_skill_remove(app: tauri::AppHandle, id: String) -> Result<Vec<SxSkill>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     let path = skill_path(&dir, &id)?;
     let mut list: Vec<SxSkill> = sx_read(&dir.join("skills.json"));

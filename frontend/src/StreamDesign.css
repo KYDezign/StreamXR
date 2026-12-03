@@ -138,6 +138,18 @@ button,select,input,textarea,summary { font-family:inherit; }
 .ds-chat-head,.ds-chat-find,.ds-compose-tools { display:flex; align-items:center; gap:8px; }
 .ds-chat-head,.ds-chat-find { flex:0 0 auto; padding:8px 14px; }
 .ds-chat-head { border-bottom:1px solid var(--ds-line); }
+.ds-chat-head, .ds-compose-tools { flex-wrap:wrap; }
+.ds-chat-head select { max-width:min(30vw,200px); min-width:0; }
+.ds-compose-tools > button:not(.send), .ds-chat-head select { background:transparent; color:var(--ds-muted); border:1px solid transparent; font:inherit; font-size:12px; cursor:pointer; }
+.ds-compose-tools [aria-pressed=true] { color:var(--ds-focus); }
+.ds-voice-level { display:inline-flex; gap:2px; height:20px; align-items:center; }
+.ds-voice-level i { display:block; width:2px; border-radius:1px; background:linear-gradient(0deg,#5c82ff,#53d9d0); }
+.skill-exchange { margin-block:14px; padding:12px; border:1px solid var(--ds-line); border-radius:6px; }
+.skill-exchange summary { cursor:pointer; }
+.skill-exchange label { display:block; margin-block:8px; }
+.skill-exchange code { overflow-wrap:anywhere; }
+.chat-files { display:flex; flex-wrap:wrap; gap:4px; }
+.chat-files button { color:var(--ds-muted); border:1px solid var(--ds-line); border-radius:4px; background:transparent; overflow-wrap:anywhere; }
 .ds-chat-head strong { margin-right:auto; font-size:14px; }
 .ds-chat-head button,.ds-chat-find button,.ds-chat-head summary,.ds-copy-msg { color:var(--ds-muted); background:transparent; border:0; cursor:pointer; padding:4px 6px; font-size:12px; }
 .ds-chat-head details { position:relative; }
