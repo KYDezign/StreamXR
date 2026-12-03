@@ -1,0 +1,183 @@
+// Companion to check_workspace_package.py. The port belongs to its disposable WebView2.
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const [port, expectedVersion, output] = process.argv.slice(2);
+const project = { id: 'builder-test', name: 'Тестовая поставка', path: '' };
+const projectRoot = 'project:' + project.name;
+
+async function until(description, check) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const value = await check();
+    if (value) return value;
+    await delay(250);
+  }
+  throw new Error('Timed out: ' + description);
+}
+
+const target = await until('isolated WebView2', async () => {
+  try {
+    const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+    return pages.find(page => page.type === 'page' && new URL(page.url).hostname === 'tauri.localhost');
+  } catch {
+    return null;
+  }
+});
+const socket = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+let sequence = 0;
+const pending = new Map();
+socket.onmessage = event => {
+  const message = JSON.parse(event.data);
+  const receive = pending.get(message.id);
+  if (receive) {
+    pending.delete(message.id);
+    receive(message);
+  }
+};
+
+async function command(method, params = {}) {
+  const id = ++sequence;
+  const response = new Promise(resolve => pending.set(id, resolve));
+  socket.send(JSON.stringify({id, method, params}));
+  const {result, error} = await response;
+  if (error) throw Error(error.message);
+  return result;
+}
+
+async function evaluate(expression) {
+  const reply = await command('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true});
+  if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
+  return reply.result.value;
+}
+
+function native(name, args = {}) {
+  return evaluate('window.__TAURI_INTERNALS__.invoke(' + JSON.stringify(name) + ',' + JSON.stringify(args) + ')');
+}
+
+function button(label) {
+  return '[...document.querySelectorAll("button")].find(b => b.textContent.trim() === ' + JSON.stringify(label) + ')';
+}
+
+async function click(label) {
+  const selector = button(label);
+  await until(label, () => evaluate('Boolean(' + selector + ' && !' + selector + '.disabled)'));
+  await evaluate('(' + selector + ').click()');
+}
+
+async function select(label, value) {
+  const selector = 'document.querySelector(' + JSON.stringify('select[aria-label="' + label + '"]') + ')';
+  await until(label, () => evaluate('Boolean(' + selector + ' && !' + selector + '.disabled)'));
+  await evaluate('(()=>{const field=' + selector + ';field.value=' + JSON.stringify(value)
+    + ';field.dispatchEvent(new Event("change", {bubbles:true}));})()');
+}
+
+async function openBuilder() {
+  const menu = '[...document.querySelectorAll(".ds-nav-group")].find(group => group.querySelector("summary").textContent.trim() === "Процессы")';
+  await until('application navigation', () => evaluate('Boolean(' + menu + ')'));
+  if (!await evaluate(menu + '.open')) await evaluate(menu + '.querySelector("summary").click()');
+  await click('Конструктор');
+  await select('Проект конструктора', project.id);
+  await until('workspace loaded', () => evaluate('!!document.querySelector(".wb-toolbar")'));
+}
+
+function chartTotal(count) {
+  return until('chart total ' + count, () => evaluate(
+    'document.querySelector(".wb-chart figcaption")?.textContent.endsWith(' + JSON.stringify(' ' + count) + ')'));
+}
+
+async function chartSeries(expected) {
+  const series = await until('chart series ' + JSON.stringify(expected), async () => {
+    const actual = await evaluate('[...document.querySelectorAll(".wb-bar")].map(row => [row.querySelector("span").textContent, Number(row.querySelector("b").textContent)])');
+    return JSON.stringify(actual) === JSON.stringify(expected) && actual;
+  });
+  return series;
+}
+
+const stored = () => native('sx_project_read', {projectRoot, name:'workspace.json'});
+const rowCount = () => evaluate('document.querySelectorAll(".wb-widget tbody tr").length');
+
+async function captureViewport(width, height) {
+  await command('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:false});
+  await delay(200);
+  const bounds = await evaluate(`(() => {
+    const shell = document.querySelector(".wb-shell");
+    const rect = shell.getBoundingClientRect();
+    const widgets = [...shell.querySelectorAll(".wb-widget")].map(widget => {
+      const {left,right,top,width} = widget.getBoundingClientRect();
+      return {left,right,top,width};
+    });
+    return {left: rect.left, right: rect.right, overflow: shell.scrollWidth - shell.clientWidth, widgets};
+  })()`);
+  assert.ok(bounds.overflow <= 2 && bounds.widgets.length === 2, JSON.stringify(bounds));
+  assert.ok(bounds.widgets.every(widget => widget.left >= bounds.left - 2 && widget.right <= bounds.right + 2));
+  const {data} = await command('Page.captureScreenshot', {format:'png', fromSurface:true});
+  await writeFile(join(output, 'workspace-' + width + '.png'), Buffer.from(data, 'base64'));
+  return {width,height,...bounds};
+}
+
+try {
+  await until('own native IPC', () => evaluate('!!window.__TAURI_INTERNALS__ && !!document.querySelector(".workspace")'));
+  const version = await native('app_version');
+  assert.equal(version, expectedVersion);
+  assert.equal((await native('figma_autostart_status')).available, false, 'must run with isolated profile');
+  const labels = ['Уточнить подпись фильтра', 'Проверить восстановление проекта', 'Сверить итог по направлениям',
+    'Обновить легенду графика', 'Подготовить макет таблицы', 'Описать состояние'];
+  const tasks = Array.from({length:18}, (_, i) => ({
+    id:'Q' + (i + 101), title:labels[i % labels.length] + ' · ' + (i + 1),
+    status:i < 15 ? 'doing' : 'done', pri:i < 9 ? 'P1' : 'P2', zone:i % 3 ? 'Интерфейс' : 'Данные',
+  }));
+  await native('sx_project_write', {projectRoot, name:'backlog.json', content:JSON.stringify({tasks}), expectedContent:null});
+  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify([project])) + ')');
+  await command('Page.reload');
+  await delay(450);
+  await openBuilder();
+  assert.equal(await evaluate(button('Добавить график') + '.disabled'), true);
+  await click('Добавить таблицу');
+  await until('initial twelve rows', async () => await rowCount() === 12);
+  await click('Добавить график');
+  await chartTotal(18);
+  await select('Фильтр статуса','doing');
+  await chartTotal(15);
+  await select('Группировка графика','area');
+  const areas = await chartSeries([['Интерфейс',10],['Данные',5]]);
+  assert.equal(await rowCount(), 12);
+  await click('Показать ещё · 3');
+  assert.equal(await rowCount(), 15);
+  await select('Группировка графика','priority');
+  const priorities = await chartSeries([['P1',9],['P2',6]]);
+  await select('Группировка графика','area');
+  await chartSeries(areas);
+  await select('Раскладка','rows');
+  await until('vertical layout', () => evaluate('!!document.querySelector(".wb-rows")'));
+  const raw = await stored();
+  const layout = JSON.parse(raw);
+  assert.equal(layout.widgets[0].filter.status, 'doing');
+  assert.equal(layout.widgets[0].id, layout.widgets[1].tableId);
+  assert.equal(layout.layout, 'rows');
+
+  await command('Page.reload');
+  await delay(450);
+  await openBuilder();
+  await chartTotal(15);
+  assert.equal(await stored(), raw);
+  assert.ok(await evaluate('!!document.querySelector(".wb-rows")'));
+  const {snapshot} = await native('sx_knowledge_export', {includeSnapshot:true});
+  const saved = Object.values(snapshot.projects).find(p => p.workspace?.widgets[0]?.id === layout.widgets[0].id);
+  assert.deepEqual(saved.workspace, layout);
+  const restored = await native('sx_verify_restore');
+  assert.equal(restored.isolated, true);
+  assert.equal(restored.allMatched, true, JSON.stringify(restored.sections));
+  await select('Раскладка','columns');
+  await until('column layout', () => evaluate('!!document.querySelector(".wb-columns")'));
+  if (await evaluate('Boolean(' + button('Скрыть до следующего запуска') + ')')) await click('Скрыть до следующего запуска');
+  const viewports = [await captureViewport(1320,840), await captureViewport(820,680)];
+  const report = {version, total:18, filtered:15, initialRows:12, areas, priorities, persisted: true,
+    restore:restored.sections.map(({section,matches}) => ({section,matches})), viewports};
+  await writeFile(join(output,'workspace-report.json'), JSON.stringify(report, null, 2) + '\n');
+  console.log('Passed workspace save, reload, backup restore, linked series and two window sizes.');
+} finally {
+  socket.close();
+}
