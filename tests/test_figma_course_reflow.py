@@ -46,6 +46,15 @@ class TextReflowTest(unittest.TestCase):
         self.assertEqual(self.row()["state"],"resize_pending")
         course.move(self.db,self.ident,"observe_queued",observe_job="b"*32)
 
+    def test_explanation_observations_keep_card_and_caption_separate(self):
+        frame = self.frame("initial", 320, 96)
+        observation = reflow.measured_state(frame, self.spec["characters"])
+        self.assertEqual((observation["card"]["node_id"], observation["card"]["height"]), ("4:12", 136))
+        self.assertEqual((observation["caption"]["id"], observation["caption"]["width"], observation["caption"]["height"]),
+                         ("4:13", 280, 96))
+        self.assertTrue(observation["captionMatchesPlan"])
+        self.assertFalse(reflow.measured_state(frame, "Другая подпись")["captionMatchesPlan"])
+
     def test_two_live_reads_remain_ungraded_without_mentor(self):
         self.first()
         course.complete_exam(self.db,self.row(),{"id":"b"*32,"data":self.frame("resized",1024,24)})

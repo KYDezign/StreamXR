@@ -20,6 +20,20 @@ test('distinguishes unavailable reports, invalid IDs, missing attempts and ambig
   assert.throws(() => selectLessonEvidence({ lessons: [{ id: 'same' }, { id: 'same' }] }, 'same'), /несколько/);
 });
 
+test('reports the measured caption separately from its card at both widths', () => {
+  const frame = (width, height, stage, children) => ({ kind: 'text_reflow', stage, width, height, children });
+  const caption = (width, height) => ({ id: '14:31', type: 'TEXT', characters: 'Подпись', width, height });
+  const frames = [
+    frame(320, 152, 'initial', [caption(288, 120)]),
+    frame(1024, 80, 'resized', [caption(992, 48)]),
+    frame(320, 152, 'initial', []),
+  ];
+  const result = selectLessonEvidence({ lessons: [{ id: 'text', frames }] }, 'text');
+  assert.deepEqual(result.frames.map(f => f.height), [152, 80, 152]);
+  assert.deepEqual(result.frames.map(f => f.textLayers.map(t => [t.id, t.width, t.height])),
+    [[['14:31', 288, 120]], [['14:31', 992, 48]], []]);
+});
+
 test('source filenames do not open an editor during a repository task', () => {
   assert.equal(mentionsFigmaEditor('Исправь FigmaCourseProgress.jsx и learning/figma-course-input.json'), false);
   assert.equal(mentionsFigmaEditor('Исправь FigmaCourseProgress.jsx и сверь экран в Фигме'), true);

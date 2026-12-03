@@ -14,6 +14,18 @@ export function selectLessonEvidence(report, id) {
     layoutMode: frame.layoutMode,
     padding: frame.padding,
     spacing: frame.spacing,
+    ...(frame.kind === 'text_reflow' && {
+      textLayers: (frame.children || [])
+        .filter(child => child && (child.type === 'TEXT' || typeof child.characters === 'string'))
+        .map(child => ({
+          id: child.id ?? null,
+          width: child.width,
+          height: child.height,
+          horizontalSizing: child.horizontalSizing,
+          textAutoResize: child.textAutoResize,
+          textTruncation: child.textTruncation,
+        })),
+    }),
   })) : [];
   return {
     id: lesson.id,

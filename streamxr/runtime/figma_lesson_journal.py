@@ -26,7 +26,7 @@ def measured_frame(row, receipt_field, job_field):
         return None
     fields = ("width","height","direction","layoutMode","padding","spacing","gridColumnCount","gridColumnGap","stage","kind","variableId","variableName","value")
     frame = {k:data[k] for k in fields if k in data}
-    frame["children"] = [{k:c[k] for k in ("name","x","y","width","height","resolvedColor","aliasId","characters","lineHeight","textAutoResize","textTruncation","horizontalSizing") if k in c}
+    frame["children"] = [{k:c[k] for k in ("id","type","name","x","y","width","height","resolvedColor","aliasId","characters","lineHeight","textAutoResize","textTruncation","horizontalSizing") if k in c}
                          for c in data.get("children",[]) if isinstance(c,dict)]
     return frame
 

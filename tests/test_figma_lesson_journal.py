@@ -17,6 +17,7 @@ class LessonJournalTest(unittest.TestCase):
 
     def test_explanation_revision_keeps_original_measured_frame(self):
         frame = self.frame()
+        self.assertEqual(frame["children"][0]["id"], "12:3")
         self.assertEqual(frame["children"][0]["x"], 12)
         self.assertEqual(frame["width"], 120)
 

@@ -13,7 +13,7 @@ CRITERIA = [
     {"id":"text_identity","description":"Оба чтения сделаны у одной карточки и её текстового слоя, содержимое совпадает с планом."},
     {"id":"text_bounds","description":"В обоих размерах измеренная подпись полностью помещается с заданными отступами. Обрезка текста выключена."},
     {"id":"text_reflow","description":"Figma вернула меньшую высоту той же подписи после расширения карточки как минимум на одну строку."},
-    {"id":"explanation","description":"Ученик объясняет роль Auto height и Fill в своём примере и называет фактические размеры."},
+    {"id":"explanation","description":"Ученик объясняет Fill по ширине и Auto height по высоте текстового слоя. Называет измеренные ширину и высоту подписи в обоих состояниях. Объяснение соответствует направлению изменений и сохранности текста."},
 ]
 PROMPT = """Ты локальный ученик. Для проверки адаптивной карточки придумай собственную осмысленную длинную
 подпись на русском языке для ситуации из материала. Если есть предыдущее упражнение, придумай другой
@@ -84,6 +84,18 @@ def metrics(spec, frame, stage):
         measured["fitsHeight"]=abs(frame["height"]-(2*padding+child["height"]))<=0.1
         measured["measurableLines"]=child["height"]>=child["lineHeight"]*(1.8 if stage=="initial" else .8)
     return expected,measured
+
+
+def measured_state(frame, planned_text):
+    """Summarize a verified editor read without mixing the parent and child bounds."""
+    label, = frame["children"]
+    return {
+        "stage": frame["stage"],
+        "card": {key: frame[key] for key in ("node_id", "width", "height", "padding")},
+        "caption": {key: label[key] for key in ("id", "width", "height", "lineHeight", "horizontalSizing",
+                                                "textAutoResize", "textTruncation")},
+        "captionMatchesPlan": label["characters"] == planned_text,
+    }
 
 
 def compare_heights(narrow,wide):
