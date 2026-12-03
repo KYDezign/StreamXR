@@ -1,10 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sessionRows, withMessageIds, readChatFiles, attachmentPrompt } from './src/chatSessions.js';
-import { enqueueTask, normDb, describeTask, requestedTaskCard } from './src/backlogOps.js';
+import { enqueueTask, normDb, describeTask, requestedTaskCard, setStatus } from './src/backlogOps.js';
 import { openChatArchive } from './src/chatArchive.js';
 import { acceptVerdict, openAnswerReview, checkWithModel } from './src/answerReview.js';
 import { newDevice, deviceFingerprint, packSkill, unpackSkill } from './src/skillExchange.js';
+
+test('acceptance preserves its evidence until the card is reopened', () => {
+  const db = normDb({ tasks: [{ id: 'B1', status: 'todo' }] });
+  const accept = evidence => setStatus(db, 'B1', 'done', '', 'stream', false, evidence);
+  accept('Первый результат');
+  const saved = structuredClone(db);
+  accept('Первый результат');
+  assert.throws(() => accept('Другой результат'), /проверенный результат/u);
+  assert.deepEqual(db, saved);
+  setStatus(db, 'B1', 'todo', '', 'user', true);
+  accept('Новая проверка');
+  assert.equal(db.tasks[0].evidence, 'Новая проверка');
+});
 
 test('direct card commands only match one explicit lookup', () => {
   for (const query of ['Покажи задачу B347', 'Статус задачи b347?', '/задача B347', 'Прочитай карточку задачи B347.']) {

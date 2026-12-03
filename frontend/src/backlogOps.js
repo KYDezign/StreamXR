@@ -182,6 +182,9 @@ export function setStatus(db, id, status, why, by, force, evidence = '') {
     if (w.length) throw new Error('Нельзя сменить статус ' + id + ': сначала проверьте зависимости ' + w.join(', ') + '.');
   }
   if (status === 'blocked' && !String(why || '').trim()) throw new Error('Для статуса blocked нужна причина (why).');
+  if (status === 'done' && t.status === 'done' && t.evidence && evidence && t.evidence !== evidence) {
+    throw new Error('У задачи уже есть проверенный результат. Для новой приёмки сначала откройте задачу снова.');
+  }
   if (t.status === status && (status !== 'blocked' || t.why === String(why || ''))
       && (status !== 'done' || !evidence || evidence === t.evidence)) return 'Без изменений.';
   t.status = status;

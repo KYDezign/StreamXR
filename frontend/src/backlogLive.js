@@ -310,14 +310,17 @@ export async function backlogCall(tool, a, projectPath, verification, expected) 
       const evidence = String(args.evidence || '').trim().slice(0, 500);
       if (args.status === 'done' && !evidence) throw new Error('Для статуса done укажите проверенный результат.');
       const id = String(args.id);
-      const order = db.approvedWork?.find(plan => plan.key === db.execution?.approvedKey && plan.ordered && plan.tasks.some(t => t.id === id));
-      if (order && args.status === 'done') {
-        if (!verification || verification.id !== id || verification.key !== order.key || !verification.turn
-            || verification.evidence !== evidence || !verification.criterion || db.execution.current !== id)
+      if (args.status === 'done' && db.execution?.next?.includes(id) && db.execution.current !== id)
+        throw new Error('Дождитесь очереди задачи. Сначала проверьте текущую карточку.');
+      const ordered = (db.approvedWork || []).filter(plan => plan.ordered && plan.tasks.some(t => t.id === id));
+      if (ordered.length && args.status === 'done') {
+        if (!verification || verification.id !== id || !verification.turn
+            || !ordered.some(plan => plan.key === verification.key && plan.key === db.execution?.approvedKey)
+            || verification.evidence !== evidence || !verification.criterion || db.execution?.current !== id)
           throw new Error('Нужно подтверждение текущего шага по его критерию. Проверь результат инструментом.');
       }
       const result = setStatus(db, id, String(args.status), args.why, by, false, evidence);
-      if (order && args.status === 'done') mapOf(db)[id].verification = { ...verification, at: new Date().toISOString() };
+      if (ordered.length && args.status === 'done') mapOf(db)[id].verification = { ...verification, at: new Date().toISOString() };
       const execution = db.execution;
       if (args.status === 'done' && execution?.current === id) {
         const tasks = mapOf(db);

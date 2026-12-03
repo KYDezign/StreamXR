@@ -45,6 +45,27 @@ def check_queue(ui, root, project, wait):
     assert tail['nextOffset'] is None and {'Q701','Q702'} <= {row['id'] for row in tail['tasks']}
     origin=lookup()
     original=send('read_queue',target)
+    peer_dir = root/'second-project'
+    peer_dir.mkdir()
+    peer_name = 'Проверка второго проекта'
+    ui.native('fs_root_add', path=str(peer_dir), write=False)
+    peer = send('create_project', {'name':peer_name, 'path':peer_dir.as_posix()})
+    assert peer['created'] and peer['name']==peer_name
+    primary = durable()
+    peer_tasks = [t for t in primary['tasks'] if t['id'] in origin]
+    peer_seed = {'tasks':peer_tasks}
+    if 'execution' in primary:
+        peer_seed['execution'] = primary['execution']
+    ui.native('sx_project_write', projectRoot=peer['path'], name='backlog.json',
+              content=json.dumps(peer_seed,ensure_ascii=False), expectedContent=None)
+    peer_queue=send('read_queue',{'project':peer_name})
+    assert peer_queue['plan']==original['plan'] and peer_queue['revision']!=original['revision']
+    peer_card=lookup()['Q701']
+    assert peer_card['title']==origin['Q701']['title'] and peer_card['revision']!=origin['Q701']['revision']
+    edited=send('update_task',{'id':'Q701','note':'Проверка второго проекта','expected_revision':peer_card['revision']})
+    assert edited['revision']==lookup()['Q701']['revision']
+    send('open_project',{'id':project['id']})
+    assert lookup()==origin and durable()==primary
     start={**target,'current':'Q701','next':['Q702'],'expected_revision':original['revision']}
     selected=send('set_queue',start)
     assert selected['plan']['current']=='Q701' and selected['plan']['next']==['Q702']
@@ -59,7 +80,7 @@ def check_queue(ui, root, project, wait):
     def accept(key, revision, fact, status='answered'):
         return send('record_task_result',{**target,'id':key,'expected_revision':revision,'evidence':fact},status)
     before=durable()
-    assert 'зависимост' in accept('Q702',cards['Q702']['revision'],evidence2,'error')
+    assert 'очереди' in accept('Q702',cards['Q702']['revision'],evidence2,'error')
     assert 'изменилась' in accept('Q701',origin['Q701']['revision'],evidence1,'error')
     assert durable()==before, 'A denied request changed the stored tasks or execution plan'
     result=accept('Q701',cards['Q701']['revision'],evidence1)
@@ -68,6 +89,8 @@ def check_queue(ui, root, project, wait):
     assert advanced['plan']['current']=='Q702' and not advanced['plan']['next']
     confirmed=lookup()
     assert confirmed['Q701']['status']=='done' and confirmed['Q702']['status']=='todo'
+    repeated=accept('Q701',confirmed['Q701']['revision'],evidence1)
+    assert repeated['revision']==confirmed['Q701']['revision'] and repeated['evidence']==evidence1
     second=accept('Q702',confirmed['Q702']['revision'],evidence2)
     assert second['evidence']==evidence2
     final=durable()

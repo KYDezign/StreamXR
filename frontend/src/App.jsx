@@ -2963,7 +2963,8 @@ function StreamApp({ archive }) {
       });
       return { ...task, project: project.name };
     }
-    const tasks = async () => (await readDb(project.path || ('project:' + project.name))).db.tasks || [];
+    const revisionOf = (value) => interfaceRevision([project.id, project.path, value]);
+    const tasks = async () => (await readDb(project.path)).db.tasks || [];
     if (tool === 'list_tasks') {
       const items = (await tasks()).filter(task => !args.ids || args.ids.includes(task.id));
       const offset = args.offset ?? 0;
@@ -2972,7 +2973,7 @@ function StreamApp({ archive }) {
         project: project.id, total: items.length, nextOffset: offset + page.length < items.length ? offset + page.length : null,
         tasks: await Promise.all(page.map(async task => ({
           id: task.id, title: task.title, status: task.status, priority: task.pri, deps: task.deps,
-          revision: await interfaceRevision(task),
+          revision: await revisionOf(task),
         }))),
       };
     }
@@ -2982,21 +2983,21 @@ function StreamApp({ archive }) {
     if (tool === 'read_queue' || tool === 'set_queue') {
       const snapshot = async () => (await readDb(project.path)).db.execution ?? null;
       const plan = await snapshot();
-      const revision = await interfaceRevision(plan);
+      const revision = await revisionOf(plan);
       if (tool === 'read_queue') return { project: project.name, plan, revision };
       if (revision !== args.expected_revision) throw new Error('Очередь изменилась. Повторите read_queue.');
       await backlogCall('set_plan', { current: args.current, next: args.next }, project.path, null, { plan });
       const saved = await snapshot();
-      return { project: project.name, plan: saved, revision: await interfaceRevision(saved) };
+      return { project: project.name, plan: saved, revision: await revisionOf(saved) };
     }
     const current = (await tasks()).find(({ id }) => id === args.id);
     if (!current) throw new Error('Задача не найдена. Используй ID из list_tasks.');
-    if (args.expected_revision !== await interfaceRevision(current)) throw new Error('Задача изменилась. Повтори list_tasks.');
+    if (args.expected_revision !== await revisionOf(current)) throw new Error('Задача изменилась. Повтори list_tasks.');
     if (tool === 'record_task_result') {
       await backlogCall('set_status', { id: current.id, status: 'done', evidence: args.evidence }, project.path, null, { task: current, ordinary: true });
       const saved = (await tasks()).find(task => task.id === current.id);
       if (saved?.status !== 'done' || saved.evidence !== args.evidence.trim()) throw new Error('Результат не подтверждён повторным чтением.');
-      return { id: saved.id, status: saved.status, evidence: saved.evidence, revision: await interfaceRevision(saved) };
+      return { id: saved.id, status: saved.status, evidence: saved.evidence, revision: await revisionOf(saved) };
     }
     const patch = Object.fromEntries(['title', 'note'].flatMap((key) =>
       args[key] === undefined ? [] : [[key, args[key].trim()]]));
@@ -3004,7 +3005,7 @@ function StreamApp({ archive }) {
     await backlogCall('update_task', { id: current.id, ...patch }, project.path, null, { task: current });
     const saved = (await tasks()).find(({ id }) => id === current.id);
     if (!saved || Object.entries(patch).some(([key, value]) => (saved[key] || '') !== value)) throw new Error('Бэклог не подтвердил изменения.');
-    return { ...saved, revision: await interfaceRevision(saved) };
+    return { ...saved, revision: await revisionOf(saved) };
   }
 
   function uiCall(tool, args = {}, external = false) {

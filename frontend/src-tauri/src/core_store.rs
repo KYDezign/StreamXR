@@ -926,20 +926,20 @@ pub fn sx_chat_sessions(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
 
 fn project_key(value: &str) -> String {
     let normalized = value.replace('\\', "/").trim_end_matches('/').to_lowercase();
-    if normalized.ends_with("/streamxr") || normalized == "project:streamxr" || normalized == "streamxr" {
+    let release = crate::RELEASE_DIR.replace('\\', "/");
+    let main_root = release.rsplit_once('/').map(|(root, _)| root);
+    if matches!(normalized.as_str(), "project:streamxr" | "streamxr")
+        || main_root.is_some_and(|root| normalized.eq_ignore_ascii_case(root)) {
         "streamxr".into()
     } else { hash(normalized.as_bytes()) }
 }
 
 fn project_path(dir: &Path, project: &str, name: &str) -> Result<PathBuf, String> {
-    if name == "workspace.json" {
-        if project.trim().is_empty() { return Err("Выберите проект для конструктора.".into()); }
-        return inside(dir, &format!("projects/{}/workspace.json", project_key(project)));
-    }
-    if !["backlog.json","backlog_log.json"].contains(&name) {
+    if project.trim().is_empty() { return Err("Выберите проект.".into()); }
+    if !matches!(name, "workspace.json" | "backlog.json" | "backlog_log.json") {
         return Err("Неподдерживаемый файл состояния проекта.".into());
     }
-    Ok(dir.join("projects").join(project_key(project)).join(name))
+    inside(dir, &format!("projects/{}/{name}", project_key(project)))
 }
 
 #[tauri::command]
@@ -950,8 +950,8 @@ pub async fn sx_backlog_compare(app: tauri::AppHandle, project: String) -> Resul
         let live_path = project_path(&root(&app)?, &project, "backlog.json")?;
         let live = read_json(&live_path, Value::Null)?;
         let source = read_json(&source_path, Value::Null)?;
-        let live_ids = backlog_task_ids(&live)?;
-        let source_ids = backlog_task_ids(&source)?;
+        let live_ids = backlog_tasks_by_id(&live)?;
+        let source_ids = backlog_tasks_by_id(&source)?;
         let source_rows = source["tasks"].as_array().ok_or("Нет задач репозитория")?;
         let live_rows = live["tasks"].as_array().ok_or("Нет задач профиля")?;
         let mut rows = Vec::new();
@@ -1020,33 +1020,42 @@ pub fn sx_project_bind(app: tauri::AppHandle, source: String, destination: Strin
     bind_project_files(&root(&app)?, &source, &destination)
 }
 
-fn backlog_task_ids(data: &Value) -> Result<BTreeSet<&str>, String> {
+fn backlog_tasks_by_id(data: &Value) -> Result<BTreeMap<&str, &Value>, String> {
     let tasks = data["tasks"].as_array().ok_or("Нет массива задач.")?;
-    let mut ids = BTreeSet::new();
+    let mut by_id = BTreeMap::new();
     for task in tasks {
         let id = task["id"].as_str().filter(|id| !id.trim().is_empty())
             .ok_or("В бэклоге найдена задача без ID.")?;
-        if !ids.insert(id) {
+        if by_id.insert(id, task).is_some() {
             return Err(format!("В бэклоге повторяется ID {id}."));
         }
     }
-    Ok(ids)
+    Ok(by_id)
 }
 
 fn validate_backlog_write(existing: Option<&str>, expected: Option<&str>, next: &Value, remove_id: Option<&str>) -> Result<(), String> {
     if existing != expected {
         return Err("Бэклог изменился или не был прочитан. Обновите его перед записью.".into());
     }
-    let next_ids = backlog_task_ids(next)?;
+    let next_tasks = backlog_tasks_by_id(next)?;
     let Some(raw) = existing else {
         return if remove_id.is_none() { Ok(()) } else { Err("Задача для удаления не найдена.".into()) };
     };
     let previous: Value = serde_json::from_str(raw).map_err(|error| error.to_string())?;
-    let previous_ids = backlog_task_ids(&previous)?;
-    let mut removed = previous_ids.difference(&next_ids).copied();
+    let previous_tasks = backlog_tasks_by_id(&previous)?;
+    let mut removed = previous_tasks.keys().copied().filter(|id| !next_tasks.contains_key(id));
     if removed.next() != remove_id || removed.next().is_some()
-        || (remove_id.is_some() && !next_ids.is_subset(&previous_ids)) {
+        || (remove_id.is_some() && next_tasks.keys().any(|id| !previous_tasks.contains_key(id))) {
         return Err("Полная замена бэклога запрещена. Импортируйте изменения по ID задач.".into());
+    }
+    for (id, saved) in previous_tasks {
+        let Some(updated) = next_tasks.get(id) else { continue };
+        if saved["status"] != "done" || updated["status"] != "done" { continue; }
+        let has_evidence = saved["evidence"].as_str().is_some_and(|text| !text.trim().is_empty());
+        if (has_evidence && saved["evidence"] != updated["evidence"])
+            || (!saved["verification"].is_null() && saved["verification"] != updated["verification"]) {
+            return Err(format!("Для новой приёмки сначала откройте задачу {id} снова."));
+        }
     }
     Ok(())
 }
@@ -1198,6 +1207,16 @@ Ok(json!({"restored":true,"backup":backup.to_string_lossy(),"conflicts":dir.join
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_identity_preserves_main_and_distinguishes_independent_roots() {
+        assert_eq!(project_key("project:streamxr"), "streamxr");
+        assert_eq!(project_key(r"D:\XR\StreamXR"), "streamxr");
+        let archive = project_key("D:/Archive/StreamXR");
+        assert_eq!(archive, project_key(r"d:\archive\StreamXR\"));
+        assert_ne!(archive, project_key("D:/XR/StreamXR"));
+        assert_ne!(archive, project_key("D:/Studio/StreamXR"));
+    }
 
     #[test]
     fn chat_revisions_and_project_binding_preserve_existing_work() {
@@ -1536,6 +1555,20 @@ mod tests {
         let removed = json!({"tasks": [{"id": "B181"}, {"id": "B273"}]});
         assert!(validate_backlog_write(Some(&raw), Some(&raw), &removed, Some("B274")).is_ok());
         assert!(validate_backlog_write(Some(&raw), Some(&raw), &removed, None).is_err());
+    }
+
+    #[test]
+    fn accepted_backlog_receipt_survives_edits_and_allows_explicit_reopening() {
+        let saved = json!({"tasks":[{"id":"B1","status":"done","evidence":"Проверено","verification":{"turn":"t1"}}]});
+        let raw = saved.to_string();
+        let check = |next: &Value| validate_backlog_write(Some(&raw), Some(&raw), next, None);
+        let mut next = saved.clone();
+        next["tasks"][0]["title"] = json!("Уточнённое название");
+        assert!(check(&next).is_ok());
+        next["tasks"][0]["verification"] = Value::Null;
+        assert!(check(&next).is_err());
+        next["tasks"][0]["status"] = json!("todo");
+        assert!(check(&next).is_ok());
     }
 
     #[test]
