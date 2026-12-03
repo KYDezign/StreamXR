@@ -145,6 +145,20 @@ fn wait_named(
     }
 }
 
+// Only the explicit open-file command may ask Windows to bring the named editor forward.
+pub fn request_document_focus(document: &str) {
+    use windows::core::HSTRING;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, SetForegroundWindow, ShowWindowAsync, SW_RESTORE};
+
+    let title = HSTRING::from(format!("{document} - Figma"));
+    let Ok(hwnd) = (unsafe { FindWindowW(None, &title) }) else { return };
+    if !is_figma(process_id(hwnd)) { return; }
+    unsafe {
+        if IsIconic(hwnd).as_bool() { let _ = ShowWindowAsync(hwnd, SW_RESTORE); }
+        let _ = SetForegroundWindow(hwnd);
+    }
+}
+
 // This path runs unattended. It never activates a window, sets focus, types text or
 // moves the pointer. Only the foreground Figma editor can receive UIA Invoke actions.
 pub fn foreground_document() -> Option<(HWND, String)> {

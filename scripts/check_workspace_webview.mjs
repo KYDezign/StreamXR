@@ -436,7 +436,10 @@ try {
   assert.equal((await native('figma_autostart_status')).available, false, 'must run with isolated profile');
   const driver = {evaluate, native, command, click, select, openBuilder, until, loadFile, output, downloads,
     actionsProject, pickCategory, linkedCount, button, rowCount};
-  if (phase === 'verify-access') {
+  if (phase === 'figma-sessions') {
+    const { checkFigmaSessions } = await import('./check_figma_sessions.mjs');
+    await checkFigmaSessions(driver, expectedVersion, downloads);
+  } else if (phase === 'verify-access') {
     await verifyAccess(driver);
   } else if (phase === 'verify-interactions' || phase === 'prepare-access') {
     await checkInteractionsAfterRestart();

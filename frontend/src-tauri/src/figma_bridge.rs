@@ -6,7 +6,12 @@ use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 // Экспорт принадлежит выбранному проекту.
 
+pub(crate) const STREAM_DS_KEY: &str = "V64z9Zu1WugTBDLAkgxilK";
 const PORT: u16 = 8765;
+
+fn is_stream_ds(name: &str) -> bool {
+    name == STREAM_DS_KEY || name.split_whitespace().collect::<Vec<_>>().join(" ").eq_ignore_ascii_case("Stream DS")
+}
 const BRIDGE_VERSION: &str = env!("STREAMXR_BRIDGE_VERSION");
 static JOB_READY: Condvar = Condvar::new();
 static RESULT_READY: Condvar = Condvar::new();
@@ -67,15 +72,32 @@ fn panel_response(mut payload:serde_json::Value, subscriber:Option<&str>) -> Str
 }
 
 #[tauri::command]
-pub async fn figma_open_desktop() -> Result<String, String> {
+pub async fn figma_open_desktop(app: tauri::AppHandle, expected_file: Option<String>) -> Result<String, String> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(open_figma_on_windows)
+        tauri::async_runtime::spawn_blocking(move || {
+            match expected_file.as_deref().map(str::trim) {
+                Some(name) if is_stream_ds(name) => {
+                    crate::figma_course::open_figma_target(format!("figma://file/{STREAM_DS_KEY}"))?;
+                    crate::figma_menu::request_document_focus("Stream DS");
+                    Ok("Оригинал Stream DS передан Figma Desktop.".into())
+                }
+                Some("Обучение") => {
+                    crate::figma_course::figma_course_show(app, None)?;
+                    crate::figma_menu::request_document_focus("Обучение");
+                    Ok("Учебный файл передан Figma Desktop.".into())
+                }
+                _ => open_figma_on_windows(),
+            }
+        })
             .await
             .map_err(|error| error.to_string())?
     }
     #[cfg(not(windows))]
-    Err("Автоматическое открытие Figma Desktop доступно в Windows.".into())
+    {
+        let _ = (app, expected_file);
+        Err("Автоматическое открытие Figma Desktop доступно в Windows.".into())
+    }
 }
 
 #[tauri::command]
@@ -87,14 +109,26 @@ pub async fn figma_activate_plugin(app:tauri::AppHandle, expected_file: Option<S
         tauri::async_runtime::spawn_blocking(move || {
             {
                 let state=st().lock().unwrap();
-                let connected=state.files.values().any(|e|e.seen.elapsed()<Duration::from_secs(12) && e.compatible() &&
-                    expected_file.as_ref().is_none_or(|expected| e.name.to_lowercase()==expected.trim().to_lowercase()));
+                let connected = match expected_file.as_deref() {
+                    Some(name) => state.client_for_file(name, false).ok().flatten()
+                        .and_then(|id| state.files.get(&id)).is_some_and(Editor::compatible),
+                    None => state.files.values().any(|e| e.seen.elapsed() < Duration::from_secs(12) && e.compatible()),
+                };
                 if connected {return Ok("Установленная версия StreamXR Bridge подключена.".to_string());}
             }
-            let (hwnd, document) = crate::figma_menu::foreground_document().ok_or("Откройте нужный документ в Figma Desktop.")?;
-            if expected_file.as_ref().is_some_and(|expected| expected.trim().to_lowercase()!=document.to_lowercase()) {
-                return Err("Откройте указанный документ в Figma Desktop.".to_string());
-            }
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let (hwnd, document) = loop {
+                if let Some((hwnd, document)) = crate::figma_menu::foreground_document() {
+                    if expected_file.as_deref().is_none_or(|expected| expected.trim().to_lowercase() == document.to_lowercase()
+                        || (is_stream_ds(expected) && is_stream_ds(&document))) {
+                        break (hwnd, document);
+                    }
+                }
+                if expected_file.is_none() || Instant::now() >= deadline {
+                    return Err("Для запуска Bridge выберите окно нужного документа в Figma Desktop.".into());
+                }
+                std::thread::sleep(Duration::from_millis(150));
+            };
             let state = st().lock().unwrap();
             let client = state.client_for_file(&document,false).ok().flatten().and_then(|id|state.files.get(&id));
             if client.is_some_and(Editor::compatible) {
@@ -210,6 +244,7 @@ impl Editor {
     }
 }
 
+#[derive(Default)]
 struct State {
     started: bool,
     updating: bool,
@@ -231,11 +266,23 @@ struct State {
 impl State {
     fn client_for_file(&self, target: &str, exact_key: bool) -> Result<Option<String>, String> {
         let mut live = self.files.iter().filter(|(_, editor)| editor.seen.elapsed() < Duration::from_secs(12)).peekable();
-        if live.peek().is_none() { return Ok(None); } // A legacy editor is checked by the plugin itself.
+        if live.peek().is_none() {
+            // Even after a disconnect, a bound operation must never enter the unaddressed queue.
+            if let Some(id) = target.strip_prefix("session:") {
+                if !id.is_empty() && self.files.is_empty() && id == self.active_client
+                    && self.last_poll.is_some_and(|t| t.elapsed() < Duration::from_secs(4)) {
+                    return Ok(Some(id.into()));
+                }
+                return Err("Сеанс Figma завершён. Откройте документ и перечитайте его состояние.".into());
+            }
+            if is_stream_ds(target) { return Err("Ожидается Bridge в оригинале Stream DS.".into()); }
+            return Ok(None); // Legacy clients confirm their document in the plugin.
+        }
         let normalize = |name: &str| name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
         let target_name = normalize(target);
         let mut matches = live.filter(|(client, editor)| {
-            if exact_key {editor.key == target}
+            if !exact_key && is_stream_ds(target) { editor.key == STREAM_DS_KEY }
+            else if exact_key {editor.key == target}
             else if let Some(session) = target.strip_prefix("session:") {client.as_str() == session}
             else {editor.key == target || normalize(&editor.name) == target_name}
         });
@@ -254,9 +301,7 @@ impl State {
 
 fn st() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
-    S.get_or_init(|| {
-        Mutex::new(State { started: false, updating:false, seq: 0, queue: VecDeque::new(), waiting: HashSet::new(), timing: HashMap::new(), last_timing: None, results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: HashMap::new(), active_client: String::new(), files: HashMap::new(),watch_status:String::new(),reload_client:None })
-    })
+    S.get_or_init(|| Mutex::new(State::default()))
 }
 
 fn find_sub(h: &[u8], n: &[u8]) -> Option<usize> {
@@ -320,6 +365,37 @@ mod delivery_tests {
         std::fs::write(dir.join("pause"),"streamxr:finish-current-step-for-update").unwrap();
         assert_eq!(compact_activity(dir)["paused"],false);
     }
+    #[test]
+    fn canonical_and_pinned_routes_survive_other_editors_and_refuse_a_replacement() {
+        let mut state = State::default();
+        let register = |state: &mut State, id: &str, name: &str, key: &str| {
+            state.files.insert(id.into(), Editor {
+                name: name.into(), key: key.into(), version: BRIDGE_VERSION.into(),
+                grid_resize: true, panel: PanelDelivery::default(), seen: Instant::now(),
+            });
+        };
+        register(&mut state, "learner", "Обучение", "course-key");
+        register(&mut state, "copy", "Stream DS", "copy-key");
+        assert!(state.client_for_file("Stream DS", false).is_err());
+        register(&mut state, "original", "Stream DS", STREAM_DS_KEY);
+        state.active_client = "learner".into();
+        assert_eq!(state.client_for_file(" Stream  DS ", false).unwrap().as_deref(), Some("original"));
+        let pinned = state.client_for_file("session:original", false).unwrap();
+        state.queue.push_back((19, "{}".into(), pinned));
+        assert_eq!(state.job_for("original"), Some(0));
+        assert_eq!(state.job_for("learner"), None);
+        assert_eq!(state.job_for("copy"), None);
+        register(&mut state, "replacement", "Stream DS", STREAM_DS_KEY);
+        assert!(state.client_for_file("Stream DS", false).is_err());
+        state.files.remove("original");
+        assert!(state.client_for_file("session:original", false).is_err());
+        assert_eq!(state.job_for("replacement"), None);
+        assert_eq!(state.client_for_file("Stream DS", false).unwrap().as_deref(), Some("replacement"));
+        state.files.clear();
+        assert!(state.client_for_file("Stream DS", false).is_err());
+        assert!(state.client_for_file("session:original", false).is_err());
+    }
+
     #[test]
     fn editor_version_is_bound_to_the_packaged_bridge() {
         let mut editor = Editor {

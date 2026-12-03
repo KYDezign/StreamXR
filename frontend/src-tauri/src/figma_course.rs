@@ -125,7 +125,7 @@ fn file_key(input: &str) -> Result<&str, String> {
     if !(8..=128).contains(&key.len()) || !key.bytes().all(|c| c.is_ascii_alphanumeric()) {
         return Err("В ссылке отсутствует ключ файла Figma.".into());
     }
-    if key == "V64z9Zu1WugTBDLAkgxilK" {
+    if key == crate::figma_bridge::STREAM_DS_KEY {
         return Err(
             "Для упражнений нужен отдельный учебный файл. Этот файл содержит Stream DS.".into(),
         );
@@ -458,7 +458,7 @@ pub(crate) fn figma_course_show(app: AppHandle, attempt_id: Option<String>) -> R
         read_json(&dir.join("practice-status.json"))?
     };
     let target = desktop_url(&current.file_url, practice.as_ref())?;
-    open_course_target(target)
+    open_figma_target(target)
 }
 
 #[tauri::command]
@@ -497,10 +497,10 @@ pub(crate) fn figma_course_open_source(url: String) -> Result<(), String> {
         || !parsed.username().is_empty() || parsed.password().is_some() {
         return Err("Допускаются ссылки на Figma Learn и Figma Community".into());
     }
-    open_course_target(parsed.to_string())
+    open_figma_target(parsed.to_string())
 }
 
-fn open_course_target(target: String) -> Result<(), String> {
+pub(crate) fn open_figma_target(target: String) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows::{
@@ -519,7 +519,7 @@ fn open_course_target(target: String) -> Result<(), String> {
         };
         if value.0 as isize <= 32 {
             return Err(
-                "Не удалось открыть ссылку курса. Проверьте приложение, связанное с этим типом ссылки."
+                "Не удалось открыть ссылку Figma. Проверьте приложение, связанное с этим типом ссылки."
                     .into(),
             );
         }

@@ -1160,7 +1160,7 @@ export const STREAM_INTERFACE_TOOLS = [
     reference: interfaceString(180), candidate: interfaceString(180),
   }),
   interfaceTool('open', 'Открыть раздел по ID из inspect.', 'read', { destination: interfaceString() }),
-  interfaceTool('open_figma', 'Открыть Figma Desktop и запустить мост в указанном открытом файле.', 'read', {file:interfaceString(180)}, []),
+  interfaceTool('open_figma', 'Открыть оригинал Stream DS или учебный файл в Figma Desktop и подключить Bridge. Для другого имени выберите документ в редакторе.', 'read', {file:interfaceString(180)}, []),
   interfaceTool('figma_exam_capabilities', 'Проверить учебный файл, страницу и доступные действия одной попытки.', 'read', {
     file_key:{type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']},attempt_id:interfaceString(80),
   }),

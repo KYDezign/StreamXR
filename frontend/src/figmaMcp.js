@@ -125,6 +125,7 @@ function renderedAsIsFrame(layout, name, left, fonts) {
 
 // Ограничиваем ремонт собственными узлами панели внутри уже подтверждённого фрейма.
 async function reconcileToolbar(frame, frameId, scope, session, read, schemas) {
+  const send = forSession(session.session);
   const expected = frame.children.find(n => n.name === REGION_NAMES.toolbar);
   const tree = await read(frameId, 2);
   const bars = tree.node?.children?.filter(n => n.name === expected?.name);
@@ -156,7 +157,7 @@ async function reconcileToolbar(frame, frameId, scope, session, read, schemas) {
   const apply = async (tool, args) => {
     const schema = schemas.find(t => t.name === tool)?.inputSchema;
     const checked = await prepareFigmaWrite({ tool, args, schema, scope, session, read, asIsFrame: frame.name });
-    await callFigma(tool, checked.args);
+    await send(tool, checked.args);
   };
   if (updates.length) await apply('figma_update', { updates });
   for (const addition of additions) await apply('figma_create', addition);
@@ -164,28 +165,32 @@ async function reconcileToolbar(frame, frameId, scope, session, read, schemas) {
 }
 
 export async function atlasFrameInventory(destination,owner){
-  const session=await callFigma('figma_session');
+  const session = await documentSession(destination.file);
+  const send = forSession(session.session);
   if(session.file!==destination.file)throw new Error('Изменился документ атласа.');
-  const index=await callFigma('figma_tree',{depth:0}),page=index.pages.find(p=>p.name===destination.page);
-  const tree=await callFigma('figma_tree',{node_id:page.id,depth:1});
+  const index=await send('figma_tree',{depth:0}),page=index.pages.find(p=>p.name===destination.page);
+  const tree=await send('figma_tree',{node_id:page.id,depth:1});
   if(tree.rootPage?.outputOwner!==owner)throw new Error('Изменился владелец страницы атласа.');
   return tree.node?.children || tree.nodes || [];
 }
 
 export async function migrateAsIsGradients(project){
-  const output=await ownedAsIsPage(project.name),session=await callFigma('figma_session');
+  const session = await documentSession();
+  const output = await ownedAsIsPage(project.name, session);
+  const send = forSession(session.session);
   if(session.file!==output.file)throw new Error('Сменился файл Figma.');
   const journal=await invoke('journal_read',{limit:100000});
   const verified=[...new Set(journal.filter(e=>e.type==='verification' && e.source==='rendered-webview' && e.page===output.page && e.status==='ok').flatMap(e=>e.ids || []))];
-  return callFigma('figma_local_gradients',{verified,output_scope:{session:session.session,owner:project.name,name:output.page,allowed_names:[output.page]}});
+  return send('figma_local_gradients',{verified,output_scope:{session:session.session,owner:project.name,name:output.page,allowed_names:[output.page]}});
 }
 
-export async function ownedAsIsPage(owner) {
-  const session = await callFigma('figma_session');
-  const index = await callFigma('figma_tree', { depth: 0 });
+export async function ownedAsIsPage(owner, existingSession) {
+  const session = existingSession || await documentSession();
+  const send = forSession(session.session);
+  const index = await send('figma_tree', { depth: 0 });
   const pages = [];
   for (const p of index.pages.filter(p => /^AS[- ]IS\b/iu.test(p.name))) {
-    const tree = await callFigma('figma_tree', { node_id:p.id, depth:0 });
+    const tree = await send('figma_tree', { node_id:p.id, depth:0 });
     if (tree.file === session.file && tree.rootPage?.id === p.id && tree.rootPage.outputOwner === owner) pages.push(p.name);
   }
   if (!session.session || pages.length !== 1) throw new Error('Не удалось однозначно определить страницу AS-IS проекта.');
@@ -193,6 +198,7 @@ export async function ownedAsIsPage(owner) {
 }
 
 async function captureAsIs(args, project, session, schema, snapshot) {
+  const send = forSession(session.session);
   const { ui, layout } = snapshot || {};
   if (!project?.name || session.outputScope !== 3 || !ui?.asIsFrame || !ui.runningVersion
       || layout?.source !== 'rendered-webview' || !layout.regions?.length
@@ -203,7 +209,7 @@ async function captureAsIs(args, project, session, schema, snapshot) {
   const receipt = db.approvedWork?.findLast((row) => row.outputPages?.includes(args.page) && /\bas[- ]is\b/iu.test(row.prompt));
   if (!receipt) throw new Error('В проекте нет согласования для этой страницы AS-IS.');
   const tool = 'figma_create';
-  const read = (nodeId, depth = 1) => callFigma('figma_tree', { ...(nodeId ? { node_id: nodeId } : {}), depth });
+  const read = (nodeId, depth = 1) => send('figma_tree', { ...(nodeId ? { node_id: nodeId } : {}), depth });
   const index = await read();
   const pages = index.pages?.filter(({ name }) => name === args.page);
   if (pages?.length !== 1) throw new Error('Согласованная страница AS-IS не найдена однозначно.');
@@ -222,7 +228,7 @@ async function captureAsIs(args, project, session, schema, snapshot) {
   const fonts = [];
   for (const family of families) {
     const key=session.session+'/'+family;
-    if (!fontCatalog.has(key)) fontCatalog.set(key,(await callFigma('figma_info',{fonts:family})).fonts || []);
+    if (!fontCatalog.has(key)) fontCatalog.set(key,(await send('figma_info',{fonts:family})).fonts || []);
     fonts.push(...fontCatalog.get(key));
   }
   const frame = renderedAsIsFrame(layout, name, left, fonts);
@@ -249,10 +255,10 @@ async function captureAsIs(args, project, session, schema, snapshot) {
   let result;
   {
     const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({layoutRevision:2,frame:{...frame,x:0,y:0}}))))].map(b=>b.toString(16).padStart(2,'0')).join('');
-    try { result = await callFigma('figma_render_asis',{output_scope:scope,page_id:pages[0].id,base:ui.asIsFrame,frame,hash,revision:ui.runningVersion}); }
+    try { result = await send('figma_render_asis',{output_scope:scope,page_id:pages[0].id,base:ui.asIsFrame,frame,hash,revision:ui.runningVersion}); }
     catch (error) {
       if (!/не вернул результат/iu.test(String(error))) throw error;
-      const live=await callFigma('figma_session');
+      const live=await send('figma_session');
       if (live.session!==session.session || live.file!==session.file) throw error;
       const actual=await read(pages[0].id,1);
       const frames=(actual.node?.children || actual.nodes || []).filter(n=>n.type==='FRAME' && n.name===name && n.w===layout.viewport[0] && n.h===layout.viewport[1]);
@@ -261,7 +267,7 @@ async function captureAsIs(args, project, session, schema, snapshot) {
     }
   }
   const proof = await verifyFigmaWrite(tool, publicArgs, JSON.stringify(result), { scope, session }, read, { observablesOnly: true });
-  const artifact = proof.ok ? await callFigma('figma_shot', { node_id: proof.confirmed[0], scale: 1 }, project.path,args.cacheRun,true) : '';
+  const artifact = proof.ok ? await send('figma_shot', { node_id: proof.confirmed[0], scale: 1 }, project.path,args.cacheRun,true) : '';
   await audit('verification', { status: proof.ok ? 'ok' : 'unverified', ids: proof.confirmed, result: proof.detail, artifact });
   return { ...proof, file: session.file, page: args.page, frame: name, size: layout.viewport.join('×'),
     regions: frame.children.length, export: artifact, repairs, reused: Boolean(checked.existingFrame) };
@@ -277,32 +283,44 @@ async function callFigma(tool, args = {}, projectRoot, cacheRun, temporary = fal
   return parsed;
 }
 
+
+function documentSession(file) {
+  return callFigma('figma_session', {}, undefined, undefined, false, file);
+}
+
+function forSession(sessionId) {
+  if (!sessionId) throw new Error('Bridge не подтвердил сеанс документа Figma.');
+  const target = 'session:' + sessionId;
+  return (tool, args, projectRoot, cacheRun, temporary) => callFigma(tool, args, projectRoot, cacheRun, temporary, target);
+}
 export async function checkFigmaAction() {
-  const session = await callFigma('figma_session');
+  const session = await documentSession('Stream DS');
+  const send = forSession(session.session);
   if (!session.canonicalStreamDS || !session.independentTextRead) throw new Error('Откройте оригинал Stream DS с обновлённым Bridge.');
   const scope = {file_key: session.fileKey, session: session.session, page_id: session.page};
-  const target = await callFigma('figma_practice_target', {...scope, action: 'open'});
-  const readText = (args) => callFigma('figma_read_text', args);
+  const target = await send('figma_practice_target', {...scope, action: 'open'});
+  const readText = (args) => send('figma_read_text', args);
   try {
     const initial = await readText({...scope, node_ids: [target.id]});
     const edit = {...scope, node_id: target.id, before: 'Проверка начата', after: 'Результат подтверждён'};
     if (initial.rows?.[0]?.characters !== edit.before) throw new Error('Исходный текст изменился.');
-    const result = await callFigma('figma_ds_text', edit);
+    const result = await send('figma_ds_text', edit);
     const verify = receipt => verifyFigmaWrite('figma_ds_text', edit, JSON.stringify(receipt), {page: {id: scope.page_id}}, null, {readText});
     if (!result.changed || !(await verify(result)).ok) throw new Error('Правка не подтверждена повторным чтением.');
-    const repeat = await callFigma('figma_ds_text', edit);
+    const repeat = await send('figma_ds_text', edit);
     if (repeat.changed || !(await verify(repeat)).ok) throw new Error('Повтор изменил результат.');
     return 'Текст слоя ' + target.id + ' проверен. Повтор сохранил результат. Учебный слой удалён.';
   } finally {
-    await callFigma('figma_practice_target', {...scope, action: 'close', node_id: target.id});
+    await send('figma_practice_target', {...scope, action: 'close', node_id: target.id});
   }
 }
 
-export async function pruneAsIsCopies(project, destination, base, evidence) {
-  const session=await callFigma('figma_session');
+export async function pruneAsIsCopies(project, destination, base, evidence, existingSession) {
+  const session = existingSession || await documentSession(destination.file);
+  const send = forSession(session.session);
   if (!session.stableAsIs || session.file!==destination.file) throw new Error('Сменился документ AS-IS.');
-  const page=(await callFigma('figma_tree',{depth:0})).pages.find(p=>p.name===destination.page);
-  const read=()=>callFigma('figma_tree',{node_id:page.id,depth:1});
+  const page=(await send('figma_tree',{depth:0})).pages.find(p=>p.name===destination.page);
+  const read=()=>send('figma_tree',{node_id:page.id,depth:1});
   const tree=await read();
   const nodes=tree.node?.children || tree.nodes;
   if (!nodes || tree.rootPage?.outputOwner!==project.name || nodes.length>=100 || tree.node?.more) throw new Error('Неполная страница AS-IS.');
@@ -313,7 +331,7 @@ export async function pruneAsIsCopies(project, destination, base, evidence) {
     const removed=[],preserved=[];
     for(const screen of new Set(base)){
       if(!nodes.some(n=>n.name.startsWith(screen+' · ') && / · \d+\.\d+\.\d+$/u.test(n.name) && owned.has(n.id)))continue;
-      const result=await pruneAsIsCopies(project,destination,screen,evidence);
+      const result=await pruneAsIsCopies(project,destination,screen,evidence,session);
       removed.push(...result.removed);preserved.push(...result.preserved);
     }
     return {removed,preserved};
@@ -336,16 +354,17 @@ export async function pruneAsIsCopies(project, destination, base, evidence) {
     if(old.length)groups.push({keep:keep.id,name:keep.name,old});
   }
   if(!groups.length)return {removed:[],preserved:[]};
-  const out=await callFigma('figma_prune_asis',{output_scope:{session:session.session,owner:project.name,name:page.name,allowed_names:[page.name]},page_id:page.id,base,groups});
+  const out=await send('figma_prune_asis',{output_scope:{session:session.session,owner:project.name,name:page.name,allowed_names:[page.name]},page_id:page.id,base,groups});
   const after=await read(), ids=new Set((after.node?.children||after.nodes||[]).map(n=>n.id));
   if(groups.some(g=>!ids.has(g.keep)) || out.removed.some(id=>ids.has(id)))throw new Error('Уборка фреймов не подтверждена перечитыванием.');
   return out;
 }
 
 export async function findAsIsFrame(ui, owner) {
-  const session = await callFigma('figma_session');
+  const session = await documentSession();
+  const send = forSession(session.session);
   if (!owner || !session.session || !ui.asIsFrame) throw new Error('Нужны открытые проект, экран и сеанс Figma.');
-  const read = (args) => callFigma('figma_tree', args);
+  const read = (args) => send('figma_tree', args);
   const index = await read({ depth: 0 });
   const matches = [];
   const prefix = ui.asIsFrame + ' · ';
@@ -368,7 +387,7 @@ export async function findAsIsFrame(ui, owner) {
   const best = matches[0];
   if (!best || (best.stable===matches[1]?.stable && best.version === matches[1]?.version)) throw new Error('Для состояния ' + ui.uiState + ' нет однозначного фрейма.');
   const tree = await read({ node_id: best.frameId, depth: 4 });
-  const end = await callFigma('figma_session');
+  const end = await send('figma_session');
   if (end.session !== session.session || tree.file !== session.file || tree.rootPage?.id !== best.pageId
       || tree.node?.name !== best.frame || !tree.node.children?.length) throw new Error('Состав редактируемого фрейма не подтверждён.');
   const bar=tree.node.children.find(n=>n.name===REGION_NAMES.toolbar);
@@ -404,6 +423,7 @@ function textSignature(text) {
 
 export async function refineToolbar(report, layout, project, cacheRun) {
   const found = report.found;
+  const send = forSession(found.session);
   const panel = renderedAsIsFrame(layout, found.frame, 0, []).children.find(n => n.name === REGION_NAMES.toolbar);
   const ratio = report.reference.width / found.width;
   const changes = [], restore = [], groups = new Map(), signatures = new Map();
@@ -423,14 +443,14 @@ export async function refineToolbar(report, layout, project, cacheRun) {
   const background=report.difference.toolbarBackground;
   const canFit=found.toolbarId && background?.length===2 && panel?.fills?.type==='GRADIENT_LINEAR' && panel.fills.angle===90;
   if (!changes.length && !canFit && !found.inspectAppearance) return { ...report, adjusted:0 };
-  const read=(nodeId,depth=1)=>callFigma('figma_tree',{...(nodeId?{node_id:nodeId}:{}),depth});
-  const session=await callFigma('figma_session');
+  const read=(nodeId,depth=1)=>send('figma_tree',{...(nodeId?{node_id:nodeId}:{}),depth});
+  const session=await send('figma_session');
   if (session.session !== found.session || session.file !== found.document) throw new Error('Сеанс Figma изменился.');
   const scope={owner:project.name,name:found.page,session:session.session,allowed_names:[found.page],source_pages:[]};
   const schema=(await invoke('figma_tools')).find(t=>t.name==='figma_update').inputSchema;
   const apply=async updates=>{
     const checked=await prepareFigmaWrite({tool:'figma_update',args:{updates},schema,scope,session,read,asIsFrame:found.frame});
-    await callFigma('figma_update',checked.args);
+    await send('figma_update',checked.args);
   };
   const measure=async()=>{
     const candidate=await exportAsIsFrame(found,project.path,ratio,cacheRun);
@@ -527,7 +547,7 @@ export async function refineToolbar(report, layout, project, cacheRun) {
       }
       await attempt('Цвет после наложения на фон Windows',updates,undo);
     }
-    const emojiFont=(await callFigma('figma_info',{fonts:'Segoe UI Emoji'})).fonts?.find(f=>f.family==='Segoe UI Emoji' && f.styles.includes('Regular'));
+    const emojiFont=(await send('figma_info',{fonts:'Segoe UI Emoji'})).fonts?.find(f=>f.family==='Segoe UI Emoji' && f.styles.includes('Regular'));
     if (emojiFont) {
       const glyphs=badge.textNodes.filter(n=>/^[👍👎]\uFE0F?$/u.test(n.characters) && n.style?.font && n.style.font.family!==emojiFont.family);
       for (const glyph of glyphs) {
@@ -556,7 +576,7 @@ export async function refineToolbar(report, layout, project, cacheRun) {
     fontTrial={label:control.label,old:original,requested:proposed,before:count(final,region)};
     try {
       await setFont(proposed);
-      const observed=await callFigma('figma_tree',{node_id:text.id,depth:0,appearance:true});
+      const observed=await send('figma_tree',{node_id:text.id,depth:0,appearance:true});
       fontTrial.actual=observed.node?.style?.font;
       if (observed.rootPage?.id!==found.pageId || observed.node?.id!==text.id || fontTrial.actual?.family!==primary || fontTrial.actual.variationSettings?.wght!==Number(control.cssWeight)) throw new Error('Фактическое начертание кнопки не подтверждено.');
       const trial=await measure();
@@ -576,9 +596,10 @@ export async function refineToolbar(report, layout, project, cacheRun) {
 }
 
 export async function exportAsIsFrame(found, projectRoot, scale = 1, cacheRun) {
-  const session = await callFigma('figma_session');
+  const send = forSession(found.session);
+  const session = await send('figma_session');
   if (session.file !== found.document || session.session !== found.session) throw new Error('Сменился документ Figma.');
-  const output = await callFigma('figma_shot', { node_id: found.frameId, scale }, projectRoot,cacheRun,true);
+  const output = await send('figma_shot', { node_id: found.frameId, scale }, projectRoot,cacheRun,true);
   const file = String(output).match(/[^\\/:*?"<>|]+\.png(?=\s*\(|$)/iu)?.[0]?.trim();
   if (!file) throw new Error('Мост не подтвердил экспорт PNG.');
   return file;
@@ -610,7 +631,8 @@ export async function runFigmaAction(action, args, project, snapshot) {
   const linking = action === 'figma_link_approved';
   const tool = action === 'figma_read' ? args.tool : linking ? 'figma_update' : 'figma_create';
   if (action === 'figma_read' && !READ_TOOLS.has(tool)) throw new Error('Инструмент записи недоступен для чтения.');
-  const session = await callFigma('figma_session', {}, undefined, undefined, false, action === 'figma_read' ? args.file : undefined);
+  const session = await documentSession(args.file);
+  const send = forSession(session.session);
   if (!session.session || !sameFigmaDocumentName(args.file, session.file)) {
     throw new Error('В Figma открыт другой документ или не подтверждена связь с плагином.');
   }
@@ -624,7 +646,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
   if (action === 'figma_read') {
     const invalid = toolArgumentsError(schema, args.arguments, true);
     if (invalid) throw new Error(invalid);
-    return tool === 'figma_session' ? session : callFigma(tool, args.arguments, project?.path, undefined, false, 'session:' + session.session);
+    return tool === 'figma_session' ? session : send(tool, args.arguments, project?.path);
   }
 
   if (!project?.name || session.outputScope !== 3) {
@@ -648,7 +670,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
       || !(linking ? /переход|клик|навигац/iu : /фрейм|макет|экран/iu).test(criterion)) {
     throw new Error('Активный согласованный шаг не разрешает эту операцию на указанной странице.');
   }
-  const read = (nodeId, depth = 1) => callFigma('figma_tree', { ...(nodeId ? { node_id: nodeId } : {}), depth });
+  const read = (nodeId, depth = 1) => send('figma_tree', { ...(nodeId ? { node_id: nodeId } : {}), depth });
   const index = await read();
   const scope = {
     owner: project.name, name: args.page, session: session.session, allowed_names: [args.page],
@@ -680,7 +702,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
     }
     await audit('figma_dispatch', { status: 'pending' });
     try {
-      const result = await callFigma(tool, checked.args);
+      const result = await send(tool, checked.args);
       const proof = await verifyFigmaWrite(tool, publicArgs, JSON.stringify(result), { scope, session }, read);
       await audit('verification', { status: proof.ok ? 'ok' : 'unverified', ids: proof.confirmed, result: proof.detail });
       return { ...proof, file: session.file, page: args.page, task: step.id };
@@ -697,7 +719,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
   try {
     const result = occupied.length
       ? { existing: [{ id: occupied[0].id, name: occupied[0].name }] }
-      : await callFigma(tool, checked.args);
+      : await send(tool, checked.args);
     const proof = await verifyFigmaWrite(tool, publicArgs, JSON.stringify(result), { scope, session }, read, { observablesOnly: true });
     await audit('verification', { status: proof.ok ? 'ok' : 'unverified', ids: proof.confirmed, result: proof.detail });
     let labelsVerified = 0;
@@ -711,7 +733,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
         if (!updateSchema) throw new Error('Мост не поддерживает изменение подписей.');
         const checkedUpdate = await prepareFigmaWrite({ tool: updateTool, args: updateArgs, schema: updateSchema, scope, session, read });
         await audit('figma_dispatch', { tool: updateTool, status: 'pending' });
-        await callFigma(updateTool, checkedUpdate.args);
+        await send(updateTool, checkedUpdate.args);
       }
       if (instanceTextUpdates(await checked.readNode(frameId, checked.page.id, 4), args.labels).length) {
         throw new Error('Figma не подтвердила новые подписи экземпляров.');

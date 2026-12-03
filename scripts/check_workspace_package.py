@@ -43,7 +43,7 @@ def run_webview(program, node, root, version, output, csv_args, phase, access):
                 client.wait(timeout=15)
 
 
-def check(installer, version, output, csv, history, interactions, access):
+def check(installer, version, output, csv, history, interactions, access, figma_sessions=False):
     installer = installer.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=True)
     output = output.resolve()
@@ -68,7 +68,10 @@ def check(installer, version, output, csv, history, interactions, access):
             fixture = root / "Проверка поставки.csv"
             fixture.write_text("Отдел;Статус\nUX;Готово\nДанные;В работе\nUX;Готово\n", encoding="utf8")
             csv_args = [str(fixture), str(root / "downloads")]
-        if access:
+        if figma_sessions:
+            csv_args = ["", str(root / "data" / "stream-core" / "mcp")]
+            phases = ["figma-sessions"]
+        elif access:
             phases = ["prepare-history", "prepare-interactions", "prepare-access", "verify-access"]
         elif interactions:
             phases = ["prepare-history", "prepare-interactions", "verify-interactions"]
@@ -90,6 +93,9 @@ if __name__ == "__main__":
     parser.add_argument("--history", action="store_true", help="Verify CSV and two-way history restore across complete app restarts")
     parser.add_argument("--interactions", action="store_true", help="Also check chart-driven filters and portable thresholds across three app launches")
     parser.add_argument("--access", action="store_true", help="Also verify owner, editor and viewer using distinct disposable projects")
+    parser.add_argument("--figma-sessions", action="store_true", help="Check packaged Figma read routing with simulated editor responses in an isolated WebView")
     arguments = parser.parse_args()
+    if arguments.figma_sessions and any((arguments.csv, arguments.history, arguments.interactions, arguments.access)):
+        parser.error("--figma-sessions runs a separate editor scenario")
     check(arguments.installer, arguments.version, arguments.output, arguments.csv, arguments.history,
-          arguments.interactions, arguments.access)
+          arguments.interactions, arguments.access, arguments.figma_sessions)

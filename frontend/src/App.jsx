@@ -3261,9 +3261,9 @@ function StreamApp({ archive }) {
     }
     if (tool === 'open_figma') return (async () => {
       await invoke('figma_bridge_start');
-      const desktop = await invoke('figma_open_desktop');
-      let activation = '';
       const expectedFile = args.file?.trim() || null;
+      const desktop = await invoke('figma_open_desktop', {expectedFile});
+      let activation = '';
       let bridge = await invoke('figma_bridge_status', {expectedFile});
       if ((await invoke('figma_autostart_status')).enabled) {
         try {
