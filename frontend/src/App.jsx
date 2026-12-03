@@ -31,9 +31,13 @@ import { callDisposition, parseToolCalls, extractPath, interfaceRevision, isComp
 import './StreamDesign.css';
 import streamMark from './stream-mark.svg';
 import navIcons from './stream-nav.svg';
+import panelIcon from './ds-eye.svg';
+import themeIcon from './ds-sun.svg';
+import paperclip from './ds-clip.svg';
+import sendArrow from './ds-send.svg';
 import './dockMount';
 import { backlogCall, enqueueBacklogTask, readCurrentApprovedWork, readDb } from './backlogLive';
-import { findTasks, mapOf, setStatus, stateOf } from './backlogOps';
+import { findTasks, mapOf, requestedTaskCard, setStatus, stateOf, summary } from './backlogOps';
 import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
 import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, recordMentorTrial, startMentorCascade } from './mentorFlow';
@@ -752,7 +756,43 @@ const RESPONSE_MODES = {
   FUTUREYOU: 'Рассмотри решение с позиции будущего пользователя. Обозначь предположения, возможные последствия и обратимые шаги.'
 };
 
-function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
+function ProjectOverview({ project, onOpen }) {
+  const root = project.path || 'project:' + project.name;
+  const [counts, setCounts] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let revision = 0;
+    const refresh = async () => {
+      const request = ++revision;
+      try {
+        const { db } = await readDb(root);
+        if (request === revision) { setCounts(summary(db)); setError(''); }
+      } catch {
+        if (request === revision) { setCounts(null); setError('Не удалось прочитать бэклог проекта.'); }
+      }
+    };
+    setCounts(null); setError('');
+    refresh();
+    window.addEventListener('streamxr-backlog', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { revision++; window.removeEventListener('streamxr-backlog', refresh); window.removeEventListener('focus', refresh); };
+  }, [root]);
+  const states = [['todo', 'В очереди'], ['doing', 'В работе'], ['blocked', 'Заблокированы'], ['done', 'Готовы']];
+  return <section className="ds-project-overview" aria-label="Обзор проекта">
+    {project.description && <p className="ds-project-description">{project.description}</p>}
+    <div className="ds-project-title"><h2>Задачи проекта</h2><button type="button" onClick={() => onOpen('backlog')}>В бэклог ↗</button></div>
+    {error ? <p role="alert">{error}</p> : counts ? <>
+      <p className="ds-count">Всего <strong>{counts.total}</strong></p>
+      {counts.total > 0 && <div className="ds-distribution" aria-hidden="true">{states.filter(([key]) => counts[key] > 0).map(([key]) =>
+        <span key={key} data-status={key} style={{ flexGrow: counts[key] }} />)}</div>}
+      <dl className="ds-task-counts">{states.map(([key, label]) => <div key={key}><dt><i data-status={key} />{label}</dt><dd>{counts[key]}</dd></div>)}</dl>
+    </> : <p role="status">Читаю бэклог…</p>}
+    <nav aria-label="Разделы проекта">{[['passport', 'Паспорт', 'Цель и рабочая папка'], ['state', 'Состояние', 'Версия и сведения о проекте'], ['agents', 'Команда', 'Агенты проекта'], ['struct', 'Файлы', 'Структура рабочей папки']].map(([id, title, detail]) =>
+      <button type="button" key={id} onClick={() => onOpen(id)}><span>{title}<small>{detail}</small></span><span aria-hidden="true">›</span></button>)}</nav>
+  </section>;
+}
+
+function Workspace({ mode, project, onProjectTab, onStop, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
   const [text, setText] = useState('');
   const [queuing, setQueuing] = useState(false);
   const [files, setFiles] = useState([]);
@@ -778,6 +818,8 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
   const historyRef = useRef(null);
   const [responseMode, setResponseMode] = useState('Обычный');
   const [findOpen, setFindOpen] = useState(false);
+  const [projectView, setProjectView] = useState(null);
+  const overview = project && !busy && !targetMessage && !findOpen && (projectView === 'overview' || (projectView === null && !messages.length));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [notice, setNotice] = useState('');
@@ -812,6 +854,7 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
 
   useEffect(() => {
     if (!targetMessage) return;
+    setProjectView('chat');
     const node = historyRef.current?.querySelector('[data-message-id="' + CSS.escape(targetMessage) + '"]');
     node?.scrollIntoView({ block: 'center' }); node?.focus({ preventScroll: true });
     onJumpDone();
@@ -833,6 +876,7 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
     }
     setText('');
     setFiles([]);
+    setProjectView('chat');
     onSend(value, null, RESPONSE_MODES[responseMode], reviewMode);
   }
 
@@ -849,8 +893,11 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
     <div className="workspace">
       <header className="ds-chat-head">
         <strong>{project?.name || 'Свободный чат'}</strong>
+        {project && <button type="button" aria-label={overview ? 'Открыть чат проекта' : 'Обзор проекта'} onClick={() => { setFindOpen(false); setProjectView(overview ? 'chat' : 'overview'); }}>{overview ? 'Чат' : 'Обзор'}</button>}
+        <details className="ds-sessions" onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
+          <summary>Сессии</summary><div className="ds-sessions-menu">
         <select aria-label="Сессии чата" value={sessionKey} onChange={e => onSession(e.target.value)}>{sessions.map(s => <option key={s.key} value={s.key}>{s.label}{s.time ? ' · ' + new Date(s.time).toLocaleDateString() : ''}</option>)}</select>
-        <button type="button" onClick={onNewSession} title="Создать сессию">Новая сессия</button>
+        <button type="button" onClick={onNewSession} title="Создать сессию">Новая сессия</button></div></details>
         <button type="button" aria-expanded={findOpen} onClick={() => setFindOpen(v => !v)}>Поиск в чате</button>
         {messages.length > 0 && <details><summary aria-label="Действия чата">•••</summary><button type="button" onClick={() => setConfirmClear(true)}>Очистить историю…</button></details>}
       </header>
@@ -864,24 +911,30 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
         <button disabled={!matches.length}>Далее</button><button type="button" onClick={() => setFindOpen(false)}>Закрыть</button>
       </form>}
       <div className="messages" ref={historyRef}>
-        {messages.length === 0 && (
+        {overview && <ProjectOverview project={project} onOpen={onProjectTab} />}
+        {!overview && messages.length === 0 && (
           <div className="empty">
             <h2>{project ? 'Что сделаем в ' + project.name + '?' : 'Чем могу помочь?'}</h2>
           </div>
         )}
-        {messages.map((m, i) => {
+        {!overview && messages.map((m, i) => {
           if (m.role === 'ask') return <AskCard key={i} ask={agent.asks[m.askId]} onAnswer={agent.answer} />;
           if (m.role === 'tool') return <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg tool ${m.failed ? 'failed' : ''}`}>{m.content}</div>;
           return (
             <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
-              {(m.role === 'assistant' || m.role === 'user') && <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>}
-              {(m.role === 'user' || m.role === 'assistant') && <button type="button" className="ds-copy-msg" onClick={() => onTransfer(m)}>В проект…</button>}
+              {(m.role === 'assistant' || m.role === 'user') && <div className="ds-message-actions" role="group" aria-label="Действия сообщения">
+                <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>
+                <details onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
+                  <summary aria-label="Ещё действия с сообщением" title="Ещё действия с сообщением">•••</summary>
+                  <button type="button" className="ds-copy-msg" onClick={() => onTransfer(m)}>В проект…</button>
               {m.role === 'assistant' && <button className="ds-copy-msg" type="button" onClick={() => readAloud(m)}>{speaking === m.id ? 'Остановить чтение' : 'Озвучить'}</button>}
               {m.role === 'assistant' && !busy && <button type="button" className="ds-copy-msg" onClick={() => {
                 const question = messages.slice(0, i).findLast(row => row.role === 'user');
                 if (question) onSend(question.content, null, RESPONSE_MODES[responseMode], reviewMode);
               }}>Повторить</button>}
+                </details>
+              </div>}
               {m.review && <details><summary>{m.review.label}</summary><p>{m.review.model} {m.review.note}</p>{m.review.correctionReason && <p>{m.review.correctionReason}</p>}{m.review.round === 2 && <p>Первый ответ: {m.review.original}</p>}
                 {m.review.status === 'accepted' && m.review.round === 2 && m.turnId && <button onClick={async () => {
                   try { await onSaveLesson(m); setNotice('Урок сохранён в ядре и ждёт практической проверки.'); }
@@ -910,11 +963,12 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
           <textarea
             ref={areaRef}
             value={text}
-            placeholder={busy && canQueue ? 'Новое поручение в бэклог…' : 'Опишите задачу…'}
+            aria-label="Сообщение"
+            placeholder={busy && canQueue ? 'Новое поручение в бэклог…' : project ? 'Поручить задачу проекту…' : 'Напишите сообщение…'}
             rows={1}
             onChange={(e) => { setText(e.target.value); fitArea(); }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 submit();
               }
@@ -928,11 +982,12 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
             } catch(err) { setNotice(String(err.message || err)); } finally {setReadingFile(false);}
           }} />
           <div className="ds-compose-tools">
-            <button type="button" title="Прикрепить текст, код или CSV" aria-label="Прикрепить файл" disabled={readingFile} onClick={() => fileInput.current?.click()}>＋</button>
+            <button type="button" title="Прикрепить текст, код или CSV" aria-label="Прикрепить файл" disabled={readingFile} onClick={() => fileInput.current?.click()}><img src={paperclip} alt="" /></button>
             <select aria-label="Режим ответа" value={responseMode} onChange={e => setResponseMode(e.target.value)}>{Object.keys(RESPONSE_MODES).map(m => <option key={m}>{m}</option>)}</select>
-            <button type="button" aria-pressed={reviewMode} title="Передавать вопрос и ответ выбранному наставнику" onClick={() => onReviewMode(!reviewMode)}>Наставник {reviewMode ? 'вкл.' : 'выкл.'}</button>
+            <button type="button" className="ds-mentor-switch" aria-pressed={reviewMode} title="Проверка ответа наставником" onClick={() => onReviewMode(!reviewMode)}>Наставник</button>
+            <span className="ds-compose-spacer" />
             <VoiceInput disabled={busy || readingFile} onNotice={setNotice} onText={phrase => { setText(current => (current.trimEnd() + ' ' + phrase).trimStart()); areaRef.current?.focus(); }} />
-            <span className="ds-copy-status" role="status">{notice}</span>
+            {busy && activeWork && <button type="button" title="Остановить поручение" aria-label="Остановить поручение" onClick={onStop}>Стоп</button>}
           <button
             className="send"
             onClick={submit}
@@ -940,9 +995,10 @@ function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, o
             aria-label={busy && canQueue ? 'Добавить поручение в бэклог' : 'Отправить'}
             title={busy && canQueue ? 'Добавить в бэклог (Enter)' : 'Отправить (Enter), Shift+Enter — новая строка'}
           >
-            ↑
+            <img src={sendArrow} alt="" />
           </button>
           </div>
+          {notice && <span className="ds-copy-status" role="status">{notice}</span>}
         </div>
 
       </div>
@@ -1836,10 +1892,9 @@ class SxBoundary extends Component {
 function HeaderActivity({ onOpen }) {
   const [state, setState] = useState(live.get);
   useEffect(() => live.subscribe(setState), []);
-  if (!state.active) return null;
-  const step = state.steps.findLast(item => item.state === 'run');
+  const step = state.active && state.steps.findLast(item => item.state === 'run');
   return <button type="button" className="ds-active-task" onClick={onOpen}
-    title="Открыть ход работы">{step?.label || state.phase || 'Выполняется поручение'}</button>;
+    title="Открыть ход работы" data-active={state.active}><i aria-hidden="true" />{state.active ? step?.label || state.phase || 'Выполняется поручение' : 'Нет активного поручения'}</button>;
 }
 
 function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavigate, onOrigin }) {
@@ -2094,13 +2149,12 @@ function ProjectBacklog({ root, onOrigin }) {
   );
 }
 
-function ProjectPanel({ project, onPatch, providerLabel, model, routerModels, onOrigin }) {
+function ProjectPanel({ project, onPatch, providerLabel, model, routerModels, onOrigin, ppTab, setPpTab }) {
   const [path, setPath] = useState(project.path || '');
   const [desc, setDesc] = useState(project.description || '');
   const [data, setData] = useState(null);
   const [astats, setAstats] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [ppTab, setPpTab] = useState('backlog');
   const [bindError, setBindError] = useState('');
 
   async function loadAll(root) {
@@ -2364,8 +2418,9 @@ function StreamApp({ archive }) {
 
   const [busy, setBusy] = useState(false);
   const [searchOn, setSearchOn] = useState(() => load('streamxr.search', false));
-  const [panelOn, setPanelOn] = useState(true);
+  const [panelOn, setPanelOn] = useState(() => !window.matchMedia('(max-width:740px)').matches);
   const [sideTab, setSideTab] = useState('activity');
+  const [projectTab, setProjectTab] = useState('backlog');
   const [theme, setTheme] = useState(readTheme);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [mcpLink, setMcpLink] = useState(() => load('streamxr.mcpLink', true));
@@ -2794,7 +2849,8 @@ function StreamApp({ archive }) {
   function openProject(id) {
     setProjectId(id);
     setSectionId(null);
-    setPanelOn(true);
+    setPanelOn(!window.matchMedia('(max-width:740px)').matches);
+    setProjectTab('backlog');
   }
 
   async function coreInterfaceAction(tool, args) {
@@ -2909,19 +2965,44 @@ function StreamApp({ archive }) {
       return { ...task, project: project.name };
     }
     const tasks = async () => (await readDb(project.path || ('project:' + project.name))).db.tasks || [];
-    if (tool === 'list_tasks') return {
-      project: project.id,
-      tasks: await Promise.all((await tasks()).slice(0, 100).map(async (task) => ({
-        id: task.id, title: task.title, status: task.status, priority: task.pri, revision: await interfaceRevision(task),
-      }))),
-    };
+    if (tool === 'list_tasks') {
+      const items = (await tasks()).filter(task => !args.ids || args.ids.includes(task.id));
+      const offset = args.offset ?? 0;
+      const page = items.slice(offset, offset + (args.limit ?? 100));
+      return {
+        project: project.id, total: items.length, nextOffset: offset + page.length < items.length ? offset + page.length : null,
+        tasks: await Promise.all(page.map(async task => ({
+          id: task.id, title: task.title, status: task.status, priority: task.pri, deps: task.deps,
+          revision: await interfaceRevision(task),
+        }))),
+      };
+    }
+    if (['read_queue', 'set_queue', 'record_task_result'].includes(tool) && args.project !== project.name) {
+      throw new Error('Активный проект изменился. Обновите данные проекта.');
+    }
+    if (tool === 'read_queue' || tool === 'set_queue') {
+      const snapshot = async () => (await readDb(project.path)).db.execution ?? null;
+      const plan = await snapshot();
+      const revision = await interfaceRevision(plan);
+      if (tool === 'read_queue') return { project: project.name, plan, revision };
+      if (revision !== args.expected_revision) throw new Error('Очередь изменилась. Повторите read_queue.');
+      await backlogCall('set_plan', { current: args.current, next: args.next }, project.path, null, { plan });
+      const saved = await snapshot();
+      return { project: project.name, plan: saved, revision: await interfaceRevision(saved) };
+    }
     const current = (await tasks()).find(({ id }) => id === args.id);
     if (!current) throw new Error('Задача не найдена. Используй ID из list_tasks.');
     if (args.expected_revision !== await interfaceRevision(current)) throw new Error('Задача изменилась. Повтори list_tasks.');
+    if (tool === 'record_task_result') {
+      await backlogCall('set_status', { id: current.id, status: 'done', evidence: args.evidence }, project.path, null, { task: current, ordinary: true });
+      const saved = (await tasks()).find(task => task.id === current.id);
+      if (saved?.status !== 'done' || saved.evidence !== args.evidence.trim()) throw new Error('Результат не подтверждён повторным чтением.');
+      return { id: saved.id, status: saved.status, evidence: saved.evidence, revision: await interfaceRevision(saved) };
+    }
     const patch = Object.fromEntries(['title', 'note'].flatMap((key) =>
       args[key] === undefined ? [] : [[key, args[key].trim()]]));
     if (!Object.keys(patch).length || patch.title === '') throw new Error('Нужны название или описание.');
-    await backlogCall('update_task', { id: current.id, ...patch }, project.path);
+    await backlogCall('update_task', { id: current.id, ...patch }, project.path, null, { task: current });
     const saved = (await tasks()).find(({ id }) => id === current.id);
     if (!saved || Object.entries(patch).some(([key, value]) => (saved[key] || '') !== value)) throw new Error('Бэклог не подтвердил изменения.');
     return { ...saved, revision: await interfaceRevision(saved) };
@@ -3291,7 +3372,8 @@ function StreamApp({ archive }) {
     }
     if (tool === 'inspect_rendered') return { view: uiStateRef.current.view, layout: inspectRenderedUi(renderedUi.current) };
     if (tool === 'core_inventory' || /^(read|update)_(skill|agent)$/.test(tool)) return coreInterfaceAction(tool, args);
-    if (['create_project', 'connect_project', 'read_project', 'update_project', 'enqueue_task', 'list_tasks', 'update_task'].includes(tool)) return projectInterfaceAction(tool, args);
+    if (!external && tool === 'record_task_result') throw new Error('Приёмку этой командой проводит внешний проверяющий. Для собственного результата используйте backlog.set_status.');
+    if (['create_project', 'connect_project', 'read_project', 'update_project', 'enqueue_task', 'list_tasks', 'update_task', 'read_queue', 'set_queue', 'record_task_result'].includes(tool)) return projectInterfaceAction(tool, args);
     if (tool === 'open') {
       const key = args.destination.trim().toLowerCase();
       if (key === 'work-observer' || key === 'ход работы') {
@@ -3473,7 +3555,7 @@ function append(key, msg) {
       return;
     }
 
-    const localReport = isTaskReportRequest(content);
+    const localReport = isTaskReportRequest(content) || Boolean(requestedTaskCard(content));
     if (!localReport && !model) {
       append(key, { role: 'system', content: 'Не выбрана модель. Добавьте её в разделе «Подключение».' });
       return;
@@ -3483,7 +3565,7 @@ function append(key, msg) {
       return;
     }
 
-        if (provider === 'qwen') {
+    if (provider === 'qwen' && !localReport) {
       chatInFlight.current = true;
       setBusy(true);
       try {
@@ -3698,7 +3780,7 @@ chatInFlight.current = true;
             </details>
           </div>
         </nav>
-      <StreamStatus />
+      <StreamStatus model={model} providerName={providerLabel} />
       </aside>
 
       <main className="main">
@@ -3708,11 +3790,11 @@ chatInFlight.current = true;
           <div className="ds-location" aria-label="Текущий раздел" data-tauri-drag-region="">
             <strong data-tauri-drag-region="">{section?.label || (connectionProvider ? (SX_PROVIDERS.find(p => p.id === connectionProvider)?.label || connectionProvider) : project?.name || 'Свободный чат')}</strong></div>
           <HeaderActivity onOpen={openWorkObserver} />
-          <button className="ds-search" onClick={() => setPalOpen(true)} title="Поиск по разделам и проектам">
-            <NavIcon name="search" /> Поиск <kbd>Ctrl K</kbd></button>
-          <button type="button" className="ds-theme-switch" title="Сменить тему" aria-label="Светлая тема" aria-pressed={theme === 'light'} onClick={() => setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'))}>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</button>
+          <button className="ds-search" onClick={() => setPalOpen(true)} title="Поиск по разделам и проектам (Ctrl K)" aria-label="Поиск">
+            <NavIcon name="search" /><span>Поиск</span><kbd>Ctrl K</kbd></button>
+          <button type="button" className="ds-theme-switch" title="Сменить тему" aria-label="Светлая тема" aria-pressed={theme === 'light'} onClick={() => setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'))}><img src={themeIcon} alt="" /><span>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</span></button>
           <details className="ds-controls" onKeyDown={event => { if(event.key === 'Escape') event.currentTarget.open=false; }}>
-            <summary>Параметры сеанса</summary><div className="ds-controls-panel">
+            <summary aria-label="Параметры сеанса" title="Параметры сеанса"><NavIcon name="sliders" /><span>Параметры сеанса</span></summary><div className="ds-controls-panel">
           <nav className="modes">
             {MODES.map((m) => (
               <button
@@ -3744,8 +3826,8 @@ chatInFlight.current = true;
             { id: 'chat', label: 'Вернуться в чат', hint: 'закрыть раздел', run: () => setSectionId(null) },
           ]} />
 
-          {!sectionId && <button type="button" className="ds-observe" aria-expanded={panelOn}
-            onClick={() => setPanelOn(v => !v)}>{panelOn ? 'Скрыть панель' : 'Ход работы'}</button>}
+          {!sectionId && <button type="button" className="ds-observe" aria-label="Панель работы" title={panelOn ? 'Скрыть панель работы' : 'Открыть панель работы'} aria-expanded={panelOn}
+            onClick={() => setPanelOn(v => !v)}><img src={panelIcon} alt="" /><span>{panelOn ? 'Скрыть панель' : 'Ход работы'}</span></button>}
           {inTauri() && <WindowControls />}
         </header>
         {historyError && <div role="alert" className="ds-chat-find">История пока не сохранена. {historyError}
@@ -3761,8 +3843,9 @@ chatInFlight.current = true;
         />
         {!diagOff && (
           <DiagBanner
-            items={diag}
-            compact={['stream-core', 'work-observer'].includes(sectionId)}
+            items={sectionId === 'connectors' ? diag : diag.filter(item =>
+              !['gigachat', 'router', 'ollama'].includes(item.id) || item.id === (provider === 'local' ? 'ollama' : provider) || item.id === connectionProvider)}
+            compact={true}
             onHide={() => setDiagOff(true)}
             onOpen={(id) => setSectionId(id === 'gigachat' || COMPATIBLE_CONNECTIONS[id] ? `conn-${id}` : 'connectors')}
           />
@@ -3799,8 +3882,10 @@ chatInFlight.current = true;
         <div className="ds-workplace">
           {workConsoleOpen && <WorkLogPanel events={agent.events} projectName={project?.name || ''} />}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            {busy && <div className="agent-progress"><span className="pulse-dot" /> Агент работает… <button className="stop-btn" onClick={requestStop}>Стоп</button></div>}
-            <Workspace key={chatKey} onSaveLesson={saveMentorLesson} activeWork={runningSession.current === chatKey} sessions={sessionRows(chats,scopeKey)} sessionKey={chatKey} onSession={chooseSession} onNewSession={newSession}
+            <Workspace key={chatKey} onStop={requestStop} onProjectTab={tab => {
+              if (tab === 'backlog') { setSectionId('backlog'); return; }
+              setProjectTab(tab); setPanelOn(true); setSideTab('project');
+            }} onSaveLesson={saveMentorLesson} activeWork={runningSession.current === chatKey} sessions={sessionRows(chats,scopeKey)} sessionKey={chatKey} onSession={chooseSession} onNewSession={newSession}
               onTransfer={message => setHandoff({session:chatKey,message})} targetMessage={jumpTo} onJumpDone={() => setJumpTo(null)}
               reviewMode={Boolean(reviewSessions[chatKey])} onReviewMode={value => setReviewSessions(all => ({ ...all, [chatKey]: value }))}
               onClear={() => setChats((all) => ({ ...all, [chatKey]: [] }))}
@@ -3823,8 +3908,8 @@ chatInFlight.current = true;
                 {project && <button aria-pressed={sideTab === 'project'} onClick={() => setSideTab('project')}>Проект</button>}
               </div>}
               {sideTab === 'activity' || !project
-                ? <SxBoundary><WorkObserver embeddedScope={workScope} onOverview={() => openCoreTab('overview')} /></SxBoundary>
-                : <ProjectPanel onOrigin={jumpToOrigin} project={project} onPatch={patchProject} providerLabel={providerLabel} model={model} routerModels={routerModels} />}
+                ? <SxBoundary><WorkObserver compact embeddedScope={workScope} /></SxBoundary>
+                : <ProjectPanel ppTab={projectTab} setPpTab={setProjectTab} onOrigin={jumpToOrigin} project={project} onPatch={patchProject} providerLabel={providerLabel} model={model} routerModels={routerModels} />}
             </aside>
           )}
         </div>

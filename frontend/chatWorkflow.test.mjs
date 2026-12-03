@@ -1,10 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sessionRows, withMessageIds, readChatFiles, attachmentPrompt } from './src/chatSessions.js';
-import { enqueueTask, normDb } from './src/backlogOps.js';
+import { enqueueTask, normDb, describeTask, requestedTaskCard } from './src/backlogOps.js';
 import { openChatArchive } from './src/chatArchive.js';
 import { acceptVerdict, openAnswerReview, checkWithModel } from './src/answerReview.js';
 import { newDevice, deviceFingerprint, packSkill, unpackSkill } from './src/skillExchange.js';
+
+test('direct card commands only match one explicit lookup', () => {
+  for (const query of ['Покажи задачу B347', 'Статус задачи b347?', '/задача B347', 'Прочитай карточку задачи B347.']) {
+    assert.equal(requestedTaskCard(query), 'B347');
+  }
+  for (const query of ['Измени задачу B347', 'Покажи задачи B1 и B2', 'Покажи задачу B347 и измени статус', 'Не открывай задачу B347']) {
+    assert.equal(requestedTaskCard(query), '');
+  }
+});
+
+test('a task card reports its stored status independently of dependencies', () => {
+  const db = normDb({ tasks: [
+    { id: 'B1', title: 'Основа', status: 'todo' },
+    { id: 'B2', title: 'Макет', status: 'todo', deps: ['B1'], note: 'Эскиз', evidence: 'Снимок' },
+  ] });
+  assert.match(describeTask(db, 'B2'), /\[B2\] Макет\nСтатус · не начата \(todo\)\nДоступность · ждёт B1/);
+  db.tasks[1].status = 'doing';
+  assert.match(describeTask(db, 'B2'), /в работе \(doing\)\nДоступность · ждёт B1/);
+  assert.match(describeTask(db, 'B2'), /Эскиз\nПроверено · Снимок/);
+  assert.throws(() => describeTask(db, 'B404'), /Нет задачи B404/);
+  assert.throws(() => describeTask(db, 'constructor'), /Нет задачи/);
+});
 
 test('legacy, project and additional chat sessions retain independent identities',()=>{
   const items=withMessageIds({'none:dev':[{role:'user',content:'Старый вопрос'}], 'p:dev':[{role:'user',content:'Проект'}],'none:dev:a':[]});

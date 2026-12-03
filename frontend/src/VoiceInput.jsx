@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import microphone from './ds-mic.svg';
 
 export default function VoiceInput({ disabled, onText, onNotice }) {
   const active = useRef(null);
@@ -36,8 +37,7 @@ export default function VoiceInput({ disabled, onText, onNotice }) {
   }
   return <><button type="button" disabled={disabled && !levels} aria-pressed={Boolean(levels)} aria-label={levels ? 'Отменить диктовку' : 'Диктовать сообщение'}
     title={levels ? 'Отменить диктовку' : 'Локальная диктовка'} onClick={toggle}>
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6">
-      <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button>
+    <img src={microphone} alt="" /></button>
     {levels && <span className="ds-voice-level" aria-label="Уровень звука">{levels.map((v,i) =>
       <i key={i} style={{height: Math.max(2, Math.sqrt(v / 100) * 20) + 'px'}} />)}</span>}</>;
 }

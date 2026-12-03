@@ -17,6 +17,7 @@ function sxChatCommand(p) {
 // Чтение внутри разрешённых папок идёт сразу, доступ к новой папке и любые изменения подтверждает пользователь.
 // Каждый обмен пишется в журнал: так СТРИМ учится на запросах и их исходах.
 import { useEffect, useRef, useState } from 'react';
+import { requestedTaskCard } from './backlogOps.js';
 import { readKnowledge } from './readKnowledge.js';
 import { selectLessonEvidence } from './lessonEvidence.js';
 import { arsenalResource } from './arsenal';
@@ -719,6 +720,30 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     live.phase('Разбираю запрос');
     const command = sxChatCommand(provider);
     const context = { projectId: projectId || '', project: projectName || '', projectPath: projectPath || '' };
+    const directTaskId = requestedTaskCard(text);
+    if (directTaskId) {
+      await log(turnId, 'request', { ...context, text, report: true }, true);
+      if (!backlogRoot) {
+        append({ role: 'assistant', turnStatus: 'blocked', content: 'Откройте проект, чтобы прочитать его бэклог.', turnId });
+        return;
+      }
+      live.phase('Читаю задачу ' + directTaskId);
+      const args = { id: directTaskId };
+      let card;
+      try {
+        card = await observed('backlog', 'get_task', args, () => backlogCall('get_task', args, backlogRoot));
+      } catch (error) {
+        const detail = redactSecrets(String(error?.message || error)).text;
+        await log(turnId, 'exec', { connector: 'backlog', tool: 'get_task', status: 'error', changed: false, result: detail }, true);
+        append({ role: 'assistant', turnStatus: 'error', content: detail, turnId });
+        return;
+      }
+      const content = redactSecrets(card).text;
+      await log(turnId, 'exec', { connector: 'backlog', tool: 'get_task', status: 'ok', changed: false, result: content.slice(0, 800) }, true);
+      append({ role: 'tool', content: 'Прочитана задача ' + directTaskId, turnId });
+      append({ role: 'assistant', turnStatus: 'answered', content, meta: 'Бэклог проекта', turnId });
+      return;
+    }
     if (isTaskReportRequest(text)) {
       const work = backlogRoot ? await readCurrentApprovedWork(backlogRoot) : null;
       const journal = await invoke('journal_read', { limit: Number.MAX_SAFE_INTEGER });
@@ -1056,6 +1081,8 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const planningBacklog = !approvedReceipt && /^\s*(?:(?:стрим|streamxr)[,!\s]+)?(?:сначала\s+)?(?:обнови|пополни|составь|пересобери|сформируй)\s+(?:(?:наш|свой|рабочий|проектный|весь|единый|новый)\s+)*б[эе]клог(?=\s|[.,!:]|$)/iu.test(clean);
     const figmaTask = !planningBacklog && !internalOnly && !comparison && !figmaExcluded && (plannedFigma || mentionsFigmaEditor(clean));
     const readOnly = !planRequired;
+    const taskIds = [...new Set((clean.match(/\bB[0-9]+\b/giu) || []).map(id => id.toUpperCase()))];
+    const namedRead = readOnly && backlogRoot && taskIds.length === 1 && /через\s+backlog\.get_task/iu.test(clean) && !/не\s+(?:читай|используй|через)|без\s+backlog/iu.test(clean) ? taskIds[0] : '';
     const figmaCreateTask = figmaTask && !readOnly && !restrictions.figma && (/\bfigma_bridge\.figma_(?:page|create|update|prototype)\b/u.test(approvedReceipt?.detail || '')
       || (/создай|добавь|собери|сделай|разработай|отрисуй|нарисуй|спроектируй/iu.test(clean) && /фрейм|макет|экран|прототип|концепт/iu.test(clean)));
     const uiSubject = !internalOnly && (Boolean(approvedReceipt && /\bui\.inspect\b/u.test(approvedReceipt.detail || ''))
@@ -1122,7 +1149,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     if (planRequired || preflightFigma) {
       live.phase('Анализирую поручение и доступные источники', model);
       figmaIntent = preflightFigma ? figmaTaskBrief(clean, { uiSubject, backlogTask, readOnly }) : null;
-      if ((backlogTask || planRequired) && backlogRoot) {
+      if ((backlogTask || planRequired) && backlogRoot && !namedRead) {
         try {
           backlogSummary = await backlogCall('list_tasks', { limit: 12 }, backlogRoot);
           append({ role: 'tool', content: 'backlog.list_tasks — готово' });
@@ -2053,6 +2080,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const factsDone = [];
     const factsFail = [];
     const factsRead = new Set();
+    let verifiedCard = '';
     let failKey = '';
     let failRepeat = 0;
  let skips = 0;
@@ -2066,7 +2094,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       rows.push(`изменений: ${factsDone.length}, ошибок: ${factsFail.length}.`);
       if (factsDone.length) rows.push('Изменено: ' + factsDone.slice(0, 12).map((x) => cut(x, 80)).join('; '));
       if (factsFail.length) rows.push('Не выполнено: ' + factsFail.slice(0, 8).map((x) => cut(x, 160)).join('; '));
-      rows.push('Сборка и работа в окне этим отчётом не проверены.');
+      if (currentTurnRepositoryDevelopment) rows.push('Сборка и запуск требуют отдельной проверки.');
       append({ role: 'system', content: rows.join('\n') });
     };
     const sxFallbackCalls = (text) => {
@@ -2191,7 +2219,7 @@ if (SELF_PROCESS_RE.test(clean)) {
 
     // ПРАВИЛО ПОЛНОЙ АВТОНОМНОСТИ: если пользователь просит сделать задачи, модель обязана выполнить их до конца без остановок.
     if (readOnly) {
-      msgs.push({ role: 'system', content: 'Пользователь разрешил только чтение материалов. Используй чтение файла, дерева, списка страниц, стилей и переменных. Ничего не создавай, не переключай страницу и не меняй выделение. После чтения объясни метод обычным текстом.' });
+      msgs.push({ role: 'system', content: 'Пользователь разрешил только чтение. Используй источник, указанный в запросе. Для карточки проекта прочитай backlog.get_task и различай её статус и зависимости. Отвечай по результатам выполненных вызовов.' });
     } else if (/задач|беклог|по порядку|сделай|выполняй|продолжай|p[0-4]|автономн/i.test(clean)) {
       msgs.push({
         role: 'system',
@@ -2237,7 +2265,10 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
       let deferredCalls = false;
       let structuredFinal = false;
       let parsed;
-      if (iter === 0 && figmaCreateTask && toolsBy.figma_bridge && !figmaBlocked) {
+      if (iter === 0 && namedRead && toolsBy.backlog) {
+        parsed = { calls: [{ connector: 'backlog', tool: 'get_task', arguments: { id: namedRead } }] };
+        reply = { model: routedModel, text: '```tool\n' + JSON.stringify(parsed) + '\n```' };
+      } else if (iter === 0 && figmaCreateTask && toolsBy.figma_bridge && !figmaBlocked) {
         parsed = { calls: [figmaReadCall('figma_info'), figmaReadCall('figma_tree'), figmaReadCall('figma_help')] };
         reply = { model: routedModel, text: '```tool\n' + JSON.stringify(parsed) + '\n```' };
       } else if (contentDesignCreated && !figmaVerificationAttempted && createdFigmaIds.length) {
@@ -2266,7 +2297,9 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           const canDispatch = iter < MAX_ITER && !stopLoop;
           const options = { messages: trimMessages(requestMessages, provider === 'gigachat' ? 60000 : 32000), model: routedModel, maxTokens: provider === 'gigachat' ? 4000 : undefined };
           if (localTask) {
-            const calls = Object.entries(toolsBy).flatMap(([connector, tools]) => (tools || []).map((tool) => ({
+            const calls = Object.entries(toolsBy).flatMap(([connector, tools]) => (tools || [])
+              .filter(tool => !readOnly || allowsReadOnlyCall({ connector, tool: tool.name }, riskOf(connector, tool.name)))
+              .map((tool) => ({
               type: 'object',
               properties: {
                 connector: { const: connector },
@@ -2282,7 +2315,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
               type: 'object',
               properties: {
                 response: { type: 'string' },
-                calls: canDispatch ? { type: 'array', maxItems: 6, items: { anyOf: calls } } : { type: 'array', maxItems: 0, items: { type: 'object' } },
+                calls: canDispatch && calls.length ? { type: 'array', maxItems: 6, items: { anyOf: calls } } : { type: 'array', maxItems: 0, items: { type: 'object' } },
               },
               required: ['response', 'calls'],
               additionalProperties: false,
@@ -2291,7 +2324,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             options.messages.push({ role: 'system', content: 'Верни response с ответом по текущим фактам и calls с реальными вызовами инструментов по согласованному плану. Для итогового ответа calls пустой. При нехватке знаний используй learning.request_training.' });
           }
 
-          if (localTask && formatRetryCount > 0 && canDispatch) {
+          if (localTask && formatRetryCount > 0 && canDispatch && options.format.properties.calls.maxItems > 0) {
             options.format.properties.calls.maxItems = 1;
             options.messages.push({ role: 'system', content: 'Исправь формат по JSON-схеме ответа. Один элемент calls с connector, tool и объектом arguments или пустой calls с итогом в response. Markdown не нужен.' });
           }
@@ -2415,7 +2448,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             msgs.push({ role: 'user', content: 'Предыдущий ответ был пустым. Продолжи по уже полученным результатам, не повторяя выполненные действия. Дай непустой ответ: итог либо наблюдаемая ошибка и следующий шаг.' });
             continue;
           }
-          append({ role: 'assistant', content: 'Провайдер вернул пустой ответ; причина неизвестна. Автоматическое продолжение остановлено. Уже выполненные действия не отменены. Проверьте подключение или выберите другую модель и повторите запрос.', meta: `${providerLabel} · ${lastModel}`, turnId });
+          append({ role: 'assistant', turnStatus: 'error', content: 'Модель дважды вернула пустой ответ. Проверьте подключение или выберите другую модель и повторите запрос.', meta: `${providerLabel} · ${lastModel}`, turnId });
           return;
         }
         providerRetries = 0;
@@ -2482,37 +2515,13 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             : formatNudge() });
           continue;
         }
-        if (approvedReceipt && !readOnly) {
-          const message = 'Модель вернула некорректный формат вызова. Вызов не отправлен.';
-          if (factsFail.at(-1) !== message) factsFail.push(message);
-        } else {
-          const notice = 'Последний вызов не выполнен: модель вернула некорректный формат.';
-          const known = [...factsRead].slice(-8);
-          const fallback = known.length
-            ? 'Удалось прочитать: ' + known.join('; ') + '. Объяснение по собранным данным модель не сформулировала.'
-            : 'Подтверждённых результатов чтения нет. Уже выполненные действия показаны в журнале.';
-          let summary = '';
-          if (!stopLoop) {
-            try {
-              live.phase('Подвожу итог по собранным данным', routedModel);
-              const summaryReply = await askSelectedModel({
-                model: routedModel,
-                maxTokens: 1024,
-                messages: trimMessages([...msgs, {
-                  role: 'user',
-                  content: 'Вызовы закончены. Ответь на исходный запрос обычным текстом по уже полученным результатам. Укажи, что не удалось подтвердить. Не отправляй команды, JSON или блоки инструментов.',
-                }], 32000),
-              });
-              const candidate = String(summaryReply?.text || '').trim();
-              if (candidate && !parseAny(candidate) && !hasToolMarkup(candidate) && !/"calls"\s*:/.test(candidate)) summary = candidate;
-            } catch { /* Отчёт по подтверждённым вызовам остаётся доступен. */ }
-          }
-          if (takeStop()) {
-            append({ role: 'system', content: 'Остановлено вами. Уже выполненные шаги не отменены.' });
-            return;
-          }
+        const message = 'Модель вернула некорректный формат вызова. Вызов не отправлен.';
+        if (factsFail.at(-1) !== message) factsFail.push(message);
+        if (!approvedReceipt || readOnly) {
+          const reads = [...factsRead].slice(-8);
+          const details = verifiedCard || (reads.length ? 'Прочитано: ' + reads.join(', ') : 'Подтверждённых результатов чтения нет.');
           factsReport();
-          append({ role: 'assistant', turnStatus: approvedReceipt ? 'blocked' : 'error', mentorReason: 'tool_format', mentorWorkKey: approvedReceipt?.key, content: notice + '\n\n' + (summary || fallback), meta: providerLabel, turnId });
+          append({ role: 'assistant', turnStatus: approvedReceipt ? 'blocked' : 'error', mentorReason: 'tool_format', mentorWorkKey: approvedReceipt?.key, content: message + '\n\n' + details, meta: providerLabel, turnId });
           return;
         }
       }
@@ -2873,7 +2882,8 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           || (call.tool === 'figma_tree' && Boolean(call.arguments?.node_id)));
         const cache = stableFigmaRead ? figmaReads : cachedReads;
         const fileRead = call.connector === 'files' && call.tool === 'fs_read';
-        const cacheKey = stableFigmaRead || fileRead || (call.connector === 'core' && ['read', 'list'].includes(call.tool))
+        const taskRead = call.connector === 'backlog' && call.tool === 'get_task';
+        const cacheKey = stableFigmaRead || fileRead || taskRead || (call.connector === 'core' && ['read', 'list'].includes(call.tool))
           ? JSON.stringify([call.connector, call.tool, Object.entries(call.arguments || {}).sort(([a], [b]) => a.localeCompare(b))]) : '';
         const cached = cacheKey ? cache.get(cacheKey) : undefined;
         if (cached && fileRead && !cached.ok) {
@@ -2884,7 +2894,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         if (cached) {
           live.stepEnd(sid, cached.ok, 0);
           if (cached.ok) noteReadProof(taskId, call, cached.text); // PATCH8_CACHE
-          results.push({ ...cached, text: 'Результат этого же чтения уже получен. Повтор не нужен: если приёмка шага сводится к этим данным, закрой шаг через backlog.set_status {"id":"ID шага","status":"done"}. /* PATCH9_CACHE_HINT */\n' + cached.text });
+          results.push({ ...cached, text: (readOnly ? 'Это чтение уже выполнено. Ответь по его результату.\n' : 'Это чтение уже выполнено. Используй его результат для текущего шага.\n') + cached.text });
           continue;
         }
         if (blocked && (figmaWriting || closing)) await log(turnId, 'preflight_reject', {
@@ -3023,6 +3033,8 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         if (lesson && r.ok && call.connector !== 'learning') lesson.checks.push(callLabel(call));
         if (!r.ok) noteMistake(r, log, turnId);
         if (r.ok && risk === 'read') factsRead.add(r.label);
+        if (r.ok && call.connector === 'backlog' && call.tool === 'get_task') verifiedCard = redactSecrets(r.text).text.slice(0, 3000);
+        if (r.ok && risk !== 'read') verifiedCard = '';
         const didChange = toolChangedState(call, r, risk);
         if (didChange) factsDone.push(r.label);
         if (didChange && modifiesDesign) figmaReads.clear();

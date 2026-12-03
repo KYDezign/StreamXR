@@ -44,6 +44,27 @@ export function stateOf(t, m) {
   return t.status === 'doing' ? 'в работе' : 'готова к старту';
 }
 
+// A complete card command can be answered from the selected project's own backlog.
+export function requestedTaskCard(text) {
+  const match = String(text ?? '').trim().match(/^(?:\/задача|(?:покажи|открой|прочитай)\s+(?:задачу|карточку(?:\s+задачи)?)|статус\s+задачи)\s+(B[0-9]+)[.!?]?$/iu);
+  return match?.[1].toUpperCase() || '';
+}
+
+export function describeTask(db, id) {
+  const tasks = mapOf(db);
+  const task = Object.hasOwn(tasks, id) && tasks[id];
+  if (!task) throw new Error('Нет задачи ' + id + '.');
+  return [
+    '[' + task.id + '] ' + task.title,
+    'Статус · ' + (STATUS_NAMES[task.status] || 'неизвестен') + ' (' + (task.status || 'не задан') + ')',
+    'Доступность · ' + stateOf(task, tasks),
+    [task.pri, task.zone].filter(Boolean).join(' · '),
+    task.deps?.length && 'Зависит от · ' + task.deps.join(', '),
+    task.note,
+    task.evidence && 'Проверено · ' + task.evidence,
+  ].filter(Boolean).join('\n');
+}
+
 export function summary(db) {
   const c = { total: db.tasks.length, done: 0, doing: 0, blocked: 0, todo: 0, ready: 0 };
   const m = mapOf(db);

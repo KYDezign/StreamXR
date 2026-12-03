@@ -11,12 +11,12 @@ export default function LivePreloader() {
   const sec = s.startedAt ? Math.max(0, Math.round((Date.now() - s.startedAt) / 1000)) : 0;
   const steps = s.steps.slice(-8);
   return (
-    <div className="sx-live" role="status" aria-live="polite">
+    <div className="sx-live">
       <div className="sx-live-head">
         <span className="sx-orb" />
-        <span className="sx-shimmer">{s.phase || 'Думаю'}…</span>
+        <span className="sx-shimmer" role="status">{s.phase || 'Принимаю сообщение'}…</span>
         {s.model && <span className="sx-chip">{s.model}</span>}
-        <span className="sx-live-time">{sec} с</span>
+        <span className="sx-live-time" role="timer">{sec} с</span>
       </div>
       {s.agents.length > 0 && (
         <div className="sx-live-agents">

@@ -2,7 +2,7 @@
 // Перенос в разработку выполняется снимком, без обращения к исходникам во время работы.
 import { invoke } from '@tauri-apps/api/core';
 import {
-  normDb, backlogTitleKey, addTask, enqueueTask, updateTask, setStatus, removeTask, setResume, findTasks, taskLine, mapOf, stateOf, summary, nextReadyTask, setExecutionPlan,
+  normDb, backlogTitleKey, addTask, enqueueTask, updateTask, setStatus, removeTask, setResume, findTasks, taskLine, describeTask, mapOf, stateOf, summary, nextReadyTask, setExecutionPlan,
 } from './backlogOps';
 import { extractFigmaDocumentName, isContextualRevision } from './pipeline';
 
@@ -262,7 +262,7 @@ function archiveBacklog(db, by, label) {
   return 'Архив ' + id + ' сохранён. Активный бэклог готов для нового плана.';
 }
 
-export async function backlogCall(tool, a, projectPath, verification) {
+export async function backlogCall(tool, a, projectPath, verification, expected) {
   const args = a || {};
   const root = projectPath ? norm(projectPath) : undefined;
   if (tool === 'list_archives' || tool === 'read_archive') {
@@ -291,9 +291,7 @@ export async function backlogCall(tool, a, projectPath, verification) {
   }
   if (tool === 'get_task') {
     const { db } = await readDb(root);
-    const t = mapOf(db)[String(args.id)];
-    if (!t) throw new Error(`Нет задачи ${args.id}.`);
-    return taskLine(t, stateOf(t, mapOf(db))) + (t.evidence ? '\nПроверено: ' + t.evidence : '');
+    return describeTask(db, String(args.id).toUpperCase());
   }
   const ops = {
     archive_current: (db, by) => archiveBacklog(db, by, String(args.label || '').trim()),
@@ -315,12 +313,12 @@ export async function backlogCall(tool, a, projectPath, verification) {
       const result = setStatus(db, id, String(args.status), args.why, by, false, evidence);
       if (order && args.status === 'done') mapOf(db)[id].verification = { ...verification, at: new Date().toISOString() };
       const execution = db.execution;
-      if (args.status === 'done' && execution && db.approvedWork?.some(plan => plan.ordered && plan.key === execution.approvedKey && plan.tasks.some(task => task.id === id))) {
+      if (args.status === 'done' && execution?.current === id) {
         const tasks = mapOf(db);
         const remaining = [execution.current, ...(execution.next || [])].filter(key => key && tasks[key]?.status !== 'done');
         if ((execution.current || '') !== (remaining[0] || '')) {
           db.execution = { ...execution, current: remaining[0] || '', next: remaining.slice(1), updated: new Date().toISOString() };
-          db.log.push({ ts: db.execution.updated, by, op: 'execution', id: db.execution.current, note: 'Следующий шаг согласованной программы' });
+          db.log.push({ ts: db.execution.updated, by, op: 'execution', id: db.execution.current, note: 'Следующая задача очереди' });
         }
       }
       return result;
@@ -330,5 +328,16 @@ export async function backlogCall(tool, a, projectPath, verification) {
     set_plan: (db, by) => setExecutionPlan(db, args, by),
   };
   if (!ops[tool]) throw new Error(`Нет инструмента «${tool}» в программе backlog.`);
-  return mutate(ops[tool], 'stream', root, tool === 'add_task');
+  return mutate((db, by) => {
+    if (expected && Object.hasOwn(expected, 'plan') && JSON.stringify(db.execution ?? null) !== JSON.stringify(expected.plan)) {
+      throw new Error('Очередь изменилась. Повторите read_queue.');
+    }
+    if (expected?.task && JSON.stringify(mapOf(db)[expected.task.id]) !== JSON.stringify(expected.task)) {
+      throw new Error('Карточка изменилась. Повторите list_tasks.');
+    }
+    if (expected?.ordinary && db.approvedWork?.some(plan => plan.ordered && plan.tasks.some(task => task.id === args.id))) {
+      throw new Error('Шаг согласованной программы принимает её проверяющий.');
+    }
+    return ops[tool](db, by);
+  }, 'stream', root, tool === 'add_task');
 }

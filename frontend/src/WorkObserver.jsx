@@ -250,7 +250,7 @@ function OperationPath({ step, request }) {
     <li key={label}><span>{label}</span><strong>{value}</strong></li>)}</ol>;
 }
 
-export default function WorkObserver({ embeddedScope, onOverview } = {}) {
+export default function WorkObserver({ embeddedScope, onOverview, compact = false } = {}) {
   const { scope: standaloneScope, events, error } = useWorkEvents();
   const scope = embeddedScope ? { ...embeddedScope, runningSince: standaloneScope?.runningSince ?? 0 } : standaloneScope;
   const [plan, setPlan] = useState(null);
@@ -263,7 +263,7 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
   const projectId = scope?.projectId;
   useEffect(() => { setRun(''); setSelected(''); setView('step'); }, [projectId]);
   useEffect(() => {
-    if (scope?.project !== 'StreamXR') return;
+    if (compact || scope?.project !== 'StreamXR') return;
     let open = true;
     const refresh = () => Promise.all([invoke('study_status'), invoke('study_control_status')]).then(([current, control]) => {
       if (open) { setPlan(current); setControls(control); }
@@ -273,7 +273,7 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
     void refresh();
     const timer = window.setInterval(refresh, 1500);
     return () => { open = false; window.clearInterval(timer); };
-  }, [scope?.project]);
+  }, [scope?.project, compact]);
   const lesson = plan?.projectId === projectId ? plan : null;
   const canRetry = lesson?.items.some(({ status }) => status === 'blocked')
     && !lesson?.items.some(({ status }) => status === 'running');
@@ -313,10 +313,10 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
       <header className="wo-header" data-tauri-drag-region={embeddedScope ? undefined : ''}>
         <div data-tauri-drag-region={embeddedScope ? undefined : ''}><h1 data-tauri-drag-region={embeddedScope ? undefined : ''}>Ход работы</h1><p>{scope ? scope.project || 'Свободный чат' : 'Загружаю проект…'}</p></div>
         <div className="wo-controls">
-          {onOverview && <button type="button" onClick={onOverview}>Обзор уровня</button>}
-          {scope?.project === 'StreamXR' && !lesson
+          {!compact && onOverview && <button type="button" onClick={onOverview}>Обзор уровня</button>}
+          {!compact && scope?.project === 'StreamXR' && !lesson
             && <button type="button" onClick={() => startLessons()}>Начать обучение</button>}
-          {canRetry && <button type="button" onClick={() => startLessons(true)}>Повторить проверку</button>}
+          {!compact && canRetry && <button type="button" onClick={() => startLessons(true)}>Повторить проверку</button>}
           {requests.length > 0 && <select aria-label="Поручение" value={run} onChange={(event) => {
             setRun(event.target.value); setSelected('');
           }}>
@@ -325,14 +325,14 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
               <option key={taskId} value={taskId}>{CLOCK.format(t) + ' · ' + (text || 'Поручение').slice(0, 80)}</option>
             ))}
           </select>}
-          <button type="button" aria-pressed={!run && !selected} onClick={() => { setRun(''); setSelected(''); }}>Следить</button>
+          {requests.length > 0 && <button type="button" aria-pressed={!run && !selected} onClick={() => { setRun(''); setSelected(''); }}>Следить</button>}
         </div>
         {!embeddedScope && <WindowControls />}
       </header>
       {error && <p role="alert" className="wo-error">{error}</p>}
       {studyError && <p role="alert" className="wo-error">{studyError}</p>}
-      {shownLessons && <StudyLanes plan={shownLessons} focus={turn} onFocus={(id) => { setRun(id); setSelected(''); }} />}
-      <div className="wo-layout">
+      {!compact && shownLessons && <StudyLanes plan={shownLessons} focus={turn} onFocus={(id) => { setRun(id); setSelected(''); }} />}
+      {compact && !requests.length && !rows.length ? <div className="wo-idle"><h2>Поручений пока нет</h2><p>Отправьте сообщение или файл. Здесь появятся действия СТРИМа.</p></div> : <div className="wo-layout">
         <section className="wo-timeline" aria-label="Шаги поручения">
           <div className="wo-task">
             <span className={active ? 'wo-live' : 'wo-meta'}>{active ? STATUS[checkpoint?.status] || 'В работе' : request ? STATUS[checkpoint?.status] || 'История' : 'Ожидание'}</span>
@@ -366,7 +366,7 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
             {lastSource && <StudySource key={lastSource.key} row={lastSource} data={parseResult(lastSource.result)} />}
           </div>}
         </section>
-      </div>
+      </div>}
     </main>
   );
 }

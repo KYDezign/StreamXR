@@ -302,6 +302,8 @@ export function toolArgumentsError(schema, value, strict = false, path = 'argume
           : wanted === 'null' ? value === null : typeof value === wanted;
   if (type && !(Array.isArray(type) ? type.some(matches) : matches(type))) return path + ': ожидался ' + type;
   if (schema.enum && !schema.enum.some((item) => JSON.stringify(item) === JSON.stringify(value))) return path + ': значение вне допустимого списка';
+  if (typeof value === 'number' && ((schema.minimum !== undefined && value < schema.minimum)
+      || (schema.maximum !== undefined && value > schema.maximum))) return path + ': число вне допустимого диапазона';
   if (typeof value === 'string' && schema.minLength && value.trim().length < schema.minLength) return path + ': пустое значение';
   if (typeof value === 'string' && schema.maxLength !== undefined && value.trim().length > schema.maxLength) {
     return path + ': слишком длинное значение';
@@ -1240,7 +1242,16 @@ export const STREAM_INTERFACE_TOOLS = [
     project: interfaceString(120), title: interfaceString(250), priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3', 'P4'] },
     zone: interfaceString(120), note: { type: 'string', maxLength: 12000 }, deps: interfaceStrings,
   }, ['project', 'title']),
-  interfaceTool('list_tasks', 'Прочитать ID, статусы и ревизии задач бэклога активного проекта.', 'read'),
+  interfaceTool('list_tasks', 'Прочитать страницу задач либо выборку по точным ID.', 'read', {
+    offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 100 }, ids: interfaceStrings,
+  }, []),
+  interfaceTool('read_queue', 'Прочитать текущую задачу, очередь и ревизию плана проекта.', 'read', { project: interfaceString() }),
+  interfaceTool('set_queue', 'Назначить текущую задачу и последовательность следующих. Проверяет ревизию и зависимости.', 'write', {
+    project: interfaceString(), expected_revision: interfaceString(), current: interfaceString(), next: interfaceStrings,
+  }),
+  interfaceTool('record_task_result', 'Принять обычную карточку по проверенному результату. Для шагов согласованной программы действует самостоятельная проверка.', 'write', {
+    project: interfaceString(), id: interfaceString(), expected_revision: interfaceString(), evidence: interfaceString(500),
+  }),
   interfaceTool('update_task', 'Изменить название или описание задачи по ревизии из list_tasks.', 'write',
     { id: interfaceString(), expected_revision: interfaceString(), title: interfaceString(250),
       note: { type: 'string', maxLength: 4000 } }, ['id', 'expected_revision']),
