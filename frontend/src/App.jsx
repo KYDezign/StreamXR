@@ -767,8 +767,11 @@ function ProjectOverview({ project, onOpen }) {
       try {
         const { db } = await readDb(root);
         if (request === revision) { setCounts(summary(db)); setError(''); }
-      } catch {
-        if (request === revision) { setCounts(null); setError('Не удалось прочитать бэклог проекта.'); }
+      } catch (cause) {
+        if (request !== revision) return;
+        const missing = /\bos error 2\b/i.test(String(cause));
+        setCounts(missing ? summary({ tasks: [] }) : null);
+        setError(missing ? '' : 'Не удалось прочитать бэклог проекта.');
       }
     };
     setCounts(null); setError('');
@@ -2129,9 +2132,9 @@ function ProjectBacklog({ root, onOrigin }) {
         <span className="bl-sync-text" title="Собственный профиль СТРИМа">бэклог проекта · задач {tasks.length}</span>
         <button className="sc-btn tiny ghost" onClick={refresh}>Обновить</button>
       </div>
-      {error && <p className="muted" role="status">Не удалось прочитать бэклог. {error}</p>}
+      {error && !/\bos error 2\b/i.test(error) && <p className="muted" role="alert">Не удалось прочитать бэклог. {error}</p>}
       {!db && !error && <p className="muted" role="status">Загрузка…</p>}
-      {!db && /os error 2/i.test(error) && (
+      {!db && /\bos error 2\b/i.test(error) && (
         <button className="bl-create" disabled={creating} onClick={createBacklog}>Создать бэклог проекта</button>
       )}
       {db && (
