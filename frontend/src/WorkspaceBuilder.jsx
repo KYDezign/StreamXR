@@ -2,7 +2,8 @@ import { Component, useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { readDb } from './backlogLive';
 import { STATUSES, STATUS_NAMES } from './backlogOps.js';
-import { addWidget, distribution, emptyWorkspace, GROUPS, groupName, moveWidget, removeWidget,
+import WorkspaceCsvImport, { CsvRows } from './WorkspaceCsvImport';
+import { addCsvTable, addWidget, distribution, emptyWorkspace, GROUPS, groupName, MAX_DOCUMENT_BYTES, moveWidget, removeWidget, tableFields,
   updateWidget, validateWorkspace, visibleTasks } from './workspaceDocument.js';
 import './WorkspaceBuilder.css';
 
@@ -42,13 +43,34 @@ function TaskTable({ rows, groupBy }) {
   </>;
 }
 
-function Bars({ rows, groupBy }) {
+function CsvTable({table, rows}) {
+  const [limit, setLimit] = useState(12);
+  if (!rows.length) return <p className="wb-empty">Под этот фильтр строк нет.</p>;
+  return <><CsvRows columns={table.dataset.columns} rows={rows.slice(0, limit)} />
+    {limit < rows.length && <button onClick={() => setLimit(n => n + 24)}>Показать ещё · {rows.length - limit}</button>}</>;
+}
+
+function CsvFilter({table, change, busy}) {
+  const {column,value} = table.filter;
+  const values = [...new Set(table.dataset.rows.map(row => row[column]))].sort((a,b) => a.localeCompare(b,'ru'));
+  return <><Select label="Поле фильтра" value={String(column)} disabled={busy}
+    options={table.dataset.columns.map((name,i) => [String(i),name])}
+    onChange={index => change({filter:{column:Number(index),value:null}})} />
+    <Select label="Значение фильтра" value={JSON.stringify(value)} disabled={busy}
+      options={[['null','Все значения'], ...values.map(v => [JSON.stringify(v),v || '(пусто)'])]}
+      onChange={choice => change({filter:{column,value:JSON.parse(choice)}})} /></>;
+}
+
+function Bars({ rows, groupBy, csv }) {
   const series = distribution(rows, groupBy);
   if (!series.length) return <p className="wb-empty">В связанной таблице нет строк по этому фильтру.</p>;
-  return <figure className="wb-chart"><figcaption>Число задач · всего {rows.length}</figcaption>
-    {series.map(([label, count], i) => <div className="wb-bar" key={label}>
+  const visible = series.slice(0, 12);
+  const rest = series.length > 12 ? series.slice(12).reduce((sum, item) => sum + item[1], 0) : 0;
+  return <figure className="wb-chart"><figcaption>{csv ? 'Число записей' : 'Число задач'} · всего {rows.length}</figcaption>
+    {visible.map(([label, count], i) => <div className="wb-bar" key={label}>
       <span>{label}</span><div aria-hidden="true"><i data-series={i % 4} style={{ width: (100 * count / series[0][1]) + '%' }} /></div><b>{count}</b>
     </div>)}
+    {rest > 0 && <figcaption>Остальные категории · {series.length - 12}, записей · {rest}</figcaption>}
   </figure>;
 }
 
@@ -56,10 +78,11 @@ function Widget({ widget: w, doc, tasks, sourceProblem, isLoading, busy, commit 
   const tables = doc.widgets.filter(w => w.type === 'table');
   const pos = doc.widgets.findIndex(item => item.id === w.id);
   const table = w.type === 'table' ? w : tables.find(table => table.id === w.tableId);
+  const csv = table.source === 'csv';
   const rows = visibleTasks(table, tasks);
   const change = patch => commit(next => updateWidget(next, w.id, patch));
   return <article className="wb-widget" aria-label={w.title}>
-    <header><div><small>{w.type === 'table' ? 'Таблица · Бэклог проекта' : 'График · ' + table.title}</small><h3>{w.title}</h3></div>
+    <header><div><small>{w.type === 'table' ? (csv ? 'Таблица · CSV' : 'Таблица · Бэклог проекта') : (w.type === 'kpi' ? 'Показатель · ' : 'График · ') + table.title}</small><h3>{w.title}</h3></div>
       <details className="wb-edit"><summary aria-label={'Настроить ' + w.title}>Настроить</summary>
         <form onSubmit={e => { e.preventDefault(); const title = new FormData(e.currentTarget).get('title').trim(); if (title) change({title}); }}>
           <label>Название<input data-stream-action="fill" key={w.title} name="title" defaultValue={w.title} maxLength={120} required /></label>
@@ -73,17 +96,24 @@ function Widget({ widget: w, doc, tasks, sourceProblem, isLoading, busy, commit 
       </details>
     </header>
     <div className="wb-filters">
-      {w.type === 'table'
+      {w.type === 'table' && csv ? <CsvFilter table={w} change={change} busy={busy} /> : w.type === 'table'
         ? <Select label="Фильтр статуса" value={w.filter.status} disabled={busy}
           options={[['all','Все статусы'], ...STATUSES.map(key => [key, STATUS_NAMES[key]])]}
           onChange={status => change({ filter: { status } })} />
         : <Select label="Связанная таблица" value={w.tableId} options={tables.map(t => [t.id, t.title])}
-          disabled={busy} onChange={tableId => change({ tableId })} />}
-      <Select label={w.type === 'table' ? 'Группировка таблицы' : 'Группировка графика'} value={w.groupBy}
-        options={Object.entries(GROUPS)} disabled={busy} onChange={groupBy => change({ groupBy })} />
+          disabled={busy} onChange={tableId => {
+            const selected = tables.find(t => t.id === tableId);
+            const patch = {tableId};
+            if (w.type === 'chart' && !tableFields(selected).some(([key]) => key === w.groupBy)) patch.groupBy = selected.groupBy;
+            change(patch);
+          }} />}
+      {(w.type === 'chart' || (w.type === 'table' && !csv)) && <Select label={w.type === 'table' ? 'Группировка таблицы' : 'Группировка графика'} value={w.groupBy}
+        options={tableFields(table)} disabled={busy} onChange={groupBy => change({ groupBy })} />}
     </div>
-    {sourceProblem ? <p role="alert">{sourceProblem}</p> : isLoading ? <p>Читаю задачи проекта…</p> :
-      w.type === 'table' ? <TaskTable key={w.filter.status} rows={rows} groupBy={w.groupBy} /> : <Bars rows={rows} groupBy={w.groupBy} />}
+    {!csv && sourceProblem ? <p role="alert">{sourceProblem}</p> : !csv && isLoading ? <p>Читаю задачи проекта…</p> :
+      w.type === 'kpi' ? <p className="wb-kpi"><strong>{rows.length.toLocaleString('ru')}</strong> записей по фильтру</p> :
+      w.type === 'chart' ? <Bars rows={rows} groupBy={w.groupBy} csv={csv} /> :
+      csv ? <CsvTable key={JSON.stringify(w.filter)} table={w} rows={rows} /> : <TaskTable key={w.filter.status} rows={rows} groupBy={w.groupBy} />}
   </article>;
 }
 
@@ -95,6 +125,7 @@ function ProjectCanvas({ projectRoot }) {
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [incoming, setIncoming] = useState(null);
+  const [csvOpen, setCsvOpen] = useState(false);
   const [source, setSource] = useState({ tasks: [], loading: true, error: '' });
   const lock = useRef(false);
   const mounted = useRef(false);
@@ -137,14 +168,14 @@ function ProjectCanvas({ projectRoot }) {
       await invoke('sx_project_write', { projectRoot, name:fileName, content:raw, expectedContent:saved.raw });
       if (mounted.current) {
         setPrevious(undo ? null : saved.doc); setSaved({ raw, doc:next });
-        setIncoming(null); setNotice(undo ? 'Изменение отменено' : 'Сохранено в проекте');
+        setCsvOpen(false); setIncoming(null); setNotice(undo ? 'Изменение отменено' : 'Сохранено в проекте');
       }
     } catch (e) { if (mounted.current) setError(message(e)); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
 
   function exportLayout() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(saved.doc, null, 2)], {type:'application/json'}));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(saved.doc)], {type:'application/json'}));
     const link = document.createElement('a'); link.href = url; link.download = 'stream-workspace.json'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -153,7 +184,7 @@ function ProjectCanvas({ projectRoot }) {
     if (!file) return;
     setIncoming(null); setError('');
     try {
-      if (file.size > 256 * 1024) throw new Error('Файл схемы превышает 256 КБ.');
+      if (file.size > MAX_DOCUMENT_BYTES) throw new Error('Файл рабочего пространства превышает 2 МБ.');
       const next = validateWorkspace(JSON.parse(await file.text()));
       if (mounted.current) setIncoming(next);
     } catch (e) { if (mounted.current) setError(message(e)); }
@@ -167,9 +198,11 @@ function ProjectCanvas({ projectRoot }) {
       <div className="wb-toolbar">
         <button className="wb-primary" data-stream-action="click" disabled={busy || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'table'))}>Добавить таблицу</button>
         <button data-stream-action="click" disabled={busy || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'chart'))}>Добавить график</button>
+        <button data-stream-action="click" disabled={busy || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d,'kpi'))}>Добавить KPI</button>
+        <button data-stream-action="click" aria-expanded={csvOpen} disabled={busy || doc.widgets.length >= 64} onClick={() => setCsvOpen(v => !v)}>Импорт CSV</button>
         <Select label="Раскладка" value={doc.layout} disabled={busy} options={[['columns','Колонки'],['rows','По вертикали']]} onChange={layout => commit(d => ({...d,layout}))} />
         <details className="wb-file"><summary>Файл</summary><div className="wb-actions">
-          <button data-stream-action="click" disabled={busy} onClick={exportLayout}>Экспорт схемы</button>
+          <button data-stream-action="click" disabled={busy} onClick={exportLayout}>{doc.widgets.some(w => w.source === 'csv') ? 'Экспорт JSON с данными CSV' : 'Экспорт схемы'}</button>
           <button data-stream-action="click" disabled={busy} onClick={() => picker.current.click()}>Импорт схемы</button>
           <input ref={picker} hidden type="file" accept=".json,application/json" onChange={e => {
             const file = e.target.files[0]; e.target.value = ''; void importLayout(file);
@@ -177,11 +210,13 @@ function ProjectCanvas({ projectRoot }) {
         </div></details>
         {previous && <button data-stream-action="click" disabled={busy} onClick={() => commit(() => previous, true)}>Отменить изменение</button>}
       </div>
+      {csvOpen && <WorkspaceCsvImport busy={busy} onCancel={() => setCsvOpen(false)}
+        onApply={(title,data) => commit(d => addCsvTable(d,title,data))} />}
       {incoming && <div className="wb-alert">Открыть схему в этом проекте? Виджетов в файле · {incoming.widgets.length}
         <button data-stream-action="click" disabled={busy} onClick={() => commit(() => incoming)}>Применить схему</button>
         <button onClick={() => setIncoming(null)}>Отмена</button></div>}
       <div role="status" className="wb-status">{busy ? 'Сохранение…' : notice}</div>
-      {!doc.widgets.length && <div className="wb-start"><h3>Добавьте первую таблицу</h3><p>Источником станет бэклог этого проекта. Затем можно связать таблицу с графиком.</p></div>}
+      {!doc.widgets.length && <div className="wb-start"><h3>Добавьте первую таблицу</h3><p>Выберите бэклог проекта или импортируйте свой CSV. К таблице можно подключить график и показатель.</p></div>}
       <div className={'wb-canvas wb-' + doc.layout}>{doc.widgets.map(w =>
         <WidgetBoundary key={w.id}><Widget widget={w} doc={doc} tasks={source.tasks} isLoading={source.loading}
           sourceProblem={source.error} busy={busy} commit={commit} /></WidgetBoundary>)}</div>

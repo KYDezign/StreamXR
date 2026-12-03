@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addWidget, distribution, emptyWorkspace, moveWidget, removeWidget, updateWidget,
+import { addCsvTable, addWidget, distribution, emptyWorkspace, moveWidget, removeWidget, updateWidget,
   validateWorkspace, visibleTasks } from './src/workspaceDocument.js';
 
 const tasks = [{ id:'B1', pri:'P0', status:'doing', zone:'Продукт' },
@@ -21,12 +21,34 @@ test('filter propagates to a chart through its explicitly bound table after a JS
   assert.equal(removeWidget(removeWidget(doc, 'c'), 'b').widgets.length, 1);
 });
 
+test('migrates a v1 project on first CSV import and keeps data and links when reopened', () => {
+  const previous = addWidget(emptyWorkspace(), 'table', 'tasks');
+  const input = {columns:['Отдел','Статус'],rows:[['UX','Готово'],['Данные','В работе'],['UX','Готово']]};
+  let workspace = addCsvTable(previous,'Поставки',input,'inventory');
+  workspace = addWidget(addWidget(workspace,'chart','groups'),'kpi','total');
+  workspace = updateWidget(workspace,'groups',{tableId:'inventory',groupBy:'col:0'});
+  workspace = updateWidget(workspace,'total',{tableId:'inventory'});
+  workspace = updateWidget(workspace,'inventory',{filter:{column:1,value:'Готово'}});
+  const restored = validateWorkspace(JSON.parse(JSON.stringify(workspace)));
+  const [tasksTable, inventory, chart, kpi] = restored.widgets;
+  assert.equal(previous.schemaVersion, 1);
+  assert.equal(restored.schemaVersion, 2);
+  assert.deepEqual(tasksTable, previous.widgets[0]);
+  assert.deepEqual(inventory.dataset,input);
+  assert.equal(chart.tableId,kpi.tableId);
+  assert.equal(visibleTasks(inventory,[]).length,2);
+  assert.deepEqual(distribution(visibleTasks(inventory,[]),chart.groupBy),[['UX',2]]);
+  assert.throws(() => updateWidget(restored,'groups',{groupBy:'col:9'}));
+  assert.throws(() => removeWidget(restored,'inventory'));
+  assert.throws(() => validateWorkspace({...restored,schemaVersion:1}));
+});
+
 test('rejects broken links, duplicate IDs and embedded data without losing the original', () => {
   const doc = addWidget(emptyWorkspace(), 'table', 'table');
   assert.throws(() => addWidget(emptyWorkspace(), 'chart', 'chart'));
   assert.throws(() => addWidget(doc, 'table', 'table'));
   assert.throws(() => updateWidget(doc, 'table', { source:'another-project' }));
-  assert.throws(() => validateWorkspace({ ...doc, schemaVersion:2 }));
+  assert.throws(() => validateWorkspace({ ...doc, schemaVersion:3 }));
   assert.throws(() => validateWorkspace({ ...doc, rows:tasks }));
   assert.throws(() => updateWidget(doc, 'table', { groupBy:['status'] }));
   assert.throws(() => updateWidget(doc, 'table', { filter:{status:'all', rows:tasks} }));

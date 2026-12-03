@@ -42,3 +42,10 @@
 .wb-bar i[data-series="3"] { background:var(--figma-data-rose); }
 .wb-bar b { text-align:right; font-variant-numeric:tabular-nums; }
 .wb-alert { margin-block:10px; color:var(--ds-heading); }
+.wb-import { margin:12px 0; padding:var(--figma-space-4); border:1px solid var(--figma-material-glass-edge); background:var(--ds-glass); }
+.wb-import .wb-actions { margin-top:12px; }
+.wb-import>.wb-control { max-width:26rem; }
+.wb-shell .wb-csv { table-layout:auto; }
+.wb-shell .wb-csv th,.wb-shell .wb-csv td { width:auto; min-width:7rem; max-width:22rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+.wb-kpi { color:var(--ds-muted); }
+.wb-kpi strong { display:block; color:var(--ds-heading); font-size:1.75rem; font-variant-numeric:tabular-nums; }

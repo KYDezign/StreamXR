@@ -113,42 +113,84 @@ fn valid_id(id: &str) -> bool {
         && id.chars().all(|letter| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.'))
 }
 
+fn workspace_group_valid(group: &Value, columns: usize) -> bool {
+    if columns == 0 { return matches!(group.as_str(), Some("status" | "priority" | "area")); }
+    group.as_str().and_then(|v| v.strip_prefix("col:"))
+        .is_some_and(|s| s.parse::<usize>().is_ok_and(|index| index < columns && index.to_string() == s))
+}
+
+fn validate_csv_table(table: &Value) -> Result<usize, String> {
+    let data = table["dataset"].as_object().ok_or("Нет данных таблицы CSV.")?;
+    let columns = data.get("columns").and_then(Value::as_array).ok_or("Нет заголовков CSV.")?;
+    let rows = data.get("rows").and_then(Value::as_array).ok_or("Нет строк CSV.")?;
+    if data.len() != 2 || columns.is_empty() || columns.len() > 48 || rows.len() > 2500 {
+        return Err("Неверные размеры или поля набора CSV.".into());
+    }
+    let mut names = BTreeSet::new();
+    for column in columns {
+        let name = column.as_str().filter(|name| !name.trim().is_empty() && name.chars().count() <= 120)
+            .ok_or("Проверьте заголовок CSV.")?;
+        if !names.insert(name.trim().to_lowercase()) { return Err("Название столбца CSV повторяется.".into()); }
+    }
+    for row in rows {
+        let cells = row.as_array().ok_or("Строка CSV должна быть массивом.")?;
+        if cells.len() != columns.len() || cells.iter().any(|c| c.as_str().is_none_or(|s| s.chars().count() > 4096)) {
+            return Err("Проверьте число и длину значений строки CSV.".into());
+        }
+    }
+    let filter = table["filter"].as_object().ok_or("Нет фильтра CSV.")?;
+    if filter.len() != 2 || filter.get("column").and_then(Value::as_u64).is_none_or(|n| n >= columns.len() as u64)
+        || !filter.get("value").is_some_and(|v| v.is_null() || v.is_string()) {
+        return Err("Недопустимый фильтр CSV.".into());
+    }
+    Ok(columns.len())
+}
+
 fn validate_workspace(value: &Value) -> Result<(), String> {
     let object = value.as_object().ok_or("Ожидался объект конструктора проекта.")?;
-    if value["schemaVersion"].as_u64() != Some(1)
-        || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
+    let version = value["schemaVersion"].as_u64();
+    if !matches!(version, Some(1 | 2)) || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
         || object.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "widgets")) {
         return Err("Некорректная схема или раскладка конструктора проекта.".into());
+    }
+    if version == Some(2) && serde_json::to_vec(value).map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
+        return Err("Рабочее пространство превышает 2 МБ.".into());
     }
     let widgets = value["widgets"].as_array().ok_or("В конструкторе нужен массив widgets.")?;
     if widgets.len() > 64 { return Err("В проекте допускается до 64 виджетов.".into()); }
     let mut ids = BTreeSet::new();
-    let mut tables = BTreeSet::new();
-    let mut chart_sources = Vec::new();
+    let mut tables = BTreeMap::new();
+    let mut linked = Vec::new();
     for widget in widgets {
         let fields = widget.as_object().ok_or("Ожидался объект виджета.")?;
-        // Widget IDs stay inside the document; they never become filesystem paths.
         let id = widget["id"].as_str().filter(|id| !id.is_empty() && id.len() <= 80 && id.bytes()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_' | b'.'))).ok_or("У виджета некорректный ID.")?;
         if !ids.insert(id) { return Err(format!("Виджет {id} повторяется.")); }
-        if widget["title"].as_str().is_none_or(|name| name.trim().is_empty() || name.chars().count() > 120)
-            || !matches!(widget["groupBy"].as_str(), Some("status" | "priority" | "area")) {
-            return Err(format!("Проверьте заголовок и группировку виджета {id}."));
+        if widget["title"].as_str().is_none_or(|name| name.trim().is_empty() || name.chars().count() > 120) {
+            return Err(format!("Проверьте заголовок виджета {id}."));
         }
         let allowed: &[&str] = match widget["type"].as_str() {
             Some("table") => {
-                let filter = &widget["filter"];
-                if widget["source"] != "backlog" || filter.as_object().is_none_or(|fields| fields.len() != 1)
-                    || !matches!(filter["status"].as_str(), Some("all" | "todo" | "doing" | "blocked" | "done")) {
-                    return Err(format!("Проверьте источник и фильтр таблицы {id}."));
-                }
-                tables.insert(id);
-                &["id", "type", "title", "groupBy", "source", "filter"]
+                let csv = version == Some(2) && widget["source"] == "csv";
+                let columns = if csv { validate_csv_table(widget)? } else {
+                    let filter = &widget["filter"];
+                    if widget["source"] != "backlog" || filter.as_object().is_none_or(|fields| fields.len() != 1)
+                        || !matches!(filter["status"].as_str(), Some("all" | "todo" | "doing" | "blocked" | "done")) {
+                        return Err(format!("Проверьте источник и фильтр таблицы {id}."));
+                    }
+                    0
+                };
+                if !workspace_group_valid(&widget["groupBy"], columns) { return Err("Неверная группировка таблицы.".into()); }
+                tables.insert(id, columns);
+                if csv { &["id","type","title","groupBy","source","filter","dataset"] }
+                else { &["id","type","title","groupBy","source","filter"] }
             }
-            Some("chart") => {
-                let source = widget["tableId"].as_str().ok_or("Диаграмме нужна таблица проекта.")?;
-                chart_sources.push((id, source));
-                &["id", "type", "title", "groupBy", "tableId"]
+            Some("chart") | Some("kpi") => {
+                let kpi = widget["type"] == "kpi";
+                if kpi && version != Some(2) { return Err("Для KPI требуется версия схемы 2.".into()); }
+                let table = widget["tableId"].as_str().ok_or("Виджету нужна таблица проекта.")?;
+                linked.push((widget, table, kpi));
+                if kpi { &["id","type","title","tableId"] } else { &["id","type","title","tableId","groupBy"] }
             }
             _ => return Err(format!("Неизвестный тип виджета {id}.")),
         };
@@ -156,8 +198,9 @@ fn validate_workspace(value: &Value) -> Result<(), String> {
             return Err(format!("Неизвестное поле в виджете {id}."));
         }
     }
-    for (id, source) in chart_sources {
-        if !tables.contains(source) { return Err(format!("Для диаграммы {id} не найдена таблица {source}.")); }
+    for (widget, table, kpi) in linked {
+        let columns = tables.get(table).ok_or("Для виджета не найдена связанная таблица.")?;
+        if !kpi && !workspace_group_valid(&widget["groupBy"], *columns) { return Err("Неверное поле графика.".into()); }
     }
     Ok(())
 }
@@ -371,6 +414,21 @@ fn redact_workspace_ids(workspace: &mut Value) {
     let mut aliases = BTreeMap::new();
     let mut number = 0;
     for widget in widgets.iter_mut() {
+        if let Some(columns) = widget.pointer_mut("/dataset/columns").and_then(Value::as_array_mut) {
+            // Bindings use column positions, so names may be disambiguated after masking.
+            let mut names = BTreeSet::new();
+            let mut index = 0;
+            for col in columns {
+                sanitize(col);
+                let name = col.as_str().expect("validated CSV column").trim().to_lowercase();
+                if names.insert(name) { continue; }
+                loop {
+                    index += 1;
+                    let label = format!("Столбец {index}");
+                    if names.insert(label.to_lowercase()) { *col = json!(label); break; }
+                }
+            }
+        }
         let mut masked = widget["id"].clone();
         sanitize(&mut masked);
         if masked == widget["id"] { continue; }
@@ -1094,6 +1152,32 @@ mod tests {
     }
 
     #[test]
+    fn csv_tables_preserve_rows_bindings_and_filters_through_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = "project:csv";
+        let doc = json!({"schemaVersion":2,"layout":"columns","widgets":[
+            {"id":"k","type":"kpi","title":"Количество","tableId":"t"},
+            {"id":"g","type":"chart","title":"Статус","tableId":"t","groupBy":"col:1"},
+            {"id":"t","type":"table","source":"csv","title":"Поставки","groupBy":"col:0","filter":{"column":1,"value":"Готово"},
+             "dataset":{"columns":["Код","Статус"],"rows":[["001","Готово"],["002","В работе"]]}}]});
+        let raw = doc.to_string();
+        write_project_file(dir.path(),project,"workspace.json",&raw,None,None).unwrap();
+        let snapshot = export_data(dir.path()).unwrap();
+        let copy = tempfile::tempdir().unwrap();
+        import_data(copy.path(), &snapshot).unwrap();
+        assert_eq!(read_json(&project_path(copy.path(),project,"workspace.json").unwrap(),Value::Null).unwrap(),doc);
+        for (pointer, bad) in [
+            ("/widgets/0/tableId", json!("absent")), ("/widgets/1/groupBy", json!("col:2")),
+            ("/widgets/2/dataset/rows/0", json!([42,1])), ("/widgets/2/dataset/columns/1", json!("код")),
+            ("/widgets/2/filter/column", json!(2)), ("/schemaVersion", json!(1))
+        ] {
+            let mut invalid = doc.clone();
+            *invalid.pointer_mut(pointer).unwrap() = bad;
+            assert!(validate_workspace(&invalid).is_err(), "{pointer}");
+        }
+    }
+
+    #[test]
     fn workspace_validates_schema_identifiers_and_table_references() {
         let doc = workspace_fixture();
         assert!(validate_workspace(&doc).is_ok());
@@ -1104,7 +1188,7 @@ mod tests {
         assert!(validate_workspace(&unicode).is_err());
         assert!(validate_workspace(&json!({"schemaVersion":1,"layout":"rows","widgets":[]})).is_ok());
         for (pointer, bad) in [
-            ("/schemaVersion", json!(2)), ("/layout", json!("free")), ("/widgets", json!({})),
+            ("/schemaVersion", json!(3)), ("/layout", json!("free")), ("/widgets", json!({})),
             ("/widgets/0/id", json!("t1")), ("/widgets/1/id", json!("../outside")),
             ("/widgets/0/id", json!("x".repeat(81))), ("/widgets/0/title", json!("я".repeat(121))),
             ("/widgets/0/title", json!(" ")), ("/widgets/0/type", json!("html")), ("/widgets/0/groupBy", json!("bogus")),

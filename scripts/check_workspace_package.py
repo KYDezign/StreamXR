@@ -19,7 +19,7 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def check(installer, version, output):
+def check(installer, version, output, csv):
     installer = installer.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=True)
     output = output.resolve()
@@ -48,8 +48,13 @@ def check(installer, version, output):
         with subprocess.Popen([program, "--background-update"], cwd=root, env=env,
                               creationflags=subprocess.CREATE_NO_WINDOW) as client:
             try:
-                subprocess.run([node, str(Path(__file__).with_name("check_workspace_webview.mjs")),
-                                str(port), version, str(output)], check=True, timeout=150)
+                probe = [node, str(Path(__file__).with_name("check_workspace_webview.mjs")),
+                         str(port), version, str(output)]
+                if csv:
+                    fixture = root / "Проверка поставки.csv"
+                    fixture.write_text("Отдел;Статус\nUX;Готово\nДанные;В работе\nUX;Готово\n", encoding="utf8")
+                    probe.extend([str(fixture), str(root / "downloads")])
+                subprocess.run(probe, check=True, timeout=180)
             finally:
                 client.terminate()
                 client.wait(timeout=15)
@@ -61,5 +66,6 @@ if __name__ == "__main__":
     parser.add_argument("installer", type=Path)
     parser.add_argument("version")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--csv", action="store_true", help="Also require the CSV, chart and KPI workflow")
     arguments = parser.parse_args()
-    check(arguments.installer, arguments.version, arguments.output)
+    check(arguments.installer, arguments.version, arguments.output, arguments.csv)

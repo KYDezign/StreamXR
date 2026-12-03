@@ -1,10 +1,12 @@
 // Companion to check_workspace_package.py. The port belongs to its disposable WebView2.
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [port, expectedVersion, output] = process.argv.slice(2);
+const [port, expectedVersion, output, csvFixture, downloads] = process.argv.slice(2);
+const csvProject = {id:'csv-test', name:'Приёмка CSV', path:''};
+const importedProject = {id:'restored-test', name:'Восстановленный CSV', path:''};
 const project = { id: 'builder-test', name: 'Тестовая поставка', path: '' };
 const projectRoot = 'project:' + project.name;
 
@@ -74,12 +76,12 @@ async function select(label, value) {
     + ';field.dispatchEvent(new Event("change", {bubbles:true}));})()');
 }
 
-async function openBuilder() {
+async function openBuilder(projectId = project.id) {
   const menu = '[...document.querySelectorAll(".ds-nav-group")].find(group => group.querySelector("summary").textContent.trim() === "Процессы")';
   await until('application navigation', () => evaluate('Boolean(' + menu + ')'));
   if (!await evaluate(menu + '.open')) await evaluate(menu + '.querySelector("summary").click()');
   await click('Конструктор');
-  await select('Проект конструктора', project.id);
+  await select('Проект конструктора', projectId);
   await until('workspace loaded', () => evaluate('!!document.querySelector(".wb-toolbar")'));
 }
 
@@ -99,7 +101,7 @@ async function chartSeries(expected) {
 const stored = () => native('sx_project_read', {projectRoot, name:'workspace.json'});
 const rowCount = () => evaluate('document.querySelectorAll(".wb-widget tbody tr").length');
 
-async function captureViewport(width, height) {
+async function captureViewport(width, height, prefix = 'workspace', expectedWidgets = 2) {
   await command('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:1,mobile:false});
   await delay(200);
   const bounds = await evaluate(`(() => {
@@ -111,11 +113,74 @@ async function captureViewport(width, height) {
     });
     return {left: rect.left, right: rect.right, overflow: shell.scrollWidth - shell.clientWidth, widgets};
   })()`);
-  assert.ok(bounds.overflow <= 2 && bounds.widgets.length === 2, JSON.stringify(bounds));
+  assert.ok(bounds.overflow <= 2 && bounds.widgets.length === expectedWidgets, JSON.stringify(bounds));
   assert.ok(bounds.widgets.every(widget => widget.left >= bounds.left - 2 && widget.right <= bounds.right + 2));
   const {data} = await command('Page.captureScreenshot', {format:'png', fromSurface:true});
-  await writeFile(join(output, 'workspace-' + width + '.png'), Buffer.from(data, 'base64'));
+  await writeFile(join(output, prefix + '-' + width + '.png'), Buffer.from(data, 'base64'));
   return {width,height,...bounds};
+}
+
+async function loadFile(selector, file) {
+  const {root} = await command('DOM.getDocument');
+  const {nodeId} = await command('DOM.querySelector', {nodeId:root.nodeId, selector});
+  assert.ok(nodeId, selector);
+  await command('DOM.setFileInputFiles', {nodeId, files:[file]});
+}
+
+async function checkCsv() {
+  await select('Проект конструктора', csvProject.id);
+  await until('empty CSV project', () => evaluate('!!document.querySelector(".wb-start")'));
+  await click('Импорт CSV');
+  await loadFile('.wb-import input[type=file]', csvFixture);
+  await until('CSV preview', () => evaluate('document.querySelectorAll(".wb-import tbody tr").length === 3'));
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".wb-import th")].map(e => e.textContent)'), ['Отдел','Статус']);
+  await click('Добавить в проект');
+  await until('persisted CSV table', () => evaluate('document.querySelectorAll(".wb-widget tbody tr").length === 3'));
+  await click('Добавить график');
+  await chartTotal(3);
+  await click('Добавить KPI');
+  await until('three KPI records', () => evaluate('document.querySelector(".wb-kpi strong")?.textContent === "3"'));
+  await select('Поле фильтра','1');
+  await until('status choices', () => evaluate('document.querySelector(\'select[aria-label="Значение фильтра"]\')?.textContent.includes("Готово")'));
+  await select('Значение фильтра', JSON.stringify('Готово'));
+  await chartTotal(2);
+  await until('two KPI records', () => evaluate('document.querySelector(".wb-kpi strong")?.textContent === "2"'));
+  await select('Группировка графика','col:0');
+  const series = await chartSeries([['UX',2]]);
+  assert.equal(await rowCount(), 2);
+  const saved = JSON.parse(await native('sx_project_read', {projectRoot:'project:' + csvProject.name, name:'workspace.json'}));
+  assert.equal(saved.schemaVersion, 2);
+  const table = saved.widgets.find(w => w.type === 'table');
+  assert.deepEqual(table.dataset, {columns:['Отдел','Статус'], rows:[['UX','Готово'],['Данные','В работе'],['UX','Готово']]});
+  assert.deepEqual(table.filter, {column:1, value:'Готово'});
+  assert.ok(saved.widgets.filter(w => w.type !== 'table').every(w => w.tableId === table.id));
+
+  await mkdir(downloads, {recursive:true});
+  await command('Browser.setDownloadBehavior', {behavior:'allow', downloadPath:downloads});
+  await evaluate('document.querySelector(".wb-file summary").click()');
+  await click('Экспорт JSON с данными CSV');
+  const exportPath = join(downloads,'stream-workspace.json');
+  const downloaded = await until('JSON file download', async () => {
+    try { return JSON.parse(await readFile(exportPath, 'utf8')); } catch { return null; }
+  });
+  assert.deepEqual(downloaded, saved);
+  await select('Проект конструктора', importedProject.id);
+  await until('empty destination', () => evaluate('!!document.querySelector(".wb-start")'));
+  await loadFile('.wb-file input[type=file]',exportPath);
+  await click('Применить схему');
+  await chartTotal(2);
+  await command('Page.reload');
+  await delay(450);
+  await openBuilder(importedProject.id);
+  await chartTotal(2);
+  const imported = JSON.parse(await native('sx_project_read', {projectRoot:'project:' + importedProject.name, name:'workspace.json'}));
+  assert.deepEqual(imported, saved);
+  assert.equal(await evaluate('document.querySelector(".wb-kpi strong").textContent'), '2');
+  const restored = await native('sx_verify_restore');
+  assert.ok(restored.isolated && restored.allMatched, JSON.stringify(restored.sections));
+  if (await evaluate('Boolean(' + button('Скрыть до следующего запуска') + ')')) await click('Скрыть до следующего запуска');
+  const viewports = [await captureViewport(1320,840,'workspace-csv',3), await captureViewport(820,680,'workspace-csv',3)];
+  return {inputRows:3, filtered:2, series, kpi:2, exported:true, imported:true, restored:true, viewports};
 }
 
 try {
@@ -130,7 +195,7 @@ try {
     status:i < 15 ? 'doing' : 'done', pri:i < 9 ? 'P1' : 'P2', zone:i % 3 ? 'Интерфейс' : 'Данные',
   }));
   await native('sx_project_write', {projectRoot, name:'backlog.json', content:JSON.stringify({tasks}), expectedContent:null});
-  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify([project])) + ')');
+  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify(csvFixture ? [project, csvProject, importedProject] : [project])) + ')');
   await command('Page.reload');
   await delay(450);
   await openBuilder();
@@ -176,6 +241,7 @@ try {
   const viewports = [await captureViewport(1320,840), await captureViewport(820,680)];
   const report = {version, total:18, filtered:15, initialRows:12, areas, priorities, persisted: true,
     restore:restored.sections.map(({section,matches}) => ({section,matches})), viewports};
+  if (csvFixture) report.csv = await checkCsv();
   await writeFile(join(output,'workspace-report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log('Passed workspace save, reload, backup restore, linked series and two window sizes.');
 } finally {
