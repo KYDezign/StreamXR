@@ -3092,20 +3092,27 @@ function StreamApp({ archive }) {
     if (tool === 'screen_map') return screenMap(uiStateRef.current, renderedUi.current, inspectRenderedUi(renderedUi.current));
     if (tool === 'verify_restore') return invoke('sx_verify_restore');
     if (tool === 'execution_trace') return (async () => {
-      const trace = await invoke('sx_execution_trace', { project: project?.name || '' });
+      const trace = await invoke('sx_execution_trace', { project: project?.name || '', projectId: project?.id == null ? null : String(project.id),
+        projectPath: project?.path || null, excludeTurn: args.excludeTurn || null });
+      if (!args.diagnostics) return { ...trace, version: uiStateRef.current.runningVersion };
       const wire = JSON.stringify({ calls: [{ connector: 'ui', tool: 'inspect', arguments: {} }] });
       const decoded = parseToolCalls(wire);
       const fixture = { tasks: [{ id: 'sample', status: 'doing', deps: [], why: '' }], log: [] };
       setStatus(fixture, 'sample', 'done', '', 'stream', false, 'Проверено');
       const first = JSON.stringify(fixture);
       setStatus(fixture, 'sample', 'done', '', 'stream', false, 'Проверено');
-      const directory = 'D:/XR/StreamXR/frontend/src-tauri';
+      const directory = project?.path ? project.path.replace(/[\\/]$/u, '') + '/frontend/src-tauri' : '';
       const read = (tool, path) => invoke('fs_call', { tool, arguments: { path } });
       let missingRejected = false;
-      try { await read('fs_read', directory + '/.streamxr-probe-' + crypto.randomUUID()); }
-      catch (error) { missingRejected = /os error 2\b/i.test(String(error)); }
-      const listing = await read('fs_list', directory);
-      const recovered = listing.includes('tauri.conf.json') && (await read('fs_read', directory + '/tauri.conf.json')).includes('"version"');
+      let recovered = false;
+      if (directory) {
+        try { await read('fs_read', directory + '/.streamxr-probe-' + crypto.randomUUID()); }
+        catch (error) { missingRejected = /os error 2\b/i.test(String(error)); }
+        try {
+          const listing = await read('fs_list', directory);
+          recovered = listing.includes('tauri.conf.json') && (await read('fs_read', directory + '/tauri.conf.json')).includes('"version"');
+        } catch { /* Диагностика репозитория недоступна в этом профиле. */ }
+      }
       return { ...trace, version: uiStateRef.current.runningVersion, checks: {
         missingFileRejectedThenKnownFileRead: missingRejected && recovered,
         validCall: callDisposition(decoded, false) === 'dispatch',

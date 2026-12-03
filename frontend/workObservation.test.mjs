@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { operationStatus, callPreview, rowTarget, runRows } from './src/workObservation.js';
-import { toolChangedState } from './src/pipeline.js';
+import { STREAM_INTERFACE_TOOLS, toolArgumentsError, toolChangedState } from './src/pipeline.js';
+
+test('execution history accepts the optional chat context before dispatch', () => {
+  const { inputSchema } = STREAM_INTERFACE_TOOLS.find(tool => tool.name === 'execution_trace');
+  assert.equal(toolArgumentsError(inputSchema, {}, true), '');
+  assert.equal(toolArgumentsError(inputSchema, { diagnostics: false, excludeTurn: 't-current' }, true), '');
+  assert.ok(toolArgumentsError(inputSchema, { diagnostics: 'false' }, true));
+});
 
 test('shows the affected range or layer IDs for a batch and keeps personal input out of the target', () => {
   const target=callPreview({arguments:{workbook:'Итоги',sheet:'Сверка',range:'B2:C9',content:'private'}});

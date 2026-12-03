@@ -1265,7 +1265,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       append({ role: 'tool', content: 'Проверил восстановление копии. Совпали разделы: ' + restoreReport.sections.filter(s => s.matches).length + ' из ' + restoreReport.sections.length });
     }
     if (/путь от сообщения до результата|истори[юя] исполнения поручени/iu.test(clean)) {
-      const trace = await uiCall('execution_trace');
+      const trace = await uiCall('execution_trace', { diagnostics: Boolean(programStep), excludeTurn: turnId });
       executionTrace = trace;
       nativeEvidence = JSON.stringify(trace);
       researchFacts.push({ source: 'ui.execution_trace', ok: true, result: nativeEvidence });

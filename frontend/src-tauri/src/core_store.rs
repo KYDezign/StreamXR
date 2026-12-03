@@ -596,32 +596,77 @@ fn mcp_job_id(id: &str) -> bool {
 }
 
 #[tauri::command]
-pub async fn sx_execution_trace(app: tauri::AppHandle, project: String) -> Result<Value, String> {
+pub async fn sx_execution_trace(app: tauri::AppHandle, project: String, project_id: Option<String>, project_path: Option<String>, exclude_turn: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let dir = root(&app)?.join("mcp/results");
-        let mut entries = std::fs::read_dir(dir).map_err(|e| e.to_string())?
-            .filter_map(Result::ok).filter_map(|e| {
-                let meta = e.metadata().ok()?;
-                (meta.is_file() && meta.len() < 1_000_000 && e.path().extension()?.to_str()? == "json")
-                    .then_some((meta.modified().ok()?, e.path()))
-            }).collect::<Vec<_>>();
-        entries.sort_by(|a,b| b.0.cmp(&a.0));
         let journal = crate::journal_read(app, Some(4000))?;
-        let mut rows = Vec::new();
-        for (_, file) in entries.into_iter().take(300) {
-            let Ok(job) = read_json(&file, Value::Null) else { continue };
-            let Some(turn) = job["turnId"].as_str() else { continue };
-            if job["project"] != project { continue; }
-            let events = journal.iter().filter(|e| e["taskId"] == turn).collect::<Vec<_>>();
-            let Some(request) = events.iter().find(|e| e["type"] == "request") else { continue };
-            let steps: Vec<_> = events.iter().filter(|e| e["type"] == "exec").take(48)
-                .map(|e| json!({"connector":e["connector"],"tool":e["tool"],"status":e["status"]})).collect();
-            rows.push(json!({"job":job["id"],"turn":turn,"task":request["text"].as_str().unwrap_or("").lines().next(),
-                "steps":steps,"result":job["status"],"checkpoint":events.iter().rev().find(|e| e["type"]=="checkpoint").map(|e| &e["status"])}));
-            if rows.len() >= 6 {break;}
+        let mut runs = recent_trace(&journal, &project, project_id.as_deref(), project_path.as_deref(), exclude_turn.as_deref());
+        if !runs.is_empty() && dir.is_dir() {
+            let latest: BTreeSet<String> = runs.iter().filter_map(|r| r["turn"].as_str().map(str::to_owned)).collect();
+            let mut entries = std::fs::read_dir(dir).map_err(|e| e.to_string())?
+                .filter_map(Result::ok).filter_map(|e| {
+                    let meta = e.metadata().ok()?;
+                    (meta.is_file() && meta.len() < 1_000_000 && e.path().extension()?.to_str()? == "json")
+                        .then_some((meta.modified().ok()?, e.path()))
+                }).collect::<Vec<_>>();
+            entries.sort_by(|a,b| b.0.cmp(&a.0));
+            for (_, file) in entries.into_iter().take(300) {
+                let Ok(job) = read_json(&file, Value::Null) else { continue };
+                let Some(turn) = job["turnId"].as_str() else { continue };
+                if job["project"] != project || !latest.contains(turn) { continue; }
+                if let Some(row) = runs.iter_mut().find(|r| r["turn"] == turn && r["job"].is_null()) {
+                    row["job"] = job["id"].clone();
+                    row["result"] = job["status"].clone();
+                }
+            }
         }
-        Ok(json!({"project": project, "runs": rows}))
+        Ok(json!({"project": project, "runs": runs}))
     }).await.map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod execution_trace_tests {
+    use super::*;
+    #[test]
+    fn traces_local_runs_without_mcp_or_source_files_and_keeps_projects_separate() {
+        let events = vec![
+            json!({"type":"request","taskId":"a","project":"Test","projectId":"p1","text":"Inspect"}),
+            json!({"type":"work_call_finish","taskId":"a","tool":"read","status":"ok","callId":"op"}),
+            json!({"type":"exec","taskId":"a","tool":"read","status":"ok","callId":"op"}),
+            json!({"type":"checkpoint","taskId":"a","status":"answered"}),
+            json!({"type":"request","taskId":"b","project":"Test","projectId":"p2","text":"Other project"}),
+            json!({"type":"request","taskId":"c","project":"Test","projectId":"p1","text":"Current inquiry"})];
+        let rows = recent_trace(&events,"Test",Some("p1"),None,Some("c"));
+        assert_eq!(rows.len(),1);
+        assert_eq!(rows[0]["steps"].as_array().unwrap().len(),1);
+        assert_eq!(rows[0]["result"],"answered");
+        assert!(rows[0]["job"].is_null());
+    }
+}
+
+fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, project_path: Option<&str>, exclude: Option<&str>) -> Vec<Value> {
+    let mut seen = BTreeSet::new();
+    let mut runs = Vec::new();
+    for request in journal.iter().rev().filter(|e| e["type"] == "request" && e["project"].as_str().unwrap_or("") == project) {
+        let Some(turn) = request["taskId"].as_str() else { continue };
+        if Some(turn) == exclude || !seen.insert(turn) { continue; }
+        if let (Some(wanted), Some(actual)) = (project_id, request["projectId"].as_str()) {
+            if wanted != actual { continue; }
+        } else if let (Some(wanted), Some(actual)) = (project_path, request["projectPath"].as_str()) {
+            if !actual.replace('\\', "/").eq_ignore_ascii_case(&wanted.replace('\\', "/")) { continue; }
+        }
+        let events: Vec<_> = journal.iter().filter(|e| e["taskId"] == turn).collect();
+        let rich: BTreeSet<_> = events.iter().filter(|e| e["type"] == "exec").filter_map(|e| e["callId"].as_str()).collect();
+        let mut steps: Vec<_> = events.iter().rev().filter(|e| e["type"] == "exec" ||
+            (e["type"] == "work_call_finish" && !e["callId"].as_str().is_some_and(|id| rich.contains(id))))
+            .take(48).map(|e| json!({"connector":e["connector"],"tool":e["tool"],"status":e["status"]})).collect();
+        steps.reverse();
+        let checkpoint = events.iter().rev().find(|e| e["type"] == "checkpoint").and_then(|e| e["status"].as_str());
+        runs.push(json!({"turn":turn,"job":null,"task":request["text"].as_str().unwrap_or("").lines().next(),
+            "steps":steps,"result":checkpoint.unwrap_or("running"),"checkpoint":checkpoint}));
+        if runs.len() == 6 { break; }
+    }
+    runs
 }
 
 #[tauri::command]
