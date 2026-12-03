@@ -42,9 +42,16 @@ def read_json(path, default):
 
 
 def profile_root():
+    override = os.environ.get("STREAMXR_DATA_DIR", "").strip()
+    if override:
+        return Path(override)
+    user_data = Path(os.environ.get("USERPROFILE") or Path.home()) / "AppData"
+    local = Path(os.environ.get("LOCALAPPDATA") or user_data / "Local")
+    roaming = Path(os.environ.get("APPDATA") or user_data / "Roaming")
     candidates = [
-        Path(os.environ.get("APPDATA", "")) / "com.streamxr.desktop",
-        Path.home() / "AppData" / "Roaming" / "com.streamxr.desktop",
+        local / "Programs" / "StreamXR" / "data" / "profile",
+        user_data / "Local" / "Programs" / "StreamXR" / "data" / "profile",
+        roaming / "com.streamxr.desktop",
     ]
     return next((path for path in candidates if (path / "stream-core").is_dir()), candidates[0])
 
@@ -84,8 +91,38 @@ def memory(path):
     return rows
 
 
+def portable_workspace(path):
+    workspace = read_json(path, None)
+    if not isinstance(workspace, dict) or not isinstance(workspace.get("widgets"), list):
+        raise ValueError(f"Некорректная схема конструктора: {path}")
+    widgets = workspace["widgets"]
+    if any(not isinstance(w, dict) or not isinstance(w.get("id"), str) for w in widgets):
+        raise ValueError(f"Некорректные ID виджетов: {path}")
+    # Keep references valid when the normal snapshot redactor masks a token-like ID.
+    used = {w["id"] for w in widgets}
+    aliases = {}
+    number = 0
+    for widget in widgets:
+        original = widget["id"]
+        if clean(original) == original:
+            continue
+        while True:
+            number += 1
+            alias = f"redacted-widget-{number}"
+            if alias not in used:
+                break
+        used.add(alias)
+        aliases[original] = widget["id"] = alias
+    for widget in widgets:
+        if widget.get("tableId") in aliases:
+            widget["tableId"] = aliases[widget["tableId"]]
+    return workspace
+
+
 def snapshot(profile):
     core = profile / "stream-core"
+    if not core.is_dir():
+        raise ValueError(f"Профиль СТРИМа не найден: {core}")
     skills = read_json(core / "skills.json", [])
     bodies = {}
     for skill in skills:
@@ -96,9 +133,19 @@ def snapshot(profile):
     documents = {path.relative_to(core / "knowledge").as_posix(): document(path)
                  for path in walk(core / "knowledge")}
     projects = {}
-    for path in (core / "projects").glob("*/backlog.json"):
-        entry = {"backlog": read_json(path, {}), "log": read_json(path.with_name("backlog_log.json"), [])}
-        projects[path.parent.name] = entry
+    for folder in sorted((core / "projects").glob("*")):
+        if not folder.is_dir() or folder.is_symlink():
+            continue
+        entry = {}
+        backlog, log, workspace = (folder / name for name in ("backlog.json", "backlog_log.json", "workspace.json"))
+        if any(p.is_symlink() for p in (backlog, log, workspace)):
+            raise ValueError(f"Файлы проекта должны находиться в профиле: {folder}")
+        if backlog.exists() or log.exists():
+            entry.update(backlog=read_json(backlog, {"tasks": []}), log=read_json(log, []))
+        if workspace.exists():
+            entry["workspace"] = portable_workspace(workspace)
+        if entry:
+            projects[folder.name] = entry
     if not projects:
         projects["streamxr"] = {"backlog": read_json(ROOT / "backlog.json", {"tasks": []}),
                                 "log": read_json(ROOT / "backlog_log.json", [])}
