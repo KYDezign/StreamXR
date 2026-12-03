@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import LessonJournal from './LessonJournal';
 import { summarizeFigmaCourse } from './figmaCourseArsenal.js';
 
 const evidenceLabels = { verified: 'Проверено в редакторе', source_only: 'Подтверждена цитата источника',
@@ -30,7 +31,7 @@ async function reportData() {
   if (!Array.isArray(records)) throw new Error('Недоступен реестр оценок Арсенала');
   const report = summarizeFigmaCourse(raw.topics, records);
   report.abilities.forEach(item => { item.research = raw.assignments?.[item.id] ?? null; });
-  return { ...report, course:raw.course, practice:raw.practice, verification:raw.verification, totalTopics:raw.totalTopics };
+  return { ...report, course:raw.course, lessons:raw.lessons ?? [], practice:raw.practice, verification:raw.verification, totalTopics:raw.totalTopics };
 }
 
 function displayTime(value) {
@@ -61,10 +62,10 @@ export default function FigmaCourseProgress({ openAbility }) {
     return () => { closed = true; window.clearTimeout(timer); };
   }, [revision]);
 
-  async function act(command) {
+  async function act(command, args = {}) {
     setBusy(true); setError('');
     try {
-      await invoke(command, command === 'figma_course_start' && file.trim() ? { fileUrl:file.trim() } : {});
+      await invoke(command, command === 'figma_course_start' && file.trim() ? { fileUrl:file.trim() } : args);
       setFile(''); reload();
     } catch (reason) { setError(String(reason)); }
     finally { setBusy(false); }
@@ -85,6 +86,8 @@ export default function FigmaCourseProgress({ openAbility }) {
     {runtime && !fileKnown && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
       placeholder="https://www.figma.com/design/…" onChange={event => setFile(event.target.value)} /></label>}
     {error && <p role="alert">{error}</p>}{warning && <p role="status">{warning}</p>}
+    {report?.lessons?.length > 0 && <LessonJournal lessons={report.lessons} current={practice?.attemptId} busy={busy}
+      onShow={attemptId => act('figma_course_show', { attemptId })} />}
     {overall && <>
       <p><strong>{overall.label}</strong> · подтверждено {overall.confirmed} из {overall.total} компетенций профиля Middle</p>
       <p>{course.current?.title || course.lastEvent} · {displayTime(course.updatedAt)}</p>

@@ -16,6 +16,7 @@ def serve(packet_path):
                       "serverInfo":{"name":"streamxr-lesson","version":"1.0"}, "capabilities":{"tools":{}}}
         elif method == "tools/list":
             result = {"tools":[{"name":"lesson_evidence","description":"Read the assignment, learner explanation, acceptance criteria and independent Figma observations for this review.",
+                    "annotations":{"readOnlyHint":True,"destructiveHint":False,"idempotentHint":True,"openWorldHint":False},
                     "inputSchema":{"type":"object","properties":{},"additionalProperties":False}}]}
         elif method == "tools/call" and params.get("name") == "lesson_evidence" and not params.get("arguments"):
             result = {"content":[{"type":"text","text":packet_path.read_text(encoding="utf8")}]}

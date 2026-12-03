@@ -74,6 +74,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const statusNonce = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 let session = '';
 let longPoll = null;
+let fileQuery = '';
+let routed = false;
 const el = id => document.getElementById(id);
 el('follow').onchange = () => parent.postMessage({pluginMessage:{session, follow:el('follow').checked}}, '*');
 el('layer').onclick = () => parent.postMessage({pluginMessage:{session, showLayer:true}}, '*');
@@ -126,6 +128,7 @@ window.onmessage = async (event) => {
       && typeof message.session === 'string' && message.session) {
     documentLabel.textContent = 'Файл: ' + message.document;
     session = message.session;
+    fileQuery = '&name=' + encodeURIComponent(message.document) + '&key=' + encodeURIComponent(message.routeKey || '');
     el('follow').checked = message.follow !== false;
     el('follow').disabled = false;
   }
@@ -133,7 +136,7 @@ window.onmessage = async (event) => {
   const complete = pending.get(message.id);
   if (!complete) return;
   pending.delete(message.id);
-  const body = JSON.stringify({ id: message.id, ok: message.ok, data: message.data });
+  const body = JSON.stringify({ id: message.id, client:session, ok: message.ok, data: message.data });
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       await request('/result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
@@ -155,8 +158,12 @@ window.onmessage = async (event) => {
         await sleep(600);
         continue;
       }
-      if (longPoll === null) longPoll = (await request('/ping')).longPoll === true;
-      const job = await request('/poll?bridge=4&client=' + encodeURIComponent(session) + (longPoll ? '&wait=1' : ''));
+      if (longPoll === null) {
+        const status = await request('/ping');
+        longPoll = status.longPoll === true;
+        routed = status.fileRouting === true;
+      }
+      const job = await request('/poll?bridge=4&client=' + encodeURIComponent(session) + (routed ? fileQuery : '') + (longPoll ? '&wait=1' : ''));
       if (!Number.isInteger(job?.id)) throw new Error('Неверный ответ локального моста');
       if (job.busy) { show(false, 'Другой экземпляр моста активен. Закройте его в другом документе.'); await sleep(1500); continue; }
       show(true, 'Локальный мост подключён.');

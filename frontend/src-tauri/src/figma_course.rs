@@ -18,6 +18,23 @@ const WORKERS: [(&str, &str); 3] = [
     ("practice", "streamxr.runtime.figma_course_practice"),
 ];
 const MANIFEST: &str = "course-files.json";
+const UPDATE_PAUSE: &[u8] = b"streamxr:finish-current-step-for-update";
+
+#[derive(PartialEq, Eq)]
+enum Pause {
+    None,
+    User,
+    Update,
+}
+
+fn pause(dir: &Path) -> Result<Pause, String> {
+    match fs::read(dir.join("pause")) {
+        Ok(marker) if marker == UPDATE_PAUSE => Ok(Pause::Update),
+        Ok(_) => Ok(Pause::User),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Pause::None),
+        Err(e) => Err(e.to_string()),
+    }
+}
 const FINGERPRINT: &str = env!("STREAMXR_COURSE_SHA256");
 
 #[derive(Serialize, Deserialize)]
@@ -56,7 +73,7 @@ fn settings(dir: &Path) -> Result<Settings, String> {
     let previous = read_json(&dir.join("status.json"))?;
     let status = previous.as_ref();
     Ok(Settings {
-        enabled: status.is_some() && !dir.join("pause").exists(),
+        enabled: status.is_some() && pause(dir)? != Pause::User,
         file_url: status
             .and_then(|v| v["figmaFileUrl"].as_str())
             .unwrap_or_default()
@@ -111,12 +128,15 @@ fn held(dir: &Path, worker: &str) -> Result<bool, String> {
 
 fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
     let status = read_json(&dir.join("status.json"))?.unwrap_or(Value::Null);
-    let enabled = config.enabled && !dir.join("pause").exists();
+    let pause = pause(dir)?;
+    let enabled = config.enabled && pause != Pause::User;
     let worker = held(dir, "worker")?;
     let practice = held(dir, "practice")?;
     let progress = held(dir, "progress")?;
     let problem = fs::read_to_string(dir.join("runtime-error.txt")).unwrap_or_default();
-    let message = if !problem.is_empty() && enabled {
+    let message = if enabled && pause == Pause::Update {
+        "Учебная служба завершает текущий шаг перед переходом на новую версию"
+    } else if !problem.is_empty() && enabled {
         problem.as_str()
     } else if !enabled {
         if dir.join("pause").exists() {
@@ -250,8 +270,39 @@ fn ensure(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Res
     Ok(())
 }
 
+// Old interpreters can remain active across a visible installer restart. They observe the exact
+// same pause file as 0.11.1 and release their locks after recording the current operation.
+fn ready_for_release(dir: &Path) -> Result<bool, String> {
+    let pause = pause(dir)?;
+    if pause == Pause::User {
+        return Ok(false);
+    }
+    let generation = match fs::read(dir.join("runtime-generation")) {
+        Ok(value) => value,
+        Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(e.to_string()),
+    };
+    if generation == FINGERPRINT.as_bytes() && pause == Pause::None {
+        return Ok(true);
+    }
+    for (role, _) in WORKERS {
+        if held(dir, role)? {
+            if pause == Pause::None {
+                crate::core_store::atomic(&dir.join("pause"), UPDATE_PAUSE)?;
+            }
+            return Ok(false);
+        }
+    }
+    if pause == Pause::Update {
+        fs::remove_file(dir.join("pause")).map_err(|e| e.to_string())?;
+    }
+    Ok(true)
+}
+
 fn launch(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Result<(), String> {
-    let result = ensure(app, profile, dir, config);
+    let result = ensure(app, profile, dir, config).and_then(|()| {
+        crate::core_store::atomic(&dir.join("runtime-generation"), FINGERPRINT.as_bytes())
+    });
     let path = dir.join("runtime-error.txt");
     if let Err(error) = &result {
         let _ = crate::core_store::atomic(&path, error.as_bytes());
@@ -263,21 +314,28 @@ fn launch(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Res
 
 pub(crate) fn selected(app: &AppHandle) -> Result<bool, String> {
     let dir = folder(&profile(app)?);
-    Ok(settings(&dir)?.enabled && !dir.join("pause").exists())
+    Ok(settings(&dir)?.enabled && pause(&dir)? != Pause::User)
 }
 
 pub(crate) fn resume(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let result = (|| {
-            let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
             let base = profile(&app)?;
             let dir = folder(&base);
-            let config = settings(&dir)?;
-            if config.enabled && !dir.join("pause").exists() {
-                launch(&app, &base, &dir, &config)?;
+            loop {
+                {
+                    let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
+                    let config = settings(&dir)?;
+                    if !config.enabled || pause(&dir)? == Pause::User {
+                        return Ok(());
+                    }
+                    if ready_for_release(&dir)? {
+                        return launch(&app, &base, &dir, &config);
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_secs(2));
             }
-            Ok::<(), String>(())
         })();
         if let Err(error) = result {
             eprintln!("Курс Figma: {error}");
@@ -320,7 +378,8 @@ pub(crate) async fn figma_course_start(
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(e.to_string()),
         }
-        launch(&app, &base, &dir, &config)?;
+        if ready_for_release(&dir)? { launch(&app, &base, &dir, &config)?; }
+        else { resume(&app); }
         state(&dir, &config)
     }).await.map_err(|e| e.to_string())?
 }
@@ -355,12 +414,21 @@ fn desktop_url(url: &str, practice: Option<&Value>) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub(crate) fn figma_course_show(app: AppHandle) -> Result<(), String> {
+pub(crate) fn figma_course_show(app: AppHandle, attempt_id: Option<String>) -> Result<(), String> {
     let dir = folder(&profile(&app)?);
-    let target = desktop_url(
-        &settings(&dir)?.file_url,
-        read_json(&dir.join("practice-status.json"))?.as_ref(),
-    )?;
+    let current = settings(&dir)?;
+    let practice = if let Some(id) = attempt_id {
+        let path = dir.parent().and_then(Path::parent).ok_or("Учебный профиль не найден")?
+            .join("knowledge/learning/figma-course-input.json");
+        let report = read_json(&path)?.ok_or("Журнал занятий ещё не обновился")?;
+        let lesson = report["lessons"].as_array().and_then(|lessons| lessons.iter().find(|v| v["id"] == id))
+            .filter(|v| v["fileKey"] == file_key(&current.file_url).unwrap_or("") && v["verifiedNode"] == true)
+            .ok_or("Для этого занятия ещё нет проверенного объекта Figma")?;
+        Some(lesson.clone())
+    } else {
+        read_json(&dir.join("practice-status.json"))?
+    };
+    let target = desktop_url(&current.file_url, practice.as_ref())?;
     #[cfg(windows)]
     {
         use windows::{
@@ -395,6 +463,21 @@ pub(crate) fn figma_course_show(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn upgrade_waits_for_the_old_worker_and_preserves_an_explicit_pause() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        let old = fs::File::create(dir.join("worker.lock")).unwrap();
+        old.lock().unwrap();
+        assert!(!ready_for_release(dir).unwrap());
+        assert!(pause(dir).unwrap() == Pause::Update);
+        drop(old);
+        assert!(ready_for_release(dir).unwrap());
+        assert!(pause(dir).unwrap() == Pause::None);
+        fs::write(dir.join("pause"), b"paused").unwrap();
+        assert!(!ready_for_release(dir).unwrap());
+        assert_eq!(fs::read(dir.join("pause")).unwrap(), b"paused");
+    }
     #[test]
     fn only_open_own_bound_verified_node() {
         let url = "https://www.figma.com/design/Testing123";

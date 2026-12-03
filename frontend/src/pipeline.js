@@ -285,6 +285,8 @@ const READ_NAME = /^(get|list|read|describe|find|search|query|inspect|view|show|
 /** Проверка аргументов до подтверждения и выполнения инструмента. */
 export function toolArgumentsError(schema, value, strict = false, path = 'arguments') {
   if (!schema || typeof schema !== 'object') return '';
+  if (schema.anyOf && !schema.anyOf.some(option => !toolArgumentsError(option, value, strict, path)))
+    return path + ': значение не соответствует поддерживаемым вариантам';
   const type = schema.type;
   const matches = (wanted) => wanted === 'object' ? value !== null && typeof value === 'object' && !Array.isArray(value)
     : wanted === 'array' ? Array.isArray(value)
@@ -1151,15 +1153,26 @@ export const STREAM_INTERFACE_TOOLS = [
     reference: interfaceString(180), candidate: interfaceString(180),
   }),
   interfaceTool('open', 'Открыть раздел по ID из inspect.', 'read', { destination: interfaceString() }),
-  interfaceTool('open_figma', 'Открыть установленную Figma Desktop и запустить локальный мост СТРИМа.', 'read', {}),
-  interfaceTool('figma_exam_apply', 'Выполнить одну попытку Auto Layout в привязанном учебном файле Figma.', 'write', {
+  interfaceTool('open_figma', 'Открыть Figma Desktop и запустить мост в указанном открытом файле.', 'read', {file:interfaceString(180)}, []),
+  interfaceTool('figma_exam_apply', 'Выполнить учебную попытку Auto Layout или Grid в привязанном файле Figma.', 'write', {
     file_key: {type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']}, attempt_id: interfaceString(80),
-    spec: {type:'object',additionalProperties:false,required:['direction','spacing','padding','children'],properties:{
+    spec: {anyOf:[{type:'object',additionalProperties:false,required:['direction','spacing','padding','children'],properties:{
       direction:{type:'string',enum:['HORIZONTAL','VERTICAL']}, spacing:{type:'integer',minimum:0,maximum:96},
       padding:{type:'integer',minimum:0,maximum:96}, children:{type:'array',minItems:2,maxItems:8,
         items:{type:'object',additionalProperties:false,required:['name','width','height'],properties:{
           name:interfaceString(64),width:{type:'integer',minimum:8,maximum:240},height:{type:'integer',minimum:8,maximum:160}}}},
-    }},
+    }},{type:'object',additionalProperties:false,required:['kind','width','secondWidth','columns','margin','gutter','rowHeight','tiles'],properties:{
+      kind:{type:'string',enum:['grid_resize']}, width:{type:'integer',minimum:160,maximum:1920},
+      secondWidth:{type:'integer',minimum:160,maximum:1920}, columns:{type:'integer',minimum:2,maximum:12},
+      margin:{type:'integer',minimum:0,maximum:96}, gutter:{type:'integer',minimum:0,maximum:96},
+      rowHeight:{type:'integer',minimum:8,maximum:240}, tiles:{type:'array',minItems:2,maxItems:16,
+        items:{type:'object',additionalProperties:false,required:['name','col','span','row'],properties:{
+          name:interfaceString(64),col:{type:'integer',minimum:0,maximum:11},span:{type:'integer',minimum:1,maximum:12},
+          row:{type:'integer',minimum:0,maximum:15}}}},
+    }}]},
+  }),
+  interfaceTool('figma_exam_resize', 'Установить вторую ширину учебного Grid для независимой проверки в Figma.', 'write', {
+    file_key:{type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']},attempt_id:interfaceString(80),node_id:interfaceString(80),
   }),
   interfaceTool('figma_exam_observe', 'Перечитать фактические свойства фрейма одной учебной попытки.', 'read', {
     file_key:{type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']},attempt_id:interfaceString(80),node_id:interfaceString(80),

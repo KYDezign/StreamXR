@@ -107,6 +107,8 @@ def snapshot(folder):
         notes = rows(conn,"""select n.source,n.direction,n.skill,n.evidence,n.exercise,n.criterion,n.level,n.created_at,s.title
                        from notes n join sources s on s.url=n.source order by n.created_at desc,n.source""")
         exists = {r[0] for r in conn.execute("select name from sqlite_master where type='table'")}
+        from .figma_lesson_journal import lesson_cards
+        lessons = lesson_cards(conn, exists, notes)
         passed = conn.execute("select count(distinct source) from practice_attempts where state='passed'").fetchone()[0] if "practice_attempts" in exists else 0
         verdicts = dict(conn.execute("select status,count(*) from course_verifications group by status")) if "course_verifications" in exists else {}
         practice = read_json(folder/"practice-status.json")
@@ -119,7 +121,7 @@ def snapshot(folder):
                                     verdict=json.loads(result).get("status"),evidenceRefs=json.loads(result).get("evidenceRefs",[]))
     status.setdefault("counts",{})["mastered"] = passed
     return {"observedAt":now(), "status":status, "alive":process_alive(status.get("pid")),
-            "sources":sources,"notes":notes,"practice":practice,"verdicts":verdicts,
+            "sources":sources,"notes":notes,"lessons":lessons,"practice":practice,"verdicts":verdicts,
             "arsenal":read_json(folder/"arsenal-progress.json"),"backup":read_json(folder/"backup.json")}
 
 
@@ -146,7 +148,7 @@ def write_raw(folder, data):
             "updatedAt":status.get("updatedAt"),"lastEvent":status.get("lastEvent",""),"lastError":status.get("lastError",""),
             "state":live_state,"file":status.get("figmaFileUrl","")},"totalTopics":len(notes),"topics":topics,
             "directions":status.get("directions",[]),"assignments":classifications,"practice":data["practice"],
-            "verification":states}
+            "verification":states,"lessons":data.get("lessons",[])}
     target=folder.parents[1]/"knowledge"/"learning"/"figma-course-input.json"
     target.parent.mkdir(parents=True,exist_ok=True)
     encoded=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf8")

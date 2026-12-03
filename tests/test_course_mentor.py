@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from streamxr.runtime.course_mentor import get_review, request_review
+from streamxr.runtime.course_mentor import get_review, recover_unread_reviews, request_review
 from streamxr.runtime.course_mentor_dispatch import dispatch_pending
 from streamxr.runtime import course_mentor_mcp
 
@@ -58,6 +58,18 @@ class TestMentor(unittest.TestCase):
         with patch('streamxr.runtime.course_mentor_dispatch.consult_codex',return_value=self.approval):
             self.assertEqual(dispatch_pending(self.db,'lesson-1',2)['status'],'needs_attention')
 
+    def test_upgrade_requeues_only_unread_reviews_once(self):
+        self.queue()
+        diagnostic = "Наставник не подтвердил чтение задания через MCP."
+        with self.db:
+            self.db.execute("update course_mentor_reviews set status='needs_attention',feedback=?", (diagnostic,))
+        recover_unread_reviews(self.db)
+        self.assertEqual(get_review(self.db,'lesson-1',1)['status'], 'queued')
+        with self.db:
+            self.db.execute("update course_mentor_reviews set status='needs_attention',feedback=?", (diagnostic,))
+        recover_unread_reviews(self.db)
+        self.assertEqual(get_review(self.db,'lesson-1',1)['status'], 'needs_attention')
+
     def test_real_mcp_transport_reads_only_assigned_lesson(self):
         with tempfile.TemporaryDirectory() as tmp:
             file=Path(tmp)/'lesson.json'
@@ -69,6 +81,8 @@ class TestMentor(unittest.TestCase):
             result=subprocess.run([sys.executable,course_mentor_mcp.__file__,str(file)],
               input=''.join(json.dumps(r)+'\n' for r in requests),text=True,capture_output=True,timeout=5,check=True)
             replies=[json.loads(line) for line in result.stdout.splitlines()]
+            self.assertTrue(replies[1]["result"]["tools"][0]["annotations"]["readOnlyHint"])
+            self.assertFalse(replies[1]["result"]["tools"][0]["annotations"]["openWorldHint"])
             self.assertEqual(replies[1]['result']['tools'][0]['name'],'lesson_evidence')
             self.assertEqual(json.loads(replies[2]['result']['content'][0]['text']),self.packet)
             self.assertIn('error',replies[3])

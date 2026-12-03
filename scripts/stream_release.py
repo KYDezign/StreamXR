@@ -36,7 +36,11 @@ def inputs():
     lock = load(FRONT / "package-lock.json")
     with (NATIVE / "Cargo.toml").open("rb") as file:
         crate = tomllib.load(file)["package"]
+    with (NATIVE / "Cargo.lock").open("rb") as file:
+        native_lock = tomllib.load(file)
+    native_versions = [p["version"] for p in native_lock["package"] if p["name"] == crate["name"] and "source" not in p]
     version = config["version"]
+    check(native_versions == [version], "Cargo.lock расходится с версией приложения")
     check(all(v == version for v in (package["version"], lock["version"], lock["packages"][""]["version"], crate["version"])),
           "Версии Tauri, Cargo, npm и package-lock расходятся")
     check((NATIVE / config["build"]["frontendDist"]).resolve() == DIST, "Tauri указывает на другой каталог интерфейса")
@@ -64,10 +68,11 @@ def inputs():
     files = {FRONT / path for path in ("package.json", "package-lock.json", "vite.config.js", "index.html", "buildUiCatalog.mjs")}
     for directory in (FRONT / "src", NATIVE / "src", NATIVE / "capabilities", NATIVE / "windows"):
         files.update(p for p in directory.rglob("*") if p.is_file())
-    files.update((DS / "stream-ds.json", DS / "revision.json", NATIVE / "tauri.conf.json", NATIVE / "Cargo.toml", NATIVE / "build.rs"))
+    files.update((DS / "stream-ds.json", DS / "revision.json", NATIVE / "tauri.conf.json", NATIVE / "Cargo.toml", NATIVE / "Cargo.lock", NATIVE / "build.rs"))
     files.update((DS / "previews").glob("*.png"))
     check(resources.get("target/figma-course/") == "resources/figma-course/", "Учебная служба отсутствует в составе установщика")
     files.update(verify_runtime())
+    files.update((Path(__file__).resolve(), ROOT / "scripts/stream_ds.py", ROOT / "core_knowledge.py"))
     files.update((NATIVE / path).resolve() for path in [*resources, *config["bundle"]["icon"]] if path != "target/figma-course/")
     return {"version": version, "fileKey": catalog["source"], "inputs": {
         p.relative_to(ROOT).as_posix(): digest(p) for p in sorted(files)}}

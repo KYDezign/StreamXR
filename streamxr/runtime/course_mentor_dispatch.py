@@ -86,6 +86,8 @@ def consult_codex(packet):
         def arg(value): return json.dumps(value,ensure_ascii=False)
         args = [binary,"exec","--ephemeral","--ignore-user-config","--skip-git-repo-check","--sandbox","read-only",
                 "--cd",directory,"--color","never","--json","--output-schema",str(schema),"-o",str(out),
+                "-c",'mcp_servers.stream_lesson.enabled_tools=["lesson_evidence"]',
+                "-c",'mcp_servers.stream_lesson.tools.lesson_evidence.approval_mode="writes"',
                 "-c","mcp_servers.stream_lesson.command="+arg(sys.executable),
                 "-c","mcp_servers.stream_lesson.args="+arg([str(server),str(source)]),"-"]
         proc = subprocess.run(args,input=PROMPT.encode("utf8"),cwd=work,capture_output=True,timeout=480,
@@ -98,14 +100,19 @@ def consult_codex(packet):
                 raise ValueError("Достигнут лимит проверок Codex. Заявка сохранена.")
             raise ValueError("Codex не завершил проверку, код " + str(proc.returncode) + ". Заявка сохранена.")
         received = False
+        tool_failed = False
         for line in proc.stdout.splitlines():
             try: event = json.loads(line)
             except ValueError: continue
             item = event.get("item") or {}
-            if (event.get("type")=="item.completed" and item.get("type")=="mcp_tool_call"
-                and item.get("server")=="stream_lesson" and item.get("tool")=="lesson_evidence"
-                and item.get("status")=="completed"):
-                received = True
+            if (event.get("type") == "item.completed" and item.get("type") == "mcp_tool_call"
+                and item.get("server") == "stream_lesson" and item.get("tool") == "lesson_evidence"):
+                if item.get("status") == "completed":
+                    received = True
+                else:
+                    tool_failed = True
+        if tool_failed and not received:
+            raise ValueError("Codex не смог прочитать урок через MCP. Проверьте разрешение на чтение задания.")
         reply = json.loads(out.read_text(encoding="utf-8-sig"))
         if not received or not secrets.compare_digest(reply.pop("receipt",""),nonce):
             raise ValueError("Наставник не подтвердил чтение задания через MCP.")

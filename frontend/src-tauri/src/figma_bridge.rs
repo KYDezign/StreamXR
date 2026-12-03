@@ -1,5 +1,5 @@
 // figma_bridge.rs v2 — локальный мост StreamXR <-> плагин Figma.
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -26,7 +26,11 @@ pub async fn figma_open_desktop() -> Result<String, String> {
 pub async fn figma_activate_plugin(expected_file: Option<String>) -> Result<String, String> {
     #[cfg(windows)]
     {
-        if figma_bridge_status()?.get("plugin").and_then(|status| status.as_bool()) == Some(true) {
+        let connected = match expected_file.as_deref().filter(|name| !name.trim().is_empty()) {
+            Some(name) => st().lock().unwrap().client_for_file(name, false).is_ok_and(|c| c.is_some()),
+            None => plugin_alive(),
+        };
+        if connected {
             return Ok("StreamXR Bridge уже подключён.".into());
         }
         tauri::async_runtime::spawn_blocking(move || crate::figma_menu::run_bridge(expected_file))
@@ -85,21 +89,46 @@ fn open_figma_on_windows() -> Result<String, String> {
 struct State {
     started: bool,
     seq: u64,
-    queue: VecDeque<(u64, String)>,
-    waiting_poll: bool,
+    queue: VecDeque<(u64, String, Option<String>)>,
+    waiting: HashSet<String>,
     timing: HashMap<u64, (String, Instant, Option<Instant>)>,
     last_timing: Option<serde_json::Value>,
     results: HashMap<u64, (bool, String)>,
     last_poll: Option<Instant>,
     plugin_protocol: u8,
-    dispatched: std::collections::HashSet<u64>,
+    dispatched: HashMap<u64, Option<String>>,
     active_client: String,
+    files: HashMap<String, (String, String, Instant)>,
+}
+
+impl State {
+    fn client_for_file(&self, target: &str, exact_key: bool) -> Result<Option<String>, String> {
+        let mut live = self.files.iter().filter(|(_, (_, _, seen))| seen.elapsed() < Duration::from_secs(12)).peekable();
+        if live.peek().is_none() { return Ok(None); } // A legacy editor is checked by the plugin itself.
+        let normalize = |name: &str| name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+        let target_name = normalize(target);
+        let mut matches = live.filter(|(client, (name, key, _))| {
+            if exact_key {key == target}
+            else if let Some(session) = target.strip_prefix("session:") {client.as_str() == session}
+            else {key == target || normalize(name) == target_name}
+        });
+        let first = matches.next().ok_or_else(|| "Мост не подключён к нужному файлу Figma. Откройте в нём StreamXR Bridge.".to_string())?;
+        if matches.next().is_some() { return Err("Несколько файлов Figma совпадают. Оставьте один подходящий экземпляр моста.".into()); }
+        Ok(Some(first.0.clone()))
+    }
+
+    fn job_for(&self, client: &str) -> Option<usize> {
+        self.queue.iter().position(|(_, _, target)| match target {
+            Some(wanted) => wanted == client,
+            None => client == self.active_client,
+        })
+    }
 }
 
 fn st() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
     S.get_or_init(|| {
-        Mutex::new(State { started: false, seq: 0, queue: VecDeque::new(), waiting_poll: false, timing: HashMap::new(), last_timing: None, results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: std::collections::HashSet::new(), active_client: String::new() })
+        Mutex::new(State { started: false, seq: 0, queue: VecDeque::new(), waiting: HashSet::new(), timing: HashMap::new(), last_timing: None, results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: HashMap::new(), active_client: String::new(), files: HashMap::new() })
     })
 }
 
@@ -148,18 +177,39 @@ mod delivery_tests {
         assert!(legacy.contains(r#"{"id":0}"#));
         let receiver = std::thread::spawn(|| route("GET", "/poll?bridge=4&client=qa&wait=1", ""));
         let deadline = Instant::now() + Duration::from_secs(1);
-        while !st().lock().unwrap().waiting_poll {
+        while !st().lock().unwrap().waiting.contains("qa") {
             assert!(Instant::now() < deadline);
             std::thread::sleep(Duration::from_millis(1));
         }
         assert!(route("GET", "/poll?bridge=4&client=other", "").contains("busy"));
-        st().lock().unwrap().queue.push_back((7, r#"{"tool":"read"}"#.into()));
+        st().lock().unwrap().queue.push_back((7, r#"{"tool":"read"}"#.into(),None));
         JOB_READY.notify_one();
         assert!(receiver.join().unwrap().contains(r#""id":7"#));
         route("POST", "/result", r#"{"id":7,"ok":true,"data":1}"#);
         route("POST", "/result", r#"{"id":7,"ok":true,"data":2}"#);
         assert_eq!(st().lock().unwrap().results[&7].1, "1");
         assert!(route("GET", "/poll?bridge=4&client=qa", "").contains(r#"{"id":0}"#));
+        // A second editor can only receive jobs addressed to its document. Its reply
+        // cannot be supplied by the first editor even when both are polling.
+        let primary = "/poll?bridge=4&client=qa&name=Project&key=project";
+        let training = "/poll?bridge=4&client=learner&name=Course&key=course";
+        route("GET", primary, "");
+        route("GET", training, "");
+        {
+            let mut state = st().lock().unwrap();
+            let target = state.client_for_file("course", true).unwrap();
+            assert_eq!(target.as_deref(),Some("learner"));
+            assert!(state.client_for_file("missing",true).is_err());
+            state.queue.push_back((11,"{}".into(),target));
+            state.queue.push_back((12,"{}".into(),None));
+        }
+        assert!(route("GET",primary,"").contains(r#""id":12"#));
+        assert!(route("GET",training,"").contains(r#""id":11"#));
+        route("POST","/result",r#"{"id":11,"client":"qa","ok":true,"data":"wrong"}"#);
+        assert!(!st().lock().unwrap().results.contains_key(&11));
+        route("POST","/result",r#"{"id":11,"client":"learner","ok":true,"data":42}"#);
+        assert_eq!(st().lock().unwrap().results[&11].1,"42");
+        assert!(route("GET",training,"").contains(r#"{"id":0}"#));
     }
 }
 
@@ -170,11 +220,12 @@ fn plugin_alive() -> bool {
 fn route(method: &str, path: &str, body: &str) -> String {
     if method == "OPTIONS" { return resp("204 No Content", ""); }
     if path.starts_with("/ping") {
-        let report = figma_bridge_status().unwrap_or(serde_json::Value::Null);
+        let report = figma_bridge_status(None).unwrap_or(serde_json::Value::Null);
         return resp("200 OK", &report.to_string());
     }
     if let Some(client) = path.strip_prefix("/heartbeat?client=") {
         let mut state = st().lock().unwrap();
+        if let Some((_, _, seen)) = state.files.get_mut(client) { *seen = Instant::now(); }
         if client == state.active_client && !client.is_empty() && !state.dispatched.is_empty() {
             state.last_poll = Some(Instant::now());
         }
@@ -182,27 +233,37 @@ fn route(method: &str, path: &str, body: &str) -> String {
     }
     if path.starts_with("/poll") {
         let mut g = st().lock().unwrap();
-        let fast = path.ends_with("&wait=1");
-        let query = path.strip_suffix("&wait=1").unwrap_or(path);
-        let client = query.strip_prefix("/poll?bridge=4&client=").unwrap_or("");
+        let Ok(url) = tauri::Url::parse(&format!("http://localhost{path}")) else {return resp("400 Bad Request","{}");};
+        let query: HashMap<_,_> = url.query_pairs().collect();
+        let protocol = query.get("bridge").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0);
+        let client = query.get("client").map(|v| v.as_ref()).unwrap_or("");
+        let fast = query.get("wait").is_some_and(|v| v == "1");
+        let named = protocol == 4 && !client.is_empty() && client.len() <= 96 && query.contains_key("name");
+        if named {
+            g.files.retain(|_, (_, _, seen)| seen.elapsed() < Duration::from_secs(30));
+            let name = query["name"].chars().take(300).collect();
+            let key = query.get("key").map(|key| key.chars().take(100).collect()).unwrap_or_default();
+            g.files.insert(client.to_string(), (name, key, Instant::now()));
+        }
         if !g.active_client.is_empty() && g.active_client != client
             && g.last_poll.is_some_and(|time| time.elapsed() < Duration::from_secs(4)) {
-            return resp("200 OK", "{\"id\":0,\"busy\":true}");
+            if !named { return resp("200 OK", "{\"id\":0,\"busy\":true}"); }
+        } else {
+            g.active_client = client.to_string();
+            g.last_poll = Some(Instant::now());
+            g.plugin_protocol = protocol;
         }
-        g.active_client = client.to_string();
-        g.last_poll = Some(Instant::now());
-        g.plugin_protocol = if path.starts_with("/poll?bridge=4&client=") { 4 } else if path == "/poll?bridge=3" { 3 } else { 0 };
-        if fast && !client.is_empty() && g.queue.is_empty() {
-            if g.waiting_poll { return resp("200 OK", "{\"id\":0,\"busy\":true}"); }
-            g.waiting_poll = true;
-            let (state, _) = JOB_READY.wait_timeout_while(g, Duration::from_millis(1600), |s| s.queue.is_empty()).unwrap();
+        if fast && !client.is_empty() && g.job_for(client).is_none() {
+            if !g.waiting.insert(client.to_string()) { return resp("200 OK", "{\"id\":0,\"busy\":true}"); }
+            let (state, _) = JOB_READY.wait_timeout_while(g, Duration::from_millis(1600), |s| s.job_for(client).is_none()).unwrap();
             g = state;
-            g.waiting_poll = false;
+            g.waiting.remove(client);
         }
-        let Some((id, cmd)) = g.queue.pop_front() else {
+        let Some(index) = g.job_for(client) else {
             return resp("200 OK", if fast { "{\"id\":0,\"wait\":true}" } else { "{\"id\":0}" });
         };
-        g.dispatched.insert(id);
+        let (id,cmd,_) = g.queue.remove(index).unwrap();
+        g.dispatched.insert(id, named.then(|| client.to_string()));
         if let Some(stamp) = g.timing.get_mut(&id) { stamp.2 = Some(Instant::now()); }
         let raw: serde_json::Value = serde_json::from_str(&cmd).unwrap_or(serde_json::Value::Null);
         return resp("200 OK", &serde_json::json!({"id": id, "cmd": raw}).to_string());
@@ -216,7 +277,8 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
         let data = v.get("data").cloned().unwrap_or(serde_json::Value::Null);
         let mut state = st().lock().unwrap();
-        if state.dispatched.contains(&id) {
+        let client = v.get("client").and_then(|x| x.as_str());
+        if state.dispatched.get(&id).is_some_and(|owner| owner.is_none() || owner.as_deref() == client) {
             if let Some((tool, queued, Some(sent))) = state.timing.remove(&id) {
                 state.last_timing = Some(serde_json::json!({"tool":tool, "queueMs":sent.duration_since(queued).as_millis(),
                     "executionAndReplyMs":sent.elapsed().as_millis()}));
@@ -301,8 +363,11 @@ pub fn figma_bridge_start() -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn figma_bridge_status() -> Result<serde_json::Value, String> {
-    let alive = plugin_alive();
+pub fn figma_bridge_status(expected_file: Option<String>) -> Result<serde_json::Value, String> {
+    let alive = match expected_file.as_deref() {
+        Some(name) => st().lock().unwrap().client_for_file(name, false).is_ok_and(|client| client.is_some()),
+        None => plugin_alive(),
+    };
     let (running, queued, protocol, timing) = {
         let state = st().lock().unwrap();
         (state.started, state.queue.len(), state.plugin_protocol, state.last_timing.clone())
@@ -312,7 +377,7 @@ pub fn figma_bridge_status() -> Result<serde_json::Value, String> {
         "plugin": alive,
         "protocol": if alive { protocol } else { 0 },
         "queued": queued,
-        "longPoll": true, "lastTiming": timing,
+        "longPoll": true, "fileRouting": true, "lastTiming": timing,
         "url": format!("http://localhost:{}", PORT)
     }))
 }
@@ -345,19 +410,24 @@ pub fn figma_tools() -> Result<serde_json::Value, String> {
 }
 
 #[tauri::command]
-pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_json::Value, project_root: Option<String>, cache_run: Option<String>,temporary:Option<bool>) -> Result<String, String> {
+pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_json::Value, project_root: Option<String>, cache_run: Option<String>,temporary:Option<bool>, target_file:Option<String>) -> Result<String, String> {
     ensure_started()?;
     if !plugin_alive() {
         return Err("Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge.".to_string());
     }
     let id = {
         let mut g = st().lock().unwrap();
+        let exam = matches!(tool.as_str(),"figma_exam_apply" | "figma_exam_resize" | "figma_exam_observe");
+        let target = if exam {
+            let key = arguments.get("file_key").and_then(|v| v.as_str()).ok_or("Не указан файл учебной попытки.")?;
+            g.client_for_file(key,true)?
+        } else if let Some(target) = target_file.as_deref() { g.client_for_file(target,false)? } else { None };
         g.seq += 1;
         let id = g.seq;
         let cmd = serde_json::json!({"tool": tool, "args": arguments}).to_string();
         g.timing.insert(id, (tool.clone(), Instant::now(), None));
-        g.queue.push_back((id, cmd));
-        JOB_READY.notify_one();
+        g.queue.push_back((id, cmd, target));
+        JOB_READY.notify_all();
         id
     };
     let tid = id;
@@ -366,10 +436,10 @@ pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_js
     let waited = tauri::async_runtime::spawn_blocking(move || -> Result<(bool, String), String> {
         let timeout = Duration::from_secs(if is_probe { 7 } else if rendering { 240 } else { 90 });
         let (mut state, _) = RESULT_READY.wait_timeout_while(st().lock().unwrap(), timeout, |s| !s.results.contains_key(&tid)).unwrap();
-        let dispatched = state.dispatched.remove(&tid);
+        let dispatched = state.dispatched.remove(&tid).is_some();
         if let Some(result) = state.results.remove(&tid) { return Ok(result); }
         state.timing.remove(&tid);
-        state.queue.retain(|(q, _)| *q != tid);
+        state.queue.retain(|(q, _, _)| *q != tid);
         Err(if dispatched {
             "Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа."
         } else {

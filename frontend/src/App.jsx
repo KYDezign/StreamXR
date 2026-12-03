@@ -3224,7 +3224,7 @@ function StreamApp({ archive }) {
       const ui = uiCall('inspect');
       return withStaticFrame(() => inspectRenderedUi(renderedUi.current)).then(layout => runFigmaAction(tool, args, project, { ui, layout }));
     }
-    if (tool === 'figma_exam_apply' || tool === 'figma_exam_observe') {
+    if (['figma_exam_apply', 'figma_exam_resize', 'figma_exam_observe'].includes(tool)) {
       return invoke('figma_call', { tool, arguments: args }).then(result => JSON.parse(result));
     }
     if (['figma_read', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
@@ -3235,13 +3235,14 @@ function StreamApp({ archive }) {
       await invoke('figma_bridge_start');
       const desktop = await invoke('figma_open_desktop');
       let activation = '';
-      let bridge = await invoke('figma_bridge_status');
+      const expectedFile = args.file?.trim() || null;
+      let bridge = await invoke('figma_bridge_status', {expectedFile});
       if (streamConfig().figmaAutoLaunch === true) {
         try {
-          activation = await invoke('figma_activate_plugin', { expectedFile: null });
+          activation = await invoke('figma_activate_plugin', {expectedFile});
           for (let attempt = 0; attempt < 12 && !bridge.plugin; attempt += 1) {
             await new Promise(resolve => setTimeout(resolve, 250));
-            bridge = await invoke('figma_bridge_status');
+            bridge = await invoke('figma_bridge_status', {expectedFile});
           }
         } catch (error) { activation = String(error); }
       }

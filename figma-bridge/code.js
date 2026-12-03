@@ -4,7 +4,8 @@ figma.showUI(__html__, { visible: true, width: 348, height: 284, title: 'StreamX
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
   figma_components: 'Поиск компонентов', figma_token_snapshot: 'Чтение токенов',
-  figma_exam_apply: 'Учебная практика · создание Auto Layout',
+  figma_exam_apply: 'Учебная практика · создание фрейма',
+  figma_exam_resize: 'Учебная практика · изменение ширины Grid',
   figma_exam_observe: 'Учебная практика · чтение фактических свойств',
   figma_read_text: 'Сверка подписей', figma_ds_text: 'Правка подписи оригинала', figma_shot: 'Снимок слоя', figma_create: 'Создание объектов', figma_update: 'Изменение объектов',
   figma_prototype: 'Связывание прототипа', figma_render_asis: 'Отрисовка экранов',
@@ -112,7 +113,9 @@ figma.ui.onmessage = async function (msg) {
   }
   if (typeof msg?.statusRequest === 'string') {
     await followReady;
-    figma.ui.postMessage({ nonce: msg.statusRequest, document: figma.root.name, session: bridgeSession, follow:followLayer });
+    let routeKey = (await streamDSIdentity()).fileKey;
+    if (!routeKey && await examAnchor()) routeKey = EXAM_FILE_KEY;
+    figma.ui.postMessage({ nonce: msg.statusRequest, document: figma.root.name, routeKey, session: bridgeSession, follow:followLayer });
     return;
   }
   if (msg?.session !== bridgeSession || !Number.isSafeInteger(msg.id) || msg.id <= 0 || !msg.cmd) return;
@@ -120,9 +123,9 @@ figma.ui.onmessage = async function (msg) {
   const args = msg.cmd.args || {};
   const operation = Object.prototype.hasOwnProperty.call(observedTools, tool) ? {
     id: msg.id, title: observedTools[tool], page: figma.currentPage.name, layer: '', nodeId: '', phase: 'В работе',
-    ...(tool === 'figma_exam_apply' || tool === 'figma_exam_observe' ? {
+    ...(['figma_exam_apply','figma_exam_resize','figma_exam_observe'].includes(tool) ? {
       examAttempt:args.attempt_id,
-      steps:tool === 'figma_exam_observe' && lastOperation?.examAttempt === args.attempt_id ? (lastOperation.steps || []).slice(0,3) : [],
+      steps:tool !== 'figma_exam_apply' && lastOperation?.examAttempt === args.attempt_id ? (lastOperation.steps || []).slice(-4) : [],
     } : {})
   } : null;
   if (operation) { lastOperation = operation; reportOperation(); }
@@ -993,14 +996,22 @@ const EXAM_ANCHOR = { id: '9:2', key: 'fda5f276278ddb04e91192fbe6966cf0338e1fea'
 const EXAM_ATTEMPT = 'streamxr.autolayout.attempt.v1';
 const EXAM_REQUEST = 'streamxr.autolayout.request.v1';
 
+async function examAnchor() {
+  try {
+    const anchor = await figma.getNodeByIdAsync(EXAM_ANCHOR.id);
+    if (anchor?.type === 'COMPONENT' && !anchor.remote && anchor.key === EXAM_ANCHOR.key &&
+        anchor.parent?.id === EXAM_PAGE_ID && anchor.parent.type === 'PAGE') return anchor;
+  } catch { /* Other files may not expose the training anchor. */ }
+  return null;
+}
+
 async function examPage(args) {
   if (args.file_key !== EXAM_FILE_KEY || !/^[A-Za-z0-9_-]{1,80}$/u.test(args.attempt_id || ''))
     throw new Error('Неверная привязка учебной попытки.');
   const fileKey = nativeFileKey();
   if (fileKey && fileKey !== EXAM_FILE_KEY) throw new Error('Откройте оригинал файла «Обучение».');
-  const anchor = await figma.getNodeByIdAsync(EXAM_ANCHOR.id);
-  if (anchor?.type !== 'COMPONENT' || anchor.remote || anchor.key !== EXAM_ANCHOR.key ||
-      anchor.parent?.id !== EXAM_PAGE_ID || anchor.parent.type !== 'PAGE')
+  const anchor = await examAnchor();
+  if (!anchor)
     throw new Error('Мост подключён к другому файлу. Откройте «Обучение» и запустите в нём StreamXR Bridge.');
   const page = anchor.parent;
   await page.loadAsync();
@@ -1009,6 +1020,30 @@ async function examPage(args) {
 
 function examSpec(input) {
   const integer = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+  if (input?.kind === 'grid_resize') {
+    const {width, secondWidth, columns, margin, gutter, rowHeight} = input;
+    if (!integer(width, 160, 1920) || !integer(secondWidth, 160, 1920) || width === secondWidth ||
+        !integer(columns, 2, 12) || !integer(margin, 0, 96) || !integer(gutter, 0, 96) ||
+        !integer(rowHeight, 8, 240) || Math.min(width, secondWidth) < 2 * margin + (columns - 1) * gutter + 8 * columns ||
+        !Array.isArray(input.tiles) || input.tiles.length < 2 || input.tiles.length > 16)
+      throw new Error('Проверьте две ширины, колонки, отступы, высоту строки и число плиток Grid.');
+    const occupied = new Set();
+    const names = new Set();
+    const tiles = input.tiles.map(tile => {
+      const name = typeof tile?.name === 'string' && tile.name.trim();
+      if (!name || name.length > 64 || names.has(name) || !integer(tile.col, 0, columns - 1) ||
+          !integer(tile.span, 1, columns - tile.col) || !integer(tile.row, 0, 15))
+        throw new Error('Каждой плитке нужны уникальное имя и ячейки в пределах сетки.');
+      names.add(name);
+      for (let i = tile.col; i < tile.col + tile.span; i++) {
+        const cell = tile.row * columns + i;
+        if (occupied.has(cell)) throw new Error('Плитки пересекаются.');
+        occupied.add(cell);
+      }
+      return {name, col:tile.col, span:tile.span, row:tile.row};
+    });
+    return {kind:'grid_resize', width, secondWidth, columns, margin, gutter, rowHeight, tiles};
+  }
   if (!input || !['HORIZONTAL', 'VERTICAL'].includes(input.direction) ||
       !integer(input.spacing, 0, 96) || !integer(input.padding, 0, 96) ||
       !Array.isArray(input.children) || input.children.length < 2 || input.children.length > 8)
@@ -1045,22 +1080,44 @@ async function applyExam(args) {
   const createdChildren = [];
   try {
     page.appendChild(frame);
-    frame.name = 'Auto Layout · ' + args.attempt_id;
+    const grid = spec.kind === 'grid_resize';
+    frame.name = (grid ? 'Grid · ' : 'Auto Layout · ') + args.attempt_id;
     frame.x = 40;
     frame.y = y;
-    frame.layoutMode = spec.direction;
-    frame.primaryAxisSizingMode = 'AUTO';
-    frame.counterAxisSizingMode = 'AUTO';
-    frame.itemSpacing = spec.spacing;
-    frame.paddingTop = frame.paddingBottom = frame.paddingLeft = frame.paddingRight = spec.padding;
+    frame.layoutMode = grid ? 'GRID' : spec.direction;
+    if (grid) {
+      const rows = Math.max(...spec.tiles.map(tile => tile.row)) + 1;
+      frame.resize(spec.width, 2 * spec.margin + rows * spec.rowHeight + (rows - 1) * spec.gutter);
+      frame.gridColumnCount = spec.columns;
+      frame.gridRowCount = rows;
+      frame.gridRowGap = frame.gridColumnGap = spec.gutter;
+      for (const track of frame.gridRowSizes) {
+        track.type = 'FIXED';
+        track.value = spec.rowHeight;
+      }
+      // The Plugin API creates equal FLEX column tracks in a new fixed GRID frame.
+    } else {
+      frame.primaryAxisSizingMode = 'AUTO';
+      frame.counterAxisSizingMode = 'AUTO';
+      frame.itemSpacing = spec.spacing;
+    }
+    const padding = grid ? spec.margin : spec.padding;
+    frame.paddingTop = frame.paddingBottom = frame.paddingLeft = frame.paddingRight = padding;
     frame.fills = [{type:'SOLID', color:{r:0.12,g:0.16,b:0.22}}];
     reportExamStep(args.attempt_id, 'Настроены направление, интервалы и отступы', frame);
-    for (const child of spec.children) {
+    for (const child of grid ? spec.tiles : spec.children) {
       const node = figma.createRectangle();
       createdChildren.push(node);
-      frame.appendChild(node);
+      if (grid) {
+        frame.appendChildAt(node, child.row, child.col);
+        node.gridColumnSpan = child.span;
+        node.layoutSizingHorizontal = 'FILL';
+        node.layoutSizingVertical = 'FILL';
+      } else {
+        frame.appendChild(node);
+        node.resize(child.width, child.height);
+      }
       node.name = child.name;
-      node.resize(child.width, child.height);
       node.fills = [{type:'SOLID', color:{r:0.35,g:0.65,b:0.88}}];
     }
     frame.setPluginData(EXAM_REQUEST, serialized);
@@ -1078,12 +1135,40 @@ async function applyExam(args) {
   }
 }
 
-async function observeExam(args) {
+async function ownedExamFrame(args) {
   const page = await examPage(args);
   const node = typeof args.node_id === 'string' && await figma.getNodeByIdAsync(args.node_id);
   if (!node || node.type !== 'FRAME' || node.parent?.id !== page.id || node.getPluginData(EXAM_ATTEMPT) !== args.attempt_id)
     throw new Error('Не найден фрейм этой учебной попытки.');
+  return {page, node};
+}
+
+async function resizeExam(args) {
+  const {page, node} = await ownedExamFrame(args);
+  const spec = examSpec(JSON.parse(node.getPluginData(EXAM_REQUEST)));
+  if (spec.kind !== 'grid_resize' || node.layoutMode !== 'GRID' || ![spec.width,spec.secondWidth].includes(node.width))
+    throw new Error('Этот фрейм изменился или не предназначен для проверки Grid.');
+  if (node.width !== spec.secondWidth) node.resize(spec.secondWidth, node.height);
+  reportExamStep(args.attempt_id, 'Изменена ширина Grid: ' + node.width + ' px', node);
+  return {...examReceipt(args,page,node), width:node.width};
+}
+
+async function observeExam(args) {
+  const {page, node} = await ownedExamFrame(args);
   reportExamStep(args.attempt_id, 'Фрейм открыт для независимого чтения', node);
+  const spec = JSON.parse(node.getPluginData(EXAM_REQUEST));
+  if (spec.kind === 'grid_resize') {
+    const tracks = sizes => sizes.map(track => ({type:track.type, value:track.value}));
+    const grid = node.layoutMode === 'GRID';
+    const stage = node.width === spec.width ? 'initial' : node.width === spec.secondWidth ? 'resized' : 'changed';
+    return {...examReceipt(args,page,node), kind:'grid_resize', stage, layoutMode:node.layoutMode, width:node.width, height:node.height,
+      padding:[node.paddingTop,node.paddingRight,node.paddingBottom,node.paddingLeft],
+      ...(grid && {gridColumnCount:node.gridColumnCount,gridRowCount:node.gridRowCount,
+        gridColumnGap:node.gridColumnGap,gridRowGap:node.gridRowGap,
+        gridColumnSizes:tracks(node.gridColumnSizes),gridRowSizes:tracks(node.gridRowSizes)}),
+      children:node.children.map(n => ({id:n.id,name:n.name,type:n.type,x:n.x,y:n.y,width:n.width,height:n.height,
+        ...(grid && {row:n.gridRowAnchorIndex,col:n.gridColumnAnchorIndex,span:n.gridColumnSpan})}))};
+  }
   return {...examReceipt(args,page,node), direction:node.layoutMode, spacing:node.itemSpacing, width:node.width, height:node.height,
     padding:[node.paddingTop,node.paddingRight,node.paddingBottom,node.paddingLeft],
     children:node.children.map(n => ({id:n.id,name:n.name,type:n.type,x:n.x,y:n.y,width:n.width,height:n.height}))};
@@ -1091,6 +1176,7 @@ async function observeExam(args) {
 
 async function run(tool, args) {
   if (tool === 'figma_exam_apply') return applyExam(args);
+  if (tool === 'figma_exam_resize') return resizeExam(args);
   if (tool === 'figma_exam_observe') return observeExam(args);
   if (tool === 'figma_practice_target') return practiceTarget(args);
   if (tool === 'figma_read_text') return readOriginalText(args);
@@ -1107,7 +1193,8 @@ async function run(tool, args) {
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
-      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, apply:'figma_exam_apply', observe:'figma_exam_observe'},
+      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, kinds:['auto_layout_padding','grid_resize'],
+        apply:'figma_exam_apply', observe:'figma_exam_observe', resize:'figma_exam_resize'},
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',
         'Значения токенов привязаны к ID режимов. Алиас хранит ссылку на переменную, внешние ссылки проверяются отдельно.'],
     };

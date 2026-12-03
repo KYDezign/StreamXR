@@ -15,6 +15,19 @@ def _table(db):
       requested_at REAL NOT NULL, claimed_at REAL, completed_at REAL, PRIMARY KEY(attempt_id,revision))""")
 
 
+def recover_unread_reviews(db):
+    """Retry pre-0.11.2 handoffs once after the read capability was corrected."""
+    _table(db)
+    with db:
+        db.execute("CREATE TABLE IF NOT EXISTS mentor_migrations (id TEXT PRIMARY KEY)")
+        applied = db.execute("INSERT OR IGNORE INTO mentor_migrations VALUES (?)",
+                             ("scoped_lesson_read_v2",)).rowcount
+        if applied:
+            db.execute("""UPDATE course_mentor_reviews SET status='queued',feedback='',claimed_at=NULL
+                WHERE status='needs_attention' AND checks='[]' AND feedback=?""",
+                ("Наставник не подтвердил чтение задания через MCP.",))
+
+
 def get_review(db, attempt_id, revision):
     _table(db)
     row = db.execute("""SELECT status,feedback,checks FROM course_mentor_reviews

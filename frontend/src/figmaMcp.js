@@ -267,9 +267,9 @@ async function captureAsIs(args, project, session, schema, snapshot) {
     regions: frame.children.length, export: artifact, repairs, reused: Boolean(checked.existingFrame) };
 }
 
-async function callFigma(tool, args = {}, projectRoot, cacheRun, temporary = false) {
+async function callFigma(tool, args = {}, projectRoot, cacheRun, temporary = false, targetFile) {
   let result;
-  try{result=await invoke('figma_call', { tool, arguments: args, projectRoot,cacheRun,temporary });}
+  try{result=await invoke('figma_call', { tool, arguments: args, projectRoot,cacheRun,temporary,targetFile });}
   catch(error){throw new Error(tool+' · '+String(error));}
   if (tool === 'figma_shot') return result;
   const parsed = jsonObject(result);
@@ -610,7 +610,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
   const linking = action === 'figma_link_approved';
   const tool = action === 'figma_read' ? args.tool : linking ? 'figma_update' : 'figma_create';
   if (action === 'figma_read' && !READ_TOOLS.has(tool)) throw new Error('Инструмент записи недоступен для чтения.');
-  const session = await callFigma('figma_session');
+  const session = await callFigma('figma_session', {}, undefined, undefined, false, action === 'figma_read' ? args.file : undefined);
   if (!session.session || !sameFigmaDocumentName(args.file, session.file)) {
     throw new Error('В Figma открыт другой документ или не подтверждена связь с плагином.');
   }
@@ -624,7 +624,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
   if (action === 'figma_read') {
     const invalid = toolArgumentsError(schema, args.arguments, true);
     if (invalid) throw new Error(invalid);
-    return tool === 'figma_session' ? session : callFigma(tool, args.arguments, project?.path);
+    return tool === 'figma_session' ? session : callFigma(tool, args.arguments, project?.path, undefined, false, 'session:' + session.session);
   }
 
   if (!project?.name || session.outputScope !== 3) {

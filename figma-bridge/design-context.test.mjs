@@ -74,6 +74,8 @@ test('capability handshake advertises the implemented reads', async () => {
   assert(report.read.includes('figma_design_context'));
   assert(report.read.includes('figma_token_snapshot'));
   assert.equal(report.documentAccess, 'dynamic-page');
+  assert(report.training.kinds.includes('grid_resize'));
+  assert.equal(report.training.resize,'figma_exam_resize');
 });
 
 
@@ -123,6 +125,38 @@ test('exam attempts stay in the bound training file, retry once and read live ge
   assert.equal(moved,0);
   assert.equal((await muted('figma_exam_observe',quiet)).direction,'HORIZONTAL');
   await assert.rejects(call('figma_exam_observe',{...receipt,attempt_id:'other'}));
+  const gridInput = {file_key,attempt_id:'grid-1',spec:{kind:'grid_resize',width:600,secondWidth:420,columns:3,
+    margin:16,gutter:12,rowHeight:40,tiles:[{name:'Overview',row:0,col:0,span:2},{name:'Details',row:1,col:2,span:1}]}};
+  const gridCall = bridge({...ops, createFrame:() => {
+    const grid = make('FRAME','grid');
+    grid.gridColumnSizes = Array.from({length:3},()=>({type:'FLEX',value:1}));
+    grid.gridRowSizes = Array.from({length:2},()=>({type:'FLEX',value:1}));
+    grid.appendChildAt = function(child,row,col) {
+      this.appendChild(child); child.gridRowAnchorIndex=row; child.gridColumnAnchorIndex=col;
+    };
+    return grid;
+  }});
+  const gridReceipt = await gridCall('figma_exam_apply',gridInput);
+  const gridNode = nodes.get(gridReceipt.node_id);
+  assert.equal(gridNode.layoutMode,'GRID');
+  assert.equal(gridNode.children[0].layoutSizingHorizontal,'FILL');
+  const initial = await gridCall('figma_exam_observe',gridReceipt);
+  assert.equal(initial.stage,'initial');
+  assert.equal(initial.gridRowSizes[0].value,40);
+  assert.equal(initial.children[0].span,2);
+  // Only Figma's layout engine is allowed to change child geometry on resize.
+  gridNode.children[0].resize = () => { throw new Error('Child resized by bridge'); };
+  gridNode.children[0].x = 27;
+  assert.equal((await gridCall('figma_exam_resize',gridReceipt)).width,420);
+  assert.equal((await gridCall('figma_exam_resize',gridReceipt)).width,420);
+  const resized = await gridCall('figma_exam_observe',gridReceipt);
+  assert.equal(resized.stage,'resized');
+  assert.equal(resized.children[0].x,27);
+  assert.equal(resized.children[1].col,2);
+  await assert.rejects(gridCall('figma_exam_resize',{...gridReceipt,attempt_id:'other'}));
+  await assert.rejects(gridCall('figma_exam_resize',receipt));
+  await assert.rejects(gridCall('figma_exam_apply',{...gridInput,attempt_id:'invalid',spec:{
+    ...gridInput.spec,tiles:gridInput.spec.tiles.map(t=>({...t,col:0,row:0}))}}));
   await assert.rejects(bridge({...ops,fileKey:'V64z9Zu1WugTBDLAkgxilK'})('figma_exam_apply',input));
   anchor.key='differentLocalComponent';
   await assert.rejects(call('figma_exam_apply',input));
