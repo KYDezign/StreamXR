@@ -61,12 +61,15 @@ pub async fn work_observer_open(app: tauri::AppHandle, mut scope: Scope) -> Resu
         return window.set_focus().map_err(|error| error.to_string());
     }
 
-    WebviewWindowBuilder::new(&app, WINDOW, WebviewUrl::App("index.html".into()))
+    let shell = app.config().app.windows.iter().find(|config| config.label == "main")
+        .ok_or("Отсутствует конфигурация главного окна")?;
+    let mut builder = WebviewWindowBuilder::new(&app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("Ход работы · StreamXR")
         .inner_size(1080., 690.)
         .min_inner_size(720., 470.)
-        .background_color(tauri::window::Color(13, 16, 20, 255))
-        .build()
+        .decorations(shell.decorations);
+    if let Some(color) = shell.background_color { builder = builder.background_color(color); }
+    builder.build()
         .map(|_| ())
         .map_err(|error| error.to_string())
 }

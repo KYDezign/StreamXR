@@ -1660,24 +1660,84 @@ const SHELL_ALLOW: [&str; 19] = [
     "git branch",
 ];
 
+fn installed_asset(root: &std::path::Path, name: &str, expected: &str) -> Value {
+    use sha2::{Digest, Sha256};
+    let path = root.join(name);
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let actual = format!("{:x}", Sha256::digest(bytes));
+            json!({"path":path,"status":if actual == expected {"verified"} else {"mismatch"},
+                "expectedSha256":expected,"actualSha256":actual})
+        }
+        Err(error) => json!({"path":path,"status":if error.kind() == std::io::ErrorKind::NotFound {"missing"} else {"unreadable"},
+            "expectedSha256":expected,"error":error.to_string()}),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn devops_checks_actual_installed_bytes() {
+    let root = tempfile::tempdir().unwrap();
+    let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "missing");
+    std::fs::write(root.path().join("asset"), b"abc").unwrap();
+    assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "verified");
+    std::fs::write(root.path().join("asset"), b"def").unwrap();
+    assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "mismatch");
+}
+
+fn release_assets(resources: &std::path::Path) -> [Value; 4] {
+    [
+        installed_asset(resources, "plugins/figma/code.js", env!("STREAMXR_BRIDGE_CODE_SHA256")),
+        installed_asset(resources, "plugins/figma/ui.html", env!("STREAMXR_BRIDGE_UI_SHA256")),
+        installed_asset(resources, "plugins/figma/manifest.json", env!("STREAMXR_BRIDGE_MANIFEST_SHA256")),
+        installed_asset(resources, "brand/stream-mark.ico", env!("STREAMXR_ICON_SHA256")),
+    ]
+}
+
+fn watch_installed_release(app: &tauri::AppHandle) -> Result<(), String> {
+    let custom_install = !cfg!(debug_assertions) && std::env::current_exe()
+        .is_ok_and(|exe| exe.with_file_name("uninstall.exe").is_file());
+    if !current_user_install() && !custom_install { return Ok(()); }
+    let resources = app.path().resource_dir().map_err(|error| error.to_string())?.join("resources");
+    let assets = release_assets(&resources);
+    let passed = assets.iter().all(|item| item["status"] == "verified");
+    let state = json!({"version":env!("CARGO_PKG_VERSION"),"files":assets});
+    let marker = journal_path(app)?.with_file_name("devops-release-check.json");
+    let previous = std::fs::read(&marker).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    if previous.as_ref() != Some(&state) {
+        let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+            .map_err(|error| error.to_string())?.as_millis() as u64;
+        journal_append(app.clone(), json!({"t":timestamp,"type":"exec","agent":"devops","connector":"ui",
+            "tool":"installation_report","label":"DevOps · проверка ресурсов установки",
+            "status":if passed {"ok"} else {"error"},"result":state,"changed":false}))?;
+        core_store::atomic(&marker, &serde_json::to_vec(&state).map_err(|error| error.to_string())?)?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 async fn installation_report(app: tauri::AppHandle) -> Result<Value, String> {
     let repo = std::path::Path::new(RELEASE_DIR).parent().ok_or("Нет пути к репозиторию")?;
     let config_path = repo.join("frontend/src-tauri/tauri.conf.json");
-    let config: Value = serde_json::from_slice(&std::fs::read(&config_path).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    let config: Option<Value> = std::fs::read(&config_path).ok().and_then(|data| serde_json::from_slice(&data).ok());
     let info = stream_core::sx_core_info(app.clone())?;
-    let branch = shell_run("git rev-parse --abbrev-ref HEAD".into()).await?;
-    let status = shell_run("git status --porcelain".into()).await?;
-    let path = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources/mcp/streamxr_mcp_http.cjs");
+    let (branch, status) = if config.is_some() {
+        (shell_run("git rev-parse --abbrev-ref HEAD".into()).await, shell_run("git status --porcelain".into()).await)
+    } else { (Ok(String::new()), Ok(String::new())) };
+    let resources = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources");
+    let artifacts = release_assets(&resources);
+    let path = resources.join("mcp/streamxr_mcp_http.cjs");
     let recent = journal_read(app, Some(250))?;
     let errors: Vec<_> = recent.iter().rev().filter(|e| e["type"] == "exec" && e["status"] == "error").take(8)
         .map(|e| json!({"at":e["t"], "turn":e["taskId"], "operation":e["tool"], "connector":e["connector"]})).collect();
     Ok(json!({"executable":info["executable"],"runningVersion":info["version"],"pid":std::process::id(),
         "knowledge":info["path"],"journal":info["journalPath"],"mcpResource":path,"mcpResourceExists":path.is_file(),
-        "repository":repo,"sourceConfig":config_path,"sourceVersion":config["version"],
-        "branch":branch.strip_prefix("[код 0]\n").map(str::trim),"statusRead":status.starts_with("[код 0]\n"),
-        "dirty":status.strip_prefix("[код 0]\n").map(|s| !s.trim().is_empty()),
+        "repository":repo,"sourceConfig":config_path,"sourceVersion":config.as_ref().and_then(|value| value.get("version")),
+        "branch":branch.as_deref().ok().and_then(|s| s.strip_prefix("[код 0]\n")).map(str::trim),
+        "statusRead":status.as_deref().is_ok_and(|s| s.starts_with("[код 0]\n")),
+        "dirty":status.as_deref().ok().and_then(|s| s.strip_prefix("[код 0]\n")).map(|s| !s.trim().is_empty()),
+        "releaseResourcesVerified":artifacts.iter().all(|item| item["status"] == "verified"),"releaseResources":artifacts,
         "recentEvents":recent.len(),"failedOperations":errors}))
 }
 
@@ -1695,7 +1755,7 @@ async fn shell_run(command: String) -> Result<String, String> {
     let allowed = SHELL_ALLOW
         .iter()
         .any(|p| cmd == *p || cmd.starts_with(&format!("{p} ")));
-    if !allowed {
+    if !allowed && cmd != "python scripts/stream_release.py verify" {
         return Err(format!("Команда не в белом списке: {cmd}"));
     }
     // B42: релиз собирается долго, поэтому запускается отдельным процессом.
@@ -1820,8 +1880,14 @@ pub fn run() {
             if let Err(error) = core_store::initialize(handle) {
                 eprintln!("Не удалось открыть собственное хранилище знаний: {error}");
             }
-            if let Err(error) = stream_core::sx_agents(handle.clone()) {
-                eprintln!("Не удалось открыть библиотеку агентов: {error}");
+            match stream_core::sx_agents(handle.clone()) {
+                Ok(agents) if agents.iter().any(|agent| agent.id == "devops" && agent.enabled) => {
+                    if let Err(error) = watch_installed_release(handle) {
+                        eprintln!("DevOps: проверка ресурсов установки недоступна: {error}");
+                    }
+                }
+                Err(error) => eprintln!("Не удалось открыть библиотеку агентов: {error}"),
+                Ok(_) => {}
             }
             if let Err(error) = stream_core::sx_skills(handle.clone()) {
                 eprintln!("Не удалось открыть библиотеку навыков: {error}");

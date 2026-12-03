@@ -2,25 +2,49 @@
 <html lang="ru">
 <meta charset="utf-8">
 <style>
-  :root { color-scheme:dark; font:12px/1.45 Inter,"Segoe UI",sans-serif; color:#e7edf6; background:#141a26; }
+  /* stream-ds:begin */
+  :root {
+    --figma-color-action: rgb(23 105 182 / 1);
+    --figma-color-action-ink: rgb(255 255 255 / 1);
+    --figma-color-canvas: var(--figma-palette-night);
+    --figma-color-field: rgb(154 179 198 / 0.085);
+    --figma-color-focus: var(--figma-palette-blue);
+    --figma-color-primary-text: var(--figma-palette-pale);
+    --figma-color-secondary-text: var(--figma-palette-muted);
+    --figma-material-glass-edge: var(--figma-material-glass-edge-dark);
+    --figma-material-glass-edge-dark: rgb(189 202 213 / 0.2078);
+    --figma-material-pane-bottom: rgb(28 46 61 / 0.64);
+    --figma-material-pane-top: rgb(62 78 94 / 0.49);
+    --figma-material-workspace-bottom: rgb(23 31 42 / 1);
+    --figma-material-workspace-middle: rgb(14 18 24 / 1);
+    --figma-material-workspace-top: rgb(12 26 38 / 1);
+    --figma-palette-blue: rgb(0 137 255 / 1);
+    --figma-palette-muted: rgb(169 182 203 / 1);
+    --figma-palette-night: rgb(18 21 30 / 1);
+    --figma-palette-pale: rgb(215 226 242 / 1);
+    --figma-radius-compact: 4px;
+    --figma-radius-row: 6px;
+  }
+  /* stream-ds:end */
+  :root { color-scheme:dark; font:12px/1.45 Inter,"Segoe UI",sans-serif; color:var(--figma-color-primary-text); background:var(--figma-color-canvas); }
   * { box-sizing:border-box; }
-  body { margin:0; padding:14px 16px; min-height:100vh; background:radial-gradient(at 0 0,#1d3448,transparent 58%),linear-gradient(125deg,#161c29,#181e2e); }
+  body { margin:0; padding:14px 16px; min-height:100vh; background:radial-gradient(at 0 0,var(--figma-material-workspace-top),transparent 58%),linear-gradient(125deg,var(--figma-material-workspace-middle),var(--figma-material-workspace-bottom)); }
   header,.controls { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   header strong { display:flex; align-items:center; gap:8px; letter-spacing:.03em; }
   .mark { width:20px; height:20px; display:grid; grid-template-columns:repeat(3,1fr); gap:1.5px; }
   .mark i { background:var(--tile); border-radius:1.5px; }
-  #status { font-size:11px; color:#cad7ec; }
+  #status { font-size:11px; color:var(--figma-color-primary-text); }
   p { margin:5px 0; overflow-wrap:anywhere; }
   #document { font-weight:600; }
-  #details,.meta,summary { color:#b6c4d6; }
-  .panel { margin:10px 0; padding:11px 12px; border:1px solid #49556a; border-radius:6px; background:linear-gradient(130deg,#ffffff0c,#ffffff02); }
+  #details,.meta,summary { color:var(--figma-color-secondary-text); }
+  .panel { margin:10px 0; padding:11px 12px; border:1px solid var(--figma-material-glass-edge); border-radius:var(--figma-radius-row); background:linear-gradient(130deg,var(--figma-material-pane-top),var(--figma-material-pane-bottom)); }
   #operation { font-size:14px; font-weight:600; }
   #location { min-height:17px; }
   .controls { margin-top:10px; } label,summary,button { cursor:pointer; }
-  button,select,input:not([type=checkbox]) { border:1px solid #526179; border-radius:4px; background:#232d3e; padding:4px 7px; color:#e7edf6; font:inherit; max-width:100%; }
-  #layer:enabled { background:#1769b6; color:white; } button:disabled { opacity:.55; cursor:default; }
-  :focus-visible { outline:2px solid #9ed5ff; outline-offset:2px; }
-  input[type=checkbox] { vertical-align:middle; accent-color:#1769b6; } details { margin-top:10px; }
+  button,select,input:not([type=checkbox]) { border:1px solid var(--figma-material-glass-edge); border-radius:var(--figma-radius-compact); background:var(--figma-color-field); padding:4px 7px; color:var(--figma-color-primary-text); font:inherit; max-width:100%; }
+  #layer:enabled { background:var(--figma-color-action); color:var(--figma-color-action-ink); } button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:2px solid var(--figma-color-focus); outline-offset:2px; }
+  input[type=checkbox] { vertical-align:middle; accent-color:var(--figma-color-action); } details { margin-top:10px; }
 </style>
 <header><strong><span class="mark" aria-hidden="true"><i style="--tile:#394189"></i><i style="--tile:#554cbc"></i><i style="--tile:#805cf3"></i><i style="--tile:#273354"></i><i style="--tile:#3c4089"></i><i style="--tile:#5953bb"></i><i style="--tile:#1b2433"></i><i style="--tile:#293353"></i><i style="--tile:#3c4089"></i></span>СТРИМ</strong><span id="status" aria-live="polite">Ожидание СТРИМа</span></header>
 <p id="document"></p>

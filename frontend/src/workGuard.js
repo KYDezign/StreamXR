@@ -392,16 +392,22 @@ function hasUnobservableProperties(spec) {
   return Object.keys(spec).some((key) => !observable.has(key)) || (spec.children || []).some(hasUnobservableProperties);
 }
 
-export async function verifyFigmaWrite(tool, args, response, context, read, { observablesOnly = false } = {}) {
+export async function verifyFigmaWrite(tool, args, response, context, read, { observablesOnly = false, readText } = {}) {
   const receipt = jsonObject(response);
   if (tool === 'figma_ds_text') {
     const edits = args.edits || [args];
     const rows = args.edits ? receipt?.rows : [receipt];
-    const ok = Array.isArray(rows) && rows.length === edits.length && edits.every((edit, i) => {
-      const row = rows[i];
-      return row?.id === edit.node_id && row.page === context.page?.id && row.characters === edit.after && typeof row.changed === 'boolean';
-    });
-    return { ok, confirmed: ok ? rows.map(row => row.id) : [], detail: ok ? 'Сверены подписи: ' + rows.length : 'Ответ Bridge расходится с заданными подписями.' };
+    if (!readText || !Array.isArray(rows) || rows.length !== edits.length || !rows.every((row, i) =>
+      row?.id === edits[i].node_id && row.page === context.page?.id && typeof row.changed === 'boolean'))
+      return {ok: false, confirmed: [], detail: 'Нет подтверждения записи для всех целевых слоёв.'};
+    const {file_key, session, page_id} = args;
+    const actual = await readText({file_key, session, page_id, node_ids: edits.map(edit => edit.node_id)});
+    if (actual?.file_key !== file_key || actual.session !== session || actual.page_id !== page_id ||
+        !Array.isArray(actual.rows) || actual.rows.length !== edits.length)
+      return {ok: false, confirmed: [], detail: 'Не удалось подтвердить документ и сеанс повторного чтения.'};
+    const confirmed = edits.filter((edit, i) => actual.rows[i]?.id === edit.node_id &&
+      actual.rows[i].characters === edit.after).map(edit => edit.node_id);
+    return {ok: confirmed.length === edits.length, confirmed, detail: 'Повторным чтением подтверждено ' + confirmed.length + ' из ' + edits.length + ' подписей.'};
   }
   const index = await read();
   const { scope, session } = context;

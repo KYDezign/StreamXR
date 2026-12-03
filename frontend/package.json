@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "predev": "python ../scripts/stream_ds.py check-tokens",
     "dev": "vite",
+    "prebuild": "python ../scripts/stream_release.py prepare",
+    "postbuild": "python ../scripts/stream_release.py seal",
     "build": "vite build",
     "preview": "vite preview",
     "tauri": "tauri"

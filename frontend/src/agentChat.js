@@ -2899,7 +2899,15 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         if (writeContext && !blocked) {
           let checked;
           if (r.ok) {
-            try { checked = await verifyFigmaWrite(call.tool, publicArgs, r.text, writeContext, readFigma); }
+            try { checked = await verifyFigmaWrite(call.tool, publicArgs, r.text, writeContext, readFigma, {
+              readText: async args => {
+                const result = await runCall(figmaReadCall('figma_read_text', args), toolsBy, append, turnId, true);
+                await log(turnId, 'exec', {connector: 'figma_bridge', tool: 'figma_read_text', label: 'Сверка текста в Figma',
+                  status: result.ok ? 'ok' : 'error', changed: false});
+                if (!result.ok) throw new Error(result.text || 'Сверка текста недоступна.');
+                return jsonObject(result.text);
+              }
+            }); }
             catch (error) { checked = { ok: false, detail: String(error.message || error), confirmed: [] }; }
             const status = checked.ok ? 'ok' : 'unverified';
             await log(turnId, 'verification', { signature, callId: r.observationId, workTask: taskId, connector: 'figma_bridge', tool: call.tool, status, result: checked.detail, ids: checked.confirmed });

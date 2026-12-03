@@ -16,7 +16,10 @@ from pathlib import Path
 from auto_builder import NO_CONSOLE, installer_name
 
 ROOT = Path(__file__).resolve().parent
-EXE = ROOT / "frontend" / "src-tauri" / "target" / "release" / "StreamXR.exe"
+TARGET = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "frontend" / "src-tauri" / "target"))
+if not TARGET.is_absolute():
+    TARGET = ROOT / "frontend" / TARGET
+EXE = TARGET / "release" / "StreamXR.exe"
 RELEASE = ROOT / "release"
 CONF = ROOT / "frontend" / "src-tauri" / "tauri.conf.json"
 
@@ -105,12 +108,15 @@ def build_and_test():
             print("СТОП: версия собранного приложения не совпадает с конфигурацией.")
             return 1
         npm = shutil.which("npm.cmd") or shutil.which("npm")
-        if not npm or run([npm, "run", "tauri", "--", "bundle", "--bundles", "nsis", "--ci"], cwd=ROOT / "frontend") != 0:
+        if not npm or run([npm, "run", "tauri", "--", "build", "--bundles", "nsis", "--ci"], cwd=ROOT / "frontend") != 0:
             print("СТОП: упаковка NSIS не завершилась.")
             return 1
     installer = EXE.parent / "bundle" / "nsis" / installer_name(version)
     if not installer.is_file():
         print("СТОП: не собран установщик версии " + version)
+        return 1
+    if run([sys.executable, "scripts/stream_release.py", "verify"]) != 0:
+        print("СТОП: состав выпуска расходится с исходниками.")
         return 1
     if not smoke_test():
         return 1

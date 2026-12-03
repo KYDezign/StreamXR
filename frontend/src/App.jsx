@@ -1,6 +1,7 @@
 import StreamCorePanel, { CORE_TABS } from './StreamCorePanel';
 import WorkObserver from './WorkObserver';
 import WindowControls from './WindowControls';
+import { readTheme, saveTheme } from './theme.js';
 import NewProjectDialog from './NewProjectDialog';
 import ChatTransfer from './ChatTransfer';
 import VoiceInput from './VoiceInput';
@@ -38,7 +39,7 @@ import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, reco
 import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
 import { streamConfig } from './streamLayer';
 import { live } from './liveStatus';
-import { atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
+import { checkFigmaAction, atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
 
 
 // SX_LAUNCH_FIX: конфигурация внешнего MCP-клиента
@@ -1351,6 +1352,14 @@ function QwenPanel({ apiKey, onKey, base, onBase, models, onModels, onChanged })
 }
 
 function FigmaBridgeCard() {
+  const [proof, setProof] = useState('');
+  async function checkAction() {
+    setBusy(true);
+    setProof('Проверяю текст учебного слоя…');
+    try { setProof(await checkFigmaAction()); }
+    catch (error) { setProof(String(error.message || error)); }
+    finally { setBusy(false); }
+  }
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -1374,7 +1383,9 @@ function FigmaBridgeCard() {
         <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>
       </div>
       <p className="hint">Мост поднимается приложением автоматически. В Figma: Plugins → Development → StreamXR Bridge.</p>
-      <div className="conn-row"><button onClick={start} disabled={busy}>{busy ? 'Проверяю…' : 'Проверить мост'}</button></div>
+      <div className="conn-row"><button onClick={start} disabled={busy}>{busy ? 'Проверяю…' : 'Проверить мост'}</button>
+        <button disabled={busy || !st?.plugin} onClick={checkAction} title="Создать, изменить, перечитать и убрать учебный слой в оригинале Stream DS">Проверить действие</button></div>
+      {proof && <p role="status">{proof}</p>}
     </div>
   );
 }
@@ -2333,6 +2344,7 @@ function StreamApp({ archive }) {
   const [searchOn, setSearchOn] = useState(() => load('streamxr.search', false));
   const [panelOn, setPanelOn] = useState(true);
   const [sideTab, setSideTab] = useState('activity');
+  const [theme, setTheme] = useState(readTheme);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [mcpLink, setMcpLink] = useState(() => load('streamxr.mcpLink', true));
   const [mcpStats, setMcpStats] = useState({ polls: 0, jobs: 0, done: 0, last: '', error: '' });
@@ -3666,6 +3678,7 @@ chatInFlight.current = true;
           <HeaderActivity onOpen={openWorkObserver} />
           <button className="ds-search" onClick={() => setPalOpen(true)} title="Поиск по разделам и проектам">
             <NavIcon name="search" /> Поиск <kbd>Ctrl K</kbd></button>
+          <button type="button" className="ds-theme-switch" title="Сменить тему" aria-label="Светлая тема" aria-pressed={theme === 'light'} onClick={() => setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'))}>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</button>
           <details className="ds-controls" onKeyDown={event => { if(event.key === 'Escape') event.currentTarget.open=false; }}>
             <summary>Параметры сеанса</summary><div className="ds-controls-panel">
           <nav className="modes">

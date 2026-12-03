@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { EDITORS, rowTarget, rowTitle, runRows, scopedRequests } from './workObservation';
 import './WorkObserver.css';
+import WindowControls from './WindowControls';
 
 const STATUS = {
   running: 'В работе', waiting: 'Ожидает решения', ok: 'Выполнено',
@@ -309,8 +310,8 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
   }, [recent, selected]);
   return (
     <main className={embeddedScope ? 'wo wo-contained' : 'wo'}>
-      <header className="wo-header">
-        <div><h1>Ход работы</h1><p>{scope ? scope.project || 'Свободный чат' : 'Загружаю проект…'}</p></div>
+      <header className="wo-header" data-tauri-drag-region={embeddedScope ? undefined : ''}>
+        <div data-tauri-drag-region={embeddedScope ? undefined : ''}><h1 data-tauri-drag-region={embeddedScope ? undefined : ''}>Ход работы</h1><p>{scope ? scope.project || 'Свободный чат' : 'Загружаю проект…'}</p></div>
         <div className="wo-controls">
           {onOverview && <button type="button" onClick={onOverview}>Обзор уровня</button>}
           {scope?.project === 'StreamXR' && !lesson
@@ -326,6 +327,7 @@ export default function WorkObserver({ embeddedScope, onOverview } = {}) {
           </select>}
           <button type="button" aria-pressed={!run && !selected} onClick={() => { setRun(''); setSelected(''); }}>Следить</button>
         </div>
+        {!embeddedScope && <WindowControls />}
       </header>
       {error && <p role="alert" className="wo-error">{error}</p>}
       {studyError && <p role="alert" className="wo-error">{studyError}</p>}

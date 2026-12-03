@@ -26,7 +26,7 @@ def variable_name(name):
 
 
 def css_tokens(catalog):
-    variables = [item for item in catalog["variables"] if item["type"] == "COLOR"]
+    variables = [item for item in catalog["variables"] if item["type"] in ("COLOR", "FLOAT")]
     names = {item["id"]: variable_name(item["name"]) for item in variables}
     if len(set(names.values())) != len(names):
         raise ValueError("Повтор имени переменной CSS")
@@ -41,7 +41,9 @@ def css_tokens(catalog):
                 selector = '[data-theme="light"]'
             else:
                 raise ValueError("Неизвестный режим " + mode)
-            if value.get("type") == "VARIABLE_ALIAS":
+            if isinstance(value, (int, float)):
+                css = f"{value:g}px"
+            elif value.get("type") == "VARIABLE_ALIAS":
                 css = "var(" + names[value["id"]] + ")"
             else:
                 rgb = " ".join(str(round(value[channel] * 255)) for channel in "rgb")
@@ -50,6 +52,25 @@ def css_tokens(catalog):
     return "/* Generated from docs/design-system/stream-ds.json by scripts/stream_ds.py */\n" + "\n".join(
         selector + " {\n" + "\n".join(lines) + "\n}" for selector, lines in rules.items()
     ) + "\n"
+
+
+def plugin_styles(catalog, html):
+    """A Figma development plugin loads a single HTML file, so inline its used dark-mode roles."""
+    begin, end = "/* stream-ds:begin */", "/* stream-ds:end */"
+    left, rest = html.split(begin)
+    _, right = rest.split(end)
+    declarations = dict(re.findall(r"  (--figma-[\w-]+): ([^;]+);", css_tokens(catalog).split("}")[0]))
+    needed = set(re.findall(r"var\((--figma-[\w-]+)\)", right))
+    for name in tuple(needed):
+        value = declarations[name]
+        while value.startswith("var("):
+            alias = value[4:-1]
+            if alias in needed:
+                break
+            needed.add(alias)
+            value = declarations[alias]
+    fields = "\n".join(f"    {name}: {declarations[name]};" for name in sorted(needed))
+    return left + begin + "\n  :root {\n" + fields + "\n  }\n  " + end + right
 
 
 def verify_archive():
@@ -84,12 +105,18 @@ def verify_archive():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["verify", "tokens"])
+    parser.add_argument("action", choices=["verify", "tokens", "check-tokens"])
     args = parser.parse_args()
-    expected = css_tokens(load(DS / "stream-ds.json"))
+    catalog = load(DS / "stream-ds.json")
+    expected = css_tokens(catalog)
+    plugin = ROOT / "figma-bridge" / "ui.html"
+    html = plugin.read_text(encoding="utf-8")
+    expected_html = plugin_styles(catalog, html)
     if args.action == "tokens":
         CSS.write_text(expected, encoding="utf-8", newline="\n")
+        plugin.write_text(expected_html, encoding="utf-8", newline="\n")
     else:
-        verify_archive()
-        if CSS.read_text(encoding="utf-8") != expected:
+        if args.action == "verify":
+            verify_archive()
+        if CSS.read_text(encoding="utf-8") != expected or html != expected_html:
             raise SystemExit("Токены устарели. Выполните python scripts/stream_ds.py tokens")

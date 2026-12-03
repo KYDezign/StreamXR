@@ -373,7 +373,7 @@ export function riskOf(connector, tool, args) {
   if (connector === 'shell') return 'exec';
   if (connector === 'backlog' && ['next_task','list_archives','read_archive'].includes(tool)) return 'read';
   if (connector === 'figma_bridge') {
-    if (['figma_info', 'figma_tree', 'figma_help', 'figma_shot', 'figma_components', 'figma_session', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot'].includes(tool)) return 'read';
+    if (['figma_info', 'figma_tree', 'figma_help', 'figma_shot', 'figma_components', 'figma_session', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'].includes(tool)) return 'read';
     if (['figma_page', 'figma_styles', 'figma_vars'].includes(tool)) {
       return (args?.action ?? 'list') === 'list' ? 'read' : 'write';
     }
@@ -1153,7 +1153,7 @@ export const STREAM_INTERFACE_TOOLS = [
   interfaceTool('open_figma', 'Открыть установленную Figma Desktop и запустить локальный мост СТРИМа.', 'read', {}),
   interfaceTool('figma_read', 'Прочитать дерево, компоненты или экспорт страницы Figma через мост СТРИМа. Доступно внешнему исполнителю.', 'read', {
     file: interfaceString(180),
-    tool: { type: 'string', enum: ['figma_session', 'figma_tree', 'figma_components', 'figma_shot', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot'] },
+    tool: { type: 'string', enum: ['figma_session', 'figma_tree', 'figma_components', 'figma_shot', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'] },
     arguments: { type: 'object' },
   }),
   interfaceTool('figma_capture_asis', 'Отрисовать фактически открытый экран СТРИМа на уже согласованной странице AS-IS и экспортировать PNG.', 'write', {

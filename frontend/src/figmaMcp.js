@@ -4,7 +4,7 @@ import { extractFigmaOutputPages, sameFigmaDocumentName, sourcePageRole, toolArg
 import { jsonObject, prepareFigmaWrite, stepCriterion, stepDestinations, verifyFigmaWrite } from './workGuard';
 
 const fontCatalog=new Map();
-const READ_TOOLS = new Set(['figma_session', 'figma_tree', 'figma_components', 'figma_study_notes', 'figma_shot', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot']);
+const READ_TOOLS = new Set(['figma_session', 'figma_tree', 'figma_components', 'figma_study_notes', 'figma_shot', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text']);
 const REGION_NAMES = {
   sidebar: 'Навигация', toolbar: 'Панель режима и модели', content: 'Содержимое',
   section: 'Раздел', conversation: 'Рабочая область', 'message-list': 'Область сообщений',
@@ -275,6 +275,27 @@ async function callFigma(tool, args = {}, projectRoot, cacheRun, temporary = fal
   const parsed = jsonObject(result);
   if (!parsed) throw new Error('Мост Figma вернул неполный ответ.');
   return parsed;
+}
+
+export async function checkFigmaAction() {
+  const session = await callFigma('figma_session');
+  if (!session.canonicalStreamDS || !session.independentTextRead) throw new Error('Откройте оригинал Stream DS с обновлённым Bridge.');
+  const scope = {file_key: session.fileKey, session: session.session, page_id: session.page};
+  const target = await callFigma('figma_practice_target', {...scope, action: 'open'});
+  const readText = (args) => callFigma('figma_read_text', args);
+  try {
+    const initial = await readText({...scope, node_ids: [target.id]});
+    const edit = {...scope, node_id: target.id, before: 'Проверка начата', after: 'Результат подтверждён'};
+    if (initial.rows?.[0]?.characters !== edit.before) throw new Error('Исходный текст изменился.');
+    const result = await callFigma('figma_ds_text', edit);
+    const verify = receipt => verifyFigmaWrite('figma_ds_text', edit, JSON.stringify(receipt), {page: {id: scope.page_id}}, null, {readText});
+    if (!result.changed || !(await verify(result)).ok) throw new Error('Правка не подтверждена повторным чтением.');
+    const repeat = await callFigma('figma_ds_text', edit);
+    if (repeat.changed || !(await verify(repeat)).ok) throw new Error('Повтор изменил результат.');
+    return 'Текст слоя ' + target.id + ' проверен. Повтор сохранил результат. Учебный слой удалён.';
+  } finally {
+    await callFigma('figma_practice_target', {...scope, action: 'close', node_id: target.id});
+  }
 }
 
 export async function pruneAsIsCopies(project, destination, base, evidence) {

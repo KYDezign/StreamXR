@@ -8,12 +8,10 @@ import json
 import os
 import shutil
 import sqlite3
-import struct
 import subprocess
 import sys
 import tempfile
 import time
-import zlib
 from pathlib import Path
 
 # --- КОНФИГУРАЦИЯ ---
@@ -121,60 +119,7 @@ def run(cmd: list, cwd: Path = REPO_ROOT, check: bool = True) -> int:
 
 def write(path: Path, text: str):
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.name == "tauri.conf.json":
-        try:
-            data = json.loads(text)
-            nsis = data.setdefault("bundle", {}).setdefault("windows", {}).setdefault("nsis", {})
-            local = os.environ.get("LOCALAPPDATA")
-            user_exe = Path(local) / "Programs" / "StreamXR" / "streamxr.exe" if local else None
-            default_scope = "currentUser" if user_exe and user_exe.is_file() else "perMachine"
-            scope = os.environ.get("STREAMXR_INSTALL_SCOPE", default_scope)
-            if scope not in ("currentUser", "perMachine"):
-                raise ValueError("Неизвестный режим установки StreamXR")
-            nsis["installMode"] = scope
-            nsis["installerIcon"] = "icons/icon.ico"
-            nsis["uninstallerIcon"] = "icons/icon.ico"
-            if scope == "currentUser":
-                nsis["installerHooks"] = "./windows/current_user.nsh"
-            else:
-                nsis.pop("installerHooks", None)
-            data["bundle"]["resources"] = {
-                "icons/icon.ico": "resources/brand/stream-mark.ico",
-                "../../tools/streamxr_mcp_http.cjs": "resources/mcp/streamxr_mcp_http.cjs",
-                "../../tools/streamxr_mcp_server.js": "resources/mcp/streamxr_mcp_server.js",
-                "../../tools/streamxr-watch/target/release/streamxr-watch.exe": "resources/mcp/streamxr-watch.exe",
-                "../../figma-bridge/manifest.json": "resources/plugins/figma/manifest.json",
-                "../../figma-bridge/code.js": "resources/plugins/figma/code.js",
-                "../../figma-bridge/ui.html": "resources/plugins/figma/ui.html",
-            }
-            text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-        except ValueError as e:
-            raise ValueError(f"tauri.conf.json: не удалось настроить установку: {e}") from e
     path.write_text(text, encoding="utf-8", newline="\n")
-
-
-def write_if_missing(path: Path, text: str):
-    """Исходники интерфейса не трогаем, если они уже есть (источник правды — frontend/src)."""
-    if path.exists():
-        return
-    write(path, text)
-
-
-def make_png(path: Path, size: int = 512):
-    """Простая PNG-иконка (однотонный квадрат) без внешних библиотек."""
-    r, g, b = 32, 96, 220
-    row = b"\x00" + bytes([r, g, b, 255]) * size
-    raw = row * size
-
-    def chunk(tag: bytes, data: bytes) -> bytes:
-        body = tag + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
-
-    png = b"\x89PNG\r\n\x1a\n"
-    png += chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
-    png += chunk(b"IDAT", zlib.compress(raw, 9))
-    png += chunk(b"IEND", b"")
-    path.write_bytes(png)
 
 
 # --- ФАЗА 1: СРЕДА ---
@@ -230,173 +175,29 @@ def setup_frontend():
     global CURRENT_STEP
     CURRENT_STEP = "frontend (Vite)"
     log("Настройка фронтенда...")
-    FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
-
-    pkg = {
-        "name": "streamxr-frontend",
-        "private": True,
-        "version": "0.1.0",
-        "type": "module",
-        "scripts": {
-            "dev": "vite",
-            "build": "vite build",
-            "preview": "vite preview",
-            "tauri": "tauri",
-        },
-    }
-    pkg_path = FRONTEND_DIR / "package.json"
-    if pkg_path.exists():
-        try:
-            old = json.loads(pkg_path.read_text(encoding="utf-8"))
-            old.update({k: v for k, v in pkg.items() if k != "scripts"})
-            old["scripts"] = {**old.get("scripts", {}), **pkg["scripts"]}
-            pkg = old
-        except json.JSONDecodeError as e:
-            log(f"⚠️ package.json повреждён, будет перезаписан: {e}", is_action=False)
-    write(pkg_path, json.dumps(pkg, indent=2, ensure_ascii=False))
-
-    write_if_missing(FRONTEND_DIR / "index.html",
-          '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="UTF-8" />\n'
-          '<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n'
-          '<title>StreamXR</title>\n</head>\n<body>\n<div id="root"></div>\n'
-          '<script type="module" src="/src/main.jsx"></script>\n</body>\n</html>\n')
-    write_if_missing(FRONTEND_DIR / "src" / "main.jsx",
-          "import React from 'react';\nimport ReactDOM from 'react-dom/client';\n"
-          "import App from './App.jsx';\n\n"
-          "ReactDOM.createRoot(document.getElementById('root')).render(<App />);\n")
-    write_if_missing(FRONTEND_DIR / "src" / "App.jsx",
-          "export default function App() {\n"
-          "  return (\n"
-          "    <div style={{ fontFamily: 'sans-serif', padding: 24 }}>\n"
-          "      <h1>StreamXR</h1>\n"
-          "      <p>Приложение запущено.</p>\n"
-          "    </div>\n"
-          "  );\n"
-          "}\n")
-    write_if_missing(FRONTEND_DIR / "vite.config.js",
-          "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\n"
-          "export default defineConfig({\n"
-          "  plugins: [react()],\n"
-          "  clearScreen: false,\n"
-          "  server: { port: 5173, strictPort: true },\n"
-          "});\n")
-
-    if not (FRONTEND_DIR / "node_modules" / "vite").exists():
-        run(["npm", "install", "react", "react-dom"], cwd=FRONTEND_DIR)
-        run(["npm", "install", "--save-dev", "vite", "@vitejs/plugin-react"], cwd=FRONTEND_DIR)
-    else:
-        log("node_modules уже установлены (vite, react) — пропускаю.", is_action=False)
-
-    if not (FRONTEND_DIR / "node_modules" / "@tauri-apps" / "cli").exists():
-        run(["npm", "install", "@tauri-apps/api"], cwd=FRONTEND_DIR)
-        run(["npm", "install", "--save-dev", "@tauri-apps/cli@^2"], cwd=FRONTEND_DIR)
-    else:
-        log("@tauri-apps/cli уже установлен — пропускаю.", is_action=False)
-
-    log("Проверка сборки фронтенда (vite build)...")
-    run(["npm", "run", "build"], cwd=FRONTEND_DIR)
-    log("✅ Frontend готов.")
+    manifest = FRONTEND_DIR / "package.json"
+    if not manifest.is_file() or not (FRONTEND_DIR / "package-lock.json").is_file():
+        fail("В рабочей копии отсутствуют манифесты frontend. Восстановите их из Git.")
+    if not all((FRONTEND_DIR / "node_modules" / pkg).exists() for pkg in ("vite", "@tauri-apps/cli", "react")):
+        run(["npm", "ci"], cwd=FRONTEND_DIR)
 
 
-# --- ФАЗА 4: TAURI v2 (вручную) ---
 def setup_tauri():
     global CURRENT_STEP
-    CURRENT_STEP = "Tauri (ручная структура)"
-    log("Создание структуры Tauri v2...")
-    SRC_TAURI_DIR.mkdir(parents=True, exist_ok=True)
-
-    write(SRC_TAURI_DIR / "Cargo.toml",
-          '[package]\nname = "streamxr"\nversion = "0.1.0"\nedition = "2021"\n\n'
-          '[lib]\nname = "streamxr_lib"\ncrate-type = ["staticlib", "cdylib", "rlib"]\n\n'
-          '[build-dependencies]\ntauri-build = { version = "2", features = [] }\n\n'
-          '[dependencies]\ntauri = { version = "2", features = [] }\n'
-          'serde = { version = "1", features = ["derive"] }\nserde_json = "1"\n'
-          'reqwest = { version = "0.12", features = ["json"] }\n'
-          'sha2 = "0.10"\n'
-          'uuid = { version = "1", features = ["v4"] }\n'
-          'tempfile = "3"\n'
-          'keyring = { version = "3", features = ["windows-native"] }\n'
-          'regex = "1"\nurlencoding = "2"\n'
-          'base64 = "0.22"\nscreenshots = "0.8"\nimage = "0.24"\n'
-          'tokio = { version = "1", features = ["process", "io-util", "sync", "time", "rt"] }\n\n'
-          "[target.'cfg(windows)'.dependencies]\n"
-          'webview2-com = "0.39.1"\n'
-          'windows = { version = "0.62.2", features = [\n'
-          '    "Win32_Foundation",\n'
-          '    "Win32_Graphics_Dwm",\n'
-          '    "Win32_System_Com",\n'
-          '    "Win32_System_Ole",\n'
-          '    "Win32_System_Threading",\n'
-          '    "Win32_System_Variant",\n'
-          '    "Win32_UI_Accessibility",\n'
-          '    "Win32_UI_Input_KeyboardAndMouse",\n'
-          '    "Win32_UI_WindowsAndMessaging",\n'
-          '] }\n')
-    write(SRC_TAURI_DIR / "build.rs", "fn main() {\n    tauri_build::build()\n}\n")
-    write(SRC_TAURI_DIR / "src" / "main.rs",
-          '#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]\n\n'
-          "fn main() {\n    streamxr_lib::run()\n}\n")
-    write_if_missing(SRC_TAURI_DIR / "src" / "lib.rs",
-          "#[cfg_attr(mobile, tauri::mobile_entry_point)]\n"
-          "pub fn run() {\n"
-          "    tauri::Builder::default()\n"
-          "        .run(tauri::generate_context!())\n"
-          '        .expect("error while running StreamXR");\n'
-          "}\n")
-    write(SRC_TAURI_DIR / "capabilities" / "default.json",
-          json.dumps({
-              "$schema": "../gen/schemas/desktop-schema.json",
-              "identifier": "default",
-              "description": "Основные права окон StreamXR",
-              "windows": ["main", "work-observer"],
-              "permissions": ["core:default"],
-          }, indent=2))
-
-    # Иконки: исходный PNG -> `tauri icon` генерирует icon.ico и остальные
-    icons_dir = SRC_TAURI_DIR / "icons"
-    if not (icons_dir / "icon.ico").exists():
-        icons_dir.mkdir(exist_ok=True)
-        src_png = FRONTEND_DIR / "app-icon.png"
-        if not src_png.exists():
-            make_png(src_png)
-        run(["npm", "run", "tauri", "--", "icon", str(src_png)], cwd=FRONTEND_DIR)
-
-    # Версию поднимаем здесь: в conf ниже она попадает уже новой.
-    version = bump_version()
-
-    # В Tauri v2 окна и безопасность лежат внутри "app"
-    conf = {
-        "$schema": "https://schema.tauri.app/config/2",
-        "productName": "StreamXR",
-        "version": version,
-        "identifier": "com.streamxr.desktop",
-        "build": {
-            "frontendDist": "../dist",
-            "devUrl": "http://localhost:5173",
-            "beforeDevCommand": "npm run dev",
-            "beforeBuildCommand": "npm run build",
-        },
-        "app": {
-            "windows": [
-                {"label": "main", "title": "StreamXR", "width": 1100, "height": 750, "decorations": False}
-            ],
-            "security": {"csp": None},
-        },
-        "bundle": {
-            "active": True,
-            "targets": ["nsis"],
-            "useLocalToolsDir": True,
-            "icon": [
-                "icons/32x32.png",
-                "icons/128x128.png",
-                "icons/128x128@2x.png",
-                "icons/icon.icns",
-                "icons/icon.ico",
-            ],
-        },
-    }
-    write(SRC_TAURI_DIR / "tauri.conf.json", json.dumps(conf, indent=2))
-    log("✅ Структура Tauri готова.")
+    CURRENT_STEP = "конфигурация Tauri"
+    config = SRC_TAURI_DIR / "tauri.conf.json"
+    conf = json.loads(config.read_text(encoding="utf-8"))
+    nsis = conf["bundle"]["windows"]["nsis"]
+    scope = os.environ.get("STREAMXR_INSTALL_SCOPE", nsis["installMode"])
+    if scope not in ("currentUser", "perMachine"):
+        fail("Неизвестный режим установки StreamXR")
+    nsis["installMode"] = scope
+    if scope == "currentUser":
+        nsis["installerHooks"] = "./windows/current_user.nsh"
+    else:
+        nsis.pop("installerHooks", None)
+    conf["version"] = bump_version()
+    write(config, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
 
 
 def bump_version() -> str:
@@ -432,6 +233,10 @@ def bump_version() -> str:
         except (ValueError, OSError) as e:
             log(f"⚠️ версия в package.json не обновлена: {e}", is_action=False)
 
+    lock_path = FRONTEND_DIR / "package-lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    lock["version"] = lock["packages"][""]["version"] = new
+    write(lock_path, json.dumps(lock, indent=2, ensure_ascii=False) + "\n")
     log(f"Версия: {current} → {new}")
     return new
 
@@ -465,8 +270,12 @@ def publish_installer(installer):
 
 def collect_release(publish=True):
     global CURRENT_STEP
+    run([sys.executable, "scripts/stream_release.py", "verify"], cwd=REPO_ROOT)
     CURRENT_STEP = "релиз"
-    bundle = SRC_TAURI_DIR / "target" / "release" / "bundle" / "nsis"
+    target = Path(os.environ.get("CARGO_TARGET_DIR", SRC_TAURI_DIR / "target"))
+    if not target.is_absolute():
+        target = FRONTEND_DIR / target
+    bundle = target / "release" / "bundle" / "nsis"
     config = SRC_TAURI_DIR / "tauri.conf.json"
     version = json.loads(config.read_text(encoding="utf-8"))["version"]
     installer = bundle / installer_name(version)
@@ -475,7 +284,7 @@ def collect_release(publish=True):
     if publish:
         publish_installer(installer)
 
-    app_exe = SRC_TAURI_DIR / "target" / "release" / "streamxr.exe"
+    app_exe = target / "release" / "streamxr.exe"
     if app_exe.exists():
         log(f"✅ Запускаемый файл без установки: {app_exe}")
 

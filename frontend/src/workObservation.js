@@ -64,7 +64,7 @@ const TOOLS = {
   web_search: 'Поиск в интернете', fs_search: 'Поиск по файлам', fs_read: 'Чтение файла',
   fs_list: 'Просмотр папки', fs_write: 'Запись файла', fs_edit: 'Изменение файла',
   open_figma: 'Открытие Figma', figma_session: 'Проверка открытого файла', figma_tree: 'Чтение слоёв',
-  figma_design_context: 'Чтение структуры макета', figma_create: 'Создание в Figma',
+  figma_read_text: 'Сверка текста в Figma', figma_design_context: 'Чтение структуры макета', figma_create: 'Создание в Figma',
   figma_update: 'Изменение в Figma', figma_shot: 'Экспорт изображения',
   list: 'Поиск в ядре', read: 'Чтение из ядра', query_model: 'Запрос к модели',
   study_fetch: 'Чтение учебного сайта', study_review: 'Проверка контрольного ответа',

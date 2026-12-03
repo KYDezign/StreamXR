@@ -16,6 +16,7 @@
         "title": "StreamXR",
         "width": 1100,
         "height": 750,
+        "backgroundColor": "#12151e",
         "decorations": false
       }
     ],

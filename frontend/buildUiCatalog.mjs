@@ -12,20 +12,25 @@ export function buildUiCatalog(root, watch = () => {}) {
   const styles = [];
   const fileName = (path) => relative(root, path).replaceAll('\\', '/');
 
-  function visitFile(path) {
+  function visitFile(path, layers = []) {
     if (sources.has(path)) return;
     watch(path);
     const text = readFileSync(path, 'utf8');
     sources.set(path, text);
     const file = fileName(path);
     if (extname(path) === '.css') {
-      postcss.parse(text, { from: path }).walkRules((rule) => {
+      const sheet = postcss.parse(text, { from: path });
+      sheet.walkAtRules('import', rule => {
+        const match = /^(?:url\(\s*)?['"](\.[^'"]+)['"]\s*\)?(?:\s+layer\(([\w.-]+)\))?$/u.exec(rule.params);
+        if (match) visitFile(resolve(dirname(path), match[1]), match[2] ? [...layers, '@layer ' + match[2]] : layers);
+      });
+      sheet.walkRules((rule) => {
         if (/keyframes$/u.test(rule.parent.name || '')) return;
         const context = [];
         for (let parent = rule.parent; parent?.type === 'atrule'; parent = parent.parent) {
           context.unshift(`@${parent.name} ${parent.params}`);
         }
-        styles.push({ file, selector: rule.selector, context, declarations: rule.nodes
+        styles.push({ file, selector: rule.selector, context: [...layers, ...context], declarations: rule.nodes
           .filter((node) => node.type === 'decl').map(({ prop, value, important }) => [prop, value, Boolean(important)]) });
       });
       return;
@@ -33,7 +38,15 @@ export function buildUiCatalog(root, watch = () => {}) {
     const { program, errors } = parseSync(path, text);
     if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
     const imports = new Map();
-    for (const entry of program.body.filter((node) => node.type === 'ImportDeclaration')) {
+    function* dependencies(node) {
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'ImportDeclaration' || node.type === 'ImportExpression') {
+        if (typeof node.source?.value === 'string') yield node;
+        return;
+      }
+      for (const child of Object.values(node)) yield* dependencies(child);
+    }
+    for (const entry of dependencies(program)) {
       const specifier = entry.source.value;
       if (!specifier.startsWith('.')) continue;
       const base = resolve(dirname(path), specifier);
@@ -41,7 +54,7 @@ export function buildUiCatalog(root, watch = () => {}) {
         .find((candidate) => sources.has(candidate) || canRead(candidate));
       if (!target || !/\.(?:jsx?|css)$/u.test(target)) continue;
       visitFile(target);
-      for (const binding of entry.specifiers) imports.set(binding.local.name, fileName(target));
+      for (const binding of entry.specifiers || []) imports.set(binding.local.name, fileName(target));
     }
     if (extname(path) !== '.jsx') return;
 
@@ -132,6 +145,12 @@ export function buildUiCatalog(root, watch = () => {}) {
   }
 
   visitFile(resolve(root, 'src/main.jsx'));
+  for (const component of ['src/App.jsx:App', 'src/WorkObserver.jsx:WorkObserver']) {
+    if (!components[component]) throw new Error('Каталог интерфейса не содержит ' + component);
+  }
+  for (const file of ['src/ds-tokens.css', 'src/StreamDesign.css', 'src/WorkObserver.css']) {
+    if (!styles.some(rule => rule.file === file)) throw new Error('Каталог стилей не содержит ' + file);
+  }
   const revision = createHash('sha256');
   for (const [path, text] of sources) revision.update(fileName(path)).update('\0').update(text).update('\0');
   const rustCommands = {};

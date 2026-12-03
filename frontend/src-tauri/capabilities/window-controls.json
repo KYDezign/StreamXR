@@ -2,7 +2,8 @@
   "identifier": "window-controls",
   "description": "Управление рамкой основного окна СТРИМа",
   "windows": [
-    "main"
+    "main",
+    "work-observer"
   ],
   "permissions": [
     "core:window:allow-close",

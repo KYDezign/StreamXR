@@ -146,8 +146,8 @@ def current_release_note(changelog, version):
             "Роли и доступность исполнителей показаны в разделе «Агенты».\n")
 
 
-def build():
-    """Package versioned product materials; profile export is a separate operation."""
+def build(check_only=False):
+    """Package or verify versioned product materials independently of the user profile."""
     files, aliases, skills, bodies, agents = {}, {}, [], {}, []
     sources = []
     for folder in ("agents", "skills", "knowledge/figma_ref"):
@@ -172,8 +172,14 @@ def build():
                            "updated": 0, "triggers": [s.strip() for s in triggers[1].split(",")] if triggers else []})
             bodies[skill_id] = body
         if key.startswith("agents/") and path.suffix == ".md" and path.stem not in ("README", "PRINCIPLES", "agents"):
-            agents.append({"id": path.stem, "name": title, "instruction": body, "enabled": True,
-                           "builtin": True, "updated": 0})
+            agent = {"id": path.stem, "name": title, "instruction": body, "enabled": True,
+                     "builtin": True, "updated": 0}
+            if path.stem == "devops":
+                agent.update(zone="сборка и поставка", prefer="local", connectors=["shell", "ui"],
+                             mission="Сверяет эталон Stream DS, фронтенд, нативные ресурсы и установленное окно.",
+                             rules=["Привязывай вывод к версии, пути и свидетельству каждой проверки.",
+                                    "Получай отдельное поручение на установку и публикацию."])
+            agents.append(agent)
     version = read_json(ROOT / "frontend/src-tauri/tauri.conf.json", {})["version"]
     files["CHANGELOG.md"]["content"] = current_release_note(files["CHANGELOG.md"]["content"], version)
     references, unresolved = {}, []
@@ -185,6 +191,10 @@ def build():
     data = {"schemaVersion": 1, "files": files, "aliases": aliases, "references": references, "unresolved": unresolved,
             "snapshot": {"schemaVersion": 1, "agents": agents, "skills": skills, "skillBodies": bodies,
                          "models": [], "documents": {}, "projects": {}, "journal": [], "decisions": []}}
+    if check_only:
+        if not BUNDLE.is_file() or json.loads(BUNDLE.read_bytes()) != data:
+            raise SystemExit("Встроенное ядро устарело. Выполните python core_knowledge.py build")
+        return
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=BUNDLE.parent, suffix=".tmp", delete=False) as pending:
         output = Path(pending.name)
         try:
@@ -203,11 +213,11 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["build", "export"])
+    parser.add_argument("command", choices=["build", "verify", "export"])
     parser.add_argument("--profile", type=Path)
     args = parser.parse_args()
-    if args.command == "build":
-        build()
+    if args.command in ("build", "verify"):
+        build(check_only=args.command == "verify")
     else:
         data = export(args.profile or profile_root())
         print(f"Снимок сохранён: {len(data['agents'])} агентов, {len(data['skills'])} навыков")

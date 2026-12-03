@@ -87,13 +87,19 @@ function pickAgents(reg, intent, targets) {
 function pickSkills(reg, text, targets) {
   const t = String(text || '').toLowerCase();
   const skills = (reg.skills || []).filter((s) => s.enabled);
-  const figma = targets.includes('figma') ? skills.find((s) => s.id === 'figma-spektr') : null;
-  const matches = (skills || []).filter((s) => s !== figma
+  const figma = targets.includes('figma') ? ['figma-spektr', 'figma-verified-action'].flatMap(id => skills.filter(s => s.id === id)) : [];
+  const matches = skills.filter((s) => !figma.includes(s) && s.id !== 'figma-verified-action'
     && (!s.id.startsWith('blender-') || targets.includes('blender'))
     && (s.triggers || []).some((k) => k && t.includes(String(k).toLowerCase())))
     .sort((left, right) => Number(right.source === 'learned') - Number(left.source === 'learned')
       || (right.updated || 0) - (left.updated || 0));
-  return figma ? [figma, ...matches] : matches;
+  return [...figma, ...matches];
+}
+
+function isDeliveryRequest(text) {
+  const topic = String(text || '').toLowerCase();
+  return /\bdevops\b|девопс|\bnsis\b|сборк.{0,24}(?:tauri|rust)|(?:tauri|rust).{0,24}сборк/iu.test(topic) ||
+    /(?:проверь|провер|аудит|собер|подготов|выпуст|контрол|единый|свер).{0,50}(?:релиз|сборк|установщик|пайплайн)|(?:релиз|пайплайн|поставка).{0,40}(?:стрим|streamxr|tauri|фигм|figma)/iu.test(topic);
 }
 
 export function sxPlan(text, reg, toolsBy, ctx) {
@@ -103,8 +109,11 @@ export function sxPlan(text, reg, toolsBy, ctx) {
     const match = (rows || []).find((row) => row.id === id && row.enabled);
     return match ? [match] : [];
   }).slice(0, cap);
+  const pipelineReview = !ctx?.internalOnly && isDeliveryRequest(text);
   const chosen = verified(reg.agents, ctx?.selection?.agents, 7);
-  const agents = chosen.length ? [...verified(reg.agents, ['stream'], 1), ...(chosen || []).filter(({ id }) => id !== 'stream')] : pickAgents(reg, intent, targets);
+  const assigned = chosen.length ? chosen : pickAgents(reg, intent, targets);
+  const agents = [...new Set([...verified(reg.agents, ['stream'], 1),
+    ...(pipelineReview ? verified(reg.agents, ['devops'], 1) : []), ...assigned])];
   const topicSkills = pickSkills(reg, text, targets);
   const proposedSkills = verified(reg.skills, ctx?.selection?.skills, 5)
     .filter(({ id }) => !id.startsWith('blender-') || targets.includes('blender'));
@@ -136,7 +145,7 @@ export function sxWorkerContext(plan, skillBodies) {
     L.push('- ' + a.name + ' [' + a.id + ']: ' + (a.mission || ''));
     (a.rules || []).slice(0, 6).forEach((r) => L.push('    * ' + r));
     const body = String(a.instruction || '').trim();
-    if (body) L.push('    Инструкция роли:\n' + body.slice(0, a.id === 'figma' || a.id === 'ux-ui' || a.id === 'roy' || a.id === 'roy-figma' ? 1200 : 500));
+    if (body) L.push('    Инструкция роли:\n' + body.slice(0, ['devops', 'figma', 'ux-ui', 'roy', 'roy-figma'].includes(a.id) ? 1200 : 500));
   });
   // Контекст инструмента добавляется после инструкций назначенных ролей.
   const keys = Object.keys(plan.names || {});

@@ -115,6 +115,15 @@ test('batch text edits validate all layers and load each font once before changi
   const out=await call('figma_ds_text',edit);assert.equal(loads,1);
   assert.equal(out.rows.map(r=>r.characters).join(''),'AB');
   assert.equal((await call('figma_ds_text',edit)).rows.some(r=>r.changed),false);assert.equal(loads,1);
+  nodes.b.characters = 'Правка после записи';
+  const args = {file_key:key, session, page_id:page.id, node_ids:['a','b']};
+  const checked = await call('figma_read_text',args);
+  assert.equal(checked.rows[0].characters,'A');
+  assert.equal(checked.rows[1].characters,'Правка после записи');
+  assert.equal(checked.session,session);
+  await assert.rejects(call('figma_read_text',{...args,page_id:'wrong'}));
+  await assert.rejects(call('figma_read_text',{...args,session:'stale'}));
+  await assert.rejects(call('figma_read_text',{...args,node_ids:['a','a']}));
 });
 
 test('local main component identifies the original when fileKey is unavailable', async () => {

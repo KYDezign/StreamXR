@@ -1,7 +1,13 @@
+import './foundations.css';
+import { applyTheme, readTheme } from './theme.js';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
+applyTheme(readTheme());
+window.addEventListener('storage', event => {
+  if (event.key === 'streamxr.theme' || event.key === null) applyTheme(readTheme());
+});
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const observer = window.__TAURI_INTERNALS__ && getCurrentWindow().label === 'work-observer';
 const entry = observer ? import('./WorkObserver.jsx') : import('./App.jsx');

@@ -355,14 +355,14 @@ struct FigmaLesson {
     needs: String,
 }
 
-fn add_figma_curriculum(dir: &Path) -> Result<(), String> {
+fn add_figma_curriculum(dir: &Path, only: Option<&str>) -> Result<(), String> {
     let path = dir.join("skills.json");
     let mut registry = read_json(&path, json!([]))?;
     let rows = registry.as_array_mut().ok_or("Повреждён реестр навыков")?;
     let lessons: Vec<FigmaLesson> = serde_json::from_str(include_str!("figma_curriculum.json"))
         .map_err(|error| error.to_string())?;
     let mut added = false;
-    for lesson in lessons {
+    for lesson in lessons.into_iter().filter(|lesson| only.is_none_or(|id| id == lesson.id)) {
         if rows.iter().filter_map(|row| row["id"].as_str()).any(|id| id.eq_ignore_ascii_case(&lesson.id)) {
             continue;
         }
@@ -380,8 +380,15 @@ fn add_figma_curriculum(dir: &Path) -> Result<(), String> {
 
 fn initialize_dir(dir: &Path) -> Result<(), String> {
     let marker = dir.join("knowledge_manifest.json");
-    let previous = read_json(&marker, json!({}))?;
-    if previous["version"] == env!("CARGO_PKG_VERSION") { return Ok(()); }
+    let mut previous = read_json(&marker, json!({}))?;
+    if previous["version"] == env!("CARGO_PKG_VERSION") && previous["devopsAgentVersion"] == 1 {
+        if previous["figmaCurriculumVersion"] != 2 {
+            add_figma_curriculum(dir, Some("figma-verified-action"))?;
+            previous["figmaCurriculumVersion"] = json!(2);
+            write_json(&marker, &previous)?;
+        }
+        return Ok(());
+    }
     let bundle: Value = serde_json::from_str(SEED).map_err(|error| error.to_string())?;
     validate_snapshot(&bundle["snapshot"])?;
     if dir.join("skills.json").exists() {
@@ -424,10 +431,18 @@ fn initialize_dir(dir: &Path) -> Result<(), String> {
             import_data(dir, &bundle["snapshot"])?;
         }
     }
-    add_figma_curriculum(dir)?;
+    add_figma_curriculum(dir, None)?;
     let agents_path = dir.join("agents.json");
     let mut agents = read_json(&agents_path, json!([]))?;
     if let Some(rows) = agents.as_array_mut() {
+        if previous["devopsAgentVersion"] != 1 && !rows.iter().any(|row| {
+            row["id"].as_str().is_some_and(|id| id.eq_ignore_ascii_case("devops"))
+        }) {
+            let devops = bundle["snapshot"]["agents"].as_array()
+                .and_then(|defaults| defaults.iter().find(|row| row["id"] == "devops"))
+                .ok_or("В заводском реестре отсутствует агент DevOps")?;
+            rows.push(devops.clone());
+        }
         for agent in rows {
             let id = agent["id"].as_str().unwrap_or("");
             let key = format!("agents/{id}.md");
@@ -448,7 +463,7 @@ fn initialize_dir(dir: &Path) -> Result<(), String> {
         entries
     };
     write_json(&marker, &json!({
-        "version":env!("CARGO_PKG_VERSION"),"hashes":hashes,
+        "version":env!("CARGO_PKG_VERSION"),"figmaCurriculumVersion":2,"devopsAgentVersion":1,"hashes":hashes,
         "aliases":merge_index("aliases"),"references":merge_index("references"),"unresolved":bundle["unresolved"],
     }))
 }
@@ -964,6 +979,36 @@ mod tests {
         let removed = json!({"tasks": [{"id": "B181"}, {"id": "B273"}]});
         assert!(validate_backlog_write(Some(&raw), Some(&raw), &removed, Some("B274")).is_ok());
         assert!(validate_backlog_write(Some(&raw), Some(&raw), &removed, None).is_err());
+    }
+
+    #[test]
+    fn devops_agent_migrates_once_without_overwriting_a_profile() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("stream-core");
+        std::fs::create_dir(&dir).unwrap();
+        initialize_dir(&dir).unwrap();
+        let registry = dir.join("agents.json");
+        let marker = dir.join("knowledge_manifest.json");
+        let mut agents = read_json(&registry, Value::Null).unwrap();
+        let expected = agents.as_array().unwrap().iter().find(|agent| agent["id"] == "devops").unwrap().clone();
+        assert_eq!(expected["enabled"], true);
+        assert_eq!(expected["name"], "DevOps");
+        assert!(expected["instruction"].as_str().unwrap().contains("ui.installation_report"));
+        agents.as_array_mut().unwrap().retain(|agent| agent["id"] != "devops");
+        write_json(&registry, &agents).unwrap();
+        let mut older = read_json(&marker, Value::Null).unwrap();
+        older.as_object_mut().unwrap().remove("devopsAgentVersion");
+        write_json(&marker, &older).unwrap();
+        initialize_dir(&dir).unwrap();
+        let mut upgraded = read_json(&registry, Value::Null).unwrap();
+        assert_eq!(upgraded.as_array().unwrap().last(), Some(&expected));
+        let custom = upgraded.as_array_mut().unwrap().last_mut().unwrap();
+        custom["enabled"] = json!(false);
+        custom["instruction"] = json!("Проверено на моей установке.");
+        write_json(&registry, &upgraded).unwrap();
+        write_json(&marker, &older).unwrap();
+        initialize_dir(&dir).unwrap();
+        assert_eq!(read_json(&registry, Value::Null).unwrap(), upgraded);
     }
 
     #[test]

@@ -40,7 +40,7 @@ SKIP = {".git", "node_modules", "target", "dist", "release", "logs", "build", "_
         "_to_delete", ".venv", "venv", "gen", "legacy", "__pycache__", "reports"}
 TEXT_EXT = {".rs", ".js", ".jsx", ".ts", ".tsx", ".py", ".json", ".md", ".css", ".html", ".toml", ".yml", ".yaml"}
 # файлы, которые пересоздаёт auto_builder.py: правка пропадёт при следующей сборке
-GENERATED = {"cargo.toml", "tauri.conf.json", "default.json", "handoff.md", "backlog.md"}
+GENERATED = {"handoff.md", "backlog.md"}
 
 
 class Fail(Exception):

@@ -4,7 +4,7 @@ figma.showUI(__html__, { visible: true, width: 348, height: 284, title: 'StreamX
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
   figma_components: 'Поиск компонентов', figma_token_snapshot: 'Чтение токенов',
-  figma_ds_text: 'Правка подписи оригинала', figma_shot: 'Снимок слоя', figma_create: 'Создание объектов', figma_update: 'Изменение объектов',
+  figma_read_text: 'Сверка подписей', figma_ds_text: 'Правка подписи оригинала', figma_shot: 'Снимок слоя', figma_create: 'Создание объектов', figma_update: 'Изменение объектов',
   figma_prototype: 'Связывание прототипа', figma_render_asis: 'Отрисовка экранов',
   figma_select: 'Выбор слоя', figma_styles: 'Работа со стилями', figma_vars: 'Работа с переменными',
   figma_page: 'Работа со страницами', figma_study_notes: 'Чтение учебных наблюдений'
@@ -17,13 +17,17 @@ function reportOperation() {
 async function resolveLayer(id) {
   if (!id) return null;
   const node = await nodeById(id);
-  return node.type !== 'DOCUMENT' && node.type !== 'PAGE' && pageOf(node)?.id === figma.currentPage.id ? node : null;
+  return node.type !== 'DOCUMENT' && node.type !== 'PAGE' ? node : null;
 }
 async function showLastLayer(manual) {
   const operation = lastOperation;
   const node = await resolveLayer(operation && operation.nodeId);
   if (!node || operation !== lastOperation) return false;
-  if (manual) figma.currentPage.selection = [node];
+  const page = pageOf(node);
+  if (!page || (!manual && !followLayer)) return false;
+  if (page.id !== figma.currentPage.id) await figma.setCurrentPageAsync(page);
+  if (operation !== lastOperation || (!manual && !followLayer)) return false;
+  figma.currentPage.selection = [node];
   figma.viewport.scrollAndZoomIntoView([node]);
   return true;
 }
@@ -76,7 +80,7 @@ figma.ui.onmessage = async function (msg) {
   if (msg?.session === bridgeSession && typeof msg.follow === 'boolean') { followLayer = msg.follow; return; }
   if (msg?.session === bridgeSession && msg.showLayer === true) {
     try { if (await showLastLayer(true)) return; } catch {}
-    figma.ui.postMessage({session: bridgeSession, notice: 'Слой недоступен на текущей странице.'});
+    figma.ui.postMessage({session: bridgeSession, notice: 'Слой больше недоступен.'});
     return;
   }
   if(msg?.study){
@@ -94,17 +98,27 @@ figma.ui.onmessage = async function (msg) {
   } : null;
   if (operation) { lastOperation = operation; reportOperation(); }
   try {
+    const target = args.node_id || args.edits?.[0]?.node_id || args.node_ids?.[0] || args.updates?.[0]?.node_id;
+    let followed = false;
+    if (operation && target && tool === 'figma_ds_text') {
+      const layer = await resolveLayer(target);
+      if (layer && lastOperation === operation) {
+        Object.assign(operation, {nodeId: layer.id, layer: layer.name, page: pageOf(layer)?.name});
+        reportOperation();
+        if (followLayer) followed = await showLastLayer(false);
+      }
+    }
     const data = await run(tool, args);
     if (operation && lastOperation === operation) {
       const first = data?.updated?.find(item => item && item.id) || data?.created?.[0] || data?.existing?.[0];
-      const id = first?.id || args.node_id || args.node_ids?.[0] || args.updates?.[0]?.node_id ||
+      const id = first?.id || data?.rows?.[0]?.id || target ||
         (tool === 'figma_shot' ? figma.currentPage.selection[0]?.id : '');
       let layer = null;
       try { layer = await resolveLayer(id); } catch {}
       if (lastOperation === operation) {
-        Object.assign(operation, {page: figma.currentPage.name, layer: layer?.name || '', nodeId: layer?.id || '', phase: 'Выполнено'});
+        Object.assign(operation, {page: pageOf(layer)?.name || figma.currentPage.name, layer: layer?.name || '', nodeId: layer?.id || '', phase: 'Выполнено'});
         reportOperation();
-        if (layer && followLayer && tool !== 'figma_select') { try { await showLastLayer(false); } catch {} }
+        if (layer && followLayer && !followed && !['figma_select','figma_read_text'].includes(tool)) { try { await showLastLayer(false); } catch {} }
       }
     }
     figma.ui.postMessage({ session: bridgeSession, id: msg.id, ok: true, data });
@@ -837,6 +851,64 @@ async function streamDSIdentity() {
   return { fileKey: match ? STREAM_DS_KEY : '', canonicalStreamDS: match, identitySource: match ? 'localComponentKey' : 'unknown' };
 }
 
+const practiceName = 'StreamXR · Проверка действия';
+const practiceBefore = 'Проверка начата';
+const practiceAfter = 'Результат подтверждён';
+let practiceId = null;
+async function practiceTarget(args) {
+  if (args.session !== bridgeSession || args.file_key !== STREAM_DS_KEY || !(await streamDSIdentity()).canonicalStreamDS)
+    throw new Error('Откройте оригинал Stream DS и подключите Bridge.');
+  if (args.action === 'open') {
+    if (practiceId) throw new Error('Проверка уже идёт.');
+    practiceId = 'pending';
+    let node;
+    try {
+      const font = {family: 'Inter', style: 'Regular'};
+      await figma.loadFontAsync(font);
+      if (figma.currentPage.id !== args.page_id) throw new Error('Страница изменилась.');
+      node = figma.createText();
+      node.name = practiceName;
+      node.fontName = font;
+      node.characters = practiceBefore;
+      const center = figma.viewport.center;
+      node.x = center.x;
+      node.y = center.y;
+      node.setPluginData('streamxr.practice', bridgeSession);
+      practiceId = node.id;
+      return {id: node.id, page: args.page_id};
+    } catch (error) {
+      if (node && !node.removed) node.remove();
+      practiceId = null;
+      throw error;
+    }
+  }
+  if (args.action !== 'close' || !args.node_id || args.node_id !== practiceId) throw new Error('Учебный слой не подтверждён.');
+  const node = await nodeById(args.node_id);
+  if (node.getPluginData('streamxr.practice') !== bridgeSession || node.name !== practiceName ||
+      pageOf(node)?.id !== args.page_id || ![practiceBefore, practiceAfter].includes(node.characters)) {
+    practiceId = null;
+    throw new Error('Учебный слой был изменён другим участником. Он сохранён в документе.');
+  }
+  node.remove();
+  practiceId = null;
+  return {removed: args.node_id};
+}
+
+async function readOriginalText(args) {
+  if (args.file_key !== STREAM_DS_KEY || args.session !== bridgeSession || !(await streamDSIdentity()).canonicalStreamDS)
+    throw new Error('Сверка требует текущий сеанс оригинала Stream DS.');
+  const ids = args.node_ids;
+  if (!args.page_id || !Array.isArray(ids) || ids.length < 1 || ids.length > 32 || new Set(ids).size !== ids.length)
+    throw new Error('Для сверки укажите страницу и от 1 до 32 разных слоёв.');
+  const nodes = await Promise.all(ids.map(nodeById));
+  const rows = nodes.map(node => {
+    if (node.removed || node.type !== 'TEXT' || pageOf(node)?.id !== args.page_id)
+      throw new Error('Текстовый слой больше не принадлежит странице: ' + node.id);
+    return {id: node.id, characters: node.characters};
+  });
+  return {file_key: STREAM_DS_KEY, session: bridgeSession, page_id: args.page_id, rows};
+}
+
 async function changeOriginalText(args) {
   if (args.file_key !== STREAM_DS_KEY || args.session !== bridgeSession || !(await streamDSIdentity()).canonicalStreamDS) {
     throw new Error('Сеанс записи не принадлежит оригиналу Stream DS. Откройте оригинал и перечитайте слой.');
@@ -885,6 +957,8 @@ async function changeOriginalText(args) {
 }
 
 async function run(tool, args) {
+  if (tool === 'figma_practice_target') return practiceTarget(args);
+  if (tool === 'figma_read_text') return readOriginalText(args);
   if (tool === 'figma_ds_text') return changeOriginalText(args);
   const write = ['figma_create', 'figma_update', 'figma_prototype', 'figma_render_asis', 'figma_local_gradients', 'figma_delete', 'figma_eval'].includes(tool)
     || ['figma_page', 'figma_vars', 'figma_styles'].includes(tool) && !['list', 'select', 'get', undefined].includes(args.action);
@@ -896,7 +970,7 @@ async function run(tool, args) {
       schemaVersion: DESIGN_BRIDGE_VERSION, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
       local: true, documentAccess: 'dynamic-page',
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
-      read: ['figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
+      read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',
         'Значения токенов привязаны к ID режимов. Алиас хранит ссылку на переменную, внешние ссылки проверяются отдельно.'],
@@ -906,7 +980,7 @@ async function run(tool, args) {
   if (tool === 'figma_token_snapshot') return tokenSnapshot(args);
   if (tool === 'figma_help') return HELP;
   if(tool==='figma_study_notes')return {records:await figma.clientStorage.getAsync(studyKey) || []};
-  if (tool === 'figma_session') return { file: figma.root.name, ...await streamDSIdentity(), session: bridgeSession, page: figma.currentPage.id, outputScope: 3, activityPanel: 1, inspectAppearance: 1, variableFaces: 1, stableAsIs: 1 };
+  if (tool === 'figma_session') return { file: figma.root.name, ...await streamDSIdentity(), session: bridgeSession, page: figma.currentPage.id, outputScope: 3, activityPanel: 1, inspectAppearance: 1, variableFaces: 1, stableAsIs: 1, independentTextRead: 1 };
 
   if (tool === 'figma_info') {
     const o = {
