@@ -744,7 +744,7 @@ pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_js
     let id = {
         let mut g = st().lock().unwrap();
         if g.updating {return Err(UPDATE_BUSY.into());}
-        let exam = matches!(tool.as_str(),"figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable" | "figma_exam_observe");
+        let exam = matches!(tool.as_str(),"figma_exam_capabilities" | "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable" | "figma_exam_observe");
         let target = if exam {
             let key = arguments.get("file_key").and_then(|v| v.as_str()).ok_or("Не указан файл учебной попытки.")?;
             g.client_for_file(key,true)?

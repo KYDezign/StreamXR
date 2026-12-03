@@ -95,7 +95,7 @@ fn settings(dir: &Path) -> Result<Settings, String> {
 }
 
 pub(crate) fn background_exam_allowed(app: &AppHandle, action: &str, args: &Value) -> bool {
-    if !matches!(action, "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable" | "figma_exam_observe") {
+    if !matches!(action, "figma_exam_capabilities" | "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable" | "figma_exam_observe") {
         return false;
     }
     let Ok(dir) = activity_folder(app) else { return false };

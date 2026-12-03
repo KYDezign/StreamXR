@@ -1,6 +1,6 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.11.6';
+const BRIDGE_RELEASE = '0.11.7';
 figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
@@ -1003,6 +1003,11 @@ const EXAM_ANCHOR = { id: '9:2', key: 'fda5f276278ddb04e91192fbe6966cf0338e1fea'
 const EXAM_ATTEMPT = 'streamxr.autolayout.attempt.v1';
 const EXAM_REQUEST = 'streamxr.autolayout.request.v1';
 
+function examCapabilities() {
+  return {file_key:EXAM_FILE_KEY,page_id:EXAM_PAGE_ID,kinds:['auto_layout_padding','grid_resize','shared_variable','text_reflow'],
+    apply:'figma_exam_apply',observe:'figma_exam_observe',resize:'figma_exam_resize',updateVariable:'figma_exam_update_variable'};
+}
+
 async function examAnchor() {
   try {
     const anchor = await figma.getNodeByIdAsync(EXAM_ANCHOR.id);
@@ -1294,6 +1299,10 @@ async function observeExam(args) {
 }
 
 async function run(tool, args) {
+  if (tool === 'figma_exam_capabilities') {
+    const page = await examPage(args);
+    return {training:examCapabilities(),page_id:page.id,attempt_id:args.attempt_id,session:bridgeSession};
+  }
   if (tool === 'figma_exam_apply') return applyExam(args);
   if (tool === 'figma_exam_resize') return resizeExam(args);
   if (tool === 'figma_exam_update_variable') return changeExamVariable(args);
@@ -1313,8 +1322,7 @@ async function run(tool, args) {
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
-      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, kinds:['auto_layout_padding','grid_resize','shared_variable','text_reflow'],
-        apply:'figma_exam_apply', observe:'figma_exam_observe', resize:'figma_exam_resize', updateVariable:'figma_exam_update_variable'},
+      training: examCapabilities(),
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',
         'Значения токенов привязаны к ID режимов. Алиас хранит ссылку на переменную, внешние ссылки проверяются отдельно.'],
     };

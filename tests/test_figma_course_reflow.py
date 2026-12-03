@@ -2,6 +2,7 @@ import copy
 import json
 import sqlite3
 import unittest
+from unittest.mock import patch
 
 from streamxr.runtime import figma_course_intake as intake
 from streamxr.runtime import figma_course_practice as course
@@ -69,6 +70,28 @@ class TextReflowTest(unittest.TestCase):
         del wide["children"][0]["height"]
         course.complete_exam(self.db,self.row(),{"id":"b"*32,"data":wide})
         self.assertEqual(self.row()["state"],"unverified")
+
+    def test_capability_uses_the_bound_attempt_and_accepts_an_inflight_legacy_read(self):
+        with patch.object(course,"submit",return_value="d"*32) as submit:
+            self.assertFalse(course.ensure_capability(self.db,self.row(),"next"))
+        submit.assert_called_once_with("figma_exam_capabilities",{"file_key":course.TARGET,"attempt_id":self.ident})
+        self.assertEqual(self.row()["state"],"checking_text_adapter")
+        result={"status":"answered","data":{"attempt_id":"wrong","page_id":"3:69","training":{
+            "file_key":course.TARGET,"page_id":"3:69","kinds":["text_reflow"],"resize":"figma_exam_resize"}}}
+        with patch.object(course,"receipt",return_value=result):
+            self.assertFalse(course.ensure_capability(self.db,self.row(),"next"))
+        row=self.row()
+        self.assertEqual(row["state"],"waiting_for_text_adapter")
+        self.assertIsNone(row["capability_receipt"])
+        course.move(self.db,self.ident,"checking_text_adapter",capability_job="e"*32,capability_action=None)
+        with patch.object(course,"receipt",return_value={"status":"error","summary":"old session expired"}) as legacy:
+            self.assertFalse(course.ensure_capability(self.db,self.row(),"next"))
+        legacy.assert_called_once_with("figma_read","e"*32)
+        course.move(self.db,self.ident,"checking_text_adapter",capability_job="f"*32,capability_action="figma_exam_capabilities")
+        result["data"]["attempt_id"]=self.ident
+        with patch.object(course,"receipt",return_value=result):
+            self.assertTrue(course.ensure_capability(self.db,self.row(),"next"))
+        self.assertEqual(self.row()["state"],"ready")
 
     def test_line_breaks_and_short_labels_do_not_qualify(self):
         for text in ["слишком коротко",self.spec["characters"]+"\nещё", "a"*100]:

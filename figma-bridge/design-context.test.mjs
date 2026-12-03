@@ -143,6 +143,11 @@ test('exam attempts stay in the bound training file, retry once and read live ge
   const input = {file_key,attempt_id:'attempt1',spec:{direction:'HORIZONTAL',padding:8,spacing:12,
     children:[{name:'Раздел',width:64,height:32},{name:'Деталь',width:32,height:32}]}};
   const call = bridge(ops);
+  const capability = await call('figma_exam_capabilities',{file_key,attempt_id:'attempt1'});
+  assert.equal(capability.attempt_id,'attempt1');
+  assert.equal(capability.page_id,'3:69');
+  assert.ok(capability.training.kinds.includes('text_reflow'));
+  await assert.rejects(call('figma_exam_capabilities',{file_key:'other',attempt_id:'attempt1'}));
   const receipt = await call('figma_exam_apply',input);
   assert.equal(receipt.reused,false);
   assert.equal((await call('figma_exam_apply',input)).node_id,receipt.node_id);

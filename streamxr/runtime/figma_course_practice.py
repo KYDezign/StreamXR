@@ -236,7 +236,7 @@ def migrate_practice(db):
     for name,declaration in (("revision","integer not null default 1"),("feedback","text not null default ''"),
                              ("explanation","text"),("review","text"),("unsupported_version","text"),("initial_receipt","text"),
                              ("resize_job","text"),("resize_receipt","text"),("corroboration","text"),("correction","text"),
-                             ("capability_job","text"),("capability_receipt","text"),("capability_version","text"),("artifact_revision","integer")):
+                             ("capability_job","text"),("capability_action","text"),("capability_receipt","text"),("capability_version","text"),("artifact_revision","integer")):
         if name not in columns:db.execute("alter table practice_attempts add column "+name+" "+declaration)
     db.execute("""create table if not exists practice_revisions
         (attempt_id text not null, revision integer not null, saved text not null, primary key(attempt_id,revision))""")
@@ -438,25 +438,30 @@ def ensure_capability(db,row,version):
     operation,action=("resize","figma_exam_resize") if width_change else ("updateVariable","figma_exam_update_variable")
     if row["capability_receipt"]:
         return True
-    if row["state"]=="waiting_for_grid_adapter" and version and row["capability_version"]==version and row["retry_at"]>time.time():
+    family={grid.TECHNIQUE:"grid",reflow.TECHNIQUE:"text",variables.TECHNIQUE:"variable"}[row["technique"]]
+    if row["state"]=="waiting_for_"+family+"_adapter" and version and row["capability_version"]==version and row["retry_at"]>time.time():
         return False
     job=row["capability_job"]
     if not job:
-        job=submit("figma_read",{"file":"Обучение","tool":"figma_capabilities","arguments":{}})
-        move(db,row["id"],"checking_grid_adapter" if width_change else "checking_variable_adapter","Проверяю предоставленные плагином учебные действия",capability_job=job,retry_at=0)
+        job=submit("figma_exam_capabilities",{"file_key":row["file_key"],"attempt_id":artifact_attempt(row)})
+        move(db,row["id"],"checking_"+family+"_adapter","Проверяю предоставленные плагином учебные действия",capability_job=job,capability_action="figma_exam_capabilities",retry_at=0)
         return False
-    result=receipt("figma_read",job)
+    # A pre-update worker may already have submitted the original general read.
+    direct=row["capability_action"]=="figma_exam_capabilities"
+    result=receipt("figma_exam_capabilities" if direct else "figma_read",job)
     if result is None:
         return False
     training=(result.get("data") or {}).get("training",{}) if result.get("status")=="answered" else {}
-    if training.get("file_key")==row["file_key"] and kind in training.get("kinds",[]) and training.get(operation)==action:
+    data=result.get("data") or {}
+    bound=not direct or (data.get("attempt_id")==artifact_attempt(row) and data.get("page_id")==training.get("page_id")=="3:69")
+    if bound and training.get("file_key")==row["file_key"] and kind in training.get("kinds",[]) and training.get(operation)==action:
         move(db,row["id"],"ready","Плагин подтвердил поддержку "+kind,
              capability_receipt=json.dumps(result,ensure_ascii=False),capability_version=version,retry_at=0)
         return True
     reason=result.get("summary","")
     if result.get("status")=="answered":
         reason="Учебный Bridge не сообщил поддержку "+kind+" и "+action
-    move(db,row["id"],"waiting_for_grid_adapter" if width_change else "waiting_for_variable_adapter",reason[:400],capability_job=None,capability_version=version,retry_at=time.time()+60)
+    move(db,row["id"],"waiting_for_"+family+"_adapter",reason[:400],capability_job=None,capability_version=version,retry_at=time.time()+60)
     return False
 
 
@@ -584,7 +589,7 @@ def step(folder,db,args):
             if not ensure_capability(db,row,version):
                 return
         except (OSError,TimeoutError,ValueError,KeyError) as exc:
-            move(db,ident,"waiting_for_variable_adapter" if row["technique"]==variables.TECHNIQUE else "waiting_for_grid_adapter",str(exc)[:300],retry_at=time.time()+30)
+            move(db,ident,"waiting_for_bridge",str(exc)[:300],retry_at=time.time()+30)
             return
     reading=bool(row["node_id"])
     resizing=row["technique"]!=TECHNIQUE and row["initial_receipt"] and not row["resize_receipt"]

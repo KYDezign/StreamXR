@@ -1161,6 +1161,9 @@ export const STREAM_INTERFACE_TOOLS = [
   }),
   interfaceTool('open', 'Открыть раздел по ID из inspect.', 'read', { destination: interfaceString() }),
   interfaceTool('open_figma', 'Открыть Figma Desktop и запустить мост в указанном открытом файле.', 'read', {file:interfaceString(180)}, []),
+  interfaceTool('figma_exam_capabilities', 'Проверить учебный файл, страницу и доступные действия одной попытки.', 'read', {
+    file_key:{type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']},attempt_id:interfaceString(80),
+  }),
   interfaceTool('figma_exam_apply', 'Создать учебный пример в Figma для проверки Auto Layout, Grid, переноса текста или цветовой переменной.', 'write', {
     file_key: {type:'string',enum:['z9bAMml3g1czzOJMVXsZNp']}, attempt_id: interfaceString(80),
     spec: {anyOf:[{type:'object',additionalProperties:false,required:['direction','spacing','padding','children'],properties:{

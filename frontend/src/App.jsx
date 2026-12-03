@@ -3250,7 +3250,7 @@ function StreamApp({ archive }) {
       const ui = uiCall('inspect');
       return withStaticFrame(() => inspectRenderedUi(renderedUi.current)).then(layout => runFigmaAction(tool, args, project, { ui, layout }));
     }
-    if (['figma_exam_apply', 'figma_exam_resize', 'figma_exam_update_variable', 'figma_exam_observe'].includes(tool)) {
+    if (['figma_exam_capabilities', 'figma_exam_apply', 'figma_exam_resize', 'figma_exam_update_variable', 'figma_exam_observe'].includes(tool)) {
       return invoke('figma_call', { tool, arguments: args }).then(result => JSON.parse(result));
     }
     if (['figma_read', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
