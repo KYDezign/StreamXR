@@ -1,0 +1,3564 @@
+import StreamCorePanel, { CORE_TABS } from './StreamCorePanel';
+import WorkObserver from './WorkObserver';
+import WindowControls from './WindowControls';
+import NewProjectDialog from './NewProjectDialog';
+import LivePreloader from './LivePreloader';
+import LocalSetup from './LocalSetup';
+import LocalMap from './LocalMap';
+import AgentGraph from './AgentGraph';
+import LocalModelsPanel from './localModels';
+import { Component, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import BacklogView from './BacklogView';
+import ExecutionPlan from './ExecutionPlan';
+import { AutonomySwitch } from './AutonomySwitch';
+import { getMode, requestStop } from './autonomy';
+import { invoke } from '@tauri-apps/api/core';
+import AskCard from './AskCard';
+import FilesPanel from './FilesPanel';
+import StreamStatus from './StreamStatus';
+import ConceptPreview from './ConceptPreview';
+import ControlTree from './ControlTree';
+import { useAgent } from './agentChat';
+import { callDisposition, parseToolCalls, extractPath, interfaceRevision, isComparisonRequest, isFigmaWorkRequest, isTaskContinuation, isTaskReportRequest, STREAM_INTERFACE_TOOLS, toolArgumentsError } from './pipeline';
+import './StreamDesign.css';
+import streamMark from './stream-mark.svg';
+import navIcons from './stream-nav.svg';
+import './dockMount';
+import { backlogCall, enqueueBacklogTask, readCurrentApprovedWork, readDb } from './backlogLive';
+import { findTasks, mapOf, setStatus, stateOf } from './backlogOps';
+import ScreenPanel from './ScreenPanel.jsx';
+import MentorPanel, { mentorMcp } from './MentorPanel';
+import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, recordMentorTrial, startMentorCascade } from './mentorFlow';
+import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
+import { streamConfig } from './streamLayer';
+import { live } from './liveStatus';
+import { atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
+
+
+// SX_LAUNCH_FIX: конфигурация внешнего MCP-клиента
+const MCP_CLIENT_CONFIG = JSON.stringify({
+  mcpServers: { streamxr: { type: 'streamableHttp', url: 'http://127.0.0.1:8766/mcp' } },
+}, null, 2);
+
+const INSPECTED_UI = [
+  ['sidebar', '.sidebar', '.logo-mark, .logo-text, .cat-head, .item'],
+  ['toolbar', '.topbar', '*:not(option):not(optgroup)'],
+  ['content', '.main > .content', ':is(h1, h2, h3, button, summary, select, input[placeholder], .sc-name, .sc-card, .sc-hint, .uc-card, .connector-card, .conn, .section, .conn-row, .conn-row input, .conn-head > span, .conn-head > em, .conn > p.hint, .conn-row label.toggle):not(.workspace *, .pp *)'],
+  ['conversation', '.workspace', '.messages .empty h2'],
+  ['message-list', '.workspace .messages', ''],
+  ['composer', '.workspace .composer', '.compose-box, textarea[placeholder], button'],
+  ['project-panel', '.main .pp', '.pp-head h2, .pp-tab, h3, button, select, input[placeholder], .blv-title'],
+];
+const scrollIds = new WeakMap();
+let nextScrollId = 0;
+
+function visibleBox(element, rect = element.getBoundingClientRect()) {
+  let l = Math.max(0, rect.left), r = Math.min(innerWidth, rect.right);
+  let t = Math.max(0, rect.top), b = Math.min(innerHeight, rect.bottom);
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    const clip = parent.getBoundingClientRect();
+    if (style.overflowX !== 'visible') { l = Math.max(l, clip.left); r = Math.min(r, clip.right); }
+    if (style.overflowY !== 'visible') { t = Math.max(t, clip.top); b = Math.min(b, clip.bottom); }
+  }
+  if (r <= l || b <= t) return false;
+  return [0.15, 0.5, 0.85].some(k => element.contains(document.elementFromPoint(l + (r - l) * k, t + (b - t) / 2)));
+}
+
+function scrollRegions(root) {
+  const overlay = document.querySelector('#sx-dock-host [role="dialog"]');
+  return [...(overlay || root).querySelectorAll('*'), overlay || root].filter(el => {
+    if (el.clientHeight < 1 || el.clientWidth < 1 || el.matches('textarea,input,select')) return false;
+    if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) return false;
+    const css = getComputedStyle(el);
+    return ((el.scrollHeight > el.clientHeight + 1 && /auto|scroll/u.test(css.overflowY))
+      || (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/u.test(css.overflowX))) && visibleBox(el);
+  }).map(el => {
+    if (!scrollIds.has(el)) scrollIds.set(el, 'region-' + ++nextScrollId);
+    return { el, id: scrollIds.get(el), label: el.getAttribute('aria-label') || String(el.className) || el.tagName };
+  });
+}
+
+function visibleScrollItems(el, mask, includeLabels = true) {
+  const items = new Set();
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let node;
+  while ((node = walker.nextNode())) {
+    const parent = node.parentElement;
+    const text = node.textContent.trim();
+    if (!text || parent.closest('script,style,input,textarea,select,[contenteditable=true],[aria-hidden=true]')) continue;
+    range.selectNodeContents(node);
+    if ([...range.getClientRects()].some(rect => visibleBox(parent, rect))) items.add(mask(text).slice(0, 180));
+  }
+  if (includeLabels) for (const button of el.querySelectorAll('[aria-label],input[placeholder],textarea[placeholder]')) {
+    if (visibleBox(button)) items.add(mask(button.getAttribute('aria-label') || button.getAttribute('placeholder')).slice(0, 180));
+  }
+  return [...items];
+}
+const widgetIds = new WeakMap();
+let nextWidgetId = 0;
+
+function inspectWidgets(root, mask) {
+  const dock = document.getElementById('sx-dock-host');
+  const dialogs = [...root.querySelectorAll('dialog[open],[role=dialog],.sc-modal,.sx-modal,[popover]:popover-open'), ...(dock?.querySelectorAll('[role=dialog]') || [])]
+    .filter(el => visibleBox(el));
+  const scope = dialogs.at(-1) || root;
+  const dialog = scope === root ? null : mask(scope.getAttribute('aria-label') || scope.querySelector('h3,h4,b')?.textContent || 'Окно');
+  const selector = 'button,input,textarea,select,summary,meter,progress,[role=button],[role=switch],[role=tab],[role=slider],[role=meter],[role=progressbar],[role=status],[role=alert],.sc-toast,.sx-toast,.sx-stat';
+  const nodes = [...scope.querySelectorAll(selector), ...(scope === root && dock ? dock.querySelectorAll(selector) : [])];
+  const rows = [];
+  for (const el of nodes) {
+    if (!visibleBox(el) || el.closest('[inert],[aria-hidden=true]')) continue;
+    const tag = el.localName;
+    const role = el.getAttribute('role') || (tag === 'input' ? el.type : tag);
+    const name = el.getAttribute('aria-label') || el.title || el.labels?.[0]?.childNodes[0]?.textContent
+      || el.placeholder || (tag === 'select' ? el.selectedOptions[0]?.textContent : ['input','textarea'].includes(tag) ? '' : el.innerText);
+    const label = mask((name || role).trim()).slice(0, 160);
+    const disabled = el.matches(':disabled,[aria-disabled=true]') || el.readOnly;
+    const operation = disabled ? null : el.dataset.streamAction || (tag === 'summary' ? 'click' : null);
+    const context = mask(el.closest('article,.sc-card')?.querySelector('b')?.textContent || '').slice(0, 100);
+    const signature = JSON.stringify([role, label, context, dialog, operation]);
+    if (widgetIds.get(el)?.signature !== signature) widgetIds.set(el, { id: 'widget-' + ++nextWidgetId, signature });
+    const row = { id: widgetIds.get(el).id, role, label, context, disabled, operation };
+    if (operation === 'fill' || operation === 'select') row.value = mask(el.value).slice(0, 200);
+    if (['checkbox','radio'].includes(role)) row.checked = el.checked;
+    if (role === 'switch') row.checked = el.getAttribute('aria-checked');
+    if (el.hasAttribute('aria-expanded')) row.expanded = el.getAttribute('aria-expanded') === 'true';
+    if (tag === 'summary') row.expanded = el.parentElement.open;
+    if (tag === 'select') row.options = [...el.options].filter(o => !o.disabled).map(o => ({ value: o.value, label: mask(o.label) }));
+    if (['meter','progress','progressbar','slider'].includes(role)) {
+      row.reading = el.getAttribute('aria-valuenow') ?? el.getAttribute('value');
+      row.max = el.getAttribute('aria-valuemax') ?? el.getAttribute('max');
+    }
+    rows.push({ el, row });
+  }
+  return { dialog, rows };
+}
+
+const PROJECT_TABS=[['passport','Паспорт'],['state','Состояние'],['backlog','Бэклог'],['agents','Агенты'],['struct','Структура']];
+const ASIS_CONTAINERS = '.modes, .compose-box, .sc-card, .uc-card, .connector-card, .conn, .section, .conn-row';
+
+// Статический AS-IS представляет один кадр анимации; обычное окно продолжает работу после захвата.
+let captureQueue = Promise.resolve();
+function withStaticFrame(capture) {
+  async function run() {
+    const animations = document.getAnimations().filter(a => a instanceof CSSAnimation && a.playState === 'running' && a.currentTime != null);
+    const saved = [];
+    try {
+      for (const a of animations) {
+        const timing = a.effect?.getComputedTiming();
+        if (!timing) continue;
+        saved.push([a, a.currentTime]);
+        a.pause();
+        a.currentTime = Number.isFinite(timing.endTime) ? timing.endTime : 0;
+      }
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 180);
+        requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); }));
+      });
+      return await capture();
+    } finally {
+      for (const [a, time] of saved) {
+        if (a.playState !== 'paused') continue;
+        a.currentTime = time;
+        a.play();
+      }
+    }
+  }
+  const next = captureQueue.then(run);
+  captureQueue = next.catch(() => {});
+  return next;
+}
+
+async function inspectScrollingLayout(root,mask) {
+  const layout=inspectRenderedUi(root);
+  const sanitize=regions=>{for(const r of regions)for(const c of r.controls){
+    const label=mask(c.label);if(label!==c.label){c.label=label;delete c.fragments;}
+    else for(const f of c.fragments || [])f.text=mask(f.text);
+  }};
+  const intersect=(a,b)=>a[0]<b[0]+b[2] && a[1]<b[1]+b[3] && a[0]+a[2]>b[0] && a[1]+a[3]>b[1];
+  layout.scrollAreas=[];
+  for(const {el,label} of scrollRegions(root)){
+    const height=el.clientHeight,extent=el.scrollHeight;
+    if(!height || extent<=height+1)continue;
+    const initial=el.scrollTop,r=el.getBoundingClientRect();
+    const box=[r.x+el.clientLeft,r.y+el.clientTop,el.clientWidth,height].map(Math.round);
+    if(box[0]<0 || box[1]<0 || box[0]+box[2]>innerWidth+1 || box[1]+height>innerHeight+1)continue;
+    const parts=[];
+    try{
+      for(let top=0;top<extent;){
+        el.scrollTop=Math.min(top,extent-height);
+        await new Promise(resolve=>setTimeout(resolve,32));
+        const offset=el.scrollTop,skip=top-offset;
+        if(skip < -1 || skip>=height)throw new Error('Прокрутка остановилась: '+label);
+        const count=Math.min(extent-top,height-skip);
+        const clip=[box[0],box[1]+skip,box[2],count];
+        const page=inspectRenderedUi(root);
+        const regions=page.regions.filter(g=>g.id!=='Прокрутка' && intersect(g.box,clip)).map(g=>({...g,controls:g.controls.filter(c=>intersect(c.box,clip))}));
+        sanitize(regions);parts.push({top,count,clip,regions});top+=count;
+      }
+      layout.scrollAreas.push({label:mask(label),box,height:extent,parts});
+    }finally{el.scrollTop=initial;}
+  }
+  sanitize(layout.regions);
+  return layout;
+}
+
+function inspectRenderedUi(root) {
+  if (!root?.isConnected) return null;
+  const viewport = root.getBoundingClientRect();
+  if (!viewport.width || !viewport.height) return null;
+  const round = Math.round;
+  const labelOf = (element) => (element.getAttribute('aria-label') || element.getAttribute('placeholder')
+    || (element.tagName === 'SELECT' ? element.selectedOptions[0]?.textContent : element.textContent) || element.title || '')
+    .trim().replace(/\s+/gu, ' ').slice(0, 900);
+  const measure = (element, bounds) => {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const width = Math.min(bounds.right, rect.right) - Math.max(bounds.left, rect.left);
+    const height = Math.min(bounds.bottom, rect.bottom) - Math.max(bounds.top, rect.top);
+    if (width <= 0 || height <= 0 || style.visibility !== 'visible' || style.opacity === '0') return null;
+    const box = [Math.max(bounds.left, rect.left) - viewport.left, Math.max(bounds.top, rect.top) - viewport.top, width, height].map(round);
+    const placeholder = element.matches('input[placeholder], textarea[placeholder]') && getComputedStyle(element, '::placeholder');
+    const appearance = { fill: style.backgroundColor, color: placeholder?.color || style.color, font: style.fontFamily,
+      px: parseFloat(style.fontSize), weight: style.fontWeight, radius: style.borderTopLeftRadius,
+      vertical: style.writingMode === 'vertical-rl', transform: style.textTransform, line: parseFloat(style.lineHeight) || null, spacing: parseFloat(style.letterSpacing) || 0,
+      borderWidth: parseFloat(style.borderTopWidth) || 0, align: style.textAlign, paddingLeft: parseFloat(style.paddingLeft) || 0, opacity: Number(style.opacity) };
+    if (style.backgroundImage !== 'none' && !style.backgroundImage.includes('url(')) appearance.gradient = style.backgroundImage;
+    if (style.borderTopStyle !== 'none') appearance.border = style.borderTopColor;
+    if (style.borderTopStyle === 'none' && style.borderBottomStyle === 'solid') appearance.bottomEdge = { width: parseFloat(style.borderBottomWidth), color: style.borderBottomColor };
+    if (style.boxShadow !== 'none') appearance.shadow = style.boxShadow;
+    return { box, appearance, ...(width < rect.width - 1 || height < rect.height - 1 ? { clipped: true } : {}) };
+  };
+  const paintOrder = new Map(Array.from(root.querySelectorAll('*'), (el, index) => [el, index]));
+  const regions = INSPECTED_UI.flatMap(([id, selector, controlsSelector]) => {
+    const region = root.querySelector(selector);
+    const geometry = region && measure(region, viewport);
+    if (!geometry) return [];
+    const clip = region.getBoundingClientRect();
+    const controls = controlsSelector ? [...region.querySelectorAll(controlsSelector)].flatMap((element) => {
+      const toolbar = id === 'toolbar';
+      const directText = toolbar ? [...element.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join('').trim() : '';
+      const box = element.matches(ASIS_CONTAINERS) || (toolbar && !directText && !element.matches('select,button'));
+      if (toolbar && element.closest('svg,script,style,select option')) return [];
+      const label = box ? (element.classList[0] || 'Контейнер') : element.matches('.conn-row input[type=checkbox]') ? (element.checked ? '✓' : ' ')
+        : element.matches('.conn-row input[readonly]') ? element.value : element.matches('.blv-title')
+        ? String(element.firstChild?.nodeValue || '').trim().slice(0, 80) : directText || labelOf(element);
+      const bounds = element.closest('.pp-tabs')?.getBoundingClientRect() || clip;
+      const layout = label && measure(element, bounds);
+      if (!layout) return [];
+      const range = document.createRange();
+      const textNodes = [...element.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (!box && textNodes.length) {
+        range.selectNodeContents(textNodes[0]);
+        const first = range.getClientRects()[0];
+        if (first) layout.textOffset = [first.left - viewport.left - layout.box[0], first.top - viewport.top - layout.box[1]];
+        if (label.length > 80 || (toolbar && !element.matches('button') && textNodes.length > 1)) {
+          const fragments = [];
+          for (const node of textNodes) {
+            let part;
+            const tokens = element.matches('.stream-badge') ? /[👍👎]\uFE0F?|[^\s👍👎]{1,70}/gu : /\S{1,70}/gu;
+            for (const token of node.textContent.matchAll(tokens)) {
+              const emoji = /^[👍👎]/u.test(token[0]);
+              range.setStart(node, token.index);
+              range.setEnd(node, token.index + token[0].length);
+              const rect = range.getBoundingClientRect();
+              if (rect.bottom <= bounds.top || rect.top >= bounds.bottom || !rect.width) continue;
+              const x = rect.left - viewport.left - layout.box[0];
+              const y = rect.top - viewport.top - layout.box[1];
+              if (part && !part.emoji && !emoji && Math.abs(part.y - y) < 0.5 && part.text.length + token[0].length < 78) {
+                part.text += ' ' + token[0];
+                part.width = x + rect.width - part.x;
+              } else {
+                part = { text: token[0], x, y, width: rect.width, height:rect.height, emoji };
+                fragments.push(part);
+              }
+            }
+          }
+          if (fragments.length) layout.fragments = fragments;
+        }
+      }
+      const decoration = [];
+      if (toolbar && element.matches('.dot')) {
+        const pseudo = getComputedStyle(element, '::before'), w = parseFloat(pseudo.width), h = parseFloat(pseudo.height);
+        if (w > 0 && h > 0) decoration.push({ name: 'Индикатор', x: layout.appearance.paddingLeft + layout.appearance.borderWidth,
+          y: (layout.box[3]-h)/2, w, h, color: pseudo.backgroundColor });
+      }
+      if (toolbar && element.matches('select') && getComputedStyle(element).appearance !== 'none')
+        decoration.push({ name: 'Стрелка списка', x: layout.box[2]-14, y: (layout.box[3]-10)/2, w: 10, h: 10 });
+      return [{ label, decoration, paintOrder:paintOrder.get(element), kind: box ? 'box' : element.getAttribute('role') || element.tagName.toLowerCase(), ...layout,
+        ...(element.matches('.active, [aria-selected="true"], [aria-pressed="true"]') ? { active: true } : {}),
+        ...(element.disabled ? { disabled: true } : {}) }];
+    }).slice(0, 150) : [];
+    return [{ id, ...geometry, controls }];
+  });
+  const dock = document.getElementById('sx-dock-host');
+  for (const button of dock?.querySelectorAll(':scope > button') || []) {
+    const measured = measure(button, viewport);
+    if (!measured || !visibleBox(button)) continue;
+    regions.push({ id: 'dock-' + labelOf(button), ...measured, appearance: { ...measured.appearance, fill: 'transparent', border: null },
+      controls: [{ kind: 'button', label: labelOf(button), ...measured }] });
+  }
+  // Переносим видимые фоны карточек, строк и панелей перед их подписями.
+  for(const [id,selector] of INSPECTED_UI.filter(([id])=>['content','message-list','project-panel','conversation'].includes(id))){
+    const region=regions.find(r=>r.id===id), host=root.querySelector(selector);
+    if(!region || !host)continue;
+    const surfaces=[];
+    const known=new Set(region.controls.map(c=>c.paintOrder));
+    for(const el of host.querySelectorAll('div,article,section,aside,li,tr,th,td,fieldset,details,pre,ul,table,label')){
+      if(surfaces.length>=80 || !visibleBox(el) || (id==='content' && el.closest('.workspace,.pp')))continue;
+      const item=measure(el,host.getBoundingClientRect());
+      if(!item || known.has(paintOrder.get(el)) || item.box[2]<4 || item.box[3]<3)continue;
+      const s=item.appearance;
+      if(!s.border && !s.bottomEdge && !s.gradient && (s.fill==='rgba(0, 0, 0, 0)' || s.fill==='transparent'))continue;
+      surfaces.push({...item,kind:'box',paintOrder:paintOrder.get(el),label:el.getAttribute('role')||el.classList[0]||el.localName});
+    }
+    region.controls.push(...surfaces);
+    region.controls.sort((a,b)=>a.paintOrder-b.paintOrder);
+  }
+  const diagrams=[];
+  for(const svg of root.querySelectorAll('.main > .content svg')){
+    const rect=svg.getBoundingClientRect();
+    if(!visibleBox(svg,rect) || !rect.width || !rect.height)continue;
+    const clone=svg.cloneNode(true);
+    const original=[svg,...svg.querySelectorAll('*')], copies=[clone,...clone.querySelectorAll('*')];
+    for(let i=0;i<original.length;i++){
+      const element=original[i], copy=copies[i];
+      if(!/^(svg|g|defs|path|circle|ellipse|line|polygon|polyline|rect|linearGradient|radialGradient|stop|clipPath|mask)$/u.test(element.localName)){copy.remove();continue;}
+      for(const attr of [...copy.attributes])if(/^on|href|style|class/i.test(attr.name))copy.removeAttribute(attr.name);
+      const css=getComputedStyle(element);
+      for(const prop of ['fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray','opacity','fill-opacity','stroke-opacity','stop-color','stop-opacity']){
+        const value=css.getPropertyValue(prop).replace(/url\(["']?[^)]*?#([\w.-]+)["']?\)/gu,'url(#$1)');
+        if(value && !/url\((?!#)/iu.test(value))copy.setAttribute(prop,value);
+      }
+    }
+    clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('width',String(rect.width));clone.setAttribute('height',String(rect.height));
+    const source=new XMLSerializer().serializeToString(clone);
+    if(source.length>300000)continue;
+    const surface=measure(svg,viewport);
+    diagrams.push({kind:'svg',label:svg.getAttribute('aria-label') || 'Диаграмма',svgSource:source,
+      box:[rect.x,rect.y,rect.width,rect.height],appearance:surface?.appearance || {fill:'transparent',font:'sans-serif'}});
+  }
+  if(diagrams.length)regions.push({id:'Диаграммы',box:[0,0,viewport.width,viewport.height],appearance:{fill:'transparent'},controls:diagrams});
+  // Add visible text missed by the component selectors, keeping its measured line breaks.
+  const content=root.querySelector('.main > .content');
+  if (content) {
+    const extras=[];
+    const included=regions.flatMap(region=>region.controls).filter(c=>c.kind!=='box');
+    const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT);
+    const range=document.createRange();
+    let node;
+    while((node=walker.nextNode())){
+      const parent=node.parentElement;
+      if(!parent || !node.textContent.trim() || parent.closest('script,style,defs,input,select,textarea,[contenteditable=true],[aria-hidden=true]'))continue;
+      range.selectNodeContents(node);
+      const rects=[...range.getClientRects()].filter(rect=>visibleBox(parent,rect));
+      if(!rects.length)continue;
+      const raw=node.textContent.trim();
+      const covered=included.some(c=>c.label.includes(raw) && rects.some(r=>r.left>=c.box[0]-2 && r.top>=c.box[1]-2 && r.left<c.box[0]+c.box[2]+2 && r.top<c.box[1]+c.box[3]+2));
+      if(covered)continue;
+      const css=getComputedStyle(parent);
+      const svgText=parent.closest('svg text');
+      const scale=svgText ? Math.abs(svgText.getScreenCTM()?.a || 1) : 1;
+      const appearance={fill:'transparent',color:svgText?css.fill:css.color,font:css.fontFamily,px:parseFloat(css.fontSize)*scale,weight:css.fontWeight,
+        line:parseFloat(css.lineHeight)*scale || null,spacing:parseFloat(css.letterSpacing)||0,align:'left',transform:css.textTransform,opacity:1};
+      let line=null,finish=0;
+      for(const match of node.textContent.matchAll(/\S{1,60}/gu)){
+        range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
+        const r=range.getBoundingClientRect();
+        if(!visibleBox(parent,r) || !r.width || !r.height)continue;
+        const separator=node.textContent.slice(finish,match.index).replace(/\s+/gu,' ');
+        if(line && Math.abs(line.box[1]-r.top)<0.7 && line.label.length+separator.length+match[0].length<=76){
+          line.label+=separator+match[0];line.box[2]=r.right-line.box[0]+2;
+        }else{
+          line={kind:'text',label:match[0],appearance,textOffset:[0,0],box:[r.left,r.top,r.width+2,r.height+2]};
+          extras.push(line);
+        }
+        finish=match.index+match[0].length;
+      }
+    }
+    for(let i=0;i<extras.length;i+=75)regions.push({id:'Подписи '+(1+i/75),box:[0,0,viewport.width,viewport.height],
+      appearance:{fill:'transparent'},controls:extras.slice(i,i+75)});
+  }
+  const rails=[];
+  for (const {el,label} of scrollRegions(root)) {
+    const css=getComputedStyle(el);
+    const colors=css.scrollbarColor?.match(/rgba?\([^)]+\)/gu);
+    if (!colors || colors.length!==2 || css.direction==='rtl' || el.scrollHeight<=el.clientHeight) continue;
+    const rect=el.getBoundingClientRect();
+    const thickness=el.offsetWidth-el.clientWidth-(parseFloat(css.borderLeftWidth)||0)-(parseFloat(css.borderRightWidth)||0);
+    if (thickness<2 || thickness>28) continue;
+    const x=rect.left+el.clientLeft+el.clientWidth, y=rect.top+el.clientTop;
+    const track=el.clientHeight, thumb=Math.min(track,Math.max(18,track*track/el.scrollHeight));
+    const offset=(track-thumb)*el.scrollTop/(el.scrollHeight-el.clientHeight);
+    const part=(name,box,fill,radius='0')=>({kind:'box',label:name+' · '+label,box,appearance:{fill,radius,font:'sans-serif'}});
+    rails.push(part('Полоса прокрутки',[x,y,thickness,track],colors[1]),
+      part('Ползунок',[x+1,y+offset,Math.max(1,thickness-2),thumb],colors[0],String(thickness/2)));
+  }
+  if(rails.length)regions.push({id:'Прокрутка',box:[0,0,viewport.width,viewport.height],appearance:{fill:'transparent'},controls:rails});
+  return { source: 'rendered-webview', viewport: [round(viewport.width), round(viewport.height)],
+    fill: getComputedStyle(document.body).backgroundColor,
+    rootFill: getComputedStyle(root).backgroundColor, rootGradient: getComputedStyle(root).backgroundImage,
+    scale: window.devicePixelRatio, regions };
+}
+
+window.addEventListener('error', (e) => {
+  const msg = (e && e.message) ? e.message : String(e);
+  const root = document.getElementById('root');
+  if (root && root.childElementCount > 0) {
+    let bar = document.getElementById('sx-err-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'sx-err-bar';
+      bar.title = 'Нажми, чтобы скрыть';
+      bar.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;max-width:70vw;'
+        + 'padding:10px 14px;border-radius:10px;background:#2a1416;border:1px solid #7a2d2d;'
+        + 'color:#ffb4b4;font:12px/1.5 Consolas,monospace;white-space:pre-wrap;cursor:pointer';
+      bar.onclick = () => bar.remove();
+      document.body.appendChild(bar);
+    }
+    bar.textContent = 'Ошибка: ' + msg;
+    return;
+  }
+  const pre = document.createElement('pre');
+  pre.style.cssText = 'color:#ff8080;padding:16px;white-space:pre-wrap';
+  pre.textContent = 'Ошибка запуска: ' + msg;
+  document.body.replaceChildren(pre);
+});
+const inTauri = () => typeof window !== 'undefined'
+  && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
+
+const MODES = [
+  { id: 'dev', label: 'Разработка', hint: 'Код, продукты, сцены, макеты' },
+  { id: 'present', label: 'Презентация', hint: 'Слайды, отчёты, документы' },
+  { id: 'montage', label: 'Монтаж', hint: 'Ещё в разработке', unavailable: true },
+];
+
+const PERSONAL = [
+  { id: 'stream-core', label: 'Ядро СТРИМ' },
+  { id: 'work-observer', label: 'Ход работы' },
+  { id: 'agent-map', label: 'Карта агентов' },
+  { id: 'control', label: 'Управление' },
+  { id: 'screen', label: 'Экран' },
+  { id: 'backlog', label: 'Бэклог проекта' },
+  { id: 'connectors', label: 'Коннекторы' },
+  { id: 'mcp', label: 'Связь с ИИ' },
+  { id: 'mentors', label: 'Наставники' },
+  { id: 'accounts', label: 'Учётные записи' },
+  { id: 'update', label: 'Обновление' },
+  { id: 'refs', label: 'Справочники' },
+  { id: 'concept', label: 'Концепты' },
+];
+
+// Порядок: Unreal Engine, Blender, Figma, PowerPoint (последним).
+const CONNECTOR_DEFS = [
+  ];
+
+const PROVIDERS = [
+  { id: 'gigachat', label: 'GigaChat (Сбер)' },
+  { id: 'router', label: 'RouterAPI' },
+  { id: 'chad', label: 'ChadGPT' },
+  { id: 'yandex', label: 'Yandex AI Studio' },
+  { id: 'ollama', label: 'СТРИМ (локально)' },
+  { id: 'qwen', label: 'Qwen (Alibaba)' },
+];
+const SX_PROVIDERS = (PROVIDERS || []).filter((p) => p.id !== 'local');
+
+// Идентификаторы для поля model по документации Сбера.
+const GIGACHAT_MODELS = [
+  { id: 'GigaChat-3-Ultra', label: 'GigaChat 3 Ultra', note: 'Физическим лицам доступна в freemium-режиме.' },
+  { id: 'GigaChat-2-Max', label: 'GigaChat 2 Max' },
+  { id: 'GigaChat-2-Pro', label: 'GigaChat 2 Pro' },
+  { id: 'GigaChat-2', label: 'GigaChat 2 Lite', note: 'Идентификатор GigaChat-2. Если не отвечает, проверьте его по документации Сбера.' },
+];
+
+// Примеры идентификаторов из каталога routerapi.ru/models.
+const ROUTER_PRESETS = [
+  'anthropic/claude-sonnet-5.5',
+  'deepseek/deepseek-v4-pro',
+  'openai/gpt-6.1-sol',
+  'google/gemini-2.5-flash',
+];
+
+const SCOPES = [
+  { id: 'GIGACHAT_API_PERS', label: 'Физическое лицо (PERS)' },
+  { id: 'GIGACHAT_API_B2B', label: 'Юрлицо, пакеты (B2B)' },
+  { id: 'GIGACHAT_API_CORP', label: 'Юрлицо, по факту (CORP)' },
+];
+
+const QWEN_PRESETS = ['qwen3-max', 'qwen-plus', 'qwen-turbo', 'qwen3-coder-plus'];
+const PROJECTS_KEY = 'streamxr.projects';
+const SYSTEM_COMMANDS = [
+  'задач', 'беклог', 'по порядку', 'сделай', 'выполняй', 'продолжай',
+  'p0', 'p1', 'p2', 'p3', 'p4', 'автономн', 'до конца', 'реестр', 'умеешь', 'систем', 'streamxr', 'стрим', 'интерфейс', 'состоит', 'состав', 'архитектур', 'компонент', 'модул', 'версия', 'агент', 'модел', 'навык', 'инструмент', 'коннектор', 'паспорт', 'себя', 'приложен'
+];
+function isSystemCommand(s) {
+  const lower = String(s || '').toLowerCase();
+  return SYSTEM_COMMANDS.some(kw => lower.includes(kw));
+}
+
+// SELF-PATH v2: короткие вопросы о себе — без веб-поиска. Список совпадает с agentChat.js.
+const SELF_ASK_RE = [
+    /^(а )?что (ты )?умеешь$/,
+    /^что ты можешь$/,
+    /^кто ты$/,
+    /^расскажи о себе$/,
+    /^из чего (ты )?состоишь$/,
+    /^какие (у тебя )?(есть )?агенты$/,
+    /^какие (у тебя )?(есть )?модели$/,
+    /^какие (у тебя )?(есть )?навыки$/,
+    /^какие (у тебя )?(есть )?инструменты$/,
+    /^какая (у тебя )?версия$/,
+    /^(покажи|дай) (реестр|статус|состояние)( ядра| стрим)?$/
+  ];
+function isSelfAsk(s) {
+  const n = String(s || '').toLowerCase().replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ').replace(/[?!.\s]+$/, '').trim();
+  return SELF_ASK_RE.some((re) => re.test(n));
+}
+
+
+const SELF_Q_RE = /(что\s+ты\s+умеешь|что\s+можешь|из\s+чего\s+(ты\s+)?состоишь|твои\s+возможност|кто\s+ты|расскажи\s+о\s+себе|твоя\s+структур|интерфейс\s+стрима|где\s+хранит|какие\s+есть\s+(агенты|модели|навыки|инструменты)|какие\s+(агенты|модели|навыки|инструменты)|опиши\s+процесс|как\s+ты\s+работаешь|как\s+ты\s+думаешь|как\s+ты\s+анализируешь|твой\s+процесс|твоя\s+логика|как\s+работает\s+стрим|процесс\s+работы|алгоритм\s+работы|рассуждени)/i;
+function isSelfQ(s) { return SELF_Q_RE.test(String(s || '')); }
+
+const CHATS_KEY = 'streamxr.chats';
+
+function load(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* хранилище недоступно — работаем без сохранения */
+  }
+}
+
+/** Карточки подтверждений живут только в памяти: в сохранённой истории они давали «Запрос разрешения устарел». */
+function stripAsks(all) {
+  const out = {};
+  for (const [k, list] of Object.entries(all || {})) out[k] = Array.isArray(list) ? (list || []).filter((m) => m && m.role !== 'ask') : list;
+  return out;
+}
+
+function SxPalette({ open, onClose, items }) {
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  useEffect(() => { if (open) { setQ(''); setSel(0); } }, [open]);
+  if (!open) return null;
+  const list = (items || []).filter((it) => !q || (it.label + ' ' + (it.hint || '')).toLowerCase().includes(q.toLowerCase())).slice(0, 12);
+  const run = (it) => { if (it) { it.run(); onClose(); } };
+  return (
+    <div className="sx-pal-scrim" onClick={onClose}>
+      <div className="sx-pal" onClick={(e) => e.stopPropagation()}>
+        <input autoFocus value={q} placeholder="Раздел, режим, проект… (Ctrl+K)"
+          onChange={(e) => { setQ(e.target.value); setSel(0); }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(list.length - 1, s + 1)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+            else if (e.key === 'Enter') { e.preventDefault(); run(list[sel]); }
+            else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+          }} />
+        <div className="sx-pal-list">
+          {list.map((it, i) => (
+            <div key={it.id} className={`sx-pal-item ${i === sel ? 'sel' : ''}`} onMouseEnter={() => setSel(i)} onClick={() => run(it)}>
+              <span>{it.label}</span><small>{it.hint || ''}</small>
+            </div>
+          ))}
+          {list.length === 0 && <div className="sx-pal-empty">Ничего не найдено</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+function NavIcon({ name }) {
+  return <svg className="ds-icon" aria-hidden="true"><use href={navIcons + '#' + name} /></svg>;
+}
+
+function Logo() {
+  return (
+    <div className="logo">
+      <img className="logo-mark" src={streamMark} width="26" height="26" alt="" />
+      <span className="logo-text">СТРИМ</span>
+    </div>
+  );
+}
+
+// Счётчики обратной связи в журнале.
+function useStreamLevel() {
+  const [s, setS] = useState({ level: 0, ok: 0, fail: 0, total: 0, next_at: 20 });
+  useEffect(() => {
+    if (!inTauri()) return;
+    let alive = true;
+    const tick = () => invoke('journal_level').then((v) => { if (alive) setS(v); }).catch(() => {});
+    tick();
+    const id = setInterval(tick, 15000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  return s;
+}
+function StreamLevelInfo() {
+  const s = useStreamLevel();
+  return <p>Оценено случаев <b>{s.total}</b>. Удачных {s.ok}, неудачных {s.fail}.</p>;
+}
+
+function OllamaPanel({ models, error }) {
+  return (
+    <div className="conn">
+      <div className="conn-head">
+        <span className={`dot ${models.length ? 'ok' : ''}`}>Ollama (локально)</span>
+        <em>{models.length ? `моделей: ${models.length}` : 'не запущена'}</em>
+      </div>
+      <p className="hint">Локальный сервер Ollama на 127.0.0.1:11434. Запустите Ollama и загрузите модель, например qwen3.5:9b. Ключ не нужен, запросы не уходят в облако.</p>
+      {error && <div className="note">{error}</div>}
+      {models.length > 0 && <ul>{models.map((m) => <li key={m}>{m}</li>)}</ul>}
+    </div>
+  );
+}
+function AgentBadge() {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    if (!inTauri()) return;
+    let alive = true;
+    const tick = () =>
+      invoke('agent_stats').then((v) => { if (alive) setS(v); }).catch(() => {});
+    tick();
+    const id = setInterval(tick, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  if (!s || !s.steps) return null;
+  return (
+    <span className="agent-badge" title={`последний шаг: ${s.lastTs}`}>
+      агентов {s.roles} · шагов {s.steps} · {s.lastRole} {s.lastStatus}
+    </span>
+  );
+}
+
+function ModelBar({ provider, model, models, onProvider, onModel, configured, error, onRetry }) {
+  return (
+    <div className="modelbar">
+      <label>
+        ИИ
+        <select value={provider} onChange={(e) => onProvider(e.target.value)}>
+          {SX_PROVIDERS.map((p) => (
+            <option key={p.id} value={p.id}>{p.label}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Модель
+        <select value={model} onChange={(e) => onModel(e.target.value)} disabled={models.length === 0}>
+          {models.length === 0 && <option value="">{(provider === 'ollama' || provider === 'local') ? 'нет моделей — запустите Ollama' : 'нет моделей'}</option>}
+          {models.map((m) => (
+            <option key={m.id} value={m.id}>{m.label}</option>
+          ))}
+        </select>
+      </label>
+      <span className={`dot ${configured ? 'ok' : ''}`}>
+        {(provider === 'ollama' || provider === 'local')
+          ? (models.length ? models.length + ' моделей локально' : 'Ollama не запущена')
+          : (configured ? 'ключ задан' : 'ключ не задан')}
+      </span>
+      {(provider === 'ollama' || provider === 'local') && !models.length && (
+        <span className="muted" title={error || 'Ollama не ответила на sx_ollama_tags'}>
+          {error ? String(error).slice(0, 90) : 'Запустите Ollama — список обновится сам'}
+          {onRetry && <button className="ghost" onClick={onRetry}>Повторить</button>}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// Простое отображение разметки ответов (заголовки, списки, **жирный**, `код`, блоки кода).
+function Inline({ text }) {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (p.length > 4 && p.startsWith('**') && p.endsWith('**')) return <b key={i}>{p.slice(2, -2)}</b>;
+        if (p.length > 2 && p.startsWith('`') && p.endsWith('`')) return <code key={i}>{p.slice(1, -1)}</code>;
+        return p;
+      })}
+    </>
+  );
+}
+
+function Rich({ text }) {
+  const lines = String(text).split('\n');
+  const blocks = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.startsWith('```')) {
+      const code = [];
+      i += 1;
+      while (i < lines.length && !lines[i].startsWith('```')) {
+        code.push(lines[i]);
+        i += 1;
+      }
+      i += 1;
+      blocks.push(<pre key={blocks.length}><code>{code.join('\n')}</code></pre>);
+      continue;
+    }
+    const heading = line.match(/^#{1,6}\s+(.*)$/);
+    if (heading) {
+      blocks.push(<div key={blocks.length} className="md-h"><Inline text={heading[1]} /></div>);
+      i += 1;
+      continue;
+    }
+    if (/^\s*[*-]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*[*-]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[*-]\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={blocks.length}>
+          {items.map((t, k) => <li key={k}><Inline text={t} /></li>)}
+        </ul>
+      );
+      continue;
+    }
+    if (line.trim() !== '') {
+      blocks.push(<p key={blocks.length}><Inline text={line} /></p>);
+    }
+    i += 1;
+  }
+  return <>{blocks}</>;
+}
+
+const RESPONSE_MODES = {
+  'Обычный': '',
+  TRUTHMODE: 'Отдельно обозначай подтверждённые факты, выводы и неизвестное. При существенной неопределённости укажи способ проверки.',
+  '/human': 'Пиши естественно, ясно и по существу. Сохраняй техническую точность.',
+  REDTEAM: 'Критически проверь предложение. Найди слабые места, контрпримеры и условия отказа. Укажи последствия и проверяемые исправления.',
+  ELI10: 'Объясни простыми словами, как для десятилетнего читателя. Сохрани смысл и добавь один конкретный пример.',
+  FUTUREYOU: 'Рассмотри решение с позиции будущего пользователя. Обозначь предположения, возможные последствия и обратимые шаги.'
+};
+
+function Workspace({ mode, project, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear }) {
+  const [text, setText] = useState('');
+  const [queuing, setQueuing] = useState(false);
+  const canQueue = Boolean(project?.path && onQueue);
+  const endRef = useRef(null);
+  const areaRef = useRef(null);
+  const historyRef = useRef(null);
+  const [responseMode, setResponseMode] = useState('Обычный');
+  const [findOpen, setFindOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = needle ? messages.flatMap((m, i) => m.role !== 'ask' && typeof m.content === 'string' && m.content.toLocaleLowerCase().includes(needle) ? [i] : []) : [];
+  const selectedIndex = matches.length ? cursor % matches.length : 0;
+  const currentMatch = matches[selectedIndex];
+  useEffect(() => {
+    if (findOpen && currentMatch !== undefined) historyRef.current?.querySelector('[data-message-index="' + currentMatch + '"]')?.scrollIntoView({ block: 'center' });
+  }, [findOpen, currentMatch, query]);
+  async function copyMessage(content) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setNotice('Сообщение скопировано');
+    } catch { setNotice('Копирование недоступно. Выделите текст сообщения.'); }
+  }
+
+  // Поле ввода растёт по строкам до предела, дальше прокрутка внутри поля.
+  function fitArea() {
+    const el = areaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+  }
+
+  useEffect(() => { fitArea(); }, [text]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages, busy]);
+
+  async function submit() {
+    const value = text.trim();
+    if (!value || queuing || (busy && !canQueue)) return;
+    if (busy) {
+      setQueuing(true);
+      try {
+        const queuedText = responseMode === 'Обычный' ? value : value + '\n\nРежим ответа: ' + responseMode + '. ' + RESPONSE_MODES[responseMode];
+        if (await onQueue(queuedText)) setText((current) => current.trim() === value ? '' : current);
+      } finally {
+        setQueuing(false);
+      }
+      return;
+    }
+    setText('');
+    onSend(value, null, RESPONSE_MODES[responseMode]);
+  }
+
+  if (mode.id === 'montage') {
+    return (
+      <div className="empty">
+        <h2>Монтаж</h2>
+        <p>Этот режим появится на последнем этапе разработки.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="workspace">
+      <header className="ds-chat-head">
+        <strong>{project?.name || 'Свободный чат'}</strong>
+        <button type="button" aria-expanded={findOpen} onClick={() => setFindOpen(v => !v)}>Поиск в чате</button>
+        {messages.length > 0 && <details><summary aria-label="Действия чата">•••</summary><button type="button" onClick={() => setConfirmClear(true)}>Очистить историю…</button></details>}
+      </header>
+      {confirmClear && <div className="ds-chat-find" role="group" aria-label="Очистить историю">
+        <span>Очистить сообщения этой переписки?</span><button onClick={() => setConfirmClear(false)}>Отмена</button>
+        <button disabled={busy} onClick={() => { onClear(); setConfirmClear(false); }}>Очистить</button>
+      </div>}
+      {findOpen && <form className="ds-chat-find" role="search" aria-label="Поиск по переписке" onSubmit={e => { e.preventDefault(); setCursor(c => c + 1); }}>
+        <input autoFocus aria-label="Текст в сообщениях" placeholder="Найти сообщение" value={query} onChange={e => { setQuery(e.target.value); setCursor(0); }} onKeyDown={e => { if (e.key === 'Escape') setFindOpen(false); }} />
+        <span aria-live="polite">{needle && (matches.length ? (selectedIndex + 1) + ' из ' + matches.length : 'Совпадений нет')}</span>
+        <button disabled={!matches.length}>Далее</button><button type="button" onClick={() => setFindOpen(false)}>Закрыть</button>
+      </form>}
+      <div className="messages" ref={historyRef}>
+        {messages.length === 0 && (
+          <div className="empty">
+            <h2>{project ? 'Что сделаем в ' + project.name + '?' : 'Чем могу помочь?'}</h2>
+          </div>
+        )}
+        {messages.map((m, i) => {
+          if (m.role === 'ask') return <AskCard key={i} ask={agent.asks[m.askId]} onAnswer={agent.answer} />;
+          if (m.role === 'tool') return <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg tool ${m.failed ? 'failed' : ''}`}>{m.content}</div>;
+          return (
+            <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg ${m.role}`}>
+              {m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
+              {(m.role === 'assistant' || m.role === 'user') && <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>}
+              {m.role === 'assistant' && m.meta && (
+                <div className="meta">
+                  {m.meta}
+                  {m.turnId && !m.rated && (
+                    <span className="rate">
+                      <button title="Получилось" onClick={() => onRate(i, m.turnId, 'ok')}>👍</button>
+                      <button title="Не получилось" onClick={() => onRate(i, m.turnId, 'fail')}>👎</button>
+                    </span>
+                  )}
+                  {m.rated && <span className="rate">оценено</span>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {busy && <LivePreloader />}
+        <div ref={endRef} />
+      </div>
+      <div className="composer">
+        <div className="compose-box">
+          <textarea
+            ref={areaRef}
+            value={text}
+            placeholder={busy && canQueue ? 'Новое поручение в бэклог…' : 'Опишите задачу…'}
+            rows={1}
+            onChange={(e) => { setText(e.target.value); fitArea(); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <div className="ds-compose-tools">
+            <select aria-label="Режим ответа" value={responseMode} onChange={e => setResponseMode(e.target.value)}>{Object.keys(RESPONSE_MODES).map(m => <option key={m}>{m}</option>)}</select>
+            <span className="ds-copy-status" role="status">{notice}</span>
+          <button
+            className="send"
+            onClick={submit}
+            disabled={queuing || (busy && !canQueue) || !text.trim()}
+            aria-label={busy && canQueue ? 'Добавить поручение в бэклог' : 'Отправить'}
+            title={busy && canQueue ? 'Добавить в бэклог (Enter)' : 'Отправить (Enter), Shift+Enter — новая строка'}
+          >
+            ↑
+          </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+const TEST_PROMPT = 'Ответь одним словом: готов';
+
+function useModelTests(command) {
+  const [results, setResults] = useState({});
+  async function test(id) {
+    setResults((r) => ({ ...r, [id]: { busy: true } }));
+    try {
+      const reply = await invoke(command, {
+        messages: [{ role: 'user', content: TEST_PROMPT }],
+        model: id,
+      });
+      setResults((r) => ({ ...r, [id]: { ok: true, text: reply.text, model: reply.model } }));
+    } catch (e) {
+      setResults((r) => ({ ...r, [id]: { error: String(e) } }));
+    }
+  }
+  return [results, test];
+}
+
+function ModelTable({ models, results, onTest, onRemove, disabled }) {
+  if (models.length === 0) return <div className="muted">Список моделей пуст.</div>;
+  return (
+    <ul className="mlist">
+      {models.map((m) => {
+        const r = results[m.id] || {};
+        const state = r.busy ? 'проверяю…' : r.ok ? 'работает' : r.error ? 'ошибка' : 'не проверено';
+        return (
+          <li key={m.id}>
+            <div className="mrow">
+              <div className="mname">
+                <b>{m.label}</b>
+                <code>{m.id}</code>
+              </div>
+              <span className={`mstat ${r.ok ? 'ok' : r.error ? 'bad' : ''}`}>{state}</span>
+              <button className="ghost" onClick={() => onTest(m.id)} disabled={disabled || r.busy}>Проверить</button>
+              {onRemove && (
+                <button className="ghost" onClick={() => onRemove(m.id)} title="Убрать из списка">×</button>
+              )}
+            </div>
+            {m.note && <div className="mnote">{m.note}</div>}
+            {r.ok && <div className="mnote">Ответ: {r.text || '(пусто)'}{r.model ? ` · модель в ответе: ${r.model}` : ''}</div>}
+            {r.error && <div className="note">{r.error}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function GigaChatPanel({ onChanged }) {
+  const [key, setKey] = useState('');
+  const [scope, setScope] = useState('GIGACHAT_API_PERS');
+  const [insecure, setInsecure] = useState(false);
+  const [configured, setConfigured] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [results, test] = useModelTests('gigachat_chat');
+
+  async function refresh() {
+    if (!inTauri()) return;
+    try {
+      const st = await invoke('connection_status');
+      setConfigured(st.configured);
+      setScope(st.scope);
+      setInsecure(st.insecure);
+      onChanged(st.configured);
+    } catch (e) {
+      setNote(String(e));
+    }
+  }
+
+  useEffect(() => { refresh(); }, []);
+
+  async function run(action, okText) {
+    setBusy(true);
+    setNote('');
+    try {
+      await action();
+      if (okText) setNote(okText);
+      await refresh();
+    } catch (e) {
+      setNote(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const saveKey = () => run(async () => {
+    await invoke('save_credentials', { key, scope, insecure });
+    setKey('');
+  }, 'Сохранено.');
+  const clearKey = () => run(() => invoke('clear_credentials'), 'Ключ удалён.');
+
+  if (!inTauri()) {
+    return (
+      <div className="section">
+        <h2>Подключение GigaChat</h2>
+        <p>Доступно только в установленном приложении StreamXR.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="section">
+      <h2>Подключение GigaChat (Сбер)</h2>
+      <p>
+        Прямое подключение через API Сбера. Ключ хранится в хранилище учётных данных Windows и не попадает в проект и git.
+        Статус: <b>{configured ? 'ключ задан' : 'ключ не задан'}</b>.
+      </p>
+
+      <div className="form">
+        <label>
+          Ключ авторизации
+          <input
+            type="password"
+            value={key}
+            placeholder={configured ? 'введите новый ключ, чтобы заменить' : 'Authorization key'}
+            onChange={(e) => setKey(e.target.value)}
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          Тип доступа
+          <select value={scope} onChange={(e) => setScope(e.target.value)}>
+            {SCOPES.map((sc) => (
+              <option key={sc.id} value={sc.id}>{sc.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={insecure} onChange={(e) => setInsecure(e.target.checked)} />
+          Не проверять сертификаты (включайте, только если без этого не соединяется)
+        </label>
+        <div className="row">
+          <button onClick={saveKey} disabled={busy || !key.trim()}>Сохранить</button>
+          <button className="ghost" onClick={clearKey} disabled={busy || !configured}>Удалить ключ</button>
+        </div>
+        {note && <div className="note">{note}</div>}
+      </div>
+
+      <h2 className="sub">Модели</h2>
+      <p>Доступность модели зависит от вашего тарифа. Если модель недоступна, кнопка «Проверить» покажет причину.</p>
+      <ModelTable models={GIGACHAT_MODELS} results={results} onTest={test} disabled={!configured} />
+    </div>
+  );
+}
+
+const CHAD_PRESETS = ['gpt-5-mini', 'gpt-5.6-sol', 'claude-5-sonnet'];
+const YANDEX_PRESETS = ['yandexgpt-5.1', 'aliceai-llm-flash'];
+const COMPATIBLE_CONNECTIONS = {
+  router: { label: 'RouterAPI', base: 'https://routerapi.ru/api/v1', presets: ROUTER_PRESETS, account: 'routerapi.ru' },
+  chad: { label: 'ChadGPT', base: 'https://ask.chadgpt.ru/api/v1', presets: CHAD_PRESETS, account: 'chadgpt.ru · Управление API' },
+  yandex: { label: 'Yandex AI Studio', base: 'https://ai.api.cloud.yandex.net/v1', presets: YANDEX_PRESETS,
+    account: 'Yandex AI Studio', defaultFolder: 'b1gl5do3ooca58t2uuv3' },
+};
+
+function CompatiblePanel({ provider, models, onModels, onChanged }) {
+  const { label, base, account, presets, defaultFolder } = COMPATIBLE_CONNECTIONS[provider];
+  const [folder, setFolder] = useState(defaultFolder || '');
+  const [key, setKey] = useState('');
+  const [configured, setConfigured] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [newModel, setNewModel] = useState('');
+  const [catalog, setCatalog] = useState([]);
+  const [results, test] = useModelTests(`${provider}_chat`);
+
+  async function refresh() {
+    if (!inTauri()) return;
+    try {
+      const savedFolder = defaultFolder ? await invoke('yandex_folder') : null;
+      const ok = defaultFolder ? Boolean(savedFolder) : await invoke(`${provider}_status`);
+      if (savedFolder) setFolder(savedFolder);
+      setConfigured(ok);
+      onChanged(ok);
+    } catch (e) {
+      setNote(String(e));
+    }
+  }
+
+  useEffect(() => { refresh(); }, []);
+
+  async function run(action, okText) {
+    setBusy(true);
+    setNote('');
+    try {
+      await action();
+      if (okText) setNote(okText);
+      await refresh();
+    } catch (e) {
+      setNote(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const saveKey = () => run(async () => {
+    await invoke(`save_${provider}_key`, defaultFolder ? { key, folder } : { key });
+    setCatalog([]);
+    setKey('');
+  }, 'Сохранено.');
+  const clearKey = () => run(async () => {
+    await invoke(`clear_${provider}_key`);
+    setCatalog([]);
+  }, 'Ключ удалён.');
+  const loadCatalog = () => run(async () => {
+    const ids = await invoke(`${provider}_models`);
+    setCatalog(ids);
+    setNote(`Каталог загружен: ${ids.length} моделей. Начните вводить имя в поле «Добавить модель».`);
+  });
+
+  function addModel() {
+    const id = newModel.trim();
+    if (!id) return;
+    if (models.includes(id)) {
+      setNote('Эта модель уже в списке.');
+      return;
+    }
+    onModels([...models, id]);
+    setNewModel('');
+    setNote('');
+  }
+
+  if (!inTauri()) {
+    return (
+      <div className="section">
+        <h2>Подключение {label}</h2>
+        <p>Доступно только в установленном приложении StreamXR.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="section">
+      <h2>Подключение {label}</h2>
+      <p>
+        Адрес API <code>{base}</code>. Создайте ключ в кабинете {account}. СТРИМ хранит ключ в хранилище учётных данных Windows.
+        Статус: <b>{configured ? 'ключ задан' : 'ключ не задан'}</b>.
+      </p>
+
+      <div className="form">
+        {defaultFolder && (
+          <label>
+            ID каталога Yandex Cloud
+            <input value={folder} onChange={(e) => setFolder(e.target.value)} autoComplete="off" spellCheck={false} />
+          </label>
+        )}
+        <label>
+          Ключ API
+          <input
+            type="password"
+            value={key}
+            placeholder={configured ? 'введите новый ключ, чтобы заменить' : 'API key'}
+            onChange={(e) => setKey(e.target.value)}
+            autoComplete="off"
+          />
+        </label>
+        <div className="row">
+          <button onClick={saveKey} disabled={busy || !key.trim()}>Сохранить</button>
+          <button className="ghost" onClick={clearKey} disabled={busy || !configured}>Удалить ключ</button>
+        </div>
+        {note && <div className="note">{note}</div>}
+      </div>
+
+      <h2 className="sub">Модели</h2>
+      <p>
+        Загрузите каталог и выберите идентификатор модели. Добавленные модели появятся в списке выбора вверху.
+      </p>
+      <div className="conn-row add-row">
+        <input
+          list={`${provider}-catalog`}
+          value={newModel}
+          placeholder={presets[0]}
+          onChange={(e) => setNewModel(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') addModel(); }}
+        />
+        <datalist id={`${provider}-catalog`}>
+          {catalog.map((id) => <option key={id} value={id} />)}
+        </datalist>
+        <button onClick={addModel} disabled={!newModel.trim()}>Добавить</button>
+        <button className="ghost" onClick={loadCatalog} disabled={busy || !configured}>Загрузить каталог</button>
+      </div>
+      <ModelTable
+        models={models.map((id) => ({ id, label: id }))}
+        results={results}
+        onTest={test}
+        onRemove={(id) => onModels((models || []).filter((m) => m !== id))}
+        disabled={!configured}
+      />
+      <div className="row reset-row">
+        <button className="ghost" onClick={() => onModels(presets)}>Вернуть примеры из каталога</button>
+      </div>
+    </div>
+  );
+}
+
+function UpdatePanel({ info, pending, error, onRefresh, onInstall, agentBusy, checking, checkedAt, autoEnabled, onAutoEnabled }) {
+  if (!inTauri()) return <p>Обновление доступно в установленном приложении.</p>;
+  return (
+    <div className="section update-status">
+      <p>Установленная версия <b>{info?.current || '…'}</b></p>
+      <p role="status">
+        {pending ? 'Windows готовит установку. СТРИМ перезапустится автоматически.'
+          : info?.available ? 'Проверено и готово к установке: ' + info.available
+            : info ? 'Установлена актуальная опубликованная версия.' : 'Проверяю релизы…'}
+      </p>
+      {checkedAt && <p className="hint">Последняя проверка {checkedAt}</p>}
+      {error && <p role="alert" className="note">{error}</p>}
+      {agentBusy && info?.available && <p className="hint">Дождитесь окончания текущей задачи.</p>}
+      {info?.automatic && (
+        <label className="row">
+          <input type="checkbox" checked={autoEnabled} onChange={event => onAutoEnabled(event.target.checked)} disabled={pending} />
+          Ставить проверенные обновления через 15 секунд
+        </label>
+      )}
+      {info && !info.automatic && <p className="hint">Эта установка Windows требует ручного подтверждения обновлений.</p>}
+      <div className="row">
+        <button disabled={pending || agentBusy || !info?.installer} onClick={onInstall}>Обновить</button>
+        <button className="ghost" onClick={onRefresh} disabled={pending || checking}>{checking ? "Проверяю…" : "Проверить обновления"}</button>
+      </div>
+    </div>
+  );
+}
+
+function QwenPanel({ apiKey, onKey, base, onBase, models, onModels, onChanged }) {
+  const [key, setKey] = useState('');
+  const [note, setNote] = useState('');
+  const [newModel, setNewModel] = useState('');
+  const [results, setResults] = useState({});
+  useEffect(() => { onChanged(Boolean(apiKey)); }, [apiKey]);
+  async function test(id) {
+    setResults((s) => ({ ...s, [id]: { busy: true } }));
+    try {
+      const r = await fetch(base.replace(/\/+$/, '') + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+        body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Ответь одним словом: готов' }], stream: false }),
+      });
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error((d.error && (d.error.message || d.error.code)) || ('HTTP ' + r.status));
+      const text = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '(пусто)';
+      setResults((s) => ({ ...s, [id]: { ok: true, text } }));
+    } catch (e) {
+      setResults((s) => ({ ...s, [id]: { error: String(e) } }));
+    }
+  }
+  function saveKey() {
+    const v = key.trim();
+    if (!v) return;
+    onKey(v); setKey(''); setNote('Ключ сохранён.');
+  }
+  function addModel() {
+    const id = newModel.trim();
+    if (!id) return;
+    if (models.includes(id)) { setNote('Эта модель уже в списке.'); return; }
+    onModels([...models, id]); setNewModel(''); setNote('');
+  }
+  return (
+    <div className="section">
+      <h2>Подключение Qwen (Alibaba)</h2>
+      <p>
+        Прямой диалог с Qwen в чате СТРИМ. Ключ создаётся в кабинете Alibaba Cloud Model Studio.
+        Статус: <b>{apiKey ? 'ключ задан' : 'ключ не задан'}</b>.
+      </p>
+      <div className="form">
+        <label>
+          Адрес API
+          <input value={base} onChange={(e) => onBase(e.target.value.trim())} autoComplete="off" spellCheck={false} />
+        </label>
+        <label>
+          Ключ API
+          <input type="password" value={key} placeholder={apiKey ? 'введите новый ключ, чтобы заменить' : 'sk-…'}
+            onChange={(e) => setKey(e.target.value)} autoComplete="off" />
+        </label>
+        <div className="row">
+          <button onClick={saveKey} disabled={!key.trim()}>Сохранить</button>
+          <button className="ghost" onClick={() => { onKey(''); setNote('Ключ удалён.'); }} disabled={!apiKey}>Удалить ключ</button>
+        </div>
+        {note && <div className="note">{note}</div>}
+      </div>
+      <h2 className="sub">Модели</h2>
+      <p>Выберите модель кнопкой «Проверить» — запрос уйдёт напрямую в Qwen. Активная модель выбирается вверху в списке «ИИ».</p>
+      <div className="conn-row add-row">
+        <input value={newModel} placeholder={QWEN_PRESETS[0]} onChange={(e) => setNewModel(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') addModel(); }} />
+        <button onClick={addModel} disabled={!newModel.trim()}>Добавить</button>
+        <button className="ghost" onClick={() => onModels(QWEN_PRESETS)}>Вернуть примеры</button>
+      </div>
+      <ModelTable models={models.map((id) => ({ id, label: id }))} results={results} onTest={test}
+        onRemove={(id) => onModels((models || []).filter((m) => m !== id))} disabled={!apiKey} />
+      <p className="hint">
+        Ключ Qwen хранится в профиле приложения на этом компьютере. Если нужно защищённое хранилище Windows —
+        используйте RouterAPI с моделью вида <code>qwen/qwen3-max</code>.
+      </p>
+      <p className="hint">
+        Международная площадка: <code>https://dashscope-intl.aliyuncs.com/compatible-mode/v1</code>.
+        Китайская: <code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>.
+      </p>
+    </div>
+  );
+}
+
+function FigmaBridgeCard() {
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    const tick = () => invoke('figma_bridge_status').then(setSt).catch(() => setSt(null));
+    tick();
+    const id = setInterval(tick, 5000);
+    return () => clearInterval(id);
+  }, []);
+  async function start() {
+    setBusy(true);
+    try { await invoke('figma_bridge_start'); } catch (e) { /* мост поднимется по требованию */ }
+    try { setSt(await invoke('figma_bridge_status')); } catch (e) { /* статуса нет */ }
+    setBusy(false);
+  }
+  if (!inTauri()) return null;
+  return (
+    <div className="conn">
+      <div className="conn-head">
+        <span className={`dot ${st?.plugin ? 'ok' : ''}`}>Figma · нативный мост</span>
+        <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>
+      </div>
+      <p className="hint">Мост поднимается приложением автоматически. В Figma: Plugins → Development → StreamXR Bridge.</p>
+      <div className="conn-row"><button onClick={start} disabled={busy}>{busy ? 'Проверяю…' : 'Проверить мост'}</button></div>
+    </div>
+  );
+}
+
+function ConnectorsPanel() {
+  const [cfg, setCfg] = useState(() => load('streamxr.connectors', {}));
+  const [info, setInfo] = useState({});
+
+  useEffect(() => save('streamxr.connectors', cfg), [cfg]);
+
+  function patch(id, p) {
+    setInfo((all) => ({ ...all, [id]: { ...(all[id] || {}), ...p } }));
+  }
+
+  useEffect(() => {
+    if (!inTauri()) return;
+    invoke('mcp_status')
+      .then(async (ids) => {
+        for (const id of ids) {
+          try {
+            const tools = await invoke('mcp_tools', { id });
+            patch(id, { connected: true, tools });
+          } catch {
+            /* сервер уже недоступен */
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function connect(def) {
+    const target = (cfg[def.id]?.target ?? def.target).trim();
+    patch(def.id, { busy: true, error: '' });
+    try {
+      const r = await invoke('mcp_connect', { id: def.id, transport: def.transport, target });
+      patch(def.id, { connected: true, tools: r.tools, serverName: r.serverName });
+    } catch (e) {
+      patch(def.id, { connected: false, tools: [], error: String(e) });
+    } finally {
+      patch(def.id, { busy: false });
+    }
+  }
+
+  async function disconnect(def) {
+    patch(def.id, { busy: true, error: '' });
+    try {
+      await invoke('mcp_disconnect', { id: def.id });
+      patch(def.id, { connected: false, tools: [] });
+    } catch (e) {
+      patch(def.id, { error: String(e) });
+    } finally {
+      patch(def.id, { busy: false });
+    }
+  }
+
+  if (!inTauri()) return <p>Подключение программ работает только в установленном приложении.</p>;
+
+  return (
+    <div className="connectors">
+      <FilesPanel />
+      <FigmaBridgeCard />
+      {CONNECTOR_DEFS.map((def) => {
+        const st = info[def.id] || {};
+        const target = cfg[def.id]?.target ?? def.target;
+        return (
+          <div key={def.id} className="conn">
+            <div className="conn-head">
+              <span className={`dot ${st.connected ? 'ok' : ''}`}>{def.name}</span>
+              <em>{st.connected ? `подключено · инструментов: ${st.tools?.length ?? 0}` : 'не подключено'}</em>
+            </div>
+            <p className="hint">{def.hint}</p>
+            <div className="conn-row">
+              <input
+                value={target}
+                placeholder={def.placeholder || ''}
+                disabled={st.connected}
+                onChange={(e) => setCfg((c) => ({ ...c, [def.id]: { ...(c[def.id] || {}), target: e.target.value } }))}
+              />
+              {st.connected ? (
+                <button className="ghost" onClick={() => disconnect(def)} disabled={st.busy}>Отключить</button>
+              ) : (
+                <button onClick={() => connect(def)} disabled={st.busy || !target.trim()}>
+                  {st.busy ? 'Подключаю…' : 'Подключить'}
+                </button>
+              )}
+            </div>
+            {st.error && <div className="note">{st.error}</div>}
+            <label className="auto-conn"><input type="checkbox" checked={!!cfg[def.id]?.auto} onChange={(e) => setCfg((c) => ({ ...c, [def.id]: { ...(c[def.id] || {}), auto: e.target.checked } }))} /> Подключать при запуске приложения</label>
+            {st.connected && st.tools?.length > 0 && (
+              <details className="tools">
+                <summary>Инструменты ({st.tools.length})</summary>
+                <ul>
+                  {st.tools.map((t) => (
+                    <li key={t.name}><b>{t.name}</b>{t.description ? ` — ${String(t.description).split('\n')[0]}` : ''}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const WORK_EVENT_LABELS = {
+  request: 'Поручение', analysis: 'Анализ запроса', plan: 'План вызовов',
+  decision: 'Разрешение', exec: 'Вызов инструмента', preflight_reject: 'Отклонено до отправки',
+  figma_dispatch: 'Отправлено в Figma', figma_delivery: 'Доставка команды',
+  verification: 'Проверка результата', provider_retry: 'Повтор запроса к модели',
+  provider_stop: 'Сбой модели', checkpoint: 'Состояние поручения',
+  mistake: 'Зафиксирована ошибка', geometry_normalized: 'Исправлена геометрия',
+  work_binding: 'Подключён согласованный план',
+};
+const WORK_EVENT_ERRORS = new Set(['error', 'fail', 'unverified', 'blocked', 'not_dispatched']);
+
+function WorkLogPanel({ events, projectName }) {
+  const [activity, setActivity] = useState(live.get);
+  const [errorsOnly, setErrorsOnly] = useState(false);
+  const [allRuns, setAllRuns] = useState(false);
+  useEffect(() => live.subscribe(setActivity), []);
+  const requests = (events || []).filter(({ type, project }) => type === 'request' && project === projectName);
+  const selected = new Set((allRuns ? requests : requests.slice(-1)).map(({ taskId }) => taskId));
+  const rows = (events || []).filter(({ taskId, type }) => selected.has(taskId) && Object.hasOwn(WORK_EVENT_LABELS, type));
+  const errors = (rows || []).filter(({ status, type }) => WORK_EVENT_ERRORS.has(status) || ['preflight_reject', 'provider_stop'].includes(type));
+  const timeline = errorsOnly ? errors : [
+    ...rows,
+    ...(requests.at(-1)?.t >= activity.startedAt && activity.startedAt
+      ? (activity.phases || []).map(({ t, label, model }) => ({ type: 'phase', t, label, model })) : []),
+  ];
+  const [copied, setCopied] = useState('');
+  const terminal = useRef(null);
+  const follow = useRef(true);
+  const lines = timeline.slice().sort((a, b) => a.t - b.t).slice(-500).map((entry) => {
+    const status = WORK_EVENT_ERRORS.has(entry.status) || ['preflight_reject', 'provider_stop'].includes(entry.type)
+      ? 'ERROR' : entry.status === 'ok' ? 'OK' : 'INFO';
+    const operation = [entry.connector, entry.tool].filter(Boolean).join('.') || entry.label;
+    const header = [new Date(entry.t).toLocaleTimeString(), status, entry.type, operation, entry.workTask]
+      .filter(Boolean).join(' ');
+    const payload = {
+      page: entry.page, model: entry.model || entry.chosenModel, provider: entry.provider,
+      detail: entry.result || entry.summary || entry.text || entry.note,
+      steps: entry.steps, tools: entry.selectedTools, ms: entry.ms,
+    };
+    const body = JSON.stringify(payload);
+    return { status, text: header + (body === '{}' ? '' : ' ' + body) };
+  });
+  const output = lines.map(({ text }) => text).join('\n');
+  useEffect(() => {
+    const node = terminal.current;
+    if (node && follow.current) node.scrollTop = node.scrollHeight;
+  }, [output]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(output);
+      setCopied('Скопировано');
+    } catch {
+      setCopied('Выдели текст в консоли и нажми Ctrl+C');
+    }
+  }
+  return (
+    <aside className="work-console" aria-label="Логи работы СТРИМа">
+      <div className="work-console-controls">
+        <strong>Логи работы СТРИМа</strong>
+        <button type="button" onClick={copy} disabled={!output}>Копировать</button>
+        <button type="button" aria-pressed={allRuns} onClick={() => setAllRuns(!allRuns)}>{allRuns ? 'История' : 'Последний запуск'}</button>
+        <label><input type="checkbox" checked={errorsOnly} onChange={(event) => setErrorsOnly(event.target.checked)} /> Ошибки ({errors.length})</label>
+      </div>
+      <div className="work-console-state" role="status">{copied || (activity.active ? activity.phase : 'Ожидание')}</div>
+      <pre className="work-console-output" ref={terminal} tabIndex={0} onScroll={(event) => {
+        const node = event.currentTarget;
+        follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 30;
+      }}><code>{timeline.length > lines.length && '[INFO] Показаны последние ' + lines.length + ' событий\n'}
+        {lines.map(({ text, status }, index) => <span data-level={status} key={index}>{text}{'\n'}</span>)}
+        {!errorsOnly && activity.active && (activity.steps || []).filter(({ state }) => state === 'run').map(({ id, label }) =>
+          <span key={'active-' + id}>{'RUN ' + label + '\n'}</span>)}
+        {!lines.length && !activity.active && (errorsOnly ? 'Ошибок нет.' : 'Событий пока нет.')}
+      </code></pre>
+    </aside>
+  );
+}
+
+function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, jobs: 0, done: 0, last: '', error: '' }, project = null, model = '', configured = false, onAuto = () => {}, config = '', onNavigate = () => {} }) {
+  const [copied, setCopied] = useState('');
+  const [endpoint, setEndpoint] = useState(() => load('streamxr.mcpUrl', 'http://127.0.0.1:8766/mcp'));
+  const [health, setHealth] = useState(undefined);
+  const [tools, setTools] = useState([]);
+  const [picked, setPicked] = useState('');
+  const [argsText, setArgsText] = useState('{}');
+  const [callState, setCallState] = useState(null);
+  const [busyCall, setBusyCall] = useState(false);
+  const [journal, setJournal] = useState([]);
+  const base = endpoint.replace(/\/mcp\/?$/, '');
+  const useLocalBridge = inTauri() && /^http:\/\/(127\.0\.0\.1|localhost):8766$/.test(base);
+  const up = Boolean(health && health.ok);
+  const clientJson = JSON.stringify({ mcpServers: { streamxr: { type: 'streamableHttp', url: endpoint } } }, null, 2);
+  const current = tools.find((t) => t.name === picked) || null;
+  const ready = Boolean(project && model && configured);
+
+  useEffect(() => save('streamxr.mcpUrl', endpoint), [endpoint]);
+
+  useEffect(() => {
+    let alive = true;
+    async function readBridge(path) {
+      if (useLocalBridge) return invoke('local_bridge_request', { operation: path });
+      const response = await fetch(base + '/' + path, { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.json();
+    }
+    const tick = async () => {
+      try {
+        const d = await readBridge('health');
+        if (alive) setHealth(d);
+      } catch (e) { if (alive) setHealth(null); }
+      try {
+        const d2 = await readBridge('log');
+        if (alive && Array.isArray(d2.lines)) setJournal(d2.lines.slice(-12));
+      } catch (e) { /* журнал необязателен */ }
+    };
+    tick();
+    const t = setInterval(tick, 3000);
+    return () => { alive = false; clearInterval(t); };
+  }, [base, useLocalBridge]);
+
+  async function rpc(method, params) {
+    if (useLocalBridge) return invoke('local_bridge_request', { operation: method, params: params || {} });
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params: params || {} }),
+    });
+    return r.json();
+  }
+
+  function selectTool(t) {
+    setPicked(t.name);
+    const schema = t.inputSchema || {};
+    const props = schema.properties || {};
+    const skeleton = {};
+    for (const k of (schema.required || [])) {
+      const ty = (props[k] || {}).type;
+      skeleton[k] = (ty === 'number' || ty === 'integer') ? 0 : ty === 'boolean' ? false : ty === 'array' ? [] : ty === 'object' ? {} : '';
+    }
+    setArgsText(JSON.stringify(skeleton, null, 2));
+    setCallState(null);
+  }
+
+  async function loadTools() {
+    try {
+      const d = await rpc('tools/list');
+      const list = (d.result && d.result.tools) || [];
+      setTools(list);
+      const prefer = list.find((t) => t.name === 'sx_state') || list[0];
+      if (prefer && !list.some((t) => t.name === picked)) selectTool(prefer);
+    } catch (e) { setCallState({ ok: false, ms: 0, text: String(e) }); }
+  }
+
+  useEffect(() => { if (up) loadTools(); }, [up]);
+
+  function showResult(d, ms) {
+    if (d.error) { setCallState({ ok: false, ms, text: JSON.stringify(d.error, null, 2) }); return; }
+    const res = d.result || {};
+    const parts = (res.content || []).filter((c) => c.type === 'text').map((c) => c.text);
+    setCallState({ ok: !res.isError, ms, text: parts.join(String.fromCharCode(10)) || JSON.stringify(res, null, 2) });
+  }
+
+  async function runTool() {
+    if (!picked || busyCall) return;
+    let parsed;
+    try { parsed = JSON.parse(argsText || '{}'); }
+    catch (e) { setCallState({ ok: false, ms: 0, text: 'Аргументы должны быть JSON: ' + String(e) }); return; }
+    setBusyCall(true);
+    const t0 = performance.now();
+    try { showResult(await rpc('tools/call', { name: picked, arguments: parsed }), Math.round(performance.now() - t0)); }
+    catch (e) { setCallState({ ok: false, ms: Math.round(performance.now() - t0), text: String(e) }); }
+    finally { setBusyCall(false); }
+  }
+
+  async function openVia(dest) {
+    if (!up) { onNavigate(dest); return; }
+    setBusyCall(true);
+    const t0 = performance.now();
+    try { showResult(await rpc('tools/call', { name: 'sx_action', arguments: { action: 'open', arguments: { destination: dest } } }), Math.round(performance.now() - t0)); }
+    catch (e) { onNavigate(dest); setCallState({ ok: false, ms: Math.round(performance.now() - t0), text: String(e) }); }
+    finally { setBusyCall(false); }
+  }
+
+  async function copy(text, label) {
+    try { await navigator.clipboard.writeText(text); setCopied(label); }
+    catch (e) { setCopied('Выдели текст и нажми Ctrl+C'); }
+  }
+
+  const nav = [['connectors', 'Коннекторы'], ['stream-core', 'Ядро СТРИМ'], ['backlog', 'Бэклог'], ['screen', 'Экран'], ['workspace', 'Рабочая область']];
+
+  return (
+    <div className="ds-connections">
+
+      <div className="conn">
+        <div className="conn-head">
+          <span className={`dot ${up ? 'ok' : ''}`}>Мост MCP</span>
+          <em>{up ? 'отвечает · инструментов ' + health.tools : health === undefined ? 'проверяется' : 'не отвечает'}</em>
+        </div>
+        <p className="hint">Адрес для подключения внешней модели к рабочему приложению.</p>
+        <div className="conn-row">
+          <input value={endpoint} onChange={(e) => setEndpoint(e.target.value.trim())} aria-label="Адрес MCP" spellCheck={false} />
+          <button onClick={() => copy(clientJson, 'JSON скопирован')}>Скопировать JSON</button>
+          <button className="ghost" onClick={loadTools} disabled={!up}>Обновить</button>
+        </div>
+        <label className="auto-conn" style={{ marginTop: 10 }}>
+          <input type="checkbox" checked={link} onChange={(e) => onToggle(e.target.checked)} />
+          Автономная связь: принимать поручения без подтверждений
+        </label>
+        <div className="conn-row" style={{ marginTop: 10 }}>
+          <button className="ghost" onClick={onAuto}>Автонастройка</button>
+          <span className="muted">{ready ? 'исполнитель готов' : 'нужны проект, модель и ключ'}</span>
+        </div>
+        {copied && <div className="note">{copied}</div>}
+        <div className="conn-row" style={{ marginTop: 10 }}>
+          <span className="muted">Опросов очереди: {stats.polls}</span>
+          <span className="muted">{stats.polls > 0 ? 'опрос идёт каждые 2 с' : 'опрос ни разу не прошёл'}</span>
+        </div>
+        {stats?.error && <div className="note">Опрос очереди: {stats.error}</div>}
+        {health !== undefined && !up && <div className="note">Нет ответа от {base}. Проверьте адрес и состояние локального моста.</div>}
+      </div>
+
+      <div className="conn" style={{ marginTop: 12 }}>
+        <div className="conn-head"><span className={`dot ${tools.length ? 'ok' : ''}`}>Инструменты</span><em>{tools.length}</em></div>
+        {tools.length === 0 && <p className="muted">Список пуст — мост не отдал tools/list.</p>}
+        <ul className="list" style={{ maxHeight: 240, overflowY: 'auto' }}>
+          {tools.map((t) => (
+            <li key={t.name} style={{ cursor: 'pointer' }} onClick={() => selectTool(t)}>
+              <span><b>{t.name}</b><br /><small className="muted">{String(t.description || '').split(String.fromCharCode(10))[0].slice(0, 100)}</small></span>
+              <em>{t.name === picked ? 'выбран' : ((t.inputSchema || {}).required || []).join(', ') || 'без аргументов'}</em>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="conn" style={{ marginTop: 12 }}>
+        <div className="conn-head"><span className={`dot ${callState && callState.ok ? 'ok' : ''}`}>Вызов инструмента</span><em>{picked || 'не выбран'}</em></div>
+        {current && <p className="hint">{String(current.description || '').slice(0, 260)}</p>}
+        <textarea value={argsText} onChange={(e) => setArgsText(e.target.value)} rows={5} spellCheck={false} aria-label="Аргументы JSON" style={{ width: '100%', fontFamily: 'Consolas, monospace' }} />
+        <div className="conn-row" style={{ marginTop: 10 }}>
+          <button onClick={runTool} disabled={!picked || busyCall || !up}>{busyCall ? 'Вызываю…' : 'Вызвать'}</button>
+          <button className="ghost" onClick={() => { setArgsText('{}'); setCallState(null); }}>Сбросить</button>
+        </div>
+        {callState && (
+          <>
+            <div className="note">{(callState.ok ? 'Ответ получен' : 'Ошибка') + ' · ' + callState.ms + ' мс'}</div>
+            <pre className="sx-pre" style={{ maxHeight: 280, overflow: 'auto' }}>{callState.text}</pre>
+          </>
+        )}
+      </div>
+
+      <div className="conn" style={{ marginTop: 12 }}>
+        <div className="conn-head"><span className="dot">Открыть раздел через мост</span></div>
+        <p className="hint">Кнопки шлют sx_action в очередь — СТРИМ сам открывает раздел. Тот же путь, что у внешнего ИИ.</p>
+        <div className="conn-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+          {nav.map(([id, label]) => <button key={id} className="ghost" onClick={() => openVia(id)} disabled={busyCall}>{label}</button>)}
+        </div>
+      </div>
+
+      <div className="conn" style={{ marginTop: 12 }}>
+        <div className="conn-head"><span className="dot">Состояние</span></div>
+        <ul className="list">
+          <li><span>Проект</span><em>{project ? project.name : 'не выбран'}</em></li>
+          <li><span>Модель</span><em>{model || 'не выбрана'}</em></li>
+          <li><span>Ключ провайдера</span><em>{configured ? 'задан' : 'не задан'}</em></li>
+          <li><span>Опросов очереди</span><em>{stats.polls}</em></li>
+          <li><span>Принято поручений</span><em>{stats?.jobs}</em></li>
+          <li><span>Завершено</span><em>{stats?.done}</em></li>
+          <li><span>Последнее</span><em>{stats?.last || '—'}</em></li>
+        </ul>
+        {stats?.error && <div className="note">{stats.error}</div>}
+      </div>
+
+      <div className="conn" style={{ marginTop: 12 }}>
+        <div className="conn-head"><span className={`dot ${journal.length ? 'ok' : ''}`}>Журнал моста</span><em>{journal.length}</em></div>
+        <pre className="sx-pre" style={{ maxHeight: 200, overflow: 'auto' }}>{journal.length ? journal.join(String.fromCharCode(10)) : 'Обращений пока нет.'}</pre>
+      </div>
+
+      <div className="conn" style={{ marginTop: 12 }}>
+        <div className="conn-head"><span className="dot">Подключение клиента</span></div>
+        <p className="hint">Qwen: Настройки → MCP → Добавить с использованием JSON.</p>
+        <pre className="sx-pre">{clientJson}</pre>
+        {config && config !== clientJson && (
+          <details style={{ marginTop: 10 }}>
+            <summary>Запасной вариант (stdio)</summary>
+            <pre className="sx-pre">{config}</pre>
+          </details>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+class SxBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { error: String((error && error.message) || error) };
+  }
+  componentDidCatch(error) {
+    console.error('StreamXR section:', error);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="section">
+          <h2>Раздел не открылся</h2>
+          <div className="note">{this.state.error}</div>
+          <p className="hint">Приложение продолжает работать, опрос очереди не остановлен.</p>
+          <div className="row">
+            <button className="ghost" onClick={() => this.setState({ error: '' })}>Повторить</button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function Section({ item, agent, project, update, mcp, scope, onOpenWork }) {
+  return (
+    <div className={'section' + (item.id === 'stream-core' ? ' sx-flat' : '')}>
+      {item.id !== 'stream-core' && <h2>{item.label}</h2>}
+      {item.id === 'update' ? (
+        <UpdatePanel {...update} />
+      ) : item.id === 'backlog' ? (
+        project && !project.path
+          ? <p className="muted">Привяжите папку проекта во вкладке «Паспорт».</p>
+          : <BacklogView key={project?.path || 'default'} projectRoot={project?.path} />
+      ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
+        (item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
+      ) : item.id === 'screen' ? (
+        <ScreenPanel />
+      ) : item.id === 'agent-map' ? (
+ <AgentGraph />
+      ) : item.id === 'control' ? (
+ <ControlTree />
+ ) : item.id === 'concept' ? (
+ <ConceptPreview />
+ ) : item.id === 'mcp' ? (
+        <McpLinkPanel {...mcp} project={project} />
+      ) : item.id === 'connectors' ? (
+        <ConnectorsPanel />
+      ) : item.id === 'accounts' ? (
+        <AccountsPanel />
+      ) : item.id === 'stream' ? (
+        <>
+          <StreamLevelInfo />
+          <p>Накоплено случаев: <b>{agent.stats.total}</b> (получилось {agent.stats.ok}, частично {agent.stats.partial}, не получилось {agent.stats.fail}).</p>
+          {agent.journalPath && <p className="muted">Журнал: {agent.journalPath}. В нём только отфильтрованный текст запросов и шаги, без ключей.</p>}
+        </>
+      ) : (
+        <p>Раздел пока пуст.</p>
+      )}
+    </div>
+  );
+}
+
+function AccountsPanel() {
+  const [accounts, setAccounts] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function refresh() {
+    setBusy(true);
+    setError('');
+    try { setAccounts(await invoke('github_accounts')); }
+    catch (e) { setError(String(e)); }
+    finally { setBusy(false); }
+  }
+
+  useEffect(() => { if (inTauri()) refresh(); }, []);
+
+  async function login() {
+    setBusy(true);
+    setError('');
+    try {
+      await invoke('github_login');
+      setAccounts(await invoke('github_accounts'));
+    } catch (e) { setError(String(e)); }
+    finally { setBusy(false); }
+  }
+
+  async function logout(account) {
+    if (!window.confirm(`Отключить учётную запись GitHub ${account} на этом компьютере?`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      await invoke('github_logout', { account });
+      setAccounts(await invoke('github_accounts'));
+    } catch (e) { setError(String(e)); }
+    finally { setBusy(false); }
+  }
+
+  if (!inTauri()) return <p>Управление учётными записями доступно в установленном СТРИМе.</p>;
+  return (
+    <div className="connectors">
+      <div className="conn">
+        <div className="conn-head"><span className="dot">GitHub</span><em>{accounts.length ? 'вход выполнен' : 'не подключён'}</em></div>
+        <p className="hint">Вход откроется в браузере через Git Credential Manager. Данные GitHub останутся в защищённом хранилище Windows; СТРИМ не сохраняет и не показывает токен.</p>
+        {accounts.map((account) => (
+          <div className="conn-row" key={account}>
+            <input aria-label="Учётная запись GitHub" value={account} readOnly />
+            <button className="ghost" onClick={() => logout(account)} disabled={busy}>Отключить</button>
+          </div>
+        ))}
+        <div className="conn-row"><button onClick={login} disabled={busy}>{busy ? 'Подключаю…' : accounts.length ? 'Добавить учётную запись' : 'Войти через GitHub'}</button><button className="ghost" onClick={refresh} disabled={busy}>Обновить</button></div>
+        {error && <div className="note">{error}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------- панель проекта: паспорт, структура, бэклог, состояние ----------
+function ppStrip(text) {
+  return String(text || '')
+    .split('\n')
+    .filter((l) => !l.startsWith('— строки'))
+    .map((l) => l.replace(/^\s*\d+\| /, ''))
+    .join('\n');
+}
+function ppBuildTree(text) {
+  const root = { dirs: {}, files: [], skip: false };
+  const lines = String(text || '').split('\n');
+  for (const raw of lines.slice(1)) {
+    const line = raw.trimEnd();
+    if (!line || line.startsWith('…')) continue;
+    let rel = line;
+    let skip = false;
+    if (rel.endsWith('(пропущена)')) { skip = true; rel = rel.replace(/\s*\(пропущена\)$/, ''); }
+    if (rel.endsWith('/')) {
+      const parts = rel.replace(/\/+$/, '').split('/');
+      let cur = root;
+      for (const p of parts) { cur = cur.dirs[p] = cur.dirs[p] || { dirs: {}, files: [], skip: false }; }
+      cur.skip = skip;
+      continue;
+    }
+    let size = '';
+    const m = rel.match(/^(.*?)\s{2}(\S.*)$/);
+    if (m) { rel = m[1]; size = m[2]; }
+    const parts = rel.split('/');
+    const name = parts.pop();
+    let cur = root;
+    for (const p of parts) { cur = cur.dirs[p] = cur.dirs[p] || { dirs: {}, files: [], skip: false }; }
+    cur.files.push({ name, size });
+  }
+  return root;
+}
+function ppTree(node) {
+  const dirs = Object.keys(node.dirs).sort((a, b) => a.localeCompare(b, 'ru'));
+  const files = node.files.slice().sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  return (
+    <ul style={{ listStyle: 'none', margin: 0, padding: '0 0 0 14px' }}>
+      {dirs.map((name) => (
+        <li key={'d' + name}>
+          <details>
+            <summary style={{ cursor: 'pointer', padding: '1px 0' }}>
+              📁 {name}{node.dirs[name].skip ? ' (пропущена)' : ''}
+            </summary>
+            {ppTree(node.dirs[name])}
+          </details>
+        </li>
+      ))}
+      {files.map((f) => (
+        <li key={'f' + f.name} style={{ padding: '1px 0' }}>
+          📄 {f.name} <span className="muted">{f.size}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+function ProjectBacklog({ root }) {
+  const [db, setDb] = useState(null);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const refresh = () => setRevision((value) => value + 1);
+
+  useEffect(() => {
+    if (!root) return;
+    let alive = true;
+    let request = 0;
+    async function load() {
+      const current = ++request;
+      try {
+        const result = await readDb(root);
+        if (!alive || current !== request) return;
+        setDb(result.db);
+        setError('');
+      } catch (e) {
+        if (alive && current === request) setError(String(e).replace(/^Error: /, ''));
+      }
+    }
+    load();
+    const timer = setInterval(load, 4000);
+    window.addEventListener('streamxr-backlog', load);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener('streamxr-backlog', load);
+    };
+  }, [root, revision]);
+
+  async function createBacklog() {
+    setCreating(true);
+    try {
+      await invoke('sx_project_write', { projectRoot: root, name: 'backlog.json', content: '{"tasks":[],"resume":{}}' });
+      refresh();
+    } catch (e) {
+      setError(String(e).replace(/^Error: /, ''));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  if (!root) return <p className="muted">Привяжите папку проекта во вкладке «Паспорт».</p>;
+
+  const tasks = db?.tasks || [];
+  const search = query.trim();
+  const visible = new Set(db ? findTasks(db, { query: search }).map(({ t }) => t.id) : []);
+  const states = db ? mapOf(db) : {};
+  const norm = (t) => t.status || 'todo';
+  const done = (tasks || []).filter((t) => norm(t) === 'done');
+  const doing = (tasks || []).filter((t) => norm(t) === 'doing');
+  const rest = (tasks || []).filter((t) => norm(t) !== 'done' && norm(t) !== 'doing');
+  const pct = tasks.length ? Math.round((done.length / tasks.length) * 100) : 0;
+  const grp = (list, cls, label) => {
+    const rows = (list || []).filter((t) => visible.has(t.id));
+    if (!rows.length) return null;
+    return (
+      <details key={cls + (search ? '-search' : '')} className={'bl-group ' + cls} open={Boolean(search) || cls !== 'done'}>
+        <summary className="bl-ghead"><span>{label}</span><b>{rows.length}</b></summary>
+        <ul className="bl-list">
+          {rows.map((t) => (
+            <li key={t.id} className={'bl-row pri-' + String(t.pri || 'P3').toLowerCase()}>
+              <em className="bl-pri">{t.pri || '—'}</em>
+              <b className="bl-id">{t.id}</b>
+              <span className="bl-title">{t.title}<br /><small>{stateOf(t, states)}</small></span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  };
+  return (
+    <div className="bl-panel">
+      <ExecutionPlan db={db} root={root} />
+      <div className="bl-sync">
+        <span className={db && !error ? 'bl-dot ok' : 'bl-dot'} />
+        <span className="bl-sync-text" title="Собственный профиль СТРИМа">бэклог проекта · задач {tasks.length}</span>
+        <button className="sc-btn tiny ghost" onClick={refresh}>Обновить</button>
+      </div>
+      {error && <p className="muted" role="status">Не удалось прочитать бэклог. {error}</p>}
+      {!db && !error && <p className="muted" role="status">Загрузка…</p>}
+      {!db && /os error 2/i.test(error) && (
+        <button className="bl-create" disabled={creating} onClick={createBacklog}>Создать бэклог проекта</button>
+      )}
+      {db && (
+        <>
+          <input className="sc-input" data-stream-action="fill" aria-label="Поиск задач проекта" placeholder="Поиск по ID или названию" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="bl-meter" title={pct + '% готово'}><i style={{ width: pct + '%' }} /></div>
+          <div className="bl-sum"><b className="ok">{done.length}</b> готово · <b className="w">{doing.length}</b> в работе · <b className="t">{rest.length}</b> осталось</div>
+          {grp(doing, 'doing', 'В работе')}
+          {grp(rest, 'todo', 'Осталось')}
+          {grp(done, 'done', 'Готово')}
+          {!visible.size && <p className="muted">{search ? 'Задачи не найдены.' : 'Задач пока нет.'}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ProjectPanel({ project, onPatch, providerLabel, model, routerModels }) {
+  const [path, setPath] = useState(project.path || '');
+  const [desc, setDesc] = useState(project.description || '');
+  const [data, setData] = useState(null);
+  const [astats, setAstats] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [ppTab, setPpTab] = useState('backlog');
+
+  async function loadAll(root) {
+    setBusy(true);
+    const out = { tree: null, structureErr: '', version: '', state: [], agents: [], agentsErr: '', tools: [] };
+    if (/streamxr[\\/]?$/i.test(root || '') || /streamxr/i.test(project.name || '')) {
+      try {
+        out.version = await invoke('app_version');
+        const info = await invoke('sx_knowledge_info');
+        out.agents = (await invoke('sx_agents')).map((agent) => agent.name);
+        out.state = ['Материалов в собственной библиотеке: ' + info.files, 'Пробелов ссылок: ' + (info.unresolved?.length || 0)];
+        out.tools = ['core: собственные знания', 'backlog: задачи в профиле', 'files/shell: разработка и обновление'];
+      } catch (error) { out.state = [String(error)]; }
+      setData(out); setBusy(false); return;
+    }
+    try {
+      const list = await invoke('fs_call', { tool: 'fs_list', arguments: { path: root, depth: 3 } });
+      out.tree = ppBuildTree(list);
+    } catch (e) { out.structureErr = String(e); }
+    const rels = ['/frontend/src-tauri/tauri.conf.json', '/frontend/package.json', '/package.json'];
+    for (const rel of rels) {
+      if (out.version) break;
+      try {
+        const raw = ppStrip(await invoke('fs_call', { tool: 'fs_read', arguments: { path: root + rel, max_lines: 60 } }));
+        const m = raw.match(/"version"\s*:\s*"([^"]+)"/);
+        if (m) out.version = m[1] + ' (' + rel.replace(/^\//, '') + ')';
+      } catch (e) { /* файла нет */ }
+    }
+    try {
+      const raw = ppStrip(await invoke('fs_call', { tool: 'fs_read', arguments: { path: root + '/HANDOFF.md', max_lines: 400 } }));
+      out.state = raw.split('\n').filter((l) => /^- (Последний запуск|Статус|Этап|Установщик|Лог):/.test(l)).slice(0, 6);
+      if (out.state.length === 0) out.state = ['Строки состояния в HANDOFF.md не найдены.'];
+    } catch (e) { out.state = ['HANDOFF.md недоступен: ' + String(e)]; }
+    try {
+      const raw = ppStrip(await invoke('fs_call', { tool: 'fs_read', arguments: { path: root + '/agents', max_lines: 200 } }));
+      out.agents = raw.split('\n').filter((l) => l.trim().endsWith('.md')).map((l) => l.trim().replace(/\.md$/, ''));
+    } catch (e) { out.agentsErr = String(e); }
+    const mcp = [];
+    for (const id of mcp) {
+      try {
+        const tools = await invoke('mcp_tools', { id });
+        out.tools.push(id + ': инструментов ' + tools.length);
+      } catch (e) { out.tools.push(id + ': недоступен'); }
+    }
+    out.tools.unshift('files: 9 инструментов', 'shell: команды из белого списка');
+    setData(out);
+    setBusy(false);
+  }
+
+  useEffect(() => {
+    let alive = true;
+    invoke('agent_stats').then((v) => { if (alive) setAstats(v); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    if (!project.path) {
+      invoke('fs_roots_get')
+        .then((roots) => {
+          if (!alive) return;
+          const hit = (roots || []).find((r) => {
+            const seg = String(r.path).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
+            return seg.toLowerCase() === String(project.name || '').toLowerCase();
+          });
+          if (hit) onPatch(project.id, { path: String(hit.path).replace(/\\/g, '/') });
+        })
+        .catch(() => {});
+    }
+    return () => { alive = false; };
+  }, [project.id]);
+
+  useEffect(() => {
+    setPath(project.path || '');
+    setDesc(project.description || '');
+    setData(null);
+    if (project.path) loadAll(project.path);
+  }, [project.id, project.path]);
+  useEffect(() => { setDesc(project.description || ''); }, [project.description]);
+
+  async function bindPath() {
+    const p = path.trim().replace(/[\\/]+$/, '').replace(/\\/g, '/');
+    if (!p) return;
+    try {
+      const roots = await invoke('fs_roots_get').catch(() => []);
+      const norm = (s) => String(s).toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '');
+      const hit = roots.some((r) => norm(r.path) === norm(p) || norm(p).startsWith(norm(r.path) + '\\'));
+      if (!hit) await invoke('fs_root_add', { path: p, write: false });
+    } catch (e) {}
+    onPatch(project.id, { path: p });
+  }
+
+  return (
+    <div className="section pp">
+      <div className="pp-head">
+        <h2>Проект: {project.name}</h2>
+      </div>
+      <div className="pp-tabs" role="tablist">
+        {PROJECT_TABS.map(([id, label]) => (
+          <button key={id} role="tab" data-stream-tab={id} aria-selected={ppTab === id} className={'pp-tab' + (ppTab === id ? ' on' : '')} onClick={() => setPpTab(id)}>{label}</button>
+        ))}
+      </div>
+      {ppTab === 'passport' && (
+        <div className="pp-sec">
+          <div className="row">
+            <input value={path} placeholder="Путь к папке проекта, например D:/XR/StreamXR" onChange={(e) => setPath(e.target.value)} style={{ flex: 1 }} />
+            <button onClick={bindPath} disabled={busy || !path.trim()}>Привязать</button>
+            <button className="ghost" onClick={() => project.path && loadAll(project.path)} disabled={busy || !project.path}>Обновить</button>
+          </div>
+          {!project.path && <p className="hint">Папка подберётся сама, если её имя совпадает с названием проекта и она разрешена в файловом коннекторе. Иначе укажите путь вручную.</p>}
+          <h2 className="sub">Описание</h2>
+          <textarea value={desc} rows={3} onChange={(e) => setDesc(e.target.value)} style={{ width: '100%' }} placeholder="Что это за проект, цель, особенности" />
+          <div className="row"><button onClick={() => onPatch(project.id, { description: desc })}>Сохранить описание</button></div>
+        </div>
+      )}
+      {ppTab === 'state' && (
+        <div className="pp-sec">
+          <h2 className="sub">Состояние и версия</h2>
+          {data ? <ul>{data.state.map((l, i) => <li key={i}>{l.replace(/^- /, '')}</li>)}</ul> : <p className="muted">Загрузка…</p>}
+          <p>Версия: <b>{data && data.version ? data.version : 'не найдена'}</b>. Модель сейчас: <b>{providerLabel} · {model}</b>. В списках доступно моделей: {GIGACHAT_MODELS.length + routerModels.length}.</p>
+        </div>
+      )}
+      {ppTab === 'backlog' && <ProjectBacklog key={project.path || project.id} root={project.path || ('project:' + project.name)} />}
+      {ppTab === 'agents' && (
+        <div className="pp-sec">
+          <h2 className="sub">Агенты</h2>
+          {data && data.agents.length > 0 ? <p>{data.agents.join(', ')}</p> : <p className="muted">{data && data.agentsErr ? data.agentsErr : 'Загрузка…'}</p>}
+          <p className="muted">
+            {astats
+              ? `Журнал агентов: шагов ${astats.steps}, ролей ${astats.roles}, последний ${astats.lastRole || '—'} ${astats.lastStatus || ''}.`
+              : 'Журнал агентов: загружаю…'}
+          </p>
+          <h2 className="sub">Инструменты</h2>
+          {data ? <ul>{data.tools.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Загрузка…</p>}
+        </div>
+      )}
+      {ppTab === 'struct' && (
+        <div className="pp-sec">
+          <h2 className="sub">Структура</h2>
+          {data && data.tree ? ppTree(data.tree) : <p className="muted">{data && data.structureErr ? data.structureErr : 'Загрузка…'}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReleaseBanner({ info, pending, error, hidden, onInstall, onLater, agentBusy, countdown }) {
+  if (hidden || !info?.available) return null;
+  const label = pending ? 'Обновляю…' : countdown > 0 ? `Обновить · ${countdown} с` : 'Обновить';
+  return (
+    <div className="msg system update-banner">
+      <div role="status"><b>СТРИМ {info.available} готов к обновлению</b>
+        <div>{pending ? (info.automatic ? 'Установка началась.' : 'Установка начнётся после разрешения Windows.')
+          : countdown === 0 ? 'Обновление запустится, когда СТРИМ освободится.'
+            : 'После установки СТРИМ откроется снова.'}</div>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="row">
+        <button disabled={pending || agentBusy} onClick={onInstall}>{label}</button>
+        <button disabled={pending} className="ghost" onClick={onLater}>Позже</button>
+      </div>
+    </div>
+  );
+}
+function DiagBanner({ items, onOpen, onHide, compact }) {
+  const bad = (items || []).filter((x) => !x.ok);
+  if (!bad.length) return null;
+  const content = (
+    <>
+      <ul>
+        {bad.map((x) => (
+          <li key={x.id}>
+            {x.id}: {x.detail}. {x.hint}{' '}
+            <button className="link" onClick={() => onOpen(x.id)}>Открыть настройку</button>
+          </li>
+        ))}
+      </ul>
+      <button className="link" onClick={onHide}>Скрыть до следующего запуска</button>
+    </>
+  );
+  return compact ? (
+    <details className="sx-environment"><summary>Настройка среды · {bad.length}</summary>{content}</details>
+  ) : (
+    <div className="msg system">Проверьте настройки среды.{content}</div>
+  );
+}
+
+
+function AutoModelBadge() {
+  const [s, setS] = useState(null);
+  useEffect(() => {
+    const h = (e) => { if (e.detail) setS(e.detail); };
+    window.addEventListener('sx-model-routed', h);
+    return () => window.removeEventListener('sx-model-routed', h);
+  }, []);
+  if (!s || !s.model) return null;
+  return (
+    <span className="agent-badge" title={'СТРИМ сам выбрал модель под тип задачи: ' + (s.role || '')}>
+      СТРИМ выбрал: {s.model}{s.role ? ' · ' + s.role : ''}
+    </span>
+  );
+}
+
+export default function App() {
+  const [modeId, setModeId] = useState('dev');
+  const [projects, setProjects] = useState(() => load(PROJECTS_KEY, []));
+  const [chats, setChats] = useState(() => stripAsks(load(CHATS_KEY, {})));
+  const [projectId, setProjectId] = useState(null);
+  const [sectionId, setSectionId] = useState(null);
+  const [workConsoleOpen, setWorkConsoleOpen] = useState(false);
+  const uiStateRef = useRef(null);
+  const [coreState, setCoreState] = useState({ tab: 'overview', counts: {} });
+  useEffect(() => {
+    const h = (e) => { if (e.detail) setCoreState({ tab: e.detail.tab || 'agents', counts: e.detail.counts || {} }); };
+    window.addEventListener('sx-core-state', h);
+    return () => window.removeEventListener('sx-core-state', h);
+  }, []);
+  const [sel, setSel] = useState(() => load('streamxr.selection', { provider: 'gigachat', model: 'GigaChat-3-Ultra' }));
+  const [routerModels, setRouterModels] = useState(() => load('streamxr.routerModels', ROUTER_PRESETS));
+  const [chadModels, setChadModels] = useState(() => load('streamxr.chadModels', CHAD_PRESETS));
+  const [yandexModels, setYandexModels] = useState(() => load('streamxr.yandexModels', YANDEX_PRESETS));
+  const [keys, setKeys] = useState({ gigachat: false, router: false, chad: false, yandex: false, qwen: false });
+  const [qwenKey, setQwenKey] = useState(() => load('streamxr.qwenKey', ''));
+  const [qwenBase, setQwenBase] = useState(() => load('streamxr.qwenBase', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'));
+  const [qwenModels, setQwenModels] = useState(() => load('streamxr.qwenModels', QWEN_PRESETS));
+  useEffect(() => save('streamxr.qwenKey', qwenKey), [qwenKey]);
+  useEffect(() => save('streamxr.qwenBase', qwenBase), [qwenBase]);
+  useEffect(() => save('streamxr.qwenModels', qwenModels), [qwenModels]);
+  useEffect(() => { setKeys((k) => ({ ...k, qwen: Boolean(qwenKey) })); }, [qwenKey]);
+
+  const [busy, setBusy] = useState(false);
+  const [searchOn, setSearchOn] = useState(() => load('streamxr.search', false));
+  const [panelOn, setPanelOn] = useState(true);
+  const [sideTab, setSideTab] = useState('activity');
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [mcpLink, setMcpLink] = useState(() => load('streamxr.mcpLink', true));
+  const [mcpStats, setMcpStats] = useState({ polls: 0, jobs: 0, done: 0, last: '', error: '' });
+  useEffect(() => save('streamxr.mcpLink', mcpLink), [mcpLink]);
+
+
+
+
+  useEffect(() => save('streamxr.search', searchOn), [searchOn]);
+  useEffect(() => save('streamxr.selection', sel), [sel]);
+  useEffect(() => save('streamxr.routerModels', routerModels), [routerModels]);
+  useEffect(() => save('streamxr.chadModels', chadModels), [chadModels]);
+  useEffect(() => save('streamxr.yandexModels', yandexModels), [yandexModels]);
+  useEffect(() => save(PROJECTS_KEY, projects), [projects]);
+  useEffect(() => save(CHATS_KEY, stripAsks(chats)), [chats]);
+
+  useEffect(() => {
+    if (!inTauri()) return;
+    invoke('connection_status')
+      .then((st) => setKeys((k) => ({ ...k, gigachat: st.configured })))
+      .catch(() => {});
+    for (const provider of Object.keys(COMPATIBLE_CONNECTIONS)) {
+      invoke(`${provider}_status`)
+        .then((ok) => setKeys((k) => ({ ...k, [provider]: ok })))
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    let tries = 0;
+    const load = () => {
+      if (!alive) return;
+      if (!inTauri()) { if (tries++ < 80) setTimeout(load, 250); return; }
+      invoke('connection_status')
+        .then((st) => setKeys((k) => ({ ...k, gigachat: st.configured })))
+        .catch(() => {});
+      for (const provider of Object.keys(COMPATIBLE_CONNECTIONS)) {
+        invoke(`${provider}_status`)
+          .then((ok) => setKeys((k) => ({ ...k, [provider]: ok })))
+          .catch(() => {});
+      }
+    };
+    load();
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    let tries = 0;
+    const load = () => {
+      if (!alive) return;
+      if (!inTauri()) { if (tries++ < 120) setTimeout(load, 250); return; }
+      invoke('connection_status')
+        .then((st) => setKeys((k) => ({ ...k, gigachat: st.configured })))
+        .catch(() => {});
+      for (const provider of Object.keys(COMPATIBLE_CONNECTIONS)) {
+        invoke(`${provider}_status`)
+          .then((ok) => setKeys((k) => ({ ...k, [provider]: ok })))
+          .catch(() => {});
+      }
+      invoke('sx_ollama_tags')
+        .then((s) => setOllamaModels(s.models || []))
+        .catch(() => {});
+    };
+    load();
+    return () => { alive = false; };
+  }, []);
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [updatePending, setUpdatePending] = useState(false);
+  const [autoUpdate, setAutoUpdate] = useState(() => load('streamxr.autoUpdate', true));
+  const [updateCountdown, setUpdateCountdown] = useState(null);
+  const installingUpdate = useRef(false);
+  const detectedUpdate = useRef({ version: null, at: 0 });
+  const attemptedAutoUpdate = useRef(load('streamxr.attemptedAutoUpdate', null));
+  useEffect(() => save('streamxr.autoUpdate', autoUpdate), [autoUpdate]);
+  const [updateError, setUpdateError] = useState('');
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateCheckedAt, setUpdateCheckedAt] = useState('');
+  async function refreshUpdate() {
+    setUpdateChecking(true);
+    try {
+      const info = await invoke('check_update');
+      setUpdateInfo(info);
+      setUpdateCheckedAt(new Date().toLocaleTimeString());
+    } catch (error) {
+      setUpdateError(String(error));
+    } finally {
+      setUpdateChecking(false);
+    }
+  }
+  const [diag, setDiag] = useState([]);
+  const [bannerOff, setBannerOff] = useState('');
+  const [diagOff, setDiagOff] = useState(false);
+  useEffect(() => {
+    if (!inTauri()) return;
+    const refresh = () => {
+      invoke('diagnose').then(setDiag).catch(() => {});
+    };
+    refresh();
+    const id = setInterval(refresh, 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!inTauri()) return;
+    refreshUpdate();
+    const timer = setInterval(refreshUpdate, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function acceptRelease(automatic = false) {
+    if (!updateInfo?.installer || installingUpdate.current || busy || chatInFlight.current || mcpPolling.current) return;
+    if (automatic) {
+      const mentor = mentorState();
+      const cascade = mentor.cascade;
+      const waiting = cascade?.status === 'waiting' && cascade.attempts?.at(-1)?.deadline > Date.now();
+      const reviewing = cascade?.status === 'candidate' && mentorResume.current?.turnId === cascade.id;
+      if ((mentor.mode === 'auto' && (waiting || reviewing))
+          || document.querySelector('.ask-card .ask-actions, .sc-modal')
+          || document.querySelector('.composer textarea')?.value.trim()
+          || document.activeElement?.matches('textarea, input:not([type]), input[type="text"], input[type="password"], [contenteditable="true"]')) return;
+    }
+    installingUpdate.current = true;
+    if (automatic) {
+      attemptedAutoUpdate.current = updateInfo.available;
+      save('streamxr.attemptedAutoUpdate', updateInfo.available);
+    }
+    setUpdatePending(true);
+    setUpdateError('');
+    try {
+      await invoke('run_installer', {
+        path: updateInfo.installer, automatic,
+        detectedAt: automatic ? detectedUpdate.current.at : null,
+      });
+    } catch (error) {
+      setUpdateError(String(error));
+      installingUpdate.current = false;
+      setUpdatePending(false);
+    }
+  }
+  useEffect(() => {
+    const version = updateInfo?.available ?? null;
+    if (detectedUpdate.current.version !== version) detectedUpdate.current = { version, at: Date.now() };
+    if (!inTauri() || !autoUpdate || !updateInfo?.automatic || !version || bannerOff === version) {
+      setUpdateCountdown(null);
+      return;
+    }
+    const checkIdle = () => {
+      if (attemptedAutoUpdate.current === version) {
+        setUpdateCountdown(null);
+        return;
+      }
+      const milliseconds = Math.max(0, 15_000 - (Date.now() - detectedUpdate.current.at));
+      setUpdateCountdown(Math.ceil(milliseconds / 1000));
+      if (!milliseconds) void acceptRelease(true);
+    };
+    checkIdle();
+    const timer = setInterval(checkIdle, 1000);
+    return () => clearInterval(timer);
+  }, [autoUpdate, updateInfo?.automatic, updateInfo?.available, updateInfo?.installer, bannerOff, busy]);
+  const update = {
+    info: updateInfo, pending: updatePending, error: updateError, checking: updateChecking, checkedAt: updateCheckedAt,
+    onRefresh: refreshUpdate, onInstall: () => acceptRelease(), agentBusy: busy,
+    autoEnabled: autoUpdate, onAutoEnabled: setAutoUpdate, countdown: updateCountdown,
+  };
+  const [ollamaModels, setOllamaModels] = useState([]);
+  const [ollamaErr, setOllamaErr] = useState('');
+  useEffect(() => {
+    if (!inTauri()) return;
+    invoke('sx_ollama_tags')
+      .then((s) => {
+        setOllamaModels(s.models || []);
+        setOllamaErr(s.available ? '' : (s.error || 'Ollama недоступна'));
+      })
+      .catch((e) => { setOllamaModels([]); setOllamaErr(String(e)); });
+  }, []);
+  function sxRefreshOllama() {
+    if (!inTauri()) return;
+    setOllamaErr('');
+    invoke('sx_ollama_tags')
+      .then((s) => {
+        setOllamaModels(s.models || []);
+        setOllamaErr(s.available ? '' : (s.error || 'Ollama недоступна'));
+      })
+      .catch((e) => { setOllamaModels([]); setOllamaErr(String(e)); });
+  }
+  function sxUseLocalModel(n) {
+    pickProvider('ollama');
+    setSel((s) => ({ ...s, provider: 'ollama', model: n }));
+  }
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    const h = () => { invoke('sx_ollama_tags').then((s) => setOllamaModels(s.models || [])).catch(() => {}); };
+    window.addEventListener('sx-models-changed', h);
+    return () => window.removeEventListener('sx-models-changed', h);
+  }, []);
+  const [palOpen, setPalOpen] = useState(false);
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  useEffect(() => {
+    const h = (e) => {
+      if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); setPalOpen((v) => !v); }
+      else if (e.key === 'Escape') { setPalOpen(false); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+  const provider = sel.provider;
+  const providerLabel = SX_PROVIDERS.find((p) => p.id === provider)?.label || provider;
+  const compatibleModels = { router: routerModels, chad: chadModels, yandex: yandexModels };
+  const setCompatibleModels = { router: setRouterModels, chad: setChadModels, yandex: setYandexModels };
+  const connectionProvider = sectionId?.startsWith('conn-') ? sectionId.slice(5) : '';
+  const modelList = compatibleModels[provider]
+    ? compatibleModels[provider].map((id) => ({ id, label: id }))
+    : provider === 'qwen' ? qwenModels.map((id) => ({ id, label: id })) : (provider === 'ollama' || provider === 'local')
+      ? ollamaModels.map((id) => ({ id, label: id }))
+      : GIGACHAT_MODELS;
+  const model = modelList.some((m) => m.id === sel.model) ? sel.model : (modelList[0]?.id || '');
+
+
+  const configured = provider === 'qwen' ? Boolean(qwenKey) : (provider === 'ollama' || provider === 'local') ? ollamaModels.length > 0 : !!keys[provider];
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    if (!(provider === 'ollama' || provider === 'local') || ollamaModels.length) return undefined;
+    const t = setInterval(sxRefreshOllama, 10000);
+    return () => clearInterval(t);
+  }, [provider, ollamaModels.length]);
+
+  function pickProvider(id) {
+    const list = compatibleModels[id] || (id === 'qwen' ? qwenModels : (id === 'ollama' || id === 'local') ? ollamaModels : GIGACHAT_MODELS.map((m) => m.id));
+    setSel({ provider: id, model: list[0] || '' });
+  }
+
+  const mode = MODES.find((m) => m.id === modeId);
+  const project = projects.find((p) => p.id === projectId) || null;
+  const section = PERSONAL.find((s) => s.id === sectionId)
+    || (sectionId === 'conn-ollama' ? { id: 'conn-ollama', label: 'Локальные модели' } : null);
+  const chatKey = `${projectId || 'none'}:${modeId}`;
+  const mcpTick = useRef(null);
+  const chatInFlight = useRef(false);
+  const mentorResume = useRef(null);
+  const mentorResumeTick = useRef(null);
+  const mcpPolling = useRef(false);
+  const coreTabs = CORE_TABS;
+  const providers = [
+    { id: 'gigachat', label: 'GigaChat', configured: Boolean(keys.gigachat), models: GIGACHAT_MODELS.map(({ id }) => id) },
+    { id: 'router', label: 'RouterAPI', configured: Boolean(keys.router), models: routerModels },
+    { id: 'chad', label: 'ChadGPT', configured: Boolean(keys.chad), models: chadModels },
+    { id: 'yandex', label: 'Yandex AI Studio', configured: Boolean(keys.yandex), models: yandexModels },
+    { id: 'ollama', label: 'Ollama', configured: ollamaModels.length > 0, models: ollamaModels },
+    { id: 'qwen', label: 'Qwen', configured: Boolean(qwenKey), models: qwenModels },
+  ];
+  const destinations = [{ id: 'workspace', label: 'Рабочая область' }, ...PERSONAL,
+    ...coreTabs.map(([id, label]) => ({ id: 'core-' + id, label, parent: 'stream-core' })),
+    { id: 'conn-gigachat', label: 'Настройки GigaChat' },
+    { id: 'conn-router', label: 'Настройки RouterAPI' },
+    { id: 'conn-chad', label: 'Настройки ChadGPT' },
+    { id: 'conn-yandex', label: 'Настройки Yandex AI Studio' },
+    { id: 'conn-ollama', label: 'Локальные модели' },
+    { id: 'conn-qwen', label: 'Настройки Qwen' }];
+  const mcpProjectInitialized = useRef(false);
+  useEffect(() => {
+    if (!inTauri() || !mcpLink) { mcpProjectInitialized.current = false; return; }
+    const initializeProject = !mcpProjectInitialized.current;
+    mcpProjectInitialized.current = true;
+    if (initializeProject && !projectId) {
+      const hit = projects.find((p) => /streamxr/i.test(String(p.name || '')));
+      if (hit) setProjectId(hit.id);
+      else {
+        const created = { id: String(Date.now()), name: 'StreamXR', path: 'D:/XR/StreamXR' };
+        setProjects((list) => [...list, created]);
+        setProjectId(created.id);
+      }
+    }
+    if (!configured) {
+      const alt = providers.find((p) => p.id === 'ollama' && p.configured && p.models.length);
+      if (alt) pickProvider(alt.id);
+    }
+  }, [mcpLink, projectId, projects, configured]);
+
+  window.__sxMcpContext = { project: project?.name || '', model, configured };
+  // Выбор свободного чата сохраняется при активном MCP.
+
+  const renderedUi = useRef(null);
+  const interfaceProjects = useRef(projects);
+  interfaceProjects.current = projects;
+  uiStateRef.current = {
+    app: 'StreamXR Desktop', runningVersion: updateInfo?.current || null, availableUpdate: updateInfo?.available || null,
+    view: sectionId || 'workspace',
+    viewLabel: destinations.find(({ id }) => id === (sectionId || 'workspace'))?.label || '',
+    project: project?.name || '', mode: mode.label, provider: providerLabel, model,
+    projectPanelVisible: Boolean(project && panelOn && !sectionId),
+    coreTab: sectionId === 'stream-core' ? coreState.tab : null,
+    schemaVersion: 3, destinations, modes: MODES.filter(m => !m.unavailable).map(({ id, label, hint }) => ({ id, label, hint })),
+    modeId, providerId: provider, providers, projectId: project?.id || null,
+    projects: projects.map(({ id, name }) => ({ id, name })), actions: STREAM_INTERFACE_TOOLS,
+    regions: [
+      { id: 'sidebar', visible: true, actions: ['open', 'create_project', 'connect_project', 'open_project'] },
+      { id: 'toolbar', visible: true, actions: ['set_mode', 'set_model'] },
+      { id: 'conversation', visible: !sectionId, actions: [] },
+      { id: 'project-panel', visible: Boolean(project && panelOn && !sectionId), actions: ['set_panel', 'read_project', 'update_project'] },
+      { id: 'backlog', visible: sectionId === 'backlog', actions: ['list_tasks', 'update_task'] },
+      { id: 'stream-core', visible: sectionId === 'stream-core', actions: ['core_inventory', 'read_agent', 'update_agent', 'read_skill', 'update_skill'] },
+    ],
+    screenStatus: sectionId === 'screen' ? 'Панель захвата доступна' : undefined,
+    guide: 'ui.describe',
+  };
+  function openCoreTab(id) {
+    window.__sxCoreTab = id;
+    setSectionId('stream-core');
+    setCoreState((previous) => ({ ...previous, tab: id }));
+    window.dispatchEvent(new CustomEvent('sx-core-tab', { detail: { tab: id } }));
+  }
+
+  function openProject(id) {
+    setProjectId(id);
+    setSectionId(null);
+    setPanelOn(true);
+  }
+
+  async function coreInterfaceAction(tool, args) {
+    if (tool === 'core_inventory') {
+      const [agents, skills] = await Promise.all([invoke('sx_agents'), invoke('sx_skills')]);
+      return {
+        agents: agents.map(({ id, name, enabled, zone }) => ({ id, name, enabled, zone })),
+        skills: skills.map(({ id, name, enabled, triggers }) => ({ id, name, enabled, triggers })),
+      };
+    }
+    const skill = tool.endsWith('_skill');
+    const listing = skill ? 'sx_skills' : 'sx_agents';
+    const get = async () => {
+      const item = (await invoke(listing)).find(({ id }) => id === args.id);
+      if (!item) throw new Error('Объект ядра не найден. Используй ID из core_inventory.');
+      return skill ? { item, body: await invoke('sx_skill_get', { id: args.id }) } : { item };
+    };
+    const current = await get();
+    const revision = await interfaceRevision(current);
+    if (tool.startsWith('read_')) return { ...current, revision };
+    if (args.expected_revision !== revision) throw new Error('Объект ядра изменился. Прочитай актуальную ревизию.');
+    const { id, expected_revision, body, ...patch } = args;
+    if (!Object.keys(patch).length && body === undefined) throw new Error('Укажи поля, которые нужно изменить.');
+    if (patch.name !== undefined) {
+      patch.name = patch.name.trim();
+      if (!patch.name) throw new Error('Название не может быть пустым.');
+    }
+    const next = { ...current.item, ...patch };
+    if (skill) await invoke('sx_skill_save', { skill: next, body: body ?? current.body });
+    else await invoke('sx_agent_save', { agent: next });
+    const saved = await get();
+    if (Object.entries(patch).some(([key, value]) => JSON.stringify(saved.item[key]) !== JSON.stringify(value))
+       || (body !== undefined && saved.body !== body)) throw new Error('Ядро не подтвердило сохранённые значения.');
+    window.dispatchEvent(new Event('sx-core-reload'));
+    return { ...saved, revision: await interfaceRevision(saved) };
+  }
+
+  async function projectInterfaceAction(tool, args) {
+    if (tool === 'create_project' || tool === 'connect_project') {
+      const name = String(args.name || '').trim();
+      const normalize = value => String(value || '').replace(/\\/gu, '/').replace(/\/+$/u, '');
+      const identity = value => normalize(value).toLowerCase();
+      if (tool === 'create_project' && !name) throw new Error('Укажите имя проекта.');
+      const requestedPath = String(args.path || '').trim();
+      let path = '';
+      if (requestedPath) {
+        if (!/^[a-z]:[\\/]/iu.test(requestedPath)) throw new Error('Нужен абсолютный путь к папке проекта.');
+        const stat = await invoke('fs_call', { tool: 'fs_stat', arguments: { path: requestedPath } });
+        const [canonical, kind] = String(stat).split(/\r?\n/u);
+        if (!canonical || kind !== 'тип: папка') throw new Error('Выберите существующую и разрешённую папку.');
+        path = normalize(canonical);
+      }
+      const openExisting = item => {
+        flushSync(() => openProject(item.id));
+        return { id: item.id, name: item.name, path: item.path || '', created: false };
+      };
+      const catalog = interfaceProjects.current;
+      const owner = path && catalog.find(item => identity(item.path) === identity(path));
+      if (tool === 'connect_project') {
+        const item = catalog.find(entry => entry.id === args.id);
+        if (!item || !path) throw new Error('Укажите ID существующего проекта и рабочую папку.');
+        if (owner?.id === item.id) return openExisting(item);
+        if (owner) throw new Error('Эта папка уже связана с проектом «' + owner.name + '». Откройте его по ID.');
+        if (item.path) throw new Error('Существующая привязка требует отдельного переноса проекта.');
+        try {
+          const { db } = await readDb('project:' + item.name);
+          if (db.tasks.length) throw new Error('У проекта уже есть задачи. Перенос в другую папку требует сверки бэклога.');
+        } catch (error) {
+          if (!/os error 2\b/iu.test(String(error))) throw error;
+        }
+        const current = interfaceProjects.current.find(entry => entry.id === item.id);
+        const collision = interfaceProjects.current.find(entry => identity(entry.path) === identity(path));
+        if (!current || current.path || current.name !== item.name || collision) throw new Error('Привязка изменилась. Повторите проверку проектов.');
+        flushSync(() => {
+          patchProject(item.id, { path });
+          openProject(item.id);
+        });
+        const saved = interfaceProjects.current.find(entry => entry.id === item.id);
+        if (saved?.path !== path) throw new Error('Связь проекта с папкой не подтверждена.');
+        return { ...saved, created: false, connected: true };
+      }
+      if (owner) return openExisting(owner);
+      const sameName = catalog.find(item => item.name.toLowerCase() === name.toLowerCase());
+      if (sameName && !path) return openExisting(sameName);
+      if (sameName) throw new Error('Имя уже используется. Для пустого проекта вызовите connect_project с его ID.');
+      const entry = { id: crypto.randomUUID(), name, path };
+      flushSync(() => {
+        setProjects(list => [...list, entry]);
+        openProject(entry.id);
+      });
+      const saved = interfaceProjects.current.find(item => item.id === entry.id);
+      if (saved?.path !== path) throw new Error('Карточка проекта не подтверждена.');
+      return { ...saved, created: true };
+    }
+    if (tool === 'read_project' || tool === 'update_project') {
+      const snapshot = () => {
+        const item = interfaceProjects.current.find(({ id }) => id === args.id);
+        if (!item) throw new Error('Проект не найден. Используй ID из inspect.');
+        return { id: item.id, name: item.name, path: item.path || '', description: item.description || '' };
+      };
+      const current = snapshot();
+      const revision = await interfaceRevision(current);
+      if (tool === 'read_project') return { ...current, revision };
+      if (args.expected_revision !== revision) throw new Error('Паспорт проекта изменился. Повтори read_project.');
+      flushSync(() => patchProject(args.id, { description: args.description }));
+      const saved = snapshot();
+      if (saved.description !== args.description) throw new Error('Описание не подтверждено состоянием проекта.');
+      return { ...saved, revision: await interfaceRevision(saved) };
+    }
+    if (!project?.path) throw new Error('У активного проекта нет рабочей папки.');
+    if (tool === 'enqueue_task') {
+      if (project.name !== args.project) throw new Error('Активный проект изменился. Укажи его точное имя из inspect.');
+      const task = await enqueueBacklogTask(project.path, {
+        title: maskHistoryText('user', args.title), pri: args.priority, zone: args.zone || 'проект',
+        note: maskHistoryText('user', args.note), deps: args.deps,
+      });
+      return { ...task, project: project.name };
+    }
+    const tasks = async () => (await readDb(project.path || ('project:' + project.name))).db.tasks || [];
+    if (tool === 'list_tasks') return {
+      project: project.id,
+      tasks: await Promise.all((await tasks()).slice(0, 100).map(async (task) => ({
+        id: task.id, title: task.title, status: task.status, priority: task.pri, revision: await interfaceRevision(task),
+      }))),
+    };
+    const current = (await tasks()).find(({ id }) => id === args.id);
+    if (!current) throw new Error('Задача не найдена. Используй ID из list_tasks.');
+    if (args.expected_revision !== await interfaceRevision(current)) throw new Error('Задача изменилась. Повтори list_tasks.');
+    const patch = Object.fromEntries(['title', 'note'].flatMap((key) =>
+      args[key] === undefined ? [] : [[key, args[key].trim()]]));
+    if (!Object.keys(patch).length || patch.title === '') throw new Error('Нужны название или описание.');
+    await backlogCall('update_task', { id: current.id, ...patch }, project.path);
+    const saved = (await tasks()).find(({ id }) => id === current.id);
+    if (!saved || Object.entries(patch).some(([key, value]) => (saved[key] || '') !== value)) throw new Error('Бэклог не подтвердил изменения.');
+    return { ...saved, revision: await interfaceRevision(saved) };
+  }
+
+  function uiCall(tool, args = {}, external = false) {
+    if(!external && tool==='atlas_restore_window')return invoke('asis_window',{mode:args.mode,restore:args});
+    if(!external && tool==='atlas_size')return (async()=>{
+      const [w,h]=args.mode==='normal'?[1920,1080]:[2560,1440];
+      await invoke('asis_window',{mode:w===1920?'fhd':'qhd'});
+      for(let i=0;i<50;i++){
+        await new Promise(resolve=>setTimeout(resolve,80));
+        const actual=await invoke('asis_window');
+        if(innerWidth===w && innerHeight===h && actual.width===w && actual.height===h)return {...actual,viewport:[w,h]};
+      }
+      throw new Error('Не подтверждён размер '+w+'×'+h+'; WebView '+innerWidth+'×'+innerHeight);
+    })();
+    if(!external && tool==='atlas_inventory')return atlasFrameInventory(args,project.name);
+    if(!external && tool==='community_notes'){
+      return invoke('figma_call',{tool:'figma_study_notes',arguments:{}}).then(value=>JSON.parse(value));
+    }
+    if(!external && tool==='local_gradients')return migrateAsIsGradients(project);
+    if(!external && tool==='atlas_routes') {
+      const current=uiCall('inspect');
+      return {routes:[...current.destinations,...PROJECT_TABS.map(([id,label])=>({id:'project-tab-'+id,label:'Проект · '+label})),
+        ...current.modes.filter(m=>m.id!==current.modeId).map(m=>({id:'workspace-mode-'+m.id,label:'Рабочая область · '+m.label})),
+        {id:'workspace-logs',label:'Рабочая область · журнал'}, {id:'personal-chat',label:'Свободный чат'}],
+        projectId:current.projectId,mode:current.modeId,panel:panelOn,log:workConsoleOpen,tab:renderedUi.current.querySelector('.pp-tab[aria-selected=true]')?.dataset.streamTab};
+    }
+    if(!external && tool==='atlas_restore'){
+      const {saved,origin}=args;
+      flushSync(()=>{setProjectId(saved.projectId);setModeId(saved.mode);setPanelOn(saved.panel);setWorkConsoleOpen(saved.log);setSectionId(null);});
+      if(saved.tab)renderedUi.current.querySelector('.pp-tab[data-stream-tab="'+saved.tab+'"]')?.click();
+      return uiCall('open',{destination:origin.coreTab?'core-'+origin.coreTab:origin.view});
+    }
+    if (!external && tool==='atlas_prune') return pruneAsIsCopies(project,args.destination,args.base,args.evidence);
+    if (!external && tool==='atlas_page') return (async()=>{
+      const {destination,output,cacheRun}=args;
+      const target=args.saved.routes.find(d=>d.id===destination);
+      const additional=target && !uiCall('inspect').destinations.some(d=>d.id===destination);
+      if(!target || !/^[a-f0-9]{32}$/u.test(cacheRun))throw new Error('Неизвестная страница атласа.');
+      if(additional){
+        const tab=PROJECT_TABS.find(([id])=>destination==='project-tab-'+id);
+        const mode=MODES.find(m=>destination==='workspace-mode-'+m.id);
+        flushSync(()=>{setSectionId(null);setProjectId(destination==='personal-chat'?null:args.saved.projectId);
+          setModeId(mode?.id || args.saved.mode);setPanelOn(!!tab);setWorkConsoleOpen(destination==='workspace-logs');});
+        if(tab){
+          const button=renderedUi.current.querySelector('.pp-tab[data-stream-tab="'+tab[0]+'"]');
+          if(!button)throw new Error('Вкладка проекта не открылась.');
+          flushSync(()=>button.click());
+        }
+      }else await uiCall('open',{destination});
+      await document.fonts.ready;
+      let previous='',stable=0;
+      for(let i=0;i<12;i++){
+        await new Promise(resolve=>setTimeout(resolve,140));
+        const content=renderedUi.current?.querySelector('.main > .content');
+        const signature=(content?.innerText || '').slice(0,12000);
+        stable=signature===previous?stable+1:0;previous=signature;
+        if(stable>=2)break;
+      }
+      const expected=args.mode==='maximized'?[2560,1440]:[1920,1080];
+      if(innerWidth!==expected[0] || innerHeight!==expected[1])await uiCall('atlas_size',{mode:args.mode});
+      const ui=uiCall('inspect');
+      if(additional ? (ui.view!=='workspace' || (destination==='personal-chat' && ui.projectId) || (destination.startsWith('project-tab-') && ui.runtime.projectTab!==target.label.split(' · ').pop())) : target.parent==='stream-core' ? ui.coreTab!==destination.slice(5) || ui.view!=='stream-core' : ui.view!==destination)throw new Error('Навигация не подтвердила страницу '+target.label);
+      const mask=text=>maskHistoryText('tool',String(text || ''));
+      const layout=await withStaticFrame(()=>inspectScrollingLayout(renderedUi.current,mask));
+      for(const region of layout.regions)for(const item of region.controls){
+        const sanitized=mask(item.label);
+        if(sanitized!==item.label){item.label=sanitized;delete item.fragments;}
+        else if(item.fragments)for(const fragment of item.fragments)fragment.text=mask(fragment.text);
+      }
+      const reference=await uiCall('asis_reference',{view:ui.view,cacheRun});
+      if(expected.some((n,i)=>layout.viewport[i]!==n) || reference.width!==layout.viewport[0] || reference.height!==layout.viewport[1])throw new Error('Размер снимка не совпадает с областью окна.');
+      const result=await runFigmaAction('figma_capture_asis',{...output,cacheRun},project,{ui,layout});
+      if(!result.ok)throw new Error(result.detail || 'Состав слоёв не подтверждён.');
+      const candidate=String(result.export).match(/asis_b295_[a-f0-9]{32}_[a-f0-9]{32}\.png/u)?.[0];
+      if(!candidate)throw new Error('Нет подтверждения экспорта атласа.');
+      const [w,h]=layout.viewport;
+      const regions=layout.regions.map(region=>[region.id,region.box.map((n,i)=>Math.max(0,Math.round(n*(i%2?reference.height/h:reference.width/w))))]);
+      const difference=await invoke('asis_compare',{projectRoot:project.path,reference:reference.file,candidate,regions});
+      if(uiCall('inspect').uiState!==ui.uiState || !Number.isFinite(difference.changedPixels))throw new Error('Состояние или размер изменились при проверке.');
+      const content=renderedUi.current.querySelector('.main > .content');
+      const labels=layout.regions.filter(r=>r.id!=='toolbar' && r.id!=='sidebar').flatMap(r=>r.controls.map(c=>c.label)).join(' ').toLowerCase();
+      const missing=content ? visibleScrollItems(content,mask,false).filter(t=>!labels.includes(t.toLowerCase())) : [];
+      const heading=content?.querySelector('h1,h2,h3')?.innerText || target.label;
+      const hint=content?.querySelector('p.hint,p.muted,.sc-hint')?.innerText || '';
+      const controls=[...new Set([...content?.querySelectorAll('button,summary,[role=tab]') || []].filter(el=>visibleBox(el))
+        .map(el=>mask(el.getAttribute('aria-label') || el.title || el.innerText).trim()).filter(Boolean))].slice(0,10);
+      return {route:destination,scrollAreas:layout.scrollAreas.map(a=>({label:a.label,viewport:a.box[3],height:a.height,captured:a.parts.reduce((n,p)=>n+p.count,0)})),label:target.label,heading:mask(heading),hint:mask(hint).slice(0,220),controls,state:ui.uiState,base:ui.asIsFrame,frame:result.confirmed[0],size:layout.viewport,
+        layers:layout.regions.reduce((n,r)=>n+r.controls.length,0),scrollbars:Math.floor((layout.regions.find(r=>r.id==='Прокрутка')?.controls.length || 0)/2),
+        diagrams:layout.regions.find(r=>r.id==='Диаграммы')?.controls.length || 0,changed:difference.changedPixels,match:difference.matchPercent,exact:difference.exact,
+        regions:difference.byRegion.map(({region,changed,pixels})=>({region,changed,pixels})),missingCount:missing.length,missingExamples:missing.slice(0,3),
+        reference:reference.file,candidate};
+    })();
+    const action = STREAM_INTERFACE_TOOLS.find(({ name }) => name === tool);
+    if (!action) throw new Error('Неизвестный инструмент интерфейса.');
+    let publicArgs=args;
+    if (!external && ['asis_reference','figma_capture_asis','refine_toolbar'].includes(tool) && Object.hasOwn(args,'cacheRun')) {
+      const {cacheRun,...rest}=args;
+      if (cacheRun!==undefined && !/^[a-f0-9]{32}$/u.test(cacheRun)) throw new Error('Неверный номер серии PNG.');
+      publicArgs=rest;
+    }
+    const invalid = toolArgumentsError(action.inputSchema, publicArgs, true);
+    if (invalid) throw new Error(invalid);
+    if (['read_view', 'review_plan', 'toggle_details'].includes(tool)) {
+      const root = renderedUi.current;
+      const visible = (selector) => Array.from(root?.querySelectorAll(selector) || []).filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+      const summaries = visible('details > summary');
+      const cards = visible('.ask-card[data-ask-id]').map(node => agent.asks[node.dataset.askId])
+        .filter(ask => ask?.planReview && ask.choice == null);
+      const caption = node => maskHistoryText('tool', node.innerText.trim()).slice(0, 240);
+      if (tool === 'read_view') return {
+        view: uiStateRef.current.view, destinations: uiStateRef.current.destinations,
+        headings: visible('h1,h2,h3,h4,[role="heading"]').map(caption).filter(Boolean).slice(0, 80),
+        buttons: visible('button').map(node => ({ label: caption(node) || node.getAttribute('aria-label'), enabled: !node.disabled })).filter(item => item.label).slice(0, 120),
+        details: summaries.map(node => ({ label: caption(node), expanded: node.parentElement.open })),
+        plans: cards.map(({ id, title, detail, options }) => ({ id, title, detail: maskHistoryText('tool', detail), options })),
+      };
+      if (tool === 'review_plan') {
+        const card = cards.find(ask => ask.id === args.id);
+        if (!external || !card || !card.options.some(option => option.id === args.choice)) throw new Error('Требуется актуальная карточка плана и внешний наставник.');
+        if (args.choice === 'revise' && !args.feedback?.trim()) throw new Error('Опиши, что исправить в плане.');
+        if (!agent.answer(card.id, args.choice, args.feedback)) throw new Error('Карточка уже закрыта.');
+        return { id: card.id, choice: args.choice };
+      }
+      const matches = summaries.filter(node => caption(node) === args.label);
+      if (args.view !== uiStateRef.current.view || matches.length !== 1) throw new Error('Раздел или блок изменился. Прочитай окно ещё раз.');
+      if (matches[0].parentElement.open !== args.expanded) matches[0].click();
+      return { label: args.label, expanded: matches[0].parentElement.open };
+    }
+    if (tool === 'inspect' || (tool === 'describe' && args.resource === 'runtime')) {
+      const state = uiStateRef.current;
+      const { active, phase, workflow, planned, steps, agents } = live.get();
+      const root = renderedUi.current;
+      const runtime = {
+        view: state.view, mode: state.mode, project: state.project, provider: state.provider, model: state.model,
+        runningVersion: state.runningVersion, availableUpdate: state.availableUpdate,
+        projectPanelVisible: state.projectPanelVisible, projectTab: root?.querySelector('.pp-tab[aria-selected="true"]')?.textContent || null,
+        controls: { conversation: Boolean(root?.querySelector('.workspace')), composer: Boolean(root?.querySelector('.composer')),
+          awaitingDecision: Boolean(root?.querySelector('.ask-card .ask-actions')) },
+        work: { active, phase, agents, workflow: Object.fromEntries(Object.entries(workflow).map(([id, item]) => [id, item.state])),
+          queued: (planned || []).length, latest: steps.slice(-6).map(({ label, state }) => ({ operation: label.split(' ')[0], state })) },
+      };
+      if (tool === 'describe') return runtime;
+      const uiState = [state.coreTab ? 'core-'+state.coreTab : state.view, state.modeId, state.projectPanelVisible ? 'panel-open' : 'panel-hidden',
+        runtime.projectTab || '-', runtime.controls.awaitingDecision ? 'decision' : 'normal'].concat(state.view==='workspace' && !state.projectId?['personal']:[],state.view==='workspace' && !root?.querySelector('.work-console')?['logs-hidden']:[]).join('/');
+      return { ...state, runtime, uiState, viewport: [innerWidth, innerHeight], asIsFrame: 'StreamXR · ' + uiState, architecture: uiArchitecture(state) };
+    }
+    if (tool === 'reconcile_backlog') return (async () => {
+      const report = await invoke('sx_backlog_compare', { project: project?.name || '' });
+      const resume = { file: report.saved, line: 1, note: 'Сверка для ' + (report.current || 'проекта') + '. Следующий шаг: ' + (report.next || 'очередь завершена') };
+      await backlogCall('set_resume', resume, project.path);
+      const { db } = await readDb(project.path);
+      if (db.resume?.file !== resume.file || db.resume?.note !== resume.note) throw new Error('Точка продолжения не сохранилась.');
+      return { ...report, resume: db.resume };
+    })();
+    if (tool === 'read_widgets' || tool === 'use_widget') {
+      const read = () => inspectWidgets(renderedUi.current, text => maskHistoryText('tool', text));
+      const { dialog, rows } = read();
+      const view = uiStateRef.current.view;
+      if (tool === 'read_widgets') return { view, dialog, widgets: rows.map(item => item.row) };
+      const target = rows.find(({ row }) => row.id === args.id);
+      if (view !== args.view || !target || !target.row.operation) throw new Error('Элемент недоступен. Прочитай read_widgets в текущем окне и проверь доступные действия.');
+      const { el, row } = target;
+      if (args.operation !== row.operation) throw new Error('Действие не соответствует элементу.');
+      if (args.operation === 'click') el.click();
+      else {
+        if (typeof args.value !== 'string' || (args.operation === 'select' && !row.options.some(o => o.value === args.value))) throw new Error('Проверь значение по описанию элемента.');
+        const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, args.value);
+        el.dispatchEvent(new Event(args.operation === 'select' ? 'change' : 'input', { bubbles: true }));
+      }
+      return new Promise(resolve => setTimeout(resolve, 120)).then(() => {
+        const next = read();
+        const current = next.rows.find(item => item.el === el)?.row;
+        const valueAccepted = args.operation === 'click' ? undefined : el.isConnected && el.value === args.value;
+        if (valueAccepted === false) throw new Error('Поле не сохранило введённое значение.');
+        return { dispatched: true, view: uiStateRef.current.view, dialog: next.dialog, widget: current || null, valueAccepted,
+          appeared: next.rows.filter(item => !rows.some(prev => prev.row.id === item.row.id)).map(item => item.row.label).slice(0, 30) };
+      });
+    }
+    if (tool === 'scroll_regions' || tool === 'scroll_page') {
+      const root = renderedUi.current;
+      const view = uiStateRef.current.view;
+      const regions = scrollRegions(root);
+      const position = el => ({ x: el.scrollLeft, y: el.scrollTop, maxX: el.scrollWidth - el.clientWidth, maxY: el.scrollHeight - el.clientHeight });
+      if (tool === 'scroll_regions') return { view, regions: regions.map(({ el, id, label }) => ({ id, label, ...position(el) })) };
+      const target = regions.find(r => r.id === args.region);
+      if (args.view !== view || !target) throw new Error('Раздел или область прокрутки изменились. Перечитай scroll_regions.');
+      const el = target.el;
+      const before = position(el);
+      const items = () => visibleScrollItems(el, text => maskHistoryText('tool', text));
+      const previous = items();
+      const vertical = !['left', 'right'].includes(args.direction);
+      const step = Math.max(1, Math.floor((vertical ? el.clientHeight : el.clientWidth) * 0.8));
+      const offsets = { up: -step, down: step, left: -step, right: step, top: -before.y, bottom: before.maxY - before.y };
+      el.scrollTo({ top: before.y + (vertical ? offsets[args.direction] : 0), left: before.x + (vertical ? 0 : offsets[args.direction]), behavior: 'instant' });
+      return new Promise(resolve => setTimeout(resolve, 100)).then(() => {
+        if (!el.isConnected || uiStateRef.current.view !== view) throw new Error('Экран изменился. Перечитай области.');
+        const after = position(el);
+        const visible = items();
+        const added = visible.filter(text => !previous.includes(text));
+        return { view, region: target.id, before, after, moved: before.y !== after.y || before.x !== after.x,
+          atBottom: after.y >= after.maxY - 1, visible: visible.slice(0, 100), added: added.slice(0, 100), truncated: visible.length > 100 };
+      });
+    }
+    if (tool === 'screen_map') return screenMap(uiStateRef.current, renderedUi.current, inspectRenderedUi(renderedUi.current));
+    if (tool === 'verify_restore') return invoke('sx_verify_restore');
+    if (tool === 'execution_trace') return (async () => {
+      const trace = await invoke('sx_execution_trace', { project: project?.name || '' });
+      const wire = JSON.stringify({ calls: [{ connector: 'ui', tool: 'inspect', arguments: {} }] });
+      const decoded = parseToolCalls(wire);
+      const fixture = { tasks: [{ id: 'sample', status: 'doing', deps: [], why: '' }], log: [] };
+      setStatus(fixture, 'sample', 'done', '', 'stream', false, 'Проверено');
+      const first = JSON.stringify(fixture);
+      setStatus(fixture, 'sample', 'done', '', 'stream', false, 'Проверено');
+      const directory = 'D:/XR/StreamXR/frontend/src-tauri';
+      const read = (tool, path) => invoke('fs_call', { tool, arguments: { path } });
+      let missingRejected = false;
+      try { await read('fs_read', directory + '/.streamxr-probe-' + crypto.randomUUID()); }
+      catch (error) { missingRejected = /os error 2\b/i.test(String(error)); }
+      const listing = await read('fs_list', directory);
+      const recovered = listing.includes('tauri.conf.json') && (await read('fs_read', directory + '/tauri.conf.json')).includes('"version"');
+      return { ...trace, version: uiStateRef.current.runningVersion, checks: {
+        missingFileRejectedThenKnownFileRead: missingRejected && recovered,
+        validCall: callDisposition(decoded, false) === 'dispatch',
+        atLimit: callDisposition(decoded, true) === 'deferred',
+        brokenJson: !parseToolCalls('{"calls":['),
+        repeatedCompletion: JSON.stringify(fixture) === first,
+      }, fixes: ['После ошибки пути СТРИМ читает родительский каталог, повторное чтение отсутствующего файла пропускает. Проверка использует отсутствующий файл и реальный tauri.conf.json.', 'Раньше при лимите разбор пропускался и корректный вызов получал ошибку формата. Теперь исполнение и разбор разделены.',
+        'Раньше повтор done с тем же доказательством снова менял журнал. Теперь повтор сохраняет состояние.'] };
+    })();
+    if (tool === 'asis_page') return ownedAsIsPage(project?.name);
+    if (tool === 'window_state') return invoke('asis_window');
+    if (tool === 'window_mode') return (async () => {
+      await invoke('asis_window', { mode: args.mode });
+      let previous = '';
+      for (let attempt = 0; attempt < 32; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 80));
+        const actual = await invoke('asis_window');
+        const key = [actual.mode, actual.width, actual.height, innerWidth, innerHeight].join('/');
+        if (actual.mode === args.mode && key === previous && Math.abs(innerWidth * devicePixelRatio - actual.width) <= 2
+            && Math.abs(innerHeight * devicePixelRatio - actual.height) <= 2) return { ...actual, viewport: [innerWidth, innerHeight] };
+        previous = key;
+      }
+      throw new Error('Windows и WebView не подтвердили один размер.');
+    })();
+    if (tool === 'installation_report') return invoke('installation_report');
+    if (tool === 'describe') return describeUi(uiStateRef.current, args);
+    if (tool === 'asis_reference') {
+      const before = uiCall('inspect');
+      if (before.view !== args.view) throw new Error('Открой нужный раздел перед захватом.');
+      return withStaticFrame(() => invoke('asis_reference', { projectRoot: project?.path || '', cacheRun:args.cacheRun })).then((reference) => {
+        const after = uiCall('inspect');
+        if (after.uiState !== before.uiState) throw new Error('Состояние окна изменилось во время захвата.');
+        return { file: reference.file, path: reference.path, animationFrame: 'static-v1', width: reference.width, height: reference.height,
+          view: before.view, uiState: before.uiState, revision: before.architecture.revision, version: before.runningVersion };
+      });
+    }
+    if (tool === 'inspect_asis_difference' || tool === 'refine_toolbar') return (async () => {
+      const found = await uiCall('find_asis_frame');
+      const reference = await uiCall('asis_reference', { view: found.view,cacheRun:args.cacheRun });
+      if (reference.uiState !== found.state) throw new Error('Состояние эталона изменилось.');
+      const candidate = await exportAsIsFrame(found, project?.path, reference.width / found.width,args.cacheRun);
+      const layout = await uiCall('inspect_rendered');
+      const [width, height] = layout.layout.viewport;
+      const regions = layout.layout.regions.map(r => [r.id, r.box.map((v, i) =>
+        Math.max(0, Math.round(v * (i % 2 ? reference.height / height : reference.width / width))))]);
+      const bar = layout.layout.regions.find(r => r.id === 'toolbar');
+      const toolbarItems = (bar?.controls || []).map((item,i) => {
+        const name = 'Элемент ' + (i + 1) + ' · ' + item.kind;
+        const layer = found.toolbarItems.find(n => n.name === name);
+        const box = [item.box[0]-bar.box[0], item.box[1]-bar.box[1], ...item.box.slice(2)];
+        const textRuns = item.fragments?.map(fragment => fragment.text).join(' ') || item.label;
+        const expected = item.appearance.transform === 'uppercase' ? textRuns.toUpperCase() : textRuns;
+        const normalize = t => t.replace(/\s+/gu,' ').trim();
+        const matchesText = item.kind === 'box' || normalize(layer?.texts.join(' ') || '').includes(normalize(expected));
+        regions.push(['toolbar/' + name, item.box.map((v,j) => Math.max(0, Math.round(v*(j%2 ? reference.height/height : reference.width/width))))]);
+        if (item.fragments?.some(part=>part.emoji) && item.label.includes('👍') && item.label.includes('👎')) {
+          const [x,y,w,h]=item.box;
+          const sample=(key,box)=>regions.push(['badge/'+key,box.map((v,j)=>Math.max(0,Math.round(v*(j%2?reference.height/height:reference.width/width))))]);
+          const inset=Math.ceil(h/2)+1;
+          if (w>2*inset && h>=8) {
+            sample('fill',[x+inset,y+3,w-2*inset,2]);
+            sample('border',[x+inset,y,w-2*inset,1]);
+          }
+          for (const part of item.fragments.filter(p=>p.emoji)) sample(part.text,[x+part.x,y+part.y,part.width,part.height]);
+        }
+        return { name, label: item.label, exists: !!layer, cssFont:item.appearance.font,cssWeight:item.appearance.weight,figmaFonts:layer?.textNodes.map(node=>node.style?.font).filter(Boolean), geometry: !!layer && box.every((v,j) => Math.abs(v-layer.box[j])<=1), matchesText };
+      });
+      const difference = await invoke('asis_compare', { reference: reference.file, candidate, projectRoot: project.path, regions });
+      if (uiCall('inspect').uiState !== found.state) throw new Error('Состояние экрана изменилось во время сравнения.');
+      const content = renderedUi.current.querySelector('.main > .content');
+      const layer = found.layers.find(item => item.name === 'Содержимое');
+      const missingLabels = content && layer?.complete ? visibleScrollItems(content, text => maskHistoryText('tool', text), false)
+        .filter(text => !layer.texts.join(' ').toLowerCase().includes(text.toLowerCase())).slice(0, 12) : [];
+      const report = { found, reference, candidate, difference, toolbarItems, missingLabels, regionsPx:regions, regions: layout.layout.regions.map(r => ({ id: r.id, box: r.box, controls: r.controls.length })) };
+      if (tool !== 'refine_toolbar') return report;
+      const work = await readCurrentApprovedWork(project?.path);
+      if (!work?.receipt?.ordered || !/редактируемые Коннекторы до попиксельного совпадения/iu.test(work.current?.title || '') || found.view !== 'connectors' || found.version !== reference.version)
+        throw new Error('Требуется согласованный текущий шаг исправления фрейма Коннекторов.');
+      return refineToolbar(report,layout.layout,project,args.cacheRun);
+    })();
+    if (tool === 'find_asis_frame') return (async () => {
+      const ui = uiCall('inspect');
+      const found = await findAsIsFrame(ui, project?.name);
+      if (uiCall('inspect').uiState !== ui.uiState) throw new Error('Экран изменился во время поиска.');
+      return found;
+    })();
+    if (tool === 'asis_compare') return invoke('asis_compare', { ...args, projectRoot: project?.path || '' });
+    if (tool === 'figma_capture_asis') {
+      if (!external) return awaitCurrentCapture();
+      async function awaitCurrentCapture() {
+        const work = await readCurrentApprovedWork(project?.path);
+        if (!work?.receipt?.ordered || !/редактируемые Коннекторы до попиксельного совпадения/iu.test(work.current?.title || '') || uiCall('inspect').view !== 'connectors')
+          throw new Error('Локальная отрисовка доступна для текущего согласованного шага AS-IS.');
+        const layout = await withStaticFrame(() => inspectScrollingLayout(renderedUi.current,text=>maskHistoryText('tool',String(text || ''))));
+        return runFigmaAction(tool, args, project, { ui: uiCall('inspect'), layout });
+      }
+      const ui = uiCall('inspect');
+      return withStaticFrame(() => inspectRenderedUi(renderedUi.current)).then(layout => runFigmaAction(tool, args, project, { ui, layout }));
+    }
+    if (['figma_read', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
+      if (!external) throw new Error('Действие доступно через MCP внешнему исполнителю.');
+      return runFigmaAction(tool, args, project);
+    }
+    if (tool === 'open_figma') return (async () => {
+      await invoke('figma_bridge_start');
+      const desktop = await invoke('figma_open_desktop');
+      let activation = '';
+      let bridge = await invoke('figma_bridge_status');
+      if (streamConfig().figmaAutoLaunch === true) {
+        try {
+          activation = await invoke('figma_activate_plugin', { expectedFile: null });
+          for (let attempt = 0; attempt < 12 && !bridge.plugin; attempt += 1) {
+            await new Promise(resolve => setTimeout(resolve, 250));
+            bridge = await invoke('figma_bridge_status');
+          }
+        } catch (error) { activation = String(error); }
+      }
+      return { desktop, activation, bridge };
+    })();
+    if (tool === 'local_model_downloads') return invoke('sx_ollama_pull_status');
+    if (tool === 'download_local_model') {
+      const model = args.model.trim();
+      if (!/^(?:hf\.co\/[\w-]+\/)?[\w-]+(?:[./][\w-]+)*(?::[\w.-]+)?$/u.test(model)) {
+        throw new Error('Укажи имя модели из Ollama или репозитория Hugging Face.');
+      }
+      return invoke('sx_ollama_pull', { model }).then(() => ({ model, status: 'queued' }));
+    }
+    if (tool === 'mentor_history') return mentorHistory();
+    if (tool === 'mentor_request' || tool === 'mentor_reply') {
+      if (!external) throw new Error('Этот инструмент предназначен для внешнего наставника.');
+      return mentorMcp(tool, args);
+    }
+    if (tool === 'inspect_rendered') return { view: uiStateRef.current.view, layout: inspectRenderedUi(renderedUi.current) };
+    if (tool === 'core_inventory' || /^(read|update)_(skill|agent)$/.test(tool)) return coreInterfaceAction(tool, args);
+    if (['create_project', 'connect_project', 'read_project', 'update_project', 'enqueue_task', 'list_tasks', 'update_task'].includes(tool)) return projectInterfaceAction(tool, args);
+    if (tool === 'open') {
+      const key = args.destination.trim().toLowerCase();
+      if (key === 'work-observer' || key === 'ход работы') {
+        flushSync(openWorkObserver);
+        return { view: 'work-observer', title: 'Ход работы' };
+      }
+      if (key === 'editor-control') {
+        return invoke('study_control_start', { project: workScope.project, projectId: workScope.projectId, model: workScope.model })
+          .then((plan) => { openWorkObserver(); return plan; });
+      }
+      if (key === 'editor-learning' || key === 'retry-editor-learning') {
+        return startEditorLearning(key === 'retry-editor-learning').then(async (plan) => {
+          await openWorkObserver();
+          return plan;
+        });
+      }
+      if (key.startsWith('study-source:')) {
+        const url = args.destination.trim().slice('study-source:'.length);
+        return invoke('work_source_open', { url }).then(() => ({ window: 'work-source', url }));
+      }
+      const destination = destinations.find(({ id, label }) => id.toLowerCase() === key || label.toLowerCase() === key);
+      if (!destination) throw new Error('Раздел не найден. Используй ID из inspect.');
+      flushSync(() => {
+        if (destination.parent === 'stream-core') openCoreTab(destination.id.slice(5));
+        else setSectionId(destination.id === 'workspace' ? null : destination.id);
+      });
+    } else if (tool === 'set_mode') {
+      if (!MODES.some(({ id }) => id === args.id)) throw new Error('Неизвестный режим.');
+      flushSync(() => { setModeId(args.id); setSectionId(null); });
+    } else if (tool === 'set_panel') {
+      if (!project || sectionId) throw new Error('Открой рабочую область проекта.');
+      flushSync(() => {
+        setPanelOn(args.visible);
+        if (args.visible) setSideTab('project');
+      });
+    } else if (tool === 'set_model') {
+      const selected = providers.find(({ id }) => id === args.provider);
+      if (!selected?.configured || !selected.models.includes(args.model)) throw new Error('Модель не доступна у выбранного провайдера.');
+      flushSync(() => setSel({ provider: selected.id, model: args.model, manual: true }));
+    } else {
+      const selected = projects.find(({ id }) => id === args.id);
+      if (!selected) throw new Error('Проект не найден. Используй ID из inspect.');
+      if (tool === 'open_project') {
+        flushSync(() => openProject(selected.id));
+      } else {
+        if (selected.name !== args.expected_name) throw new Error('Имя проекта изменилось. Повтори inspect.');
+        const name = args.name.trim();
+        if (!name || projects.some((item) => item.id !== selected.id && item.name.toLowerCase() === name.toLowerCase())) {
+          throw new Error('Укажи уникальное непустое имя проекта.');
+        }
+        flushSync(() => patchProject(selected.id, { name }));
+      }
+    }
+    return uiStateRef.current;
+  }
+  function startEditorLearning(retryBlocked = false) {
+    return invoke('study_start', {
+      projectId: String(project?.id ?? ''),
+      project: project?.name || '',
+      model: provider === 'ollama' ? model : ollamaModels[0] || '',
+      retryBlocked,
+    });
+  }
+
+  const workScope = {
+    projectId: String(project?.id ?? ''),
+    project: project?.name || '',
+    projectPath: project?.path || '',
+    model: provider === 'ollama' ? model : ollamaModels[0] || '',
+  };
+
+  function openWorkObserver() {
+    setSectionId('work-observer');
+  }
+  const agent = useAgent({
+    uiCall,
+    provider, model, providerLabel, projectId: String(project?.id ?? ''), projectName: project ? project.name : '',
+    projectPath: project ? (project.path || '') : undefined, modeLabel: mode.label,
+  });
+  const messages = chats[chatKey] || [];
+
+  function addProject() {
+    setProjectDialogOpen(true);
+  }
+
+  function createNamedProject(name) {
+    const p = { id: crypto.randomUUID(), name };
+    setProjects((list) => [...list, p]);
+    setProjectId(p.id);
+    setSectionId(null);
+  }
+
+  function patchProject(id, patch) {
+    setProjects((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }
+
+  // B45: маска секретов в истории чата (пузырь + localStorage). Роль user — включая email.
+function maskHistoryText(role, s) {
+  if (typeof s !== 'string') return s;
+  const strong = [
+    /sk-[A-Za-z0-9]{20,}/g,
+    /ghp_[A-Za-z0-9]{36}/g,
+    /glpat-[A-Za-z0-9_-]{20,}/g,
+    /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+    /\b220[0-4]\d{13}\b/g,
+    /(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi,
+  ];
+  let out = s;
+  for (const re of strong) out = out.replace(re, '***');
+  out = out.replace(/\b([A-Z]:\\Users\\)[^\\/\s]+/g, '$1<user>');
+  if (role === 'user') out = out.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '***');
+  return out;
+}
+
+function append(key, msg) {
+  if (msg && typeof msg.content === 'string') {
+    msg = { ...msg, content: maskHistoryText(msg.role, msg.content) };
+  }
+    setChats((all) => ({ ...all, [key]: [...(all[key] || []), msg] }));
+  }
+
+  function rateMessage(index, turnId, outcome) {
+    agent.rate(turnId, outcome);
+    setChats((all) => {
+      const list = [...(all[chatKey] || [])];
+      if (list[index]) list[index] = { ...list[index], rated: outcome };
+      return { ...all, [chatKey]: list };
+    });
+  }
+
+  async function enqueueMessage(content) {
+    if (installingUpdate.current || !inTauri() || !project?.path) return false;
+    const note = maskHistoryText('user', content);
+    const title = note.split(/\r?\n/u, 1)[0].trim();
+    try {
+      const queued = await enqueueBacklogTask(project.path, {
+        title: title.length > 247 ? title.slice(0, 247) + '…' : title,
+        zone: 'проект', note,
+      });
+      append(chatKey, { role: 'user', content });
+      append(chatKey, { role: 'system', content: queued.created
+        ? `Поручение ${queued.id} добавлено в бэклог. Текущая работа продолжается.`
+        : `Поручение уже есть в бэклоге · ${queued.id}.` });
+      return true;
+    } catch (error) {
+      append(chatKey, { role: 'system', content: 'Поручение не сохранено. ' + String(error) });
+      return false;
+    }
+  }
+
+  async function send(content, mcpJob = null, responseInstruction = '') {
+    if (installingUpdate.current) return;
+    if (chatInFlight.current && !mcpJob) return enqueueMessage(content);
+    mentorResume.current = null;
+    const key = chatKey;
+    const continuationKey = 'streamxr.continue.' + key;
+    save(continuationKey, null);
+    const history = [...(chats[key] || []), { role: 'user', content }];
+    append(key, { role: 'user', content });
+
+    if (!inTauri()) {
+      append(key, { role: 'system', content: 'Связь с ИИ работает только в установленном приложении.' });
+      return;
+    }
+
+    const localReport = isTaskReportRequest(content);
+    if (!localReport && !model) {
+      append(key, { role: 'system', content: 'Не выбрана модель. Добавьте её в разделе «Подключение».' });
+      return;
+    }
+    if (!localReport && !configured) {
+      append(key, { role: 'system', content: `Для «${providerLabel}» не задан ключ. Откройте раздел «Подключение».` });
+      return;
+    }
+
+        if (provider === 'qwen') {
+      chatInFlight.current = true;
+      setBusy(true);
+      try {
+        return await agent.observeExchange(content, async () => {
+          const r = await fetch(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + qwenKey },
+            body: JSON.stringify({
+              model,
+              stream: false,
+              messages: [...(responseInstruction ? [{ role: 'system', content: responseInstruction }] : []), ...history.filter(m => m.role === 'user' || m.role === 'assistant').map(m => ({ role: m.role, content: m.content }))],
+            }),
+          });
+          const d = await r.json();
+          if (!r.ok || d.error) throw new Error((d.error && (d.error.message || d.error.code)) || ('HTTP ' + r.status));
+          const text = (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || JSON.stringify(d);
+          append(key, { role: 'assistant', content: text, meta: 'Qwen · ' + model });
+          return { status: 'answered', summary: maskHistoryText('assistant', text), steps: [] };
+        });
+      } catch (e) {
+        append(key, { role: 'system', content: 'Qwen: ' + String(e) });
+        return { status: 'error', summary: String(e), steps: [] };
+      } finally {
+        chatInFlight.current = false;
+        setBusy(false);
+      }
+    }
+chatInFlight.current = true;
+    setBusy(true);
+    try {
+      const payload = history
+        .filter((m) => m.role === 'user' || m.role === 'assistant')
+        .map((m) => ({ role: m.role, content: m.content }));
+
+      const presearch = !mcpJob && !localReport && searchOn && !extractPath(content)
+        && !/локально|без облака|без интернета/iu.test(content) && !isComparisonRequest(content)
+        && !isFigmaWorkRequest(content) && !isTaskContinuation(content) && !isSystemCommand(content) && !isSelfAsk(content);
+
+      const steps = [];
+      if (mcpJob) append(key, { role: 'system', content: mcpJob.queued ? 'Продолжаю согласованную очередь · ' + mcpJob.id : `Поручение из Codex MCP · ${mcpJob.id}` });
+      const prior = isTaskContinuation(content) && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider)
+        ? await readCurrentApprovedWork(project.path) : null;
+      const result = await agent.run({ payload, text: content, presearch, responseInstruction, append: (message) => {
+        append(key, message);
+        if (mcpJob && message.role === 'tool') steps.push(maskHistoryText('tool', message.content));
+      } });
+      if ((provider === 'ollama' || provider === 'local') && !/без облака|локально|без интернета|без внешн/iu.test(content)
+          && result.mentorBlocker && startMentorCascade({ ...result.mentorBlocker, projectId: project?.id }, model)) {
+        const blocker = result.mentorBlocker;
+        if (blocker.workKey) mentorResume.current = { key, workKey: blocker.workKey, turnId: blocker.turnId, model, payload };
+        append(key, { role: 'system', content: 'Обратился за советом. Ход проверки и ответы — в «Наставниках».' });
+      }
+      if (prior?.receipt.ordered && result.status === 'answered' && getMode() === 'auto') {
+        const { db } = await readDb(project.path);
+        const next = db.tasks.find(task => task.id === db.execution?.current);
+        if (db.execution?.approvedKey === prior.receipt.key && db.tasks.find(task => task.id === prior.current.id)?.status === 'done'
+            && next && ['todo', 'doing'].includes(next.status) && next.deps.every(id => db.tasks.some(task => task.id === id && task.status === 'done'))) {
+          save(continuationKey, { plan: prior.receipt.key, id: next.id, model });
+        }
+      }
+      return { status: result.status, turnId: result.turnId, summary: maskHistoryText('assistant', result.summary), steps };
+    } catch (e) {
+      append(key, { role: 'system', content: String(e) });
+      return { status: 'error', summary: maskHistoryText('assistant', String(e)), steps: [] };
+    } finally {
+      chatInFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  mentorResumeTick.current = async () => {
+    const scope = mentorResume.current;
+    const pick = mentorCandidate();
+    if (!scope || !pick || scope.key !== chatKey || scope.turnId !== pick.turnId
+        || scope.model !== model || (provider !== 'ollama' && provider !== 'local')
+        || !configured || installingUpdate.current || chatInFlight.current || mcpPolling.current || scope.lastTried === pick.id) return;
+    scope.lastTried = pick.id;
+    chatInFlight.current = true;
+    setBusy(true);
+    let result;
+    try {
+      result = await agent.run({ payload: [...scope.payload, { role: 'user', content: 'продолжай' }],
+        text: 'продолжай', mentorTrial: { key: scope.workKey, advice: pick.reply },
+        append: message => append(scope.key, message) });
+    } catch { result = { status: 'error' }; }
+    finally {
+      chatInFlight.current = false;
+      setBusy(false);
+    }
+    await recordMentorTrial(scope.turnId, pick.id, result);
+  };
+
+  useEffect(() => {
+    if (!inTauri()) return undefined;
+    const timer = setInterval(() => {
+      void advanceMentorCascade({ gigaModel: keys.gigachat ? 'GigaChat-3-Ultra' : null, connected: mcpLink }).then(() => mentorResumeTick.current?.()).catch(console.warn);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [keys.gigachat, mcpLink]);
+
+  mcpTick.current = async () => {
+    if (!inTauri() || !mcpLink || installingUpdate.current || mcpPolling.current) return;
+    const reserved = !chatInFlight.current;
+    if (reserved) chatInFlight.current = true;
+    mcpPolling.current = true;
+    let job;
+    try {
+      job = await invoke('sx_mcp_poll', { project: project?.name || '',
+        ready: Boolean(project?.name && model && configured && reserved), actionsReady: true, busyChat: !reserved, interfaceState: uiStateRef.current });
+    } catch (error) {
+      console.warn('StreamXR MCP:', error);
+      setMcpStats((s) => ({ ...s, error: String(error).slice(0, 200) }));
+    } finally {
+      mcpPolling.current = false;
+      if (reserved && !job) chatInFlight.current = false;
+    }
+    setMcpStats((s) => ({ ...s, polls: s?.polls + 1 }));
+    window.dispatchEvent(new CustomEvent('sx-mcp-stats', { detail: {
+      polls: (window.__sxMcpPolls = (window.__sxMcpPolls || 0) + 1) } }));
+    if (!job && reserved && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider) && configured) {
+      const key = 'streamxr.continue.' + chatKey;
+      const queued = load(key, null);
+      if (queued && queued.model === model && !document.querySelector('.composer textarea')?.value.trim()) {
+        chatInFlight.current = true;
+        try {
+          const work = await readCurrentApprovedWork(project.path);
+          save(key, null);
+          if (work?.receipt.key === queued.plan && work.current.id === queued.id && ['todo', 'doing'].includes(work.current.status)) {
+            await send('Продолжи', { id: queued.id, queued: true });
+          }
+        } finally { chatInFlight.current = false; }
+      }
+    }
+    if (!job) return;
+    setMcpStats((s) => ({ ...s, jobs: s.jobs + 1,
+      last: (job.action || 'поручение') + ' · ' + String(job.id).slice(0, 8) }));
+    let result;
+    if (job.action) {
+      try {
+        const data = await uiCall(job.action, job.arguments, true);
+        const unverifiedCapture = job.action === 'figma_capture_asis' && data?.ok !== true;
+        result = { status: unverifiedCapture ? 'blocked' : 'answered', data,
+          summary: unverifiedCapture ? (data?.detail || 'Фрейм не прошёл проверку.') : 'Проверено действие интерфейса ' + job.action + '.', steps: [job.action] };
+        if (job.action === 'figma_capture_asis') append(chatKey, { role: 'tool', content: data.ok
+          ? `СТРИМ · AS-IS · ${data.frame} (${data.size}) сохранён в «${data.file}» → «${data.page}». ${data.export || ''}`
+          : `СТРИМ · AS-IS · ${data.detail}`, failed: !data.ok });
+      } catch (error) {
+        result = { status: 'error', summary: String(error.message || error), steps: [] };
+        if (job.action === 'figma_capture_asis') append(chatKey, { role: 'tool', content: 'СТРИМ · AS-IS · ' + result.summary, failed: true });
+      }
+    } else {
+      result = await send(job.request, job);
+    }
+    try {
+      await invoke('sx_mcp_finish', { id: job.id, result: result || {
+        status: 'error', summary: 'Поручение принято, но исполнитель недоступен.', steps: [],
+      } });
+    } catch (error) {
+      append(chatKey, { role: 'system', content: `Не удалось записать результат MCP ${job.id}: ${String(error)}` });
+    } finally {
+      if (reserved) chatInFlight.current = false;
+      setMcpStats((s) => ({ ...s, done: s.done + 1 }));
+    }
+  };
+  useEffect(() => {
+    const timer = setInterval(() => { if (inTauri()) mcpTick.current?.(); }, 2000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="app stream-ds" data-nav-open={navigationOpen} data-project-folder={project?.path} ref={renderedUi}>
+      <aside className="sidebar">
+        <Logo />
+        <nav className="ds-nav" aria-label="Разделы приложения" onClick={event => {
+          if (event.target.closest('button')) setNavigationOpen(false);
+        }}>
+          <div className="cat">
+            <button type="button" aria-label="Свободный чат" className={'item' + (!project && !sectionId ? ' active' : '')}
+              onClick={() => {setModeId('dev');setSectionId(null);setProjectId(null);}}>
+              <NavIcon name="chat" /> Свободный чат
+            </button>
+            <button type="button" className={'item' + (sectionId === 'work-observer' ? ' active' : '')}
+              onClick={openWorkObserver}><NavIcon name="sliders" /> Ход работы</button>
+          </div>
+          <div className="cat">
+            <div className="cat-head"><span>Проекты</span><button className="icon" onClick={addProject} aria-label="Создать проект" title="Создать проект">+</button></div>
+            {projects.length === 0 && <div className="muted">Пока нет проектов</div>}
+            {projects.map(p => <button key={p.id} className={'item' + (p.id === projectId && !sectionId ? ' active' : '')}
+              onClick={() => {setSideTab('activity');openProject(p.id);}}><NavIcon name="folder" />{p.name}</button>)}
+          </div>
+          <div className="cat">
+            <div className="cat-head">Управление</div>
+            <button type="button" className={'item' + (sectionId === 'stream-core' ? ' active' : '')}
+              onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
+            {[
+              ['Подключения', 'link', ['connectors', 'mcp', 'accounts']],
+              ['Процессы', 'folder', ['backlog', 'agent-map', 'control', 'screen']],
+              ['Настройки', 'sliders', ['mentors', 'refs', 'concept', 'update']],
+            ].map(([label, icon, ids]) => <details className="ds-nav-group" key={label} open={ids.includes(sectionId) || undefined}>
+              <summary><NavIcon name={icon} />{label}</summary>
+              {ids.map(id => <button key={id} type="button" className={'item' + (id === sectionId ? ' active' : '')}
+                onClick={() => setSectionId(id)}>{PERSONAL.find(s => s.id === id)?.label}</button>)}
+              {label === 'Процессы' && <button className="item" type="button" aria-pressed={workConsoleOpen && !sectionId}
+                onClick={() => {setWorkConsoleOpen(sectionId ? true : !workConsoleOpen);setSectionId(null);}}>Журнал работы</button>}
+            </details>)}
+            <details className="ds-nav-group" open={Boolean(connectionProvider) || undefined}>
+              <summary><NavIcon name="link" />Модели и провайдеры</summary>
+              {SX_PROVIDERS.map(p => <button key={p.id} className={'item' + (sectionId === 'conn-' + p.id ? ' active' : '')}
+                onClick={() => setSectionId('conn-' + p.id)}><span>{p.label}</span>
+                <small>{p.id === 'ollama' ? (ollamaModels.length ? ollamaModels.length + ' моделей' : 'не запущена') : (keys[p.id] ? 'ключ задан' : 'нет ключа')}</small>
+              </button>)}
+            </details>
+          </div>
+        </nav>
+      <StreamStatus />
+      </aside>
+
+      <main className="main">
+        <header className="topbar" data-tauri-drag-region="">
+          <button type="button" className="ds-nav-toggle" aria-expanded={navigationOpen}
+            onClick={() => setNavigationOpen(v => !v)}>Меню</button>
+          <div className="ds-location" aria-label="Текущий раздел" data-tauri-drag-region="">
+            <strong data-tauri-drag-region="">{section?.label || (connectionProvider ? (SX_PROVIDERS.find(p => p.id === connectionProvider)?.label || connectionProvider) : project?.name || 'Свободный чат')}</strong></div>
+          <button className="ds-search" onClick={() => setPalOpen(true)} title="Поиск по разделам и проектам">
+            <NavIcon name="search" /> Поиск <kbd>Ctrl K</kbd></button>
+          <details className="ds-controls" onKeyDown={event => { if(event.key === 'Escape') event.currentTarget.open=false; }}>
+            <summary>Параметры сеанса</summary><div className="ds-controls-panel">
+          <nav className="modes">
+            {MODES.map((m) => (
+              <button
+                key={m.id} disabled={m.unavailable} title={m.hint}
+                className={m.id === modeId ? 'active' : ''}
+                onClick={() => { setModeId(m.id); setSectionId(null); }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </nav>
+          <ModelBar
+            provider={provider}
+            model={model}
+            models={modelList}
+            configured={configured}
+            onProvider={pickProvider}
+            onModel={(id) => setSel({ provider, model: id, manual: true })}
+            error={ollamaErr}
+            onRetry={sxRefreshOllama}
+          />
+          {(!sectionId || !['stream-core', 'work-observer'].includes(sectionId)) && <><AgentBadge /><AutoModelBadge /></>}
+          <AutonomySwitch />
+            </div></details>
+          <SxPalette open={palOpen} onClose={() => setPalOpen(false)} items={[
+            ...MODES.filter(m => !m.unavailable).map((m) => ({ id: 'mode-' + m.id, label: 'Режим: ' + m.label, hint: m.hint || '', run: () => { setModeId(m.id); setSectionId(null); } })),
+            ...PERSONAL.map((s) => ({ id: 'sec-' + s.id, label: 'Раздел: ' + s.label, hint: 'ядро и среда', run: () => setSectionId(s.id) })),
+            ...projects.map((p) => ({ id: 'prj-' + p.id, label: 'Проект: ' + p.name, hint: 'переключить', run: () => { setProjectId(p.id); setSectionId(null); setPanelOn(true); } })),
+            { id: 'chat', label: 'Вернуться в чат', hint: 'закрыть раздел', run: () => setSectionId(null) },
+          ]} />
+
+          {!sectionId && <button type="button" className="ds-observe" aria-expanded={panelOn}
+            onClick={() => setPanelOn(v => !v)}>{panelOn ? 'Скрыть панель' : 'Ход работы'}</button>}
+          {inTauri() && <WindowControls />}
+        </header>
+        {projectDialogOpen && <NewProjectDialog onCreate={createNamedProject} onClose={() => setProjectDialogOpen(false)} />}
+
+        <ReleaseBanner
+          {...update}
+          hidden={bannerOff === (updateInfo?.available || '')}
+          onLater={() => setBannerOff(updateInfo?.available || '')}
+        />
+        {!diagOff && (
+          <DiagBanner
+            items={diag}
+            compact={['stream-core', 'work-observer'].includes(sectionId)}
+            onHide={() => setDiagOff(true)}
+            onOpen={(id) => setSectionId(id === 'gigachat' || COMPATIBLE_CONNECTIONS[id] ? `conn-${id}` : 'connectors')}
+          />
+        )}
+
+        <section className="content" style={{ minHeight: 0, display: "flex", flexDirection: "column" }}>
+          {sectionId === 'work-observer' ? (
+            <SxBoundary><WorkObserver embeddedScope={workScope} onOverview={() => openCoreTab('overview')} /></SxBoundary>
+          ) : sectionId === 'mentors' ? (
+            <MentorPanel providerLabel={providerLabel} model={model} providers={providers} qwenBase={qwenBase} qwenKey={qwenKey} />
+          ) : sectionId === 'conn-qwen' ? (
+          <QwenPanel apiKey={qwenKey} onKey={setQwenKey} base={qwenBase} onBase={setQwenBase}
+            models={qwenModels} onModels={setQwenModels}
+            onChanged={(ok) => setKeys((k) => ({ ...k, qwen: ok }))} />
+        ) : sectionId === 'conn-gigachat' ? (
+            <GigaChatPanel onChanged={(ok) => setKeys((k) => ({ ...k, gigachat: ok }))} />
+          ) : Object.hasOwn(COMPATIBLE_CONNECTIONS, connectionProvider) ? (
+            <CompatiblePanel
+              key={connectionProvider}
+              provider={connectionProvider}
+              models={compatibleModels[connectionProvider]}
+              onModels={setCompatibleModels[connectionProvider]}
+              onChanged={(ok) => setKeys((k) => ({ ...k, [connectionProvider]: ok }))}
+            />
+          ) : section ? (
+        <SxBoundary><Section item={section} agent={agent} project={project} update={update}
+          scope={workScope} onOpenWork={openWorkObserver}
+          mcp={{ link: mcpLink, onToggle: setMcpLink, stats: mcpStats, model, configured,
+  config: MCP_CLIENT_CONFIG, onAuto: () => { mcpProjectInitialized.current = false; setMcpLink(true); setProjectId(projects.find(p=>/streamxr/i.test(String(p.name)))?.id || null); },
+  onNavigate: (id) => setSectionId(id === 'workspace' ? null : id) }} /></SxBoundary>
+      ) : (
+        <div className="ds-workplace">
+          {workConsoleOpen && <WorkLogPanel events={agent.events} projectName={project?.name || ''} />}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            {busy && <div className="agent-progress"><span className="pulse-dot" /> Агент работает… <button className="stop-btn" onClick={requestStop}>Стоп</button></div>}
+            <Workspace onClear={() => setChats((all) => ({ ...all, [chatKey]: [] }))}
+              mode={mode}
+              project={project}
+              messages={messages}
+              busy={busy}
+              onSend={send}
+              onQueue={enqueueMessage}
+              searchOn={searchOn}
+              onSearchOn={setSearchOn}
+              agent={agent}
+              onRate={rateMessage}
+            />
+          </div>
+          {panelOn && (
+            <aside className="ds-inspector" aria-label="Панель работы">
+              {project && <div className="ds-inspector-nav">
+                <button aria-pressed={sideTab === 'activity' || !project} onClick={() => setSideTab('activity')}>Ход работы</button>
+                {project && <button aria-pressed={sideTab === 'project'} onClick={() => setSideTab('project')}>Проект</button>}
+              </div>}
+              {sideTab === 'activity' || !project
+                ? <SxBoundary><WorkObserver embeddedScope={workScope} onOverview={() => openCoreTab('overview')} /></SxBoundary>
+                : <ProjectPanel project={project} onPatch={patchProject} providerLabel={providerLabel} model={model} routerModels={routerModels} />}
+            </aside>
+          )}
+        </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const code = readFileSync(new URL('./code.js', import.meta.url), 'utf8');
+
+function bridge(overrides = {}) {
+  const page = { id: 'page', type: 'PAGE', selection: [] };
+  const button = { id: 'button', name: 'Button', type: 'COMPONENT', parent: page, layoutMode: 'HORIZONTAL',
+    layoutSizingHorizontal: 'HUG', paddingLeft: 8, componentPropertyDefinitions: { Label: { type: 'TEXT' } } };
+  const instance = {
+    id: 'instance', name: 'Example', type: 'INSTANCE', parent: button, layoutSizingHorizontal: 'FILL',
+    componentProperties: { Label: { type: 'TEXT', value: 'Demo' } },
+    getMainComponentAsync: async () => ({ id: 'c', name: 'Original', remote: false }),
+  };
+  button.children = [instance, { id: 'extra', type: 'RECTANGLE' }];
+  page.selection = [button];
+  const collections = [{ id: 'c', name: 'Palette', defaultModeId: 'm', modes: [{ modeId: 'm', name: 'Default' }] }];
+  const variables = [
+    { id: 'base', name: 'Base', variableCollectionId: 'c', resolvedType: 'COLOR', valuesByMode: { m: { r: 0, g: 0, b: 0, a: 1 } } },
+    { id: 'status', name: 'Status', variableCollectionId: 'c', resolvedType: 'COLOR', valuesByMode: { m: { type: 'VARIABLE_ALIAS', id: 'base' } } },
+  ];
+  const context = vm.createContext({ __html__: '', figma: {
+    showUI() {}, ui: {}, root: { name: 'Fixture' }, currentPage: page, editorType: 'figma',
+    getNodeByIdAsync: async id => id === button.id ? button : null,
+    ...overrides,
+    variables: { getLocalVariableCollectionsAsync: async () => collections, getLocalVariablesAsync: async () => variables },
+  } });
+  vm.runInContext(code, context);
+  return vm.runInContext('(tool, args) => run(tool, args)', context);
+}
+
+test('design context uses real IDs and bounds the scan', async () => {
+  const call = bridge();
+  const report = await call('figma_design_context', { node_id: 'button', depth: 2, limit: 2 });
+  assert.equal(report.pageId, 'page');
+  assert.equal(report.truncated, true);
+  assert.equal(report.nodes.length, 2);
+  assert.equal(report.nodes[0].layout.layoutSizingHorizontal, 'HUG');
+  assert.equal(report.nodes[1].component.main.id, 'c');
+  assert.equal(report.nodes[1].component.componentProperties.Label.value, 'Demo');
+  await assert.rejects(call('figma_design_context', { node_id: 'missing' }));
+});
+
+test('token snapshot preserves mode and alias IDs when paginating', async () => {
+  const call = bridge();
+  const first = await call('figma_token_snapshot', { collection_id: 'c', limit: 1 });
+  assert.equal(first.next_offset, 1);
+  assert.equal(first.collections[0].modes[0].id, 'm');
+  const next = await call('figma_token_snapshot', { offset: first.next_offset, limit: 1 });
+  assert.equal(next.variables[0].valuesByMode.m.aliasId, 'base');
+  assert.equal(next.variables[0].valuesByMode.m.inLocalCatalog, true);
+  assert.equal(next.next_offset, undefined);
+  await assert.rejects(call('figma_token_snapshot', { collection_id: 'missing' }));
+});
+
+test('capability handshake advertises the implemented reads', async () => {
+  const report = await bridge()('figma_capabilities', {});
+  assert(report.read.includes('figma_design_context'));
+  assert(report.read.includes('figma_token_snapshot'));
+  assert.equal(report.documentAccess, 'dynamic-page');
+});
+
+
+test('Stream DS checks file identity, session, page and concurrent edits', async () => {
+  const fileKey = 'V64z9Zu1WugTBDLAkgxilK';
+  const page = { id: '3:71', type: 'PAGE' };
+  const layer = { type: 'TEXT', id: 'text', parent: page, characters: 'До', fontName: { family: 'Inter', style: 'Regular' },
+    getStyledTextSegments: () => [{}], getRangeAllFontNames() { return [this.fontName]; } };
+  let whileLoading = () => {};
+  const call = bridge({ root: { name: 'Stream DS' }, fileKey,
+    getNodeByIdAsync: async id => id === layer.id ? layer : null, loadFontAsync: async () => whileLoading() });
+  const session = await call('figma_session', {});
+  assert.equal(session.canonicalStreamDS, true);
+  const edit = { file_key: fileKey, session: session.session, node_id: 'text', page_id: page.id, before: 'До', after: 'После' };
+  await assert.rejects(call('figma_ds_text', { ...edit, session: 'stale' }));
+  await assert.rejects(call('figma_ds_text', { ...edit, page_id: 'other' }));
+  assert.equal((await call('figma_ds_text', edit)).changed, true);
+  assert.equal((await call('figma_ds_text', edit)).changed, false);
+  whileLoading = () => { layer.characters = 'Изменено коллегой'; };
+  await assert.rejects(call('figma_ds_text', { ...edit, before: 'После', after: 'Новое' }));
+  assert.equal(layer.characters, 'Изменено коллегой');
+  const clone = bridge({ fileKey: 'copiedFile', root: { name: 'Stream DS' } });
+  assert.equal((await clone('figma_session', {})).canonicalStreamDS, false);
+  await assert.rejects(clone('figma_create', {}), /копия/u);
+});
+
+test('local main component identifies the original when fileKey is unavailable', async () => {
+  const mark = { type: 'COMPONENT', key: 'cbd3b982abfa3403aab90a248d91e38c5b5dba07', remote: false };
+  const call = bridge({ getNodeByIdAsync: async id => id === '4:87' ? mark : null });
+  assert.equal((await call('figma_session', {})).canonicalStreamDS, true);
+  mark.remote = true;
+  assert.equal((await call('figma_session', {})).canonicalStreamDS, false);
+});

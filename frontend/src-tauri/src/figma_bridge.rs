@@ -1,0 +1,351 @@
+// figma_bridge.rs v2 — локальный мост StreamXR <-> плагин Figma.
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+// Экспорт принадлежит выбранному проекту.
+
+const PORT: u16 = 8765;
+
+#[tauri::command]
+pub async fn figma_open_desktop() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(open_figma_on_windows)
+            .await
+            .map_err(|error| error.to_string())?
+    }
+    #[cfg(not(windows))]
+    Err("Автоматическое открытие Figma Desktop доступно в Windows.".into())
+}
+
+#[tauri::command]
+pub async fn figma_activate_plugin(expected_file: Option<String>) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        if figma_bridge_status()?.get("plugin").and_then(|status| status.as_bool()) == Some(true) {
+            return Ok("StreamXR Bridge уже подключён.".into());
+        }
+        tauri::async_runtime::spawn_blocking(move || crate::figma_menu::run_bridge(expected_file))
+            .await
+            .map_err(|error| error.to_string())?
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = expected_file;
+        Err("Автоматическое открытие плагина Figma доступно в Windows.".into())
+    }
+}
+
+#[cfg(windows)]
+fn open_figma_on_windows() -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    use std::path::PathBuf;
+    use std::process::{Command, Stdio};
+
+    static LAST_LAUNCH: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut last_launch = LAST_LAUNCH.lock().map_err(|error| error.to_string())?;
+    if last_launch.is_some_and(|time| time.elapsed() < Duration::from_secs(30)) {
+        return Ok("СТРИМ уже запускает Figma Desktop.".into());
+    }
+    if let Some(system) = std::env::var_os("SystemRoot") {
+        let tasklist = PathBuf::from(system).join("System32").join("tasklist.exe");
+        let running = Command::new(tasklist)
+            .args(["/FI", "IMAGENAME eq Figma.exe", "/FO", "CSV", "/NH"])
+            .creation_flags(0x0800_0000)
+            .output()
+            .is_ok_and(|result| result.status.success() && String::from_utf8_lossy(&result.stdout)
+                .lines().any(|line| line.trim_start().to_ascii_lowercase().starts_with("\"figma.exe\",")));
+        if running {
+            return Ok("Figma Desktop уже открыт.".into());
+        }
+    }
+    let mut candidates = Vec::new();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        candidates.push(local.join("Figma").join("Figma.exe"));
+        candidates.push(local.join("Programs").join("Figma").join("Figma.exe"));
+    }
+    for variable in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(programs) = std::env::var_os(variable).map(PathBuf::from) {
+            candidates.push(programs.join("Figma").join("Figma.exe"));
+        }
+    }
+    let exe = candidates.into_iter().find(|candidate| candidate.is_file())
+        .ok_or("СТРИМ не нашёл Figma Desktop в каталогах установки Windows.")?;
+    Command::new(&exe)
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+        .spawn().map_err(|error| format!("Не удалось открыть Figma Desktop: {error}"))?;
+    *last_launch = Some(Instant::now());
+    Ok("СТРИМ запустил Figma Desktop.".into())
+}
+
+struct State {
+    started: bool,
+    seq: u64,
+    queue: Vec<(u64, String)>,
+    results: HashMap<u64, (bool, String)>,
+    last_poll: Option<Instant>,
+    plugin_protocol: u8,
+    dispatched: std::collections::HashSet<u64>,
+    active_client: String,
+}
+
+fn st() -> &'static Mutex<State> {
+    static S: OnceLock<Mutex<State>> = OnceLock::new();
+    S.get_or_init(|| {
+        Mutex::new(State { started: false, seq: 0, queue: Vec::new(), results: HashMap::new(), last_poll: None, plugin_protocol: 0, dispatched: std::collections::HashSet::new(), active_client: String::new() })
+    })
+}
+
+fn find_sub(h: &[u8], n: &[u8]) -> Option<usize> {
+    if h.len() < n.len() { return None; }
+    (0..=h.len() - n.len()).find(|&i| &h[i..i + n.len()] == n)
+}
+
+fn b64(s: &str) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::with_capacity(s.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for c in s.bytes() {
+        let v: u8 = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        buf = (buf << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+            buf &= (1u32 << bits) - 1;
+        }
+    }
+    out
+}
+
+fn resp(code: &str, body: &str) -> String {
+    format!(
+        "HTTP/1.1 {}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Methods: GET,POST,OPTIONS\r\nAccess-Control-Allow-Private-Network: true\r\nConnection: close\r\n\r\n{}",
+        code, body.len(), body
+    )
+}
+
+fn plugin_alive() -> bool {
+    st().lock().unwrap().last_poll.map(|t| t.elapsed().as_secs() < 12).unwrap_or(false)
+}
+
+fn route(method: &str, path: &str, body: &str) -> String {
+    if method == "OPTIONS" { return resp("204 No Content", ""); }
+    if path.starts_with("/ping") {
+        let report = figma_bridge_status().unwrap_or(serde_json::Value::Null);
+        return resp("200 OK", &report.to_string());
+    }
+    if path.starts_with("/poll") {
+        let mut g = st().lock().unwrap();
+        let client = path.strip_prefix("/poll?bridge=4&client=").unwrap_or("");
+        if !g.active_client.is_empty() && g.active_client != client
+            && g.last_poll.is_some_and(|time| time.elapsed() < Duration::from_secs(4)) {
+            return resp("200 OK", "{\"id\":0,\"busy\":true}");
+        }
+        g.active_client = client.to_string();
+        g.last_poll = Some(Instant::now());
+        g.plugin_protocol = if path.starts_with("/poll?bridge=4&client=") { 4 } else if path == "/poll?bridge=3" { 3 } else { 0 };
+        if g.queue.is_empty() { return resp("200 OK", "{\"id\":0}"); }
+        let (id, cmd) = g.queue.remove(0);
+        g.dispatched.insert(id);
+        let raw: serde_json::Value = serde_json::from_str(&cmd).unwrap_or(serde_json::Value::Null);
+        return resp("200 OK", &serde_json::json!({"id": id, "cmd": raw}).to_string());
+    }
+    if path.starts_with("/result") && method == "POST" {
+        let v: serde_json::Value = match serde_json::from_str(body) {
+            Ok(v) => v,
+            Err(e) => return resp("400 Bad Request", &serde_json::json!({"error": e.to_string()}).to_string()),
+        };
+        let id = v.get("id").and_then(|x| x.as_u64()).unwrap_or(0);
+        let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false);
+        let data = v.get("data").cloned().unwrap_or(serde_json::Value::Null);
+        let mut state = st().lock().unwrap();
+        if state.dispatched.contains(&id) { state.results.insert(id, (ok, data.to_string())); }
+        return resp("200 OK", "{\"ok\":true}");
+    }
+    resp("404 Not Found", "{\"error\":\"unknown path\"}")
+}
+
+fn handle(mut s: TcpStream) {
+    let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
+    let mut buf: Vec<u8> = Vec::new();
+    let mut tmp = [0u8; 8192];
+    let head_end: usize;
+    loop {
+        match s.read(&mut tmp) {
+            Ok(0) => return,
+            Ok(n) => {
+                buf.extend_from_slice(&tmp[..n]);
+                if let Some(p) = find_sub(&buf, b"\r\n\r\n") { head_end = p; break; }
+                if buf.len() > 8_000_000 { return; }
+            }
+            Err(_) => return,
+        }
+    }
+    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
+    let mut lines = head.split("\r\n");
+    let first = lines.next().unwrap_or("");
+    let mut parts = first.split(' ');
+    let method = parts.next().unwrap_or("");
+    let path = parts.next().unwrap_or("");
+    let mut clen = 0usize;
+    for l in lines {
+        if l.to_lowercase().starts_with("content-length:") {
+            clen = l[15..].trim().parse().unwrap_or(0);
+        }
+    }
+    let mut body = buf[head_end + 4..].to_vec();
+    while body.len() < clen {
+        match s.read(&mut tmp) {
+            Ok(0) => break,
+            Ok(n) => body.extend_from_slice(&tmp[..n]),
+            Err(_) => break,
+        }
+    }
+    let out = route(method, path, &String::from_utf8_lossy(&body));
+    let _ = s.write_all(out.as_bytes());
+    let _ = s.flush();
+}
+
+fn serve(l: TcpListener) {
+    for s in l.incoming() {
+        if let Ok(s) = s {
+            std::thread::spawn(move || handle(s));
+        }
+    }
+}
+
+fn ensure_started() -> Result<(), String> {
+    let mut state = st().lock().unwrap();
+    if state.started { return Ok(()); }
+    let ipv4 = TcpListener::bind(("127.0.0.1", PORT)).map_err(|error| {
+        format!("Не удалось открыть 127.0.0.1:{PORT}: {error}. Проверьте, какой процесс занимает порт.")
+    })?;
+    let ipv6 = TcpListener::bind(("::1", PORT)).ok();
+    state.started = true;
+    drop(state);
+    std::thread::spawn(move || serve(ipv4));
+    if let Some(listener) = ipv6 {
+        std::thread::spawn(move || serve(listener));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn figma_bridge_start() -> Result<String, String> {
+    ensure_started()?;
+    Ok(format!("http://localhost:{}", PORT))
+}
+
+#[tauri::command]
+pub fn figma_bridge_status() -> Result<serde_json::Value, String> {
+    let alive = plugin_alive();
+    let (running, queued, protocol) = {
+        let state = st().lock().unwrap();
+        (state.started, state.queue.len(), state.plugin_protocol)
+    };
+    Ok(serde_json::json!({
+        "running": running,
+        "plugin": alive,
+        "protocol": if alive { protocol } else { 0 },
+        "queued": queued,
+        "url": format!("http://localhost:{}", PORT)
+    }))
+}
+
+#[tauri::command]
+pub fn figma_tools() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!([
+        {"name":"figma_capabilities","description":"Профиль возможностей подключённого Figma Bridge и версий команд. Только чтение.","inputSchema":{"type":"object","additionalProperties":false,"properties":{}}},
+        {"name":"figma_design_context","description":"Прочитать контекст выбранного узла: размещение, Auto Layout, компонент, свойства, переменные и проблемы для проверки. Нужен ID из figma_tree или ровно один выделенный узел.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"node_id":{"type":"string"},"depth":{"type":"integer","minimum":0,"maximum":3},"limit":{"type":"integer","minimum":1,"maximum":50}}}},
+        {"name":"figma_token_snapshot","description":"Прочитать переменные с ID коллекций и режимов, значениями и ссылками. Поля: collection_id, query, offset, limit. Для продолжения передай next_offset.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"collection_id":{"type":"string"},"query":{"type":"string","maxLength":160},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":100}}}},
+        {"name":"figma_study_notes","description":"Прочитать результаты явно выбранных примеров Figma Community и их практических проверок в StreamXR.","inputSchema":{"type":"object","additionalProperties":false,"properties":{}}},
+        {"name":"figma_ds_text","description":"Изменяет подпись в оригинале Stream DS по исходному тексту и сеансу. Возвращает прочитанное значение.","inputSchema":{"type":"object","properties":{"file_key":{"type":"string"},"session":{"type":"string"},"page_id":{"type":"string"},"node_id":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}},"required":["file_key","session","page_id","node_id","before","after"]}},
+        {"name":"figma_session","description":"Проверяет ответ основного кода плагина и возвращает документ и ID сеанса. Только чтение.","inputSchema":{"type":"object","properties":{}}},
+        {"name":"figma_help","description":"Справка по формату узлов и свойств для figma_create и figma_update. Прочитай перед первым созданием.","inputSchema":{"type":"object","properties":{}}},
+        {"name":"figma_components","description":"Список компонентов и вариантов выбранной страницы. Перед INSTANCE найди подходящий компонент с instanceReady=true. page_id берётся из figma_page; query и offset необязательны.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"page_id":{"type":"string"},"query":{"type":"string"},"offset":{"type":"integer"}}}},
+        {"name":"figma_info","description":"Файл, страница, выделение. С аргументом fonts возвращает доступные шрифты по подстроке.","inputSchema":{"type":"object","properties":{"fonts":{"type":"string"}}}},
+        {"name":"figma_tree","description":"Дерево узлов: страницы и узлы с id, типом, размерами. node_id задаёт корень, depth глубину (по умолчанию 1, максимум 4).","inputSchema":{"type":"object","properties":{"node_id":{"type":"string"},"depth":{"type":"number"},"appearance":{"type":"boolean","description":"Стили и точные координаты выбранного слоя, depth до 2."}}}},
+        {"name":"figma_shot","description":"Экспорт узла (node_id или выделение) в PNG. Возвращает путь к реальному файлу.","inputSchema":{"type":"object","properties":{"node_id":{"type":"string"},"scale":{"type":"number"}}}},
+        {"name":"figma_create","description":"Создаёт узлы по спецификации. nodes: массив объектов {type, name, x, y, width, height, fills, children, ...}. parent_id: куда вложить (по умолчанию текущая страница). page_name: имя согласованной страницы, если поручение задаёт несколько страниц. Формат в figma_help.","inputSchema":{"type":"object","properties":{"parent_id":{"type":"string"},"page_name":{"type":"string"},"nodes":{"type":"array","items":{"type":"object"}}},"required":["nodes"]}},
+        {"name":"figma_prototype","description":"Переносит связанные экраны из проверенной страницы в целевую с сохранением экземпляров, меняет тексты по подтверждённым ID и переназначает внутренние переходы. Требует подтверждённые ID экрана, страницы и узлов. Повтор проверяет ранее созданные кадры.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"source_page_id":{"type":"string"},"target_page_id":{"type":"string"},"frame_ids":{"type":"array","items":{"type":"string"}},"text_edits":{"type":"array","items":{"type":"object"}}},"required":["source_page_id","target_page_id","frame_ids"]}},
+        {"name":"figma_update","description":"Меняет свойства узла: node_id и props (имя, размер, позиция, заливка, текст, раскладка, parent_id для переноса). Для нескольких узлов массив updates из {node_id, props}. page_name — согласованная страница, если их несколько.","inputSchema":{"type":"object","properties":{"node_id":{"type":"string"},"page_name":{"type":"string"},"props":{"type":"object"},"updates":{"type":"array","items":{"type":"object"}}}}},
+        {"name":"figma_delete","description":"Удаляет узлы по id.","inputSchema":{"type":"object","properties":{"node_ids":{"type":"array","items":{"type":"string"}}},"required":["node_ids"]}},
+        {"name":"figma_select","description":"Выделяет узлы и наводит на них камеру.","inputSchema":{"type":"object","properties":{"node_ids":{"type":"array","items":{"type":"string"}},"zoom":{"type":"boolean"}},"required":["node_ids"]}},
+        {"name":"figma_page","description":"Страницы: action list, switch, create, rename (поля id, name, new_name).","inputSchema":{"type":"object","properties":{"action":{"type":"string"},"id":{"type":"string"},"name":{"type":"string"},"new_name":{"type":"string"}},"required":["action"]}},
+        {"name":"figma_styles","description":"Стили: action list, create_paint (name, color), create_text (name, fontFamily, fontStyle, fontSize, lineHeight).","inputSchema":{"type":"object","properties":{"action":{"type":"string"},"name":{"type":"string"},"color":{"type":"string"},"fontFamily":{"type":"string"},"fontStyle":{"type":"string"},"fontSize":{"type":"number"},"lineHeight":{"type":"number"}},"required":["action"]}},
+        {"name":"figma_vars","description":"Переменные и токены: action list или create. Для create: name коллекции, modes (имена режимов), variables [{name, type COLOR|FLOAT|STRING|BOOLEAN, values {режим: значение}}].","inputSchema":{"type":"object","properties":{"action":{"type":"string"},"name":{"type":"string"},"modes":{"type":"array","items":{"type":"string"}},"variables":{"type":"array","items":{"type":"object"}}},"required":["action"]}},
+        {"name":"figma_eval","description":"Выполняет JavaScript Plugin API внутри Figma (async, доступен объект figma, результат через return). Для всего, чего нет в других инструментах.","inputSchema":{"type":"object","properties":{"code":{"type":"string"}},"required":["code"]}}
+    ]))
+}
+
+#[tauri::command]
+pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_json::Value, project_root: Option<String>, cache_run: Option<String>,temporary:Option<bool>) -> Result<String, String> {
+    ensure_started()?;
+    if !plugin_alive() {
+        return Err("Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge.".to_string());
+    }
+    let id = {
+        let mut g = st().lock().unwrap();
+        g.seq += 1;
+        let id = g.seq;
+        let cmd = serde_json::json!({"tool": tool, "args": arguments}).to_string();
+        g.queue.push((id, cmd));
+        id
+    };
+    let tid = id;
+    let is_probe = tool == "figma_session" || tool == "figma_info";
+    let rendering = tool == "figma_render_asis";
+    let waited = tauri::async_runtime::spawn_blocking(move || -> Result<(bool, String), String> {
+        let deadline = Instant::now() + Duration::from_secs(if is_probe { 7 } else if rendering { 240 } else { 90 });
+        loop {
+            std::thread::sleep(Duration::from_millis(60));
+            let got = {
+                let mut state = st().lock().unwrap();
+                let result = state.results.remove(&tid);
+                if result.is_some() { state.dispatched.remove(&tid); }
+                result
+            };
+            if let Some(r) = got { return Ok(r); }
+            if Instant::now() > deadline {
+                let mut state = st().lock().unwrap();
+                state.queue.retain(|(q, _)| *q != tid);
+                state.results.remove(&tid);
+                let dispatched = state.dispatched.remove(&tid);
+                return Err(if dispatched {
+                    "Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа."
+                } else {
+                    "Плагин Figma не забрал команду из очереди. Проверьте активный экземпляр StreamXR Bridge."
+                }.to_string());
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let (ok, data) = waited;
+    if !ok { return Err(data); }
+    if tool == "figma_shot" {
+        let v: serde_json::Value = serde_json::from_str(&data).unwrap_or(serde_json::Value::Null);
+        let bytes: Vec<u8> = v.get("b64").and_then(|x| x.as_str()).map(b64).unwrap_or_default();
+        if bytes.is_empty() { return Err("Плагин не вернул изображение.".to_string()); }
+        let dir = crate::files::project_png_dir(&app, project_root.as_deref().unwrap_or(""), true)?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let raw_name = v.get("name").and_then(|x| x.as_str()).unwrap_or("frame");
+        let name: String = raw_name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).take(40).collect();
+        let prefix=crate::screen::cache_prefix("asis_b295_",cache_run.as_deref())?.unwrap_or_else(|| if temporary==Some(true) {"asis_work".to_owned()} else {name});
+        let p = dir.join(format!("{}_{}.png", prefix, uuid::Uuid::new_v4().simple()));
+        std::fs::OpenOptions::new().write(true).create_new(true).open(&p)
+            .and_then(|mut out| out.write_all(&bytes)).map_err(|e| e.to_string())?;
+        return Ok(format!("PNG сохранён: {} ({} байт)", p.to_string_lossy(), bytes.len()));
+    }
+    Ok(data)
+}

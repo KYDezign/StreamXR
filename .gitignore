@@ -19,3 +19,46 @@ HANDOFF.md
 HANDOFF.bak.md
 venv/
 .pytest_cache/
+AGENT_RULES.md
+BUILD_LOG.txt
+frontend/node_modules/
+frontend/dist/
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+*.bak-*
+patch_*.py
+release/
+
+logs/
+backlog.json
+BACKLOG.md
+
+.test-profile/
+_snapshot/
+
+# repo-hygiene
+*.bak*
+*.orig
+*.rej
+Thumbs.db
+desktop.ini
+.DS_Store
+check_report.md
+update.zip
+_StreamXR_quarantine/
+.venv
+
+# артефакты хранителя
+.quarantine/
+.warden_backups/
+
+# Local profiles, working captures and generated builds
+.stream_backup/
+core-exchange/
+artifacts/
+work/
+frontend/src-tauri/src/knowledge_seed.json
+frontend/src-tauri/logs/
+**/target/
+backlog_log.json
+!agents/backlog.md

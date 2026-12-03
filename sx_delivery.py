@@ -23,7 +23,10 @@ def next_version(value, kind):
 
 
 def installed_version():
-    exe = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "StreamXR" / "streamxr.exe"
+    machine = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "StreamXR" / "streamxr.exe"
+    local = os.environ.get("LOCALAPPDATA")
+    user = Path(local) / "Programs" / "StreamXR" / "streamxr.exe" if local else None
+    exe = user if user and user.is_file() else machine
     if not exe.exists():
         return None
     return subprocess.check_output(["powershell", "-NoProfile", "-Command",
@@ -32,19 +35,25 @@ def installed_version():
 
 
 def obsolete(directory, installed):
-    published = version_tuple(json.loads((directory / "LATEST.json").read_text(encoding="utf-8-sig"))["version"])
+    published = {
+        version_tuple(json.loads(manifest.read_text(encoding="utf-8-sig"))["version"])
+        for manifest in (directory / "LATEST.json", directory / "LATEST_USER.json")
+        if manifest.is_file()
+    }
     packages = {}
     for path in directory.iterdir():
         m = re.fullmatch(r"StreamXR_(\d+\.\d+\.\d+)_x64-setup\.exe", path.name, re.I)
         if m and path.is_file() and not path.is_symlink():
             packages[version_tuple(m[1])] = path
-    if published not in packages:
+    if not published or not published.issubset(packages):
         raise ValueError("Нет установщика из манифеста выпуска")
-    keep = {published}
+    keep = set(published)
     if installed:
         keep.add(version_tuple(installed))
     versions = sorted(packages, reverse=True)
-    for base in tuple(keep):
+    for base in sorted(keep, reverse=True):
+        if len(keep.intersection(packages)) >= 5:
+            break
         older = next((v for v in versions if v < base), None)
         if older:
             keep.add(older)
@@ -63,7 +72,7 @@ def trim(directory, apply=False):
     return paths
 
 
-def publish_verified_release(directory, installer, version):
+def publish_verified_release(directory, installer, version, scope="perMachine"):
     """Публикует пакет после испытания сборки и затем применяет срок хранения."""
     directory = Path(directory)
     installer = Path(installer)
@@ -72,7 +81,7 @@ def publish_verified_release(directory, installer, version):
     if installer.name != name or not installer.is_file() or installer.stat().st_size == 0:
         raise ValueError("Установщик не соответствует проверенной версии")
     installed = installed_version()
-    manifest_path = directory / "LATEST.json"
+    manifest_path = directory / {"perMachine": "LATEST.json", "currentUser": "LATEST_USER.json"}[scope]
     destination = directory / name
     if manifest_path.exists():
         previous = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
@@ -97,7 +106,7 @@ def publish_verified_release(directory, installer, version):
 
     timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
     note = {"version": version, "tested": True, "sha256": digest,
-            "ts": timestamp, "file": name, "size": destination.stat().st_size}
+            "ts": timestamp, "file": name, "size": destination.stat().st_size, "install_scope": scope}
     with tempfile.NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False) as pending:
         manifest = Path(pending.name)
     try:

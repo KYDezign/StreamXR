@@ -1,0 +1,28 @@
+{
+ "_note": "Все текстовые классы на одной резидентной модели — без пауз на перезагрузку. Модели взяты из фактически загруженных в Ollama.Vision — только по явной просьбе сверить скриншот. Правьте свободно, пересборка не нужна.",
+ "ollama": {
+  "recommended": "qwen3.5:9b",
+  "chat": "qwen3.5:9b",
+  "design": "qwen3.5:9b",
+  "code": "qwen3.5:9b",
+  "reason": "qwen3.5:9b",
+  "vision": "qwen3-vl:8b",
+  "embed": "bge-m3:latest"
+ },
+ "gigachat": {
+  "recommended": "GigaChat-3-Ultra",
+  "vision": "GigaChat-3-Ultra",
+  "design": "GigaChat-3-Ultra",
+  "code": "GigaChat-3-Ultra",
+  "reason": "GigaChat-3-Ultra",
+  "chat": "GigaChat-2-Max"
+ },
+ "router": {
+  "recommended": "anthropic/claude-sonnet-5.5",
+  "vision": "anthropic/claude-sonnet-5.5",
+  "design": "anthropic/claude-sonnet-5.5",
+  "code": "deepseek/deepseek-v4-pro",
+  "reason": "deepseek/deepseek-v4-pro",
+  "chat": "google/gemini-2.5-flash"
+ }
+}
