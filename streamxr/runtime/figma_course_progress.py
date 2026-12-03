@@ -82,7 +82,7 @@ def copy_catalog(folder):
     try:
         with closing(read_db(folder/"catalog.sqlite3")) as source, closing(sqlite3.connect(temp_path)) as target:
             source.execute("begin")
-            known_tables={"sources","notes","practice_attempts","practice_revisions","practice_events","course_mentor_reviews","course_verifications","course_experience"}
+            known_tables={"sources","notes","practice_attempts","practice_revisions","practice_events","course_mentor_reviews","course_verifications","course_experience","practice_targets","practice_capability_requests","source_assignments","mentor_migrations","practice_target_sources"}
             tables=sorted(known_tables.intersection(r[0] for r in source.execute("select name from sqlite_master where type='table'")))
             def counts(conn):
                 return {table:conn.execute("select count(*) from "+table).fetchone()[0] for table in tables}
@@ -108,7 +108,14 @@ def snapshot(folder):
                        from notes n join sources s on s.url=n.source order by n.created_at desc,n.source""")
         exists = {r[0] for r in conn.execute("select name from sqlite_master where type='table'")}
         from .figma_lesson_journal import lesson_cards
-        lessons = lesson_cards(conn, exists, notes)
+        lessons = lesson_cards(conn, exists, notes, sources)
+        review_counts = {}
+        if {"course_mentor_reviews","practice_attempts"}.issubset(exists):
+            review_counts = dict(conn.execute("""SELECT r.status, COUNT(*) FROM course_mentor_reviews r
+                JOIN practice_attempts a ON a.id=r.attempt_id AND a.revision=r.revision
+                WHERE r.status IN ('queued','reviewing','revise','needs_attention') GROUP BY r.status"""))
+        if "practice_attempts" in exists:
+            review_counts["ready"] = conn.execute("SELECT COUNT(*) FROM practice_attempts WHERE state='review_ready'").fetchone()[0]
         passed = conn.execute("select count(distinct source) from practice_attempts where state='passed'").fetchone()[0] if "practice_attempts" in exists else 0
         verdicts = dict(conn.execute("select status,count(*) from course_verifications group by status")) if "course_verifications" in exists else {}
         practice = read_json(folder/"practice-status.json")
@@ -121,7 +128,7 @@ def snapshot(folder):
                                     verdict=json.loads(result).get("status"),evidenceRefs=json.loads(result).get("evidenceRefs",[]))
     status.setdefault("counts",{})["mastered"] = passed
     return {"observedAt":now(), "status":status, "alive":process_alive(status.get("pid")),
-            "sources":sources,"notes":notes,"lessons":lessons,"practice":practice,"verdicts":verdicts,
+            "sources":sources,"notes":notes,"lessons":lessons,"reviewCounts":review_counts,"practice":practice,"verdicts":verdicts,
             "arsenal":read_json(folder/"arsenal-progress.json"),"backup":read_json(folder/"backup.json")}
 
 
@@ -148,7 +155,7 @@ def write_raw(folder, data):
             "updatedAt":status.get("updatedAt"),"lastEvent":status.get("lastEvent",""),"lastError":status.get("lastError",""),
             "state":live_state,"file":status.get("figmaFileUrl","")},"totalTopics":len(notes),"topics":topics,
             "directions":status.get("directions",[]),"assignments":classifications,"practice":data["practice"],
-            "verification":states,"lessons":data.get("lessons",[])}
+            "verification":states,"reviewCounts":data.get("reviewCounts",{}),"lessons":data.get("lessons",[])}
     target=folder.parents[1]/"knowledge"/"learning"/"figma-course-input.json"
     target.parent.mkdir(parents=True,exist_ok=True)
     encoded=json.dumps(result,ensure_ascii=False,separators=(",",":")).encode("utf8")

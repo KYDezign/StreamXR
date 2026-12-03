@@ -1,11 +1,13 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const BRIDGE_RELEASE = '0.11.3';
 figma.showUI(__html__, { visible: true, width: 348, height: 284, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
   figma_components: 'Поиск компонентов', figma_token_snapshot: 'Чтение токенов',
   figma_exam_apply: 'Учебная практика · создание фрейма',
   figma_exam_resize: 'Учебная практика · изменение ширины Grid',
+  figma_exam_update_variable: 'Учебная практика · изменение переменной',
   figma_exam_observe: 'Учебная практика · чтение фактических свойств',
   figma_read_text: 'Сверка подписей', figma_ds_text: 'Правка подписи оригинала', figma_shot: 'Снимок слоя', figma_create: 'Создание объектов', figma_update: 'Изменение объектов',
   figma_prototype: 'Связывание прототипа', figma_render_asis: 'Отрисовка экранов',
@@ -93,6 +95,10 @@ async function studySelection(input){
   return studyNames[topic]+' · найдено '+counts[topic]+'. '+(row.status==='verified'?'Проверено на объекте StreamXR.':'Наблюдение сохранено.');
 }
 figma.ui.onmessage = async function (msg) {
+  if (msg?.session === bridgeSession && msg.closeForUpdate === true) {
+    figma.closePlugin('СТРИМ открывает установленное обновление моста.');
+    return;
+  }
   if(msg?.studyPanel!==undefined){figma.ui.resize(348,msg.studyPanel?536:284);return;}
   if (msg?.session === bridgeSession && typeof msg.follow === 'boolean') {
     await followReady;
@@ -115,7 +121,8 @@ figma.ui.onmessage = async function (msg) {
     await followReady;
     let routeKey = (await streamDSIdentity()).fileKey;
     if (!routeKey && await examAnchor()) routeKey = EXAM_FILE_KEY;
-    figma.ui.postMessage({ nonce: msg.statusRequest, document: figma.root.name, routeKey, session: bridgeSession, follow:followLayer });
+    figma.ui.postMessage({ nonce: msg.statusRequest, document: figma.root.name, routeKey, session: bridgeSession,
+      bridgeVersion: BRIDGE_RELEASE, gridResize:true, follow:followLayer });
     return;
   }
   if (msg?.session !== bridgeSession || !Number.isSafeInteger(msg.id) || msg.id <= 0 || !msg.cmd) return;
@@ -123,7 +130,7 @@ figma.ui.onmessage = async function (msg) {
   const args = msg.cmd.args || {};
   const operation = Object.prototype.hasOwnProperty.call(observedTools, tool) ? {
     id: msg.id, title: observedTools[tool], page: figma.currentPage.name, layer: '', nodeId: '', phase: 'В работе',
-    ...(['figma_exam_apply','figma_exam_resize','figma_exam_observe'].includes(tool) ? {
+    ...(['figma_exam_apply','figma_exam_resize','figma_exam_update_variable','figma_exam_observe'].includes(tool) ? {
       examAttempt:args.attempt_id,
       steps:tool !== 'figma_exam_apply' && lastOperation?.examAttempt === args.attempt_id ? (lastOperation.steps || []).slice(-4) : [],
     } : {})
@@ -1020,6 +1027,16 @@ async function examPage(args) {
 
 function examSpec(input) {
   const integer = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+  if (input?.kind === 'shared_variable') {
+    const name = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 64 && !/[\r\n]/u.test(value);
+    if (!name(input.variableName) || !/^#[0-9a-f]{6}$/iu.test(input.initialColor) || !/^#[0-9a-f]{6}$/iu.test(input.secondColor) ||
+        input.initialColor.toUpperCase()===input.secondColor.toUpperCase() || !Array.isArray(input.items) ||
+        input.items.length<2 || input.items.length>4 || input.items.some(item=>!name(item?.name)) ||
+        new Set(input.items.map(item=>item.name.trim())).size!==input.items.length)
+      throw new Error('Укажите имя цветовой переменной, два разных цвета и от двух до четырёх разных слоёв.');
+    return {kind:'shared_variable',variableName:input.variableName.trim(),initialColor:input.initialColor.toUpperCase(),
+      secondColor:input.secondColor.toUpperCase(),items:input.items.map(item=>({name:item.name.trim()}))};
+  }
   if (input?.kind === 'grid_resize') {
     const {width, secondWidth, columns, margin, gutter, rowHeight} = input;
     if (!integer(width, 160, 1920) || !integer(secondWidth, 160, 1920) || width === secondWidth ||
@@ -1061,6 +1078,47 @@ function examReceipt(args, page, frame) {
   return {file_key: EXAM_FILE_KEY, page_id: page.id, attempt_id: args.attempt_id, node_id: frame.id};
 }
 
+const EXAM_VARIABLE = 'streamxr.exam.variable';
+const EXAM_COLLECTION = 'streamxr.exam.collection';
+
+function colorValue(value) {
+  if (!value || ![value.r,value.g,value.b].every(n=>typeof n==='number' && n>=0 && n<=1) || (value.a ?? 1)!==1) return null;
+  return '#' + [value.r,value.g,value.b].map(n=>Math.round(n*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+
+async function variableOfAttempt(node, attemptId) {
+  const variable = await figma.variables.getVariableByIdAsync(node.getPluginData(EXAM_VARIABLE));
+  const collection = await figma.variables.getVariableCollectionByIdAsync(node.getPluginData(EXAM_COLLECTION));
+  if (!variable || !collection || variable.remote || collection.remote || variable.variableCollectionId!==collection.id ||
+      variable.resolvedType!=='COLOR' || variable.getPluginData(EXAM_ATTEMPT)!==attemptId || collection.getPluginData(EXAM_ATTEMPT)!==attemptId)
+    throw new Error('Переменная или коллекция больше не принадлежит этой учебной попытке.');
+  return {variable, collection, value:colorValue(variable.valuesByMode[collection.defaultModeId])};
+}
+
+async function changeExamVariable(args) {
+  const {page,node} = await ownedExamFrame(args);
+  const spec = JSON.parse(node.getPluginData(EXAM_REQUEST));
+  if (spec.kind!=='shared_variable') throw new Error('Эта попытка предназначена для другого упражнения.');
+  const {variable,collection,value} = await variableOfAttempt(node,args.attempt_id);
+  if (![spec.initialColor,spec.secondColor].includes(value)) throw new Error('Исходный цвет учебной переменной изменился.');
+  if (value!==spec.secondColor) variable.setValueForMode(collection.defaultModeId,hex(spec.secondColor).color);
+  reportExamStep(args.attempt_id,'Изменено значение общей переменной',node);
+  return {...examReceipt(args,page,node),variableId:variable.id};
+}
+
+async function observeVariable(args, page, node, spec) {
+  const {variable,collection,value} = await variableOfAttempt(node,args.attempt_id);
+  const children = await Promise.all(node.children.map(async child=>{
+    const fill = Array.isArray(child.fills) && child.fills[0];
+    const aliasId = fill?.boundVariables?.color?.id || null;
+    const alias = aliasId && await figma.variables.getVariableByIdAsync(aliasId);
+    const resolvedColor = colorValue(alias ? alias.resolveForConsumer(child).value : fill?.color);
+    return {id:child.id,name:child.name,aliasId,resolvedColor};
+  }));
+  return {...examReceipt(args,page,node),kind:spec.kind,stage:value===spec.initialColor?'initial':value===spec.secondColor?'changed':'external',
+    variableId:variable.id,variableName:variable.name,collectionId:collection.id,value,children};
+}
+
 async function applyExam(args) {
   const spec = examSpec(args.spec);
   const page = await examPage(args);
@@ -1078,13 +1136,25 @@ async function applyExam(args) {
   const y = page.children.reduce((bottom, n) => n.visible ? Math.max(bottom, n.y + n.height + 40) : bottom, 16);
   const frame = figma.createFrame();
   const createdChildren = [];
+  let collection = null;
   try {
     page.appendChild(frame);
     const grid = spec.kind === 'grid_resize';
-    frame.name = (grid ? 'Grid · ' : 'Auto Layout · ') + args.attempt_id;
+    const sharedColor = spec.kind === 'shared_variable';
+    let variable = null;
+    if (sharedColor) {
+      collection = figma.variables.createVariableCollection('Практика · ' + args.attempt_id);
+      collection.setPluginData(EXAM_ATTEMPT,args.attempt_id);
+      variable = figma.variables.createVariable(spec.variableName,collection,'COLOR');
+      variable.setPluginData(EXAM_ATTEMPT,args.attempt_id);
+      variable.setValueForMode(collection.defaultModeId,hex(spec.initialColor).color);
+      frame.setPluginData(EXAM_VARIABLE,variable.id);
+      frame.setPluginData(EXAM_COLLECTION,collection.id);
+    }
+    frame.name = (grid ? 'Grid · ' : sharedColor ? 'Переменная · ' : 'Auto Layout · ') + args.attempt_id;
     frame.x = 40;
     frame.y = y;
-    frame.layoutMode = grid ? 'GRID' : spec.direction;
+    frame.layoutMode = grid ? 'GRID' : sharedColor ? 'HORIZONTAL' : spec.direction;
     if (grid) {
       const rows = Math.max(...spec.tiles.map(tile => tile.row)) + 1;
       frame.resize(spec.width, 2 * spec.margin + rows * spec.rowHeight + (rows - 1) * spec.gutter);
@@ -1099,13 +1169,13 @@ async function applyExam(args) {
     } else {
       frame.primaryAxisSizingMode = 'AUTO';
       frame.counterAxisSizingMode = 'AUTO';
-      frame.itemSpacing = spec.spacing;
+      frame.itemSpacing = sharedColor ? 12 : spec.spacing;
     }
-    const padding = grid ? spec.margin : spec.padding;
+    const padding = grid ? spec.margin : sharedColor ? 16 : spec.padding;
     frame.paddingTop = frame.paddingBottom = frame.paddingLeft = frame.paddingRight = padding;
     frame.fills = [{type:'SOLID', color:{r:0.12,g:0.16,b:0.22}}];
-    reportExamStep(args.attempt_id, 'Настроены направление, интервалы и отступы', frame);
-    for (const child of grid ? spec.tiles : spec.children) {
+    reportExamStep(args.attempt_id, sharedColor ? 'Создана общая цветовая переменная' : 'Настроены направление, интервалы и отступы', frame);
+    for (const child of grid ? spec.tiles : sharedColor ? spec.items : spec.children) {
       const node = figma.createRectangle();
       createdChildren.push(node);
       if (grid) {
@@ -1115,10 +1185,11 @@ async function applyExam(args) {
         node.layoutSizingVertical = 'FILL';
       } else {
         frame.appendChild(node);
-        node.resize(child.width, child.height);
+        node.resize(sharedColor ? 80 : child.width, sharedColor ? 56 : child.height);
       }
       node.name = child.name;
-      node.fills = [{type:'SOLID', color:{r:0.35,g:0.65,b:0.88}}];
+      const fill = {type:'SOLID',color:{r:0.35,g:0.65,b:0.88}};
+      node.fills = [sharedColor ? figma.variables.setBoundVariableForPaint(fill,'color',variable) : fill];
     }
     frame.setPluginData(EXAM_REQUEST, serialized);
     frame.setPluginData(EXAM_ATTEMPT, args.attempt_id);
@@ -1131,6 +1202,7 @@ async function applyExam(args) {
   } catch (error) {
     for (const node of createdChildren) if (!node.removed && node.parent !== frame) node.remove();
     if (!frame.removed) frame.remove();
+    if (collection) collection.remove();
     throw error;
   }
 }
@@ -1157,6 +1229,7 @@ async function observeExam(args) {
   const {page, node} = await ownedExamFrame(args);
   reportExamStep(args.attempt_id, 'Фрейм открыт для независимого чтения', node);
   const spec = JSON.parse(node.getPluginData(EXAM_REQUEST));
+  if (spec.kind === 'shared_variable') return observeVariable(args,page,node,spec);
   if (spec.kind === 'grid_resize') {
     const tracks = sizes => sizes.map(track => ({type:track.type, value:track.value}));
     const grid = node.layoutMode === 'GRID';
@@ -1177,6 +1250,7 @@ async function observeExam(args) {
 async function run(tool, args) {
   if (tool === 'figma_exam_apply') return applyExam(args);
   if (tool === 'figma_exam_resize') return resizeExam(args);
+  if (tool === 'figma_exam_update_variable') return changeExamVariable(args);
   if (tool === 'figma_exam_observe') return observeExam(args);
   if (tool === 'figma_practice_target') return practiceTarget(args);
   if (tool === 'figma_read_text') return readOriginalText(args);
@@ -1188,13 +1262,13 @@ async function run(tool, args) {
   }
   if (tool === 'figma_capabilities') {
     return {
-      schemaVersion: DESIGN_BRIDGE_VERSION, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
+      schemaVersion: DESIGN_BRIDGE_VERSION, bridgeVersion:BRIDGE_RELEASE, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
       local: true, documentAccess: 'dynamic-page',
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
       read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
-      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, kinds:['auto_layout_padding','grid_resize'],
-        apply:'figma_exam_apply', observe:'figma_exam_observe', resize:'figma_exam_resize'},
+      training: {file_key: EXAM_FILE_KEY, page_id: EXAM_PAGE_ID, kinds:['auto_layout_padding','grid_resize','shared_variable'],
+        apply:'figma_exam_apply', observe:'figma_exam_observe', resize:'figma_exam_resize', updateVariable:'figma_exam_update_variable'},
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',
         'Значения токенов привязаны к ID режимов. Алиас хранит ссылку на переменную, внешние ссылки проверяются отдельно.'],
     };

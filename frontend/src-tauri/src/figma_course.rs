@@ -12,10 +12,11 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 static CONTROL: Mutex<()> = Mutex::new(());
-const WORKERS: [(&str, &str); 3] = [
+const WORKERS: [(&str, &str); 4] = [
     ("worker", "streamxr.runtime.figma_community_course"),
     ("progress", "streamxr.runtime.figma_course_progress"),
     ("practice", "streamxr.runtime.figma_course_practice"),
+    ("mentor", "streamxr.runtime.figma_course_reviewer"),
 ];
 const MANIFEST: &str = "course-files.json";
 const UPDATE_PAUSE: &[u8] = b"streamxr:finish-current-step-for-update";
@@ -133,6 +134,7 @@ fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
     let worker = held(dir, "worker")?;
     let practice = held(dir, "practice")?;
     let progress = held(dir, "progress")?;
+    let mentor = held(dir, "mentor")?;
     let problem = fs::read_to_string(dir.join("runtime-error.txt")).unwrap_or_default();
     let message = if enabled && pause == Pause::Update {
         "Учебная служба завершает текущий шаг перед переходом на новую версию"
@@ -157,7 +159,7 @@ fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
     };
     Ok(
         json!({"enabled":enabled,"fileUrl":config.file_url,"model":config.model,"message":message,
-        "workers":{"study":worker,"practice":practice,"projection":progress}}),
+        "workers":{"study":worker,"practice":practice,"projection":progress,"mentor":mentor}}),
     )
 }
 
@@ -243,7 +245,9 @@ fn ensure(app: &AppHandle, profile: &Path, dir: &Path, config: &Settings) -> Res
             fs::File::create(dir.join(format!("{role}-launch.log"))).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(runtime.join("python/python.exe"));
         cmd.current_dir(&runtime).args(["-B", "-m", module]);
-        if role == "progress" {
+        if role == "mentor" {
+            cmd.arg(dir);
+        } else if role == "progress" {
             cmd.arg(dir).arg("--watch");
         } else {
             cmd.arg("--profile")
@@ -318,28 +322,35 @@ pub(crate) fn selected(app: &AppHandle) -> Result<bool, String> {
 }
 
 pub(crate) fn resume(app: &AppHandle) {
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let result = (|| {
-            let base = profile(&app)?;
-            let dir = folder(&base);
-            loop {
-                {
-                    let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
-                    let config = settings(&dir)?;
-                    if !config.enabled || pause(&dir)? == Pause::User {
-                        return Ok(());
-                    }
-                    if ready_for_release(&dir)? {
-                        return launch(&app, &base, &dir, &config);
+    static SUPERVISOR: std::sync::Once = std::sync::Once::new();
+    SUPERVISOR.call_once(|| {
+        let app = app.clone();
+        std::thread::spawn(move || loop {
+            let check = (|| -> Result<u64, String> {
+                let _guard = CONTROL.lock().map_err(|e| e.to_string())?;
+                let base = profile(&app)?;
+                let dir = folder(&base);
+                let config = settings(&dir)?;
+                if !config.enabled || pause(&dir)? == Pause::User {
+                    return Ok(30);
+                }
+                if !ready_for_release(&dir)? {
+                    return Ok(2);
+                }
+                for (role, _) in WORKERS {
+                    if !held(&dir, role)? {
+                        launch(&app, &base, &dir, &config)?;
+                        break;
                     }
                 }
-                std::thread::sleep(std::time::Duration::from_secs(2));
-            }
-        })();
-        if let Err(error) = result {
-            eprintln!("Курс Figma: {error}");
-        }
+                Ok(30)
+            })();
+            let delay = check.unwrap_or_else(|error| {
+                eprintln!("Курс Figma: {error}");
+                60
+            });
+            std::thread::sleep(std::time::Duration::from_secs(delay));
+        });
     });
 }
 
@@ -379,7 +390,7 @@ pub(crate) async fn figma_course_start(
             Err(e) => return Err(e.to_string()),
         }
         if ready_for_release(&dir)? { launch(&app, &base, &dir, &config)?; }
-        else { resume(&app); }
+        resume(&app);
         state(&dir, &config)
     }).await.map_err(|e| e.to_string())?
 }
@@ -429,6 +440,49 @@ pub(crate) fn figma_course_show(app: AppHandle, attempt_id: Option<String>) -> R
         read_json(&dir.join("practice-status.json"))?
     };
     let target = desktop_url(&current.file_url, practice.as_ref())?;
+    open_course_target(target)
+}
+
+#[tauri::command]
+pub(crate) fn figma_course_retry_review(app: AppHandle, attempt_id: String, revision: u32) -> Result<(), String> {
+    if revision == 0 || attempt_id.is_empty() || attempt_id.len() > 64
+        || !attempt_id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') {
+        return Err("Недопустимая учебная попытка".into());
+    }
+    let profile_dir = profile(&app)?;
+    let dir = folder(&profile_dir);
+    let runtime = course_package(&app, &profile_dir)?;
+    let mut cmd = Command::new(runtime.join("python/python.exe"));
+    cmd.current_dir(&runtime).args(["-B","-m","streamxr.runtime.figma_course_reviewer"])
+        .arg(&dir).arg("--retry").arg(attempt_id).arg(revision.to_string());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let result = cmd.output().map_err(|err| err.to_string())?;
+    if !result.status.success() {
+        return Err("Учебная попытка уже изменилась или её очередь недоступна. Обновите журнал.".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) fn figma_course_open_source(url: String) -> Result<(), String> {
+    let parsed = tauri::Url::parse(&url).map_err(|_| "Некорректная ссылка на источник")?;
+    let supported = match parsed.host_str() {
+        Some("help.figma.com") => parsed.path().starts_with("/hc/"),
+        Some("www.figma.com") | Some("figma.com") => parsed.path().starts_with("/community/"),
+        _ => false,
+    };
+    if !supported || parsed.scheme() != "https" || parsed.port().is_some()
+        || !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("Допускаются ссылки на Figma Learn и Figma Community".into());
+    }
+    open_course_target(parsed.to_string())
+}
+
+fn open_course_target(target: String) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows::{
@@ -447,7 +501,7 @@ pub(crate) fn figma_course_show(app: AppHandle, attempt_id: Option<String>) -> R
         };
         if value.0 as isize <= 32 {
             return Err(
-                "Не удалось открыть Figma Desktop. Проверьте установку и привязку приложения."
+                "Не удалось открыть ссылку курса. Проверьте приложение, связанное с этим типом ссылки."
                     .into(),
             );
         }

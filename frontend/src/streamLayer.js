@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { isGood, isBad, experienceBlock, roleTextFor, roleTextById } from './pipeline';
 
 const CFG_KEY = 'streamxr.stream';
-const DEFAULTS = { enabled: true, embedModel: 'bge-m3', routeModel: '', figmaAutoLaunch: false };
+const DEFAULTS = { enabled: true, embedModel: 'bge-m3', routeModel: '' };
 const PREFERRED_ROUTE = ['qwen3.5', 'stream-1'];
 
 const ROLES = {

@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,9 @@ NATIVE = FRONT / "src-tauri"
 DIST = FRONT / "dist"
 STAMP = DIST / ".streamxr-release.json"
 PENDING = FRONT / "node_modules" / ".cache" / "streamxr" / "release-inputs.json"
+WATCH = ROOT / "tools" / "streamxr-watch"
 RESOURCES = {
+    "STREAMXR_FIGMA_STARTUP_SHA256": ("../../tools/streamxr-watch/target/release/streamxr-figma-startup.exe", "resources/bridge/streamxr-figma-startup.exe"),
     "STREAMXR_BRIDGE_CODE_SHA256": ("../../figma-bridge/code.js", "resources/plugins/figma/code.js"),
     "STREAMXR_BRIDGE_UI_SHA256": ("../../figma-bridge/ui.html", "resources/plugins/figma/ui.html"),
     "STREAMXR_BRIDGE_MANIFEST_SHA256": ("../../figma-bridge/manifest.json", "resources/plugins/figma/manifest.json"),
@@ -27,6 +30,23 @@ RESOURCES = {
 def check(condition, detail):
     if not condition:
         raise ValueError(detail)
+
+
+def bridge_contract(version):
+    project = ROOT / "figma-bridge"
+    manifest = load(project / "manifest.json")
+    expected = {"id": "streamxr-bridge", "api": "1.0.0", "main": "code.js", "ui": "ui.html", "editorType": ["figma"], "documentAccess": "dynamic-page"}
+    for name, value in expected.items():
+        check(manifest.get(name) == value, "Нарушен контракт manifest Figma Bridge: " + name)
+    access = manifest["networkAccess"]
+    check(access.get("allowedDomains") == ["none"] and access.get("devAllowedDomains") == ["http://localhost:8765"],
+          "Изменились разрешения подключения Figma Bridge")
+    releases = re.findall(r"""^const BRIDGE_RELEASE = ['"]([^'"]+)['"];""", (project / "code.js").read_text(encoding="utf-8"), re.MULTILINE)
+    check(releases == [version], "Версия Figma Bridge не совпадает с приложением")
+
+
+def prepare_watchers():
+    subprocess.run(["cargo", "build", "--locked", "--offline", "--release", "--bins", "--target-dir", str(WATCH / "target")], cwd=WATCH, check=True)
 
 
 def inputs():
@@ -40,6 +60,7 @@ def inputs():
         native_lock = tomllib.load(file)
     native_versions = [p["version"] for p in native_lock["package"] if p["name"] == crate["name"] and "source" not in p]
     version = config["version"]
+    bridge_contract(version)
     check(native_versions == [version], "Cargo.lock расходится с версией приложения")
     check(all(v == version for v in (package["version"], lock["version"], lock["packages"][""]["version"], crate["version"])),
           "Версии Tauri, Cargo, npm и package-lock расходятся")
@@ -72,6 +93,7 @@ def inputs():
     files.update((DS / "previews").glob("*.png"))
     check(resources.get("target/figma-course/") == "resources/figma-course/", "Учебная служба отсутствует в составе установщика")
     files.update(verify_runtime())
+    files.update([WATCH / "Cargo.toml", WATCH / "Cargo.lock", *(WATCH / "src").glob("*.rs")])
     files.update((Path(__file__).resolve(), ROOT / "scripts/stream_ds.py", ROOT / "core_knowledge.py"))
     files.update((NATIVE / path).resolve() for path in [*resources, *config["bundle"]["icon"]] if path != "target/figma-course/")
     return {"version": version, "fileKey": catalog["source"], "inputs": {
@@ -96,6 +118,8 @@ def save(path, obj):
 
 
 def main(action, release):
+    if action == "prepare" or (action == "native" and not release):
+        prepare_watchers()
     if action == "prepare" or action == "native" and not release and not (COURSE_STAGE / COURSE_MANIFEST).exists():
         stage_runtime()
     if action == "native":

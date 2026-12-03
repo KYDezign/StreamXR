@@ -10,9 +10,13 @@ import auto_builder
 class ReleaseSourcesTest(unittest.TestCase):
     def test_setup_preserves_native_and_frontend_configuration(self):
         with tempfile.TemporaryDirectory() as root:
-            front = Path(root)
+            front = Path(root) / "frontend"
             native = front / "src-tauri"
-            native.mkdir()
+            native.mkdir(parents=True)
+            bridge = Path(root) / "figma-bridge/code.js"
+            bridge.parent.mkdir()
+            bridge.write_text("const BRIDGE_RELEASE = '0.1.0';\n", encoding="utf-8")
+            (native / "Cargo.lock").write_text('[[package]]\nname = "streamxr"\nversion = "0.1.0"\n', encoding="utf-8")
             (native / "build.rs").write_text("custom build rule", encoding="utf-8")
             (native / "Cargo.toml").write_text('[package]\nname = "streamxr"\nversion = "0.1.0"\n', encoding="utf-8")
             package = {"version": "0.1.0", "scripts": {"build": "vite build", "prebuild": "check design"}}
@@ -28,6 +32,8 @@ class ReleaseSourcesTest(unittest.TestCase):
                 auto_builder.setup_tauri()
             actual = json.loads((native / "tauri.conf.json").read_text(encoding="utf-8"))
             self.assertEqual("0.1.1", actual["version"])
+            self.assertEqual("const BRIDGE_RELEASE = '0.1.1';\n", bridge.read_text(encoding="utf-8"))
+            self.assertIn('version = "0.1.1"', (native / "Cargo.lock").read_text(encoding="utf-8"))
             self.assertEqual(config["app"], actual["app"])
             self.assertEqual(config["bundle"]["resources"], actual["bundle"]["resources"])
             self.assertEqual("custom.ico", actual["bundle"]["windows"]["nsis"]["installerIcon"])

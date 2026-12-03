@@ -37,7 +37,6 @@ import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
 import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, recordMentorTrial, startMentorCascade } from './mentorFlow';
 import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
-import { streamConfig } from './streamLayer';
 import { live } from './liveStatus';
 import { checkFigmaAction, atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
 
@@ -1362,8 +1361,10 @@ function FigmaBridgeCard() {
   }
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [startup, setStartup] = useState(null);
   useEffect(() => {
     if (!inTauri()) return undefined;
+    invoke('figma_autostart_status').then(setStartup).catch(() => setStartup(null));
     const tick = () => invoke('figma_bridge_status').then(setSt).catch(() => setSt(null));
     tick();
     const id = setInterval(tick, 5000);
@@ -1382,7 +1383,14 @@ function FigmaBridgeCard() {
         <span className={`dot ${st?.plugin ? 'ok' : ''}`}>Figma · нативный мост</span>
         <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>
       </div>
-      <p className="hint">Мост поднимается приложением автоматически. В Figma: Plugins → Development → StreamXR Bridge.</p>
+      {startup?.available && <label><input type="checkbox" checked={startup.enabled} disabled={busy}
+        onChange={async event => {
+          setBusy(true);
+          try {setStartup(await invoke('figma_autostart_set',{enabled:event.target.checked}));}
+          catch(error) {setProof(String(error));}
+          finally {setBusy(false);}
+        }}/> Запускать СТРИМ и Bridge вместе с Figma</label>}
+      {st?.watch && <p className="hint" role="status">{st.watch}</p>}
       <div className="conn-row"><button onClick={start} disabled={busy}>{busy ? 'Проверяю…' : 'Проверить мост'}</button>
         <button disabled={busy || !st?.plugin} onClick={checkAction} title="Создать, изменить, перечитать и убрать учебный слой в оригинале Stream DS">Проверить действие</button></div>
       {proof && <p role="status">{proof}</p>}
@@ -3224,7 +3232,7 @@ function StreamApp({ archive }) {
       const ui = uiCall('inspect');
       return withStaticFrame(() => inspectRenderedUi(renderedUi.current)).then(layout => runFigmaAction(tool, args, project, { ui, layout }));
     }
-    if (['figma_exam_apply', 'figma_exam_resize', 'figma_exam_observe'].includes(tool)) {
+    if (['figma_exam_apply', 'figma_exam_resize', 'figma_exam_update_variable', 'figma_exam_observe'].includes(tool)) {
       return invoke('figma_call', { tool, arguments: args }).then(result => JSON.parse(result));
     }
     if (['figma_read', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
@@ -3237,7 +3245,7 @@ function StreamApp({ archive }) {
       let activation = '';
       const expectedFile = args.file?.trim() || null;
       let bridge = await invoke('figma_bridge_status', {expectedFile});
-      if (streamConfig().figmaAutoLaunch === true) {
+      if ((await invoke('figma_autostart_status')).enabled) {
         try {
           activation = await invoke('figma_activate_plugin', {expectedFile});
           for (let attempt = 0; attempt < 12 && !bridge.plugin; attempt += 1) {

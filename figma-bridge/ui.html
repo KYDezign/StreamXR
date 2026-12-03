@@ -128,7 +128,8 @@ window.onmessage = async (event) => {
       && typeof message.session === 'string' && message.session) {
     documentLabel.textContent = 'Файл: ' + message.document;
     session = message.session;
-    fileQuery = '&name=' + encodeURIComponent(message.document) + '&key=' + encodeURIComponent(message.routeKey || '');
+    fileQuery = '&name=' + encodeURIComponent(message.document) + '&key=' + encodeURIComponent(message.routeKey || '')
+      + '&version=' + encodeURIComponent(message.bridgeVersion || '') + '&grid=' + (message.gridResize === true ? '1' : '0');
     el('follow').checked = message.follow !== false;
     el('follow').disabled = false;
   }
@@ -165,6 +166,10 @@ window.onmessage = async (event) => {
       }
       const job = await request('/poll?bridge=4&client=' + encodeURIComponent(session) + (routed ? fileQuery : '') + (longPoll ? '&wait=1' : ''));
       if (!Number.isInteger(job?.id)) throw new Error('Неверный ответ локального моста');
+      if (job.reload === true && !pending.size) {
+        parent.postMessage({pluginMessage:{session, closeForUpdate:true}}, '*');
+        return;
+      }
       if (job.busy) { show(false, 'Другой экземпляр моста активен. Закройте его в другом документе.'); await sleep(1500); continue; }
       show(true, 'Локальный мост подключён.');
       if (job.id) {

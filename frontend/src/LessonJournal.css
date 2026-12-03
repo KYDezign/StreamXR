@@ -19,3 +19,11 @@
 .lesson-journal details { border-top: 1px solid var(--ar-border); padding: 7px 0; }
 .lesson-journal details > p { margin: 6px 0; }
 .lesson-journal summary { font-size: 13px; }
+.lesson-source { padding: 12px 0; margin-bottom: 12px; border-block: 1px solid var(--ar-border); }
+.lesson-source blockquote { margin: 7px 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--ar-accent); color: var(--ar-ink); }
+.lesson-source .lesson-result-head button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.lesson-table-wrap { max-width: 100%; overflow-x: auto; }
+.lesson-comparison table { width: 100%; font-size: 12px; text-align: left; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lesson-comparison caption { text-align: left; color: var(--ar-muted); padding-block: 6px; }
+.lesson-comparison th, .lesson-comparison td { padding: 4px 7px 4px 0; border-bottom: 1px solid var(--ar-border); }
+.lesson-swatch { display: inline-block; inline-size: 0.85em; block-size: 0.85em; margin-inline-end: 0.45em; border: 1px solid var(--ar-border); }

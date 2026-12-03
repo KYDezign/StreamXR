@@ -14,7 +14,9 @@ def unpack(value):
 
 def measured_frame(row, receipt_field, job_field):
     receipt = unpack(row.get(receipt_field))
-    data = receipt.get("data") or {}
+    data = receipt.get("data")
+    if not isinstance(data, dict):
+        return None
     artifact = row.get("artifact_revision") or row.get("revision") or 1
     artifact_id = row["id"] if artifact == 1 else row["id"] + "-r" + str(artifact)
     if (data.get("attempt_id") != artifact_id or receipt.get("status") != "answered" or not row.get(job_field)
@@ -22,29 +24,64 @@ def measured_frame(row, receipt_field, job_field):
             or not row.get("node_id") or data.get("file_key") != row["file_key"]
             or data.get("node_id") != row["node_id"]):
         return None
-    fields = ("width","height","direction","layoutMode","padding","spacing","gridColumnCount","gridColumnGap","stage")
+    fields = ("width","height","direction","layoutMode","padding","spacing","gridColumnCount","gridColumnGap","stage","kind","variableId","variableName","value")
     frame = {k:data[k] for k in fields if k in data}
-    frame["children"] = [{k:c[k] for k in ("name","x","y","width","height") if k in c}
+    frame["children"] = [{k:c[k] for k in ("name","x","y","width","height","resolvedColor","aliasId") if k in c}
                          for c in data.get("children",[]) if isinstance(c,dict)]
     return frame
 
 
-def lesson_cards(conn, tables, notes):
+def planned_layers(spec, stage):
+    # Use the exercise's own independent acceptance calculation for grids.
+    if spec.get("kind") == "shared_variable":
+        return []
+    if spec.get("kind") == "grid_resize":
+        from .figma_course_grid import metrics
+        expected, _ = metrics(spec, {"children":[]}, stage)
+        return [{key:expected[f"tile{i}.{key}"] for key in ("name","width","height")}
+                for i in range(len(spec["tiles"]))]
+    return [{key:c[key] for key in ("name","width","height")} for c in spec.get("children",[])]
+
+
+def author_assignment(conn, tables, source):
+    if "source_assignments" not in tables:
+        return {"status":"pending"}
+    result = conn.execute("""SELECT status,title,steps_json,locator,checked_at,detail
+        FROM source_assignments WHERE source=?""", (source,)).fetchone()
+    if not result:
+        return {"status":"pending"}
+    status,title,steps,locator,checked_at,detail = result
+    return {"status":status,"title":title,"steps":json.loads(steps or "[]"),"locator":locator,
+            "checkedAt":checked_at,"detail":detail}
+
+
+def lesson_cards(conn, tables, notes, sources=()):
     if "practice_attempts" not in tables:
         return []
     by_source = {note["source"]:note for note in notes}
+    source_titles = {item["url"]:item.get("title") for item in sources}
+    references = (dict(conn.execute("SELECT source,reference_source FROM practice_targets"))
+                  if "practice_targets" in tables else {})
+    citations = ({url:(title,excerpt) for url,title,excerpt in
+                  conn.execute("SELECT source,title,excerpt FROM practice_target_sources")}
+                 if "practice_target_sources" in tables else {})
     result = []
     attempts = conn.execute("SELECT * FROM practice_attempts ORDER BY (state='passed'),updated_at DESC LIMIT 24")
     fields = [c[0] for c in attempts.description]
     for values in attempts.fetchall():
         row = dict(zip(fields, values))
-        note = by_source.get(row["source"], {})
+        original = by_source.get(row["source"], {})
+        note = original or by_source.get(references.get(row["source"]), {})
+        cited_title, cited_text = citations.get(row["source"], (None,None))
         spec = unpack(row.get("spec"))
         correction = unpack(row.get("correction"))
         # The worker moves the first complete receipt here before issuing the resize request.
         row["first_observation_id"] = unpack(row.get("initial_receipt")).get("id")
         frames = [frame for frame in (measured_frame(row,"initial_receipt","first_observation_id"),
                                       measured_frame(row,"observe_receipt","observe_job")) if frame]
+        for frame in frames:
+            frame["plannedLayers"] = planned_layers(spec, frame.get("stage") or "initial")
+        author = author_assignment(conn, tables, row["source"])
         review = None
         if "course_mentor_reviews" in tables:
             record = conn.execute("SELECT status,checks,feedback FROM course_mentor_reviews WHERE attempt_id=? AND revision=?",
@@ -63,8 +100,9 @@ def lesson_cards(conn, tables, notes):
         if spec: steps.append("Локальная модель подготовила макет")
         if row.get("node_id") and unpack(row.get("apply_receipt")).get("status") == "answered":
             steps.append("Figma Bridge создал учебный фрейм")
-        if unpack(row.get("resize_receipt")).get("status") == "answered": steps.append("Figma Bridge изменил ширину")
-        if frames: steps.append("Figma вернула фактические размеры")
+        if unpack(row.get("resize_receipt")).get("status") == "answered":
+            steps.append("Figma Bridge изменил переменную" if spec.get("kind") == "shared_variable" else "Figma Bridge изменил ширину")
+        if frames: steps.append("Figma вернула цвета и привязки" if spec.get("kind") == "shared_variable" else "Figma вернула фактические размеры")
         if row.get("explanation"): steps.append("Ученик объяснил результат")
         if review and review["checks"]: steps.append("Codex проверил критерии")
         history = []
@@ -75,6 +113,7 @@ def lesson_cards(conn, tables, notes):
                 previous = unpack(packet)
                 history.append({"revision":number,"explanation":previous.get("learnerExplanation",""),"feedback":feedback})
         result.append({"history":history,"id":row["id"],"source":row["source"],"title":note.get("skill") or note.get("title") or row["technique"],
+            "sourceTitle":cited_title or source_titles.get(row["source"]) or original.get("title"),"sourceQuote":cited_text or original.get("evidence"),"authorAssignment":author,
             "task":correction.get("correctedExercise") or note.get("exercise"),"criterion":note.get("criterion"),
             "correction":correction.get("correction"),"model":row["model"],"state":row["state"],
             "statusText":row.get("diagnostic",""),"revision":row.get("revision",1),"spec":spec,

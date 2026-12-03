@@ -24,12 +24,12 @@ export default function KnowledgeLibrary({ onImported }) {
     <h3>Собственные знания СТРИМа</h3>
     <p className="muted">Копия содержит агентов, навыки, материалы, проекты и журнал работы. Перенос между компьютерами выполняется вручную. После импорта проверьте доступность моделей и подключений на этом устройстве.</p>
     {info && <p>Материалов: {info.files}. Неразрешённых ссылок: {info.unresolved?.length || 0}. {info.conflicts && 'Есть сохранённые расхождения.'}</p>}
+    {info?.knowledgePath && <details className="arsenal-scenarios"><summary>Где хранятся знания</summary>
+      <dl><dt>Рабочая библиотека</dt><dd>{info.knowledgePath}</dd>
+        <dt>Копии для переноса</dt><dd>{info.exportsPath}</dd></dl></details>}
     <div className="sc-modal-actions">
       <button className="sc-btn" disabled={busy} onClick={() => run(async () => {
-        const result = await invoke('sx_knowledge_export');
-        const url = URL.createObjectURL(new Blob([JSON.stringify(result.snapshot, null, 2)], { type: 'application/json' }));
-        const link = window.document.createElement('a'); link.href = url; link.download = 'stream-knowledge.json'; link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const result = await invoke('sx_knowledge_export', { includeSnapshot: false });
         setMessage('Снимок сохранён: ' + result.path);
       })}>Сохранить копию профиля</button>
       <label className="sc-btn">Объединить с копией профиля<input type="file" accept=".json,application/json" disabled={busy} style={{ display: 'none' }} onChange={(event) => {

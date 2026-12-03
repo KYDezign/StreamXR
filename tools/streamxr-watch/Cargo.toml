@@ -5,3 +5,10 @@ edition = "2021"
 
 [dependencies]
 serde_json = "1"
+
+[[bin]]
+name = "streamxr-figma-startup"
+path = "src/figma_startup.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }

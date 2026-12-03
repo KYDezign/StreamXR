@@ -25,7 +25,7 @@ function bridge(overrides = {}) {
     showUI() {}, ui: {}, root: { name: 'Fixture' }, currentPage: page, editorType: 'figma',
     getNodeByIdAsync: async id => id === button.id ? button : null,
     ...overrides,
-    variables: { getLocalVariableCollectionsAsync: async () => collections, getLocalVariablesAsync: async () => variables },
+    variables: { getLocalVariableCollectionsAsync: async () => collections, getLocalVariablesAsync: async () => variables, ...overrides.variables },
   } });
   vm.runInContext(code, context);
   return vm.runInContext('(tool, args) => run(tool, args)', context);
@@ -76,6 +76,8 @@ test('capability handshake advertises the implemented reads', async () => {
   assert.equal(report.documentAccess, 'dynamic-page');
   assert(report.training.kinds.includes('grid_resize'));
   assert.equal(report.training.resize,'figma_exam_resize');
+  assert.equal(report.training.updateVariable,'figma_exam_update_variable');
+  assert.match(report.bridgeVersion,/^\d+\.\d+\.\d+$/);
 });
 
 
@@ -157,6 +159,38 @@ test('exam attempts stay in the bound training file, retry once and read live ge
   await assert.rejects(gridCall('figma_exam_resize',receipt));
   await assert.rejects(gridCall('figma_exam_apply',{...gridInput,attempt_id:'invalid',spec:{
     ...gridInput.spec,tiles:gridInput.spec.tiles.map(t=>({...t,col:0,row:0}))}}));
+  const collection=make('VARIABLE_COLLECTION','collection'); collection.defaultModeId='mode';
+  const variable=make('VARIABLE','variable');
+  Object.assign(variable,{variableCollectionId:collection.id,resolvedType:'COLOR',valuesByMode:{},
+    setValueForMode(mode,color){this.valuesByMode[mode]=color;},
+    resolveForConsumer(){return {value:this.valuesByMode.mode,resolvedType:'COLOR'};}});
+  const variables={
+    createVariableCollection:()=>collection,
+    createVariable:name=>{variable.name=name;return variable;},
+    getVariableByIdAsync:async id=>id===variable.id?variable:null,
+    getVariableCollectionByIdAsync:async id=>id===collection.id?collection:null,
+    setBoundVariableForPaint:(fill,key,v)=>({...fill,boundVariables:{[key]:{type:'VARIABLE_ALIAS',id:v.id}}}),
+  };
+  const varCall=bridge({...ops,variables,createFrame:()=>make('FRAME','variableFrame')});
+  const varInput={file_key,attempt_id:'variable-proof',spec:{kind:'shared_variable',variableName:'Palette',initialColor:'#a8b8c8',
+    secondColor:'#123456',items:[{name:'Chart'},{name:'Legend'}]}};
+  const varResult=await varCall('figma_exam_apply',varInput);
+  const firstState=await varCall('figma_exam_observe',varResult);
+  assert.equal(firstState.stage,'initial');
+  assert.equal(firstState.children[1].resolvedColor,'#A8B8C8');
+  const consumer=nodes.get('variableFrame').children[0];
+  const paint=consumer.fills;
+  await varCall('figma_exam_update_variable',varResult);
+  assert.equal(consumer.fills,paint);
+  const afterState=await varCall('figma_exam_observe',varResult);
+  assert.equal(afterState.stage,'changed');
+  assert(afterState.children.every(child=>child.aliasId===variable.id && child.resolvedColor==='#123456'));
+  consumer.fills=[{type:'SOLID',color:{r:1,g:1,b:1}}];
+  const unbound=await varCall('figma_exam_observe',varResult);
+  assert.equal(unbound.children[0].aliasId,null);
+  assert.equal(unbound.children[0].resolvedColor,'#FFFFFF');
+  variable.setPluginData('streamxr.autolayout.attempt.v1','another-attempt');
+  await assert.rejects(varCall('figma_exam_update_variable',varResult));
   await assert.rejects(bridge({...ops,fileKey:'V64z9Zu1WugTBDLAkgxilK'})('figma_exam_apply',input));
   anchor.key='differentLocalComponent';
   await assert.rejects(call('figma_exam_apply',input));

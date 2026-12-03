@@ -473,7 +473,7 @@ pub fn sx_knowledge_info(app: tauri::AppHandle) -> Result<Value, String> {
     initialize(&app)?;
     let dir = root(&app)?;
     let manifest = read_json(&dir.join("knowledge_manifest.json"),json!({}))?;
-    Ok(json!({"root":dir.to_string_lossy(),"version":manifest["version"],
+    Ok(json!({"root":dir.to_string_lossy(),"knowledgePath":dir.join("knowledge"),"exportsPath":dir.join("exports"),"version":manifest["version"],
         "files":manifest["hashes"].as_object().map(|items|items.len()).unwrap_or(0),
         "unresolved":manifest["unresolved"],"conflicts":dir.join("conflicts").exists()}))
 }
@@ -916,14 +916,18 @@ pub async fn sx_verify_restore(app: tauri::AppHandle) -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub fn sx_knowledge_export(app: tauri::AppHandle) -> Result<Value, String> {
+pub fn sx_knowledge_export(app: tauri::AppHandle, include_snapshot: Option<bool>) -> Result<Value, String> {
     initialize(&app)?;
     let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
     let dir = root(&app)?;
     let data = export_data(&dir)?;
     let path = dir.join("exports").join(format!("stream-knowledge-{}.json",uuid::Uuid::new_v4()));
     write_json(&path,&data)?;
-    Ok(json!({"path":path.to_string_lossy(),"snapshot":data}))
+    let mut result = json!({"path":path});
+    if include_snapshot.unwrap_or(true) {
+        result["snapshot"] = data;
+    }
+    Ok(result)
 }
 
 #[tauri::command]

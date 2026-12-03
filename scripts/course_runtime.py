@@ -30,7 +30,8 @@ def workers():
         "runtime/figma_course_rules.json", "runtime/figma_course_progress.html",
     )]
     files.extend(sorted((package / "runtime").glob("figma_*.py")))
-    required = {"figma_community_course.py", "figma_course_progress.py", "figma_course_practice.py", "figma_course_model.py", "figma_course_grid.py", "figma_lesson_journal.py"}
+    required = {"figma_community_course.py", "figma_course_progress.py", "figma_course_practice.py", "figma_course_model.py", "figma_course_grid.py", "figma_lesson_journal.py",
+                "figma_course_variables.py", "figma_course_sources.py", "figma_course_reviewer.py"}
     if not required.issubset({path.name for path in files}):
         raise ValueError("Не собран комплект чтения, практики и отображения курса Figma")
     return {file.relative_to(ROOT).as_posix(): file for file in files}
@@ -91,7 +92,7 @@ def stage_runtime():
     subprocess.run([STAGE / "python/python.exe", "-B", "-c",
                     "import sqlite3, ssl; from streamxr.runtime import figma_community_course, "
                     "figma_course_practice, figma_course_grid, figma_course_progress, figma_lesson_journal, "
-                    "course_mentor_dispatch, course_mentor_mcp"],
+                    "figma_course_variables, figma_course_sources, figma_course_reviewer, course_mentor_dispatch, course_mentor_mcp"],
                    cwd=STAGE, check=True)
 
 

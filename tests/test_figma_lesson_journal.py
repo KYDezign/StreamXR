@@ -1,6 +1,7 @@
 import json
 import unittest
-from streamxr.runtime.figma_lesson_journal import measured_frame
+import sqlite3
+from streamxr.runtime.figma_lesson_journal import measured_frame, planned_layers, author_assignment
 
 
 class LessonJournalTest(unittest.TestCase):
@@ -30,3 +31,17 @@ class LessonJournalTest(unittest.TestCase):
             self.data[key] = value
             self.assertIsNone(self.frame())
             self.data[key] = before
+
+    def test_source_and_local_plan_stay_distinct(self):
+        with sqlite3.connect(":memory:") as db:
+            self.assertEqual(author_assignment(db, set(), "source"), {"status":"pending"})
+            db.execute("CREATE TABLE source_assignments(source,status,title,steps_json,locator,checked_at,detail)")
+            db.execute("INSERT INTO source_assignments VALUES(?,?,?,?,?,?,?)", ("source","found","Padding",'["Select a frame"]',"https://help.figma.com/","now",""))
+            source = author_assignment(db, {"source_assignments"}, "source")
+            self.assertEqual(source["steps"], ["Select a frame"])
+        plan = [{"name":"Header","width":120,"height":48},{"name":"Navigation","width":180,"height":36}]
+        self.assertEqual(planned_layers({"children":plan}, "initial"), plan)
+
+    def test_malformed_bridge_result_is_not_a_measurement(self):
+        self.receipt["data"] = "No geometry"
+        self.assertIsNone(self.frame())

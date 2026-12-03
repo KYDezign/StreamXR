@@ -9,6 +9,7 @@ use tauri::{Emitter, Manager, State};
 mod work_observer;
 mod study_runtime;
 mod figma_course;
+mod figma_startup;
 mod study_control;
 mod ollama_tools;
 mod files;
@@ -1470,7 +1471,8 @@ fn launch_update(release: PublishedRelease, path: &std::path::Path, current_user
 
     let verb: Vec<u16> = (if current_user { "open" } else { "runas" }).encode_utf16().chain([0]).collect();
     let file: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    let args: Vec<u16> = "/S /UPDATE /R".encode_utf16().chain([0]).collect();
+    let flags = if current_user { "/P /UPDATE /R" } else { "/S /UPDATE /R" };
+    let args: Vec<u16> = flags.encode_utf16().chain([0]).collect();
     let code = unsafe {
         ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), args.as_ptr(),
                       std::ptr::null(), 1)
@@ -1687,12 +1689,13 @@ fn devops_checks_actual_installed_bytes() {
     assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "mismatch");
 }
 
-fn release_assets(resources: &std::path::Path) -> [Value; 4] {
+fn release_assets(resources: &std::path::Path) -> [Value; 5] {
     [
         installed_asset(resources, "plugins/figma/code.js", env!("STREAMXR_BRIDGE_CODE_SHA256")),
         installed_asset(resources, "plugins/figma/ui.html", env!("STREAMXR_BRIDGE_UI_SHA256")),
         installed_asset(resources, "plugins/figma/manifest.json", env!("STREAMXR_BRIDGE_MANIFEST_SHA256")),
         installed_asset(resources, "brand/stream-mark.ico", env!("STREAMXR_ICON_SHA256")),
+        installed_asset(resources, "bridge/streamxr-figma-startup.exe", env!("STREAMXR_FIGMA_STARTUP_SHA256")),
     ]
 }
 
@@ -1867,9 +1870,23 @@ pub fn run() {
         }
         return;
     }
+    let from_figma = std::env::args_os().any(|arg| arg == "--started-for-figma");
+    #[cfg(windows)]
+    let _primary = if current_user_install() {
+        match figma_startup::primary(!from_figma) {
+            Ok(Some(guard)) => Some(guard),
+            Ok(None) => return,
+            Err(error) => { eprintln!("Ошибка проверки запущенного СТРИМа: {error}"); return; }
+        }
+    } else { None };
     let mut context = tauri::generate_context!();
     #[cfg(windows)]
     installed_data::configure(&mut context);
+    if from_figma {
+        if let Some(window) = context.config_mut().app.windows.iter_mut().find(|w| w.label == "main") {
+            window.focus = false;
+        }
+    }
     tauri::Builder::default()
         .manage(TokenCache::default())
         .manage(work_observer::Observer::default())
@@ -1877,6 +1894,11 @@ pub fn run() {
         .manage(study_control::ControlRuntime::default())
         .setup(|app| {
             let handle = app.handle();
+            #[cfg(windows)]
+            figma_bridge::watch_installed(handle);
+            if let Err(error) = figma_startup::resume() {
+                eprintln!("Автозапуск Bridge: {error}");
+            }
             // Сначала переносим обученный профиль, затем добавляем отсутствующие базовые записи.
             if let Err(error) = core_store::initialize(handle) {
                 eprintln!("Не удалось открыть собственное хранилище знаний: {error}");
@@ -2024,7 +2046,8 @@ pub fn run() {
             figma_course::figma_course_runtime,
             figma_course::figma_course_start,
             figma_course::figma_course_pause,
-            figma_course::figma_course_show,
+            figma_course::figma_course_show, figma_course::figma_course_open_source, figma_course::figma_course_retry_review,
+            figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,
             study_runtime::study_start,
             study_control::study_control_status,

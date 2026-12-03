@@ -40,7 +40,7 @@ class PracticeGateTest(unittest.TestCase):
         self.assertEqual(self.row_now()["state"],"locally_verified")
         self.assertEqual(self.db.execute("select level from notes").fetchone()[0],"awaiting_practice")
         with patch.object(course.CourseModel,"chat",return_value=json.dumps({"explanation":"Inset 10 is measured at x=10; the second object starts at 34 after the gap of 6."})), \
-             patch("streamxr.runtime.course_mentor_dispatch.dispatch_pending",side_effect=get_review):
+             patch("streamxr.runtime.figma_course_reviewer.notify_reviewer"):
             course.mentor_step(Path(self.workspace.name),self.db,self.row_now(),self.note)
         self.assertEqual(self.row_now()["state"],"awaiting_mentor")
         self.db.execute("update course_mentor_reviews set status='reviewing'")
@@ -121,3 +121,55 @@ class PracticeGateTest(unittest.TestCase):
         resized["data"]["children"][0]["id"]="4:99"
         course.complete_exam(self.db,latest(),resized)
         self.assertEqual(latest()["state"],"contradicted")
+
+    def test_independent_variable_lesson_and_two_real_bindings(self):
+        from streamxr.runtime import figma_course_variables as variables
+        self.db.execute("insert into notes values(?,?,?,?,?,?)",(variables.SOURCE,"Shared variables",
+            "Variables store reusable values","Bind the same variable","Read two nodes","awaiting_practice"))
+        course.move(self.db,self.ident,"waiting_for_bridge","editor busy",retry_at=10**12)
+        row,_=course.start_attempt(self.db,"local-model",course.TARGET)
+        ident=row["id"]
+        self.assertEqual(row["technique"],variables.TECHNIQUE)
+        spec=variables.check_spec({"kind":"shared_variable","variableName":"Accent","initialColor":"#112233",
+                                    "secondColor":"#55D7FF","items":[{"name":"A"},{"name":"B"}]})
+        course.move(self.db,ident,"observe_queued",spec=json.dumps(spec),node_id="5:1",observe_job="c"*32,apply_job="d"*32)
+        latest=lambda:self.db.execute("select * from practice_attempts where id=?",(ident,)).fetchone()
+        def sample(stage,color,receipt_id):
+            return {"id":receipt_id,"data":{"kind":"shared_variable","file_key":course.TARGET,"attempt_id":ident,
+                "node_id":"5:1","page_id":"3:69","stage":stage,"collectionId":"C:1","variableId":"V:2",
+                "variableName":"Accent","value":color,"children":[{"name":"A","id":"5:2","aliasId":"V:2","resolvedColor":color},
+                {"name":"B","id":"5:3","aliasId":"V:2","resolvedColor":color}]}}
+        course.complete_exam(self.db,latest(),sample("initial","#112233","c"*32))
+        self.assertEqual(latest()["state"],"update_variable_pending")
+        course.move(self.db,ident,"observe_queued",observe_job="e"*32,resize_job="f"*32)
+        final=sample("changed","#55D7FF","e"*32)
+        course.complete_exam(self.db,latest(),final)
+        self.assertEqual(latest()["state"],"locally_verified")
+        final["data"]["children"][0]["aliasId"]="V:9"
+        course.complete_exam(self.db,latest(),final)
+        self.assertEqual(latest()["state"],"contradicted")
+
+    def test_pending_mentor_does_not_hold_independent_lesson(self):
+        from streamxr.runtime import figma_course_variables as variables
+        from streamxr.runtime.course_mentor import request_review
+        course.move(self.db,self.ident,"awaiting_mentor")
+        request_review(self.db,attempt_id=self.ident,revision=1,packet={"lesson":"Padding","learnerExplanation":"Measured edges",
+            "acceptanceCriteria":course.CRITERIA,"evidence":{"artifact":"test-fixture"},"verdict":{"status":"verified","evidenceRefs":["fixture"]}})
+        self.db.execute("insert into notes values(?,?,?,?,?,?)",(variables.SOURCE,"Shared variable","Variables store reusable values",
+                    "Bind two fills","Inspect overlaps","awaiting_practice"))
+        next_lesson,_=course.start_attempt(self.db,"local-model",course.TARGET)
+        self.assertEqual(next_lesson["technique"],variables.TECHNIQUE)
+        self.db.execute("update course_mentor_reviews set status='revise'")
+        priority,_=course.start_attempt(self.db,"local-model",course.TARGET)
+        self.assertEqual(priority["id"],self.ident)
+
+    def test_publisher_steps_require_relevant_explicit_assignment(self):
+        from streamxr.runtime.figma_course_sources import PublishedBlocks,assignment
+        source='https://help.figma.com/hc/en-us/articles/10'
+        page=PublishedBlocks();page.feed('<main><article><h2 id="project">Exercise: Padding</h2><ol><li>Set the left padding to 12 pixels.</li><li>Compare both frame edges.</li></ol></article></main>')
+        found=assignment(source,'Padding is the space between objects and their frame.',page)
+        self.assertEqual(found["status"],"found");self.assertEqual(found["locator"],source+"#project")
+        self.assertEqual(found["steps"][0]["text"],"Set the left padding to 12 pixels.")
+        self.assertEqual(assignment(source,'Variables store reusable values for the whole team.',page)["status"],"not_listed")
+        info=PublishedBlocks();info.feed('<main><h1>Grid playground</h1><p>Learn how to arrange a gallery.</p></main>')
+        self.assertEqual(assignment("https://www.figma.com/community/file/1","a gallery",info)["status"],"file_not_inspected")

@@ -2,13 +2,63 @@ import './LessonJournal.css';
 import { useState } from 'react';
 
 const labels = {
-  passed:'Принято наставником', awaiting_mentor:'Проверка наставника', needs_attention:'Проверка приостановлена',
-  locally_verified:'Геометрия проверена', waiting_for_model:'Ожидание модели', model_pending:'Подготовка задания',
+  passed:'Принято наставником', review_ready:'Работа готова к отправке наставнику', awaiting_mentor:'Проверка наставника', needs_attention:'Проверка приостановлена',
+  locally_verified:'Свойства проверены в Figma', waiting_for_model:'Ожидание модели', model_pending:'Подготовка задания',
   waiting_for_bridge:'Ожидание Figma', apply_queued:'Создание в Figma', observe_queued:'Измерение макета',
   contradicted:'Измерения расходятся', unverified:'Недостаточно измерений',
 };
 const names = {auto_layout:'Направление макета', padding:'Внутренние отступы', spacing:'Расстояние и размер',
-  explanation:'Объяснение ученика', native_grid:'Сетка Figma', span:'Размещение по колонкам', responsive:'Изменение ширины'};
+  explanation:'Объяснение ученика', native_grid:'Сетка Figma', variable:'Общая переменная', bindings:'Связи со слоями', propagation:'Обновление цвета', span:'Размещение по колонкам', responsive:'Изменение ширины'};
+
+const sourceStates = {
+  pending:'Исходный материал ожидает проверки.',
+  not_listed:'Отдельное задание автора в проверенном материале не найдено.',
+  file_not_inspected:'Проверено описание Community. Задания внутри файла ещё не прочитаны.',
+  unavailable:'Содержимое исходного материала сейчас недоступно.',
+};
+
+function LessonSource({ lesson, onOpen }) {
+  const author = lesson.authorAssignment || {status:'pending'};
+  return <section className="lesson-source">
+    <div className="lesson-result-head"><h5>Исходный материал</h5>
+      <button type="button" onClick={() => onOpen(author.locator || lesson.source)}>{lesson.sourceTitle || 'Открыть источник'} ↗</button></div>
+    {lesson.sourceQuote && <blockquote lang="en">{lesson.sourceQuote}</blockquote>}
+    {author.status === 'found' ? <div><b>{author.title || 'Задание автора'}</b>
+      <ol>{author.steps?.map((step,index) => <li key={index}>{step.text}{step.excerpted && '…'}</li>)}</ol></div>
+      : <p>{sourceStates[author.status] || 'Авторское задание пока не проверено.'}</p>}
+  </section>;
+}
+
+const formatNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits:2 });
+function size(value) { return Number.isFinite(value) ? formatNumber.format(value) : '—'; }
+
+function LayerComparison({ frame }) {
+  const planned = frame.plannedLayers || [];
+  if (!planned.length) return null;
+  const measured = new Map(frame.children.map(layer => [layer.name,layer]));
+  return <details className="lesson-comparison"><summary>План и измерения слоёв · {frame.width} px</summary>
+    <div className="lesson-table-wrap"><table><caption>Ширина × высота, px</caption>
+      <thead><tr><th>Слой</th><th>План</th><th>Figma</th><th>Разница</th></tr></thead>
+      <tbody>{planned.map(layer => {
+        const actual = measured.get(layer.name);
+        const dw = actual ? actual.width-layer.width : null;
+        const dh = actual ? actual.height-layer.height : null;
+        const same = Number.isFinite(dw) && Number.isFinite(dh) && Math.abs(dw)<=0.08 && Math.abs(dh)<=0.08;
+        return <tr key={layer.name}><th scope="row">{layer.name}</th><td>{size(layer.width)} × {size(layer.height)}</td>
+          <td>{actual ? size(actual.width)+' × '+size(actual.height) : 'Нет замера'}</td>
+          <td>{actual ? (same ? 'Совпало' : size(dw)+' × '+size(dh)) : '—'}</td></tr>;
+      })}</tbody></table></div></details>;
+}
+
+function VariableObservation({ frame, spec }) {
+  const expected = frame.stage === 'changed' ? spec.secondColor : spec.initialColor;
+  return <div className="lesson-measure"><h5>{frame.stage === 'changed' ? 'После смены значения' : 'Исходное значение'}</h5>
+    <p>План {expected} · Figma {frame.value}</p>
+    <ul>{frame.children.map(c => <li key={c.name}>
+      <span className="lesson-swatch" style={{backgroundColor:/^#[0-9a-f]{6}$/i.test(c.resolvedColor) ? c.resolvedColor : 'transparent'}} />
+      {c.name} · {c.resolvedColor || 'Цвет ожидает проверки'} · {c.aliasId && c.aliasId === frame.variableId ? 'Привязка подтверждена' : 'Привязка не подтверждена'}
+    </li>)}</ul></div>;
+}
 
 function Dimensions({ frame }) {
   const {width, height, children = []} = frame;
@@ -24,15 +74,17 @@ function Dimensions({ frame }) {
     </svg>
     <figcaption>{width} × {height} px · слоёв {children.length}
       {spacing != null && ' · интервал '+spacing+' px'}{padding && ' · отступы '+padding+' px'}</figcaption>
+    <LayerComparison frame={frame} />
   </figure>;
 }
 
-export default function LessonJournal({ lessons, current, busy, onShow }) {
+export default function LessonJournal({ lessons, current, busy, onShow, onOpenSource, onRetry }) {
   const [selected,setSelected] = useState('');
   const active = lessons.find(l => l.id === current) || lessons[0];
   const lesson = lessons.find(l => l.id === selected) || active;
   const spec = lesson.spec || {};
   const grid = spec.kind === 'grid_resize';
+  const variable = spec.kind === 'shared_variable';
   const content = grid ? spec.tiles : spec.children;
   const complete = lesson.state === 'passed' && lesson.review?.status === 'passed';
   let memory = 'В журнале пока нет подтверждения этого приёма.';
@@ -48,9 +100,11 @@ export default function LessonJournal({ lessons, current, busy, onShow }) {
           {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
         </select></label>}
     </header>
+    <LessonSource lesson={lesson} onOpen={onOpenSource} />
     <div className="lesson-columns">
-      <section><h5>Задание</h5><p>{lesson.task || 'Ученик формулирует задание по материалу.'}</p>
-        <h5>Что должно получиться</h5>
+      <section><h5>Упражнение СТРИМа</h5><p>{lesson.task || 'Ученик формулирует задание по материалу.'}</p>
+        <h5>Ожидаемый результат упражнения</h5>
+        {variable && <p>Связать слоёв: {spec.items.length} · переменная {spec.variableName} · {spec.initialColor} → {spec.secondColor}</p>}
         {content?.length > 0 && <p>{grid
           ? 'Сетка в '+spec.columns+' кол. · ширина '+spec.width+' → '+spec.secondWidth+' px · плиток '+content.length
           : (spec.direction === 'VERTICAL' ? 'Вертикальный' : 'Горизонтальный')+' Auto Layout · слоёв '+content.length+
@@ -61,7 +115,7 @@ export default function LessonJournal({ lessons, current, busy, onShow }) {
       <section><div className="lesson-result-head"><h5>Работа СТРИМа</h5>
         {lesson.verifiedNode && <button type="button" disabled={busy} onClick={() => onShow(lesson.id)}>К слою в Figma ↗</button>}</div>
         <p className="lesson-status" role="status">{labels[lesson.state] || lesson.statusText || 'В работе'}</p>
-        {lesson.frames.map((frame,index) => <Dimensions key={index} frame={frame} />)}
+        {lesson.frames.map((frame,index) => variable ? <VariableObservation key={index} frame={frame} spec={spec} /> : <Dimensions key={index} frame={frame} />)}
         {lesson.steps.length > 0 && <ol className="lesson-events">{lesson.steps.map(step => <li key={step}>{step}</li>)}</ol>}
       </section>
     </div>
@@ -73,8 +127,9 @@ export default function LessonJournal({ lessons, current, busy, onShow }) {
       {lesson.history.map(entry => <div key={entry.revision}><h5>Попытка {entry.revision}</h5>
         <p>{entry.explanation}</p><p><b>Наставник</b> · {entry.feedback}</p></div>)}</details>}
     {(review || lesson.feedback) && <details open={review?.status === 'needs_attention' || review?.status === 'revise'}>
-      <summary>Проверка наставника{review?.checks?.length ? ' · '+review.checks.filter(c => c.passed).length+' из '+review.checks.length : ''}</summary>
+      <summary>Проверка упражнения наставником{review?.checks?.length ? ' · '+review.checks.filter(c => c.passed).length+' из '+review.checks.length : ''}</summary>
       {(review?.feedback || lesson.feedback) && <p>{review?.feedback || lesson.feedback}</p>}
+      {review?.status === 'needs_attention' && <button type="button" disabled={busy} onClick={() => onRetry(lesson.id,lesson.revision)}>Повторить проверку</button>}
       {review?.checks?.length > 0 && <ul>{review.checks.map(c => <li key={c.id}><b>{c.passed ? '✓' : '↻'} {names[c.id] || c.id}</b> · {c.reason}</li>)}</ul>}
     </details>}
   </article>;

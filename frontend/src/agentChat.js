@@ -33,7 +33,7 @@ import {
   tryJsonLoose, announceNudge, primeOwnRoles, toolArgumentsError, usesInternalToolsOnly, orderedBacklog, toolChangedState,
   isComparisonRequest, isContextualRevision, isTaskContinuation, isTaskReportRequest, isTaskStatusRequest, needsWorkPlan, needsSourceResearch, sourcePageRole, explicitlyReadOnly, workRestrictions, extractFigmaOutputPages,
 } from './pipeline';
-import { prepareWithStream, streamConfig } from './streamLayer';
+import { prepareWithStream } from './streamLayer';
 import { live } from './liveStatus';
 import { callPreview, callResultPreview, operationStatus, workText } from './workObservation';
 import { hardwareLine } from './hardware';
@@ -1391,7 +1391,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         if (!bridgeStatus?.plugin) {
           live.phase('Открываю Figma Desktop');
           desktopStatus = await nativeFigma('open_figma', {}, () => invoke('figma_open_desktop')).catch(error => String(error));
-          if (streamConfig().figmaAutoLaunch === true) {
+          if ((await invoke('figma_autostart_status')).enabled) {
             live.phase('Запускаю StreamXR Bridge в Figma');
             pluginStart = await invoke('figma_activate_plugin', { expectedFile: expectedFigmaFile || null })
               .catch(error => String(error));

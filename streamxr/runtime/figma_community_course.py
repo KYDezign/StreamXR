@@ -14,7 +14,8 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from .figma_course_model import CourseModel
-from .figma_course_memory import known_practice
+from . import figma_course_sources as author
+from . import figma_course_intake as intake
 
 COMMUNITY = "https://www.figma.com/community"
 DESIGN = "https://help.figma.com/hc/en-us/categories/360002042553"
@@ -104,6 +105,10 @@ def read_source(url):
         raise ValueError("Не учтён результат перенаправления за пределы источников курса")
     p = Page()
     p.feed(raw["html"])
+    p.published=author.PublishedBlocks()
+    p.published.feed(raw["html"])
+    p.published.close()
+    p.published.description=" ".join(html.unescape(p.description).split())
     body = " ".join(s for s, article in p.parts if article or not p.has_article)
     return p, " ".join(html.unescape(body or p.description).split())
 
@@ -150,18 +155,8 @@ def analyze(runtime, model, title, body):
     return answer
 
 
-def route_known_procedure(db, url, body):
-    from .figma_course_practice import TECHNIQUE
-    if not known_practice(db,TECHNIQUE):
-        return False
-    prior=db.execute("select evidence from notes where source=?",(FIRST,)).fetchone()
-    if not prior or len(prior[0])<24 or prior[0] not in body or "auto layout" not in body.casefold():
-        return False
-    if "padding" not in prior[0].casefold() and "inset" not in prior[0].casefold():
-        return False
-    db.execute("insert or ignore into practice_targets(source,reference_source,technique) values (?,?,?)",
-               (url,FIRST,TECHNIQUE))
-    return True
+def route_known_procedure(db, url, body, published=None):
+    return bool(intake.route_source(db,url,body,published))
 
 
 def run(args):
@@ -185,32 +180,24 @@ def run(args):
             enqueue(db,url,"начало курса")
         db.execute("update sources set state='queued' where state='reading'")
         db.commit()
+        author.backfill(db)
         runtime = CourseModel()
         while not (folder/"pause").exists():
-            # The catalogue can grow during practice; the following topic cannot start before a mentor accepts the open one.
-            has_attempts=db.execute("select count(*) from sqlite_master where type='table' and name='practice_attempts'").fetchone()[0]
-            if has_attempts:
-                waiting=db.execute("""select n.source,n.skill,s.title from notes n join sources s on s.url=n.source
-                    where not exists (select 1 from practice_attempts a where a.source=n.source and a.state='passed')
-                    order by n.rowid limit 1""").fetchone()
-            else:
-                waiting=db.execute("select n.source,n.skill,s.title from notes n join sources s on s.url=n.source order by n.rowid limit 1").fetchone()
-            row=db.execute("""select url,kind from sources where state='queued' and (kind='index' or ?=0) order by
-              case when url=? then 0 when url=? then 1 when url=? then 2 when kind='index' then 3
-              when kind='community' then 4 else 5 end,rowid limit 1""",(int(bool(waiting)),FIRST,COMMUNITY,DESIGN)).fetchone()
-            if not row and waiting:
-                url,skill,title=waiting
-                detail="Текущая тема ожидает практического экзамена и решения наставника."
-                if url!=FIRST and not db.execute("select 1 from practice_targets where source=?",(url,)).fetchone():
-                    detail="Для этой темы ещё нет исполняемой практической проверки. Следующая тема ожидает."
-                previous=folder/"status.json"
-                if not previous.is_file() or json.loads(previous.read_bytes()).get("current",{}).get("url")!=url or json.loads(previous.read_bytes()).get("lastEvent")!=detail:
-                    save_status(folder,db,args,"waiting_for_practice",{"url":url,"title":title or "","topic":skill},detail)
-                time.sleep(4)
-                continue
+            # Bound unrehearsed material. Pending mentors and unavailable adapters do not block independent research.
+            backlog=db.execute("select count(*) from notes where level!='practice_verified'").fetchone()[0]
+            row=intake.next_source(db,backlog,COMMUNITY,DESIGN)
             if not row:
-                save_status(folder,db,args,"catalog_ready",{},"Доступные источники разобраны.")
-                return
+                saved=folder/"status.json"
+                current_status=json.loads(saved.read_bytes()) if saved.is_file() else {}
+                if current_status.get("state")!="catalog_idle" or current_status.get("pid")!=os.getpid():
+                    deferred=db.execute("select count(*) from sources where state='deferred'").fetchone()[0]
+                    detail=f"Каталог просмотрен. Отложено до освобождения очереди конспектов: {deferred}." if deferred else "Доступный каталог обработан. Ожидаю новых локальных источников."
+                    save_status(folder,db,args,"catalog_idle",{},detail)
+                # React promptly to pause; an idle catalogue performs no network or model calls.
+                for _ in range(10):
+                    if (folder/"pause").exists():break
+                    time.sleep(3)
+                continue
             url,kind=row
             current={"url":url,"title":"","topic":""}
             db.execute("update sources set state='reading',attempts=attempts+1 where url=?",(url,))
@@ -234,9 +221,17 @@ def run(args):
                     for target in sorted(linked):enqueue(db,target,url)
                     db.execute("update sources set title=? where url=?",(current["title"],url))
                 qualifying=kind=="community" or (kind=="article" and any("/community/file/" in x for x in linked))
-                if qualifying and route_known_procedure(db,url,body):
-                    current["topic"]="Auto Layout · отступы"
-                    save_status(folder,db,args,"discovering",current,"Известная техника передана сразу на независимую практику")
+                technique=intake.route_source(db,url,body,page.published,current["title"]) if kind!="index" else None
+                if technique:
+                    current["topic"]=intake.LESSONS[technique][0]
+                    save_status(folder,db,args,"discovering",current,"Сохраняю источник и цитату для подходящего практического упражнения")
+                elif qualifying and backlog>=intake.CAPACITY and url not in intake.SEEDS:
+                    with db:
+                        db.execute("update sources set state='deferred',diagnostic=? where url=?",
+                                   ("Конспекты ожидают практики; подтверждённая процедура для доступного адаптера не найдена",url))
+                    save_status(folder,db,args,"discovering",current,"Материал сохранён в каталоге. Ищу независимое практическое задание.")
+                    time.sleep(1.5)
+                    continue
                 elif qualifying:
                     if len(body)<150:raise ValueError("Публичная карточка не содержит достаточно открытого учебного текста")
                     save_status(folder,db,args,"studying",current,"Локальная модель читает пример и формулирует проверяемое упражнение")
@@ -250,6 +245,7 @@ def run(args):
                         continue
                     current["topic"]=note["skill"]
                     keys=("direction","skill","evidence","exercise","criterion")
+                    author.store(db,url,author.assignment(url,note["evidence"],page.published))
                     db.execute("insert or ignore into notes(source,direction,skill,evidence,exercise,criterion,model,created_at) values (?,?,?,?,?,?,?,?)",
                                (url,*(note[k] for k in keys),args.model,stamp()))
                 db.execute("update sources set state='read',diagnostic='' where url=?",(url,))

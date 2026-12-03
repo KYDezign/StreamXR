@@ -31,7 +31,7 @@ async function reportData() {
   if (!Array.isArray(records)) throw new Error('Недоступен реестр оценок Арсенала');
   const report = summarizeFigmaCourse(raw.topics, records);
   report.abilities.forEach(item => { item.research = raw.assignments?.[item.id] ?? null; });
-  return { ...report, course:raw.course, lessons:raw.lessons ?? [], practice:raw.practice, verification:raw.verification, totalTopics:raw.totalTopics };
+  return { ...report, course:raw.course, lessons:raw.lessons ?? [], reviewCounts:raw.reviewCounts ?? {}, practice:raw.practice, verification:raw.verification, totalTopics:raw.totalTopics };
 }
 
 function displayTime(value) {
@@ -86,15 +86,24 @@ export default function FigmaCourseProgress({ openAbility }) {
     {runtime && !fileKnown && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
       placeholder="https://www.figma.com/design/…" onChange={event => setFile(event.target.value)} /></label>}
     {error && <p role="alert">{error}</p>}{warning && <p role="status">{warning}</p>}
+    {Object.values(report?.reviewCounts ?? {}).some(count => count > 0) && <div className="course-metrics" aria-label="Очередь проверки">
+      {(report.reviewCounts.ready ?? 0) > 0 && <span>Готовы к отправке <b>{report.reviewCounts.ready}</b></span>}
+      <span>В очереди <b>{report.reviewCounts.queued ?? 0}</b></span>
+      <span>У наставника <b>{report.reviewCounts.reviewing ?? 0}</b></span>
+      {(report.reviewCounts.revise ?? 0) > 0 && <span>Получены замечания <b>{report.reviewCounts.revise}</b></span>}
+      {(report.reviewCounts.needs_attention ?? 0) > 0 && <span>Проверка прервалась <b>{report.reviewCounts.needs_attention}</b></span>}
+    </div>}
     {report?.lessons?.length > 0 && <LessonJournal lessons={report.lessons} current={practice?.attemptId} busy={busy}
-      onShow={attemptId => act('figma_course_show', { attemptId })} />}
+      onShow={attemptId => act('figma_course_show', { attemptId })}
+      onRetry={(attemptId,revision) => act('figma_course_retry_review', { attemptId, revision })}
+      onOpenSource={url => act('figma_course_open_source', { url })} />}
     {overall && <>
       <p><strong>{overall.label}</strong> · подтверждено {overall.confirmed} из {overall.total} компетенций профиля Middle</p>
       <p>{course.current?.title || course.lastEvent} · {displayTime(course.updatedAt)}</p>
       <div className="course-metrics">
         <span><b>{course.discovered}</b> файлов Community</span>
         <span><b>{report.totalTopics}</b> конспектов</span>
-        <span><b>{course.mastered}</b> сдано экзаменов</span>
+        <span><b>{course.mastered}</b> принято практических работ</span>
       </div>
       {practice?.detail && <p><strong>Практика в редакторе</strong> · {practice.detail}
         {evidenceLabels[practice.verdict?.status || practice.verdict] && ' · ' + evidenceLabels[practice.verdict?.status || practice.verdict]}</p>}
