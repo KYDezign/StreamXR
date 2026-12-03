@@ -35,8 +35,8 @@ import panelIcon from './ds-eye.svg';
 import themeIcon from './ds-sun.svg';
 import paperclip from './ds-clip.svg';
 import sendArrow from './ds-send.svg';
-import './dockMount';
-import { backlogCall, enqueueBacklogTask, readCurrentApprovedWork, readDb } from './backlogLive';
+import { ModelsTab, ViewTab } from './Dock';
+import { backlogCall, createProjectBacklog, enqueueBacklogTask, readCurrentApprovedWork, readDb } from './backlogLive';
 import { findTasks, mapOf, requestedTaskCard, setStatus, stateOf, summary } from './backlogOps';
 import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
@@ -77,8 +77,7 @@ function visibleBox(element, rect = element.getBoundingClientRect()) {
 }
 
 function scrollRegions(root) {
-  const overlay = document.querySelector('#sx-dock-host [role="dialog"]');
-  return [...(overlay || root).querySelectorAll('*'), overlay || root].filter(el => {
+  return [...root.querySelectorAll('*'), root].filter(el => {
     if (el.clientHeight < 1 || el.clientWidth < 1 || el.matches('textarea,input,select')) return false;
     if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) return false;
     const css = getComputedStyle(el);
@@ -111,13 +110,12 @@ const widgetIds = new WeakMap();
 let nextWidgetId = 0;
 
 function inspectWidgets(root, mask) {
-  const dock = document.getElementById('sx-dock-host');
-  const dialogs = [...root.querySelectorAll('dialog[open],[role=dialog],.sc-modal,.sx-modal,[popover]:popover-open'), ...(dock?.querySelectorAll('[role=dialog]') || [])]
+  const dialogs = [...root.querySelectorAll('dialog[open],[role=dialog],.sc-modal,.sx-modal,[popover]:popover-open')]
     .filter(el => visibleBox(el));
   const scope = dialogs.at(-1) || root;
   const dialog = scope === root ? null : mask(scope.getAttribute('aria-label') || scope.querySelector('h3,h4,b')?.textContent || 'Окно');
   const selector = 'button,input,textarea,select,summary,meter,progress,[role=button],[role=switch],[role=tab],[role=slider],[role=meter],[role=progressbar],[role=status],[role=alert],.sc-toast,.sx-toast,.sx-stat';
-  const nodes = [...scope.querySelectorAll(selector), ...(scope === root && dock ? dock.querySelectorAll(selector) : [])];
+  const nodes = scope.querySelectorAll(selector);
   const rows = [];
   for (const el of nodes) {
     if (!visibleBox(el) || el.closest('[inert],[aria-hidden=true]')) continue;
@@ -304,13 +302,6 @@ function inspectRenderedUi(root) {
     }).slice(0, 150) : [];
     return [{ id, ...geometry, controls }];
   });
-  const dock = document.getElementById('sx-dock-host');
-  for (const button of dock?.querySelectorAll(':scope > button') || []) {
-    const measured = measure(button, viewport);
-    if (!measured || !visibleBox(button)) continue;
-    regions.push({ id: 'dock-' + labelOf(button), ...measured, appearance: { ...measured.appearance, fill: 'transparent', border: null },
-      controls: [{ kind: 'button', label: labelOf(button), ...measured }] });
-  }
   // Переносим видимые фоны карточек, строк и панелей перед их подписями.
   for(const [id,selector] of INSPECTED_UI.filter(([id])=>['content','message-list','project-panel','conversation'].includes(id))){
     const region=regions.find(r=>r.id===id), host=root.querySelector(selector);
@@ -452,6 +443,8 @@ const PERSONAL = [
   { id: 'agent-map', label: 'Карта агентов' },
   { id: 'control', label: 'Управление' },
   { id: 'screen', label: 'Экран' },
+  { id: 'preview', label: 'Просмотр' },
+  { id: 'local-routing', label: 'Локальные модели' },
   { id: 'backlog', label: 'Бэклог проекта' },
   { id: 'workspace-builder', label: 'Конструктор' },
   { id: 'connectors', label: 'Коннекторы' },
@@ -1910,6 +1903,10 @@ function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavig
         <BacklogView key={project?.id || 'default'} projectRoot={project?.path || (project && 'project:' + project.name)} onOrigin={onOrigin} />
       ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
         (item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
+      ) : item.id === 'preview' ? (
+        <ViewTab />
+      ) : item.id === 'local-routing' ? (
+        <ModelsTab />
       ) : item.id === 'screen' ? (
         <ScreenPanel />
       ) : item.id === 'agent-map' ? (
@@ -2086,8 +2083,7 @@ function ProjectBacklog({ root, onOrigin }) {
   async function createBacklog() {
     setCreating(true);
     try {
-      await invoke('sx_project_write', { projectRoot: root, name: 'backlog.json', content: '{"tasks":[],"resume":{}}' });
-      refresh();
+      await createProjectBacklog(root);
     } catch (e) {
       setError(String(e).replace(/^Error: /, ''));
     } finally {
@@ -3765,7 +3761,7 @@ chatInFlight.current = true;
               onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
             {[
               ['Подключения', 'link', ['connectors', 'mcp', 'accounts', 'mentors']],
-              ['Процессы', 'folder', ['workspace-builder', 'backlog', 'agent-map', 'control', 'screen']],
+              ['Процессы', 'folder', ['workspace-builder', 'backlog', 'agent-map', 'control', 'screen', 'preview']],
               ['Настройки', 'sliders', ['update']],
             ].map(([label, icon, ids]) => <details className="ds-nav-group" key={label} open={ids.includes(sectionId) || undefined}>
               <summary><NavIcon name={icon} />{label}</summary>
@@ -3774,8 +3770,10 @@ chatInFlight.current = true;
               {label === 'Процессы' && <button className="item" type="button" aria-pressed={workConsoleOpen && !sectionId}
                 onClick={() => {setWorkConsoleOpen(sectionId ? true : !workConsoleOpen);setSectionId(null);}}>Журнал работы</button>}
             </details>)}
-            <details className="ds-nav-group" open={Boolean(connectionProvider) || undefined}>
+            <details className="ds-nav-group" open={Boolean(connectionProvider) || sectionId === 'local-routing' || undefined}>
               <summary><NavIcon name="link" />Модели и провайдеры</summary>
+              <button type="button" className={'item' + (sectionId === 'local-routing' ? ' active' : '')}
+                onClick={() => setSectionId('local-routing')}>Локальные модели</button>
               {SX_PROVIDERS.map(p => <button key={p.id} className={'item' + (sectionId === 'conn-' + p.id ? ' active' : '')}
                 onClick={() => setSectionId('conn-' + p.id)}><span>{p.label}</span>
                 <small>{p.id === 'ollama' ? (ollamaModels.length ? ollamaModels.length + ' моделей' : 'не запущена') : (keys[p.id] ? 'ключ задан' : 'нет ключа')}</small>

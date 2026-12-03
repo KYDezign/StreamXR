@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readDb, readLog, mutate, enableWrite } from './backlogLive';
+import { readDb, readLog, mutate, enableWrite, createProjectBacklog } from './backlogLive';
 import ExecutionPlan from './ExecutionPlan';
 import {
   PRI, PRI_NAMES, STATUSES, STATUS_NAMES, mapOf, stateOf, waitingOf, summary, addTask, updateTask, setStatus, removeTask,
@@ -19,6 +19,7 @@ export default function BacklogView({ projectRoot, onOrigin }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ title: '', pri: 'P2', zone: 'release', deps: '', note: '' });
   const [note, setNote] = useState('');
+  const [creating, setCreating] = useState(false);
   const rawRef = useRef('');
 
   const load = useCallback(async () => {
@@ -48,7 +49,17 @@ export default function BacklogView({ projectRoot, onOrigin }) {
   };
 
   if (err && !data) {
-    return <div className="blv"><div className="blv-note bad">{err}</div></div>;
+    if (/\bos error 2\b/i.test(err)) return <div className="blv">
+      <button type="button" className="bl-create sc-btn pri" data-stream-action="click" disabled={creating} onClick={async () => {
+        setCreating(true);
+        setNote('');
+        try { await createProjectBacklog(projectRoot); }
+        catch (error) { setNote(String(error)); }
+        finally { await load(); setCreating(false); }
+      }}>Создать бэклог проекта</button>
+      {note && <div role="alert" className="blv-note bad">{note}</div>}
+    </div>;
+    return <div className="blv"><div role="alert" className="blv-note bad">{err}</div></div>;
   }
   if (!data) return <div className="blv"><p className="muted">Загрузка…</p></div>;
 
@@ -142,7 +153,8 @@ export default function BacklogView({ projectRoot, onOrigin }) {
                   ) : (
                     <>
                       <b className="blv-id">{t.id}</b>
-                      <span className="blv-title">{t.origin && onOrigin && <button type="button" onClick={() => onOrigin(t.origin)}>К сообщению</button>} {t.title}{t.note ? <em className="blv-note-text"> — {t.note}</em> : null}</span>
+                      <span className="blv-title">{t.origin && onOrigin && <button type="button" onClick={() => onOrigin(t.origin)}>К сообщению</button>} {t.title}{t.note ? <em className="blv-note-text"> — {t.note}</em> : null}
+                        {t.evidence && <small className="blv-evidence">Проверено · {t.evidence}</small>}</span>
                       <span className="tag t-zone">{t.zone}</span>
                       <span className={`blv-state${waitingOf(t, m).length ? ' wait' : ''}`}>{stateOf(t, m)}</span>
                       <select className="sc-input blv-st" value={STATUSES.includes(t.status) ? t.status : 'todo'} onChange={(e) => changeStatus(t, e.target.value)}>

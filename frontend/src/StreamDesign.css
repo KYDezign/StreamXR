@@ -170,6 +170,7 @@ button,select,input,textarea,summary { font-family:inherit; }
 .ds-workplace .compose-box { width:100%; max-width:780px; box-sizing:border-box; margin-inline:auto; }
 .stream-ds .compose-box .send:disabled { border-radius:var(--figma-radius-compact); background:var(--ds-raised); opacity:.65; }
 .topbar .ds-window-controls { margin-inline-start:auto; }
+:root[data-theme=light] .ds-icon,
 :root[data-theme=light] .topbar :is(.ds-theme-switch,.ds-observe) img { filter:brightness(.33); }
 @media (max-width:1320px) {
   .topbar .ds-controls>summary span,.topbar .ds-observe span { display:none; }
@@ -210,6 +211,14 @@ button,select,input,textarea,summary { font-family:inherit; }
   .topbar > button,.topbar .ds-controls > summary { padding:4px 6px; }
   .topbar .ds-window-controls button { width:28px; }
 }
+
+.blv-evidence { display:block; margin-top:4px; color:var(--ds-text); overflow-wrap:anywhere; }
+.ds-tool-page { color:var(--ds-text); overflow:auto; }
+.ds-tool-page :is(input:not([type=checkbox]),select,button) { padding:5px 9px; font:inherit; }
+.ds-tool-page button { margin:2px 4px; color:var(--ds-text); background:var(--ds-field); border:1px solid var(--ds-line); border-radius:var(--figma-radius-compact); cursor:pointer; }
+.ds-tool-page button:hover { background:var(--ds-raised); }
+.ds-tool-page td { padding:4px; }
+.ds-tool-note { margin:8px 0; color:var(--ds-muted); white-space:pre-wrap; overflow-wrap:anywhere; }
 
 .ds-concept-preview { display:block; width:100%; height:auto; margin:16px 0; border-radius:6px; }
 .ds-concept details { margin:12px 0; }

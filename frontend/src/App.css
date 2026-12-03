@@ -944,7 +944,6 @@ button.active:not(.item):not(.sc-tab):not(.pp-tab):not(.sx-chip):not(.sc-btn):no
 .sc-wrap .sc-tabs .sc-tab{padding:7px 10px}
 .sx-environment{padding:7px 0;margin:3px 25px;color:var(--sx-muted);font-size:12px}
 .sx-environment summary{cursor:pointer;line-height:1.55}
-body:has(.mo,.wo-contained) #sx-dock-host{display:none}
 .sc-wrap .sc-head{margin-bottom:16px}
 .sc-wrap .sc-id h2{font-size:22px;font-weight:800;letter-spacing:.01em;margin:0}
 .sc-wrap .sc-id p{color:var(--sk-muted,#94a3b8);font-size:13px;margin:5px 0 0}

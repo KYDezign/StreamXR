@@ -20,6 +20,12 @@ export async function readDb(root) {
   return { root: r, db, raw: text };
 }
 
+export async function createProjectBacklog(root) {
+  const projectRoot = norm(root) || await findRoot();
+  await invoke('sx_project_write', { projectRoot, name: 'backlog.json', content: '{"tasks":[],"resume":{}}', expectedContent: null });
+  window.dispatchEvent(new Event('streamxr-backlog'));
+}
+
 export async function readLog(root) {
   try { return JSON.parse(await invoke('sx_project_read', { projectRoot: norm(root) || await findRoot(), name: LOG_NAME })); }
   catch (error) { if (/os error 2\b/i.test(String(error))) return []; throw error; }
