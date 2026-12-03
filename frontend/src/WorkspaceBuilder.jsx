@@ -3,9 +3,10 @@ import { invoke } from '@tauri-apps/api/core';
 import { readDb } from './backlogLive';
 import { STATUSES, STATUS_NAMES } from './backlogOps.js';
 import WorkspaceHistory from './WorkspaceHistory';
+import WorkspaceAccess, { roleNames } from './WorkspaceAccess';
 import WorkspaceCsvImport, { CsvRows } from './WorkspaceCsvImport';
 import { addCsvTable, addWidget, categories, emptyWorkspace, GROUPS, groupName, MAX_DOCUMENT_BYTES, moveWidget, removeWidget, tableFields,
-  setChartInteraction, updateWidget, validateWorkspace, workspaceViews } from './workspaceDocument.js';
+  setChartInteraction, updateWidget, validateWorkspace, workspaceViews, workspaceRole, keepWorkspaceAccess } from './workspaceDocument.js';
 import './WorkspaceBuilder.css';
 
 const fileName = 'workspace.json';
@@ -101,7 +102,7 @@ function Bars({ rows, chart, csv, selected, onSelect }) {
   </figure>;
 }
 
-function Widget({ widget: w, doc, views, selectCategory, sourceProblem, isLoading, busy, commit }) {
+function Widget({ widget: w, doc, views, selectCategory, sourceProblem, isLoading, busy, readOnly, commit }) {
   const tables = doc.widgets.filter(w => w.type === 'table');
   const pos = doc.widgets.findIndex(item => item.id === w.id);
   const table = w.type === 'table' ? w : tables.find(table => table.id === w.tableId);
@@ -111,7 +112,7 @@ function Widget({ widget: w, doc, views, selectCategory, sourceProblem, isLoadin
   const change = patch => commit(next => updateWidget(next, w.id, patch));
   return <article className="wb-widget" aria-label={w.title}>
     <header><div><small>{w.type === 'table' ? (csv ? 'Таблица · CSV' : 'Таблица · Бэклог проекта') : (w.type === 'kpi' ? 'Показатель · ' : 'График · ') + table.title}</small><h3>{w.title}</h3></div>
-      <details className="wb-edit"><summary aria-label={'Настроить ' + w.title}>Настроить</summary>
+      {!readOnly && <details className="wb-edit"><summary aria-label={'Настроить ' + w.title}>Настроить</summary>
         <form onSubmit={e => { e.preventDefault(); const title = new FormData(e.currentTarget).get('title').trim(); if (title) change({title}); }}>
           <label>Название<input data-stream-action="fill" key={w.title} name="title" defaultValue={w.title} maxLength={120} required /></label>
           <button data-stream-action="click" disabled={busy}>Переименовать</button>
@@ -122,7 +123,7 @@ function Widget({ widget: w, doc, views, selectCategory, sourceProblem, isLoadin
           <button data-stream-action="click" disabled={busy || pos === doc.widgets.length - 1} onClick={() => commit(d => moveWidget(d, w.id, 1))}>Позже</button>
           <button data-stream-action="click" disabled={busy} onClick={() => commit(d => removeWidget(d, w.id))}>Удалить виджет</button>
         </div>
-      </details>
+      </details>}
     </header>
     <div className="wb-filters">
       {w.type === 'table' && csv ? <CsvFilter table={w} change={change} busy={busy} /> : w.type === 'table'
@@ -157,6 +158,8 @@ function ProjectCanvas({ projectRoot }) {
   const [incoming, setIncoming] = useState(null);
   const [csvOpen, setCsvOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const [actor,setActor] = useState(null);
   const [source, setSource] = useState({ tasks: [], loading: true, error: '' });
   const [selections, setSelections] = useState(() => new Map());
   function selectCategory(tableId, category) {
@@ -180,7 +183,8 @@ function ProjectCanvas({ projectRoot }) {
         try { raw = await invoke('sx_project_read', {projectRoot, name: fileName}); }
         catch (e) { if (!missing(e)) throw e; }
         const doc = raw === null ? emptyWorkspace() : validateWorkspace(JSON.parse(raw));
-        if (alive) { setSaved({ raw, doc }); setError(''); setPrevious(null); }
+        const identity = await invoke('sx_workspace_identity');
+        if (alive) { setActor(identity); setSaved({ raw, doc }); setError(''); setPrevious(null); }
       } catch (e) { if (alive) setError(message(e)); }
     }
     let reading = false;
@@ -200,19 +204,33 @@ function ProjectCanvas({ projectRoot }) {
     return () => { alive = false; mounted.current = false; clearInterval(timer); window.removeEventListener('streamxr-backlog', loadRows); };
   }, [projectRoot, reload]);
 
-  async function commit(transform, undo = false, notice = 'Сохранено в проекте') {
-    if (lock.current || !saved) return;
+  async function persist(write, notice, remember) {
+    if (lock.current || !saved || workspaceRole(saved.doc,actor) === 'viewer') return false;
     lock.current = true; setBusy(true); setError('');
     try {
-      const next = validateWorkspace(transform(saved.doc));
-      const raw = JSON.stringify(next);
-      await invoke('sx_project_write', { projectRoot, name:fileName, content:raw, expectedContent:saved.raw });
+      const raw = await write();
+      const doc = validateWorkspace(JSON.parse(raw));
       if (mounted.current) {
-        setSelections(new Map()); setPrevious(undo ? null : saved.doc); setSaved({ raw, doc:next });
-        setCsvOpen(false); setIncoming(null); setNotice(undo ? 'Изменение отменено' : notice);
+        setSelections(new Map()); setPrevious(remember ? saved.doc : null); setSaved({raw,doc});
+        setCsvOpen(false); setIncoming(null); setNotice(notice);
       }
-    } catch (e) { if (mounted.current) setError(message(e)); }
+      return true;
+    } catch (e) { if (mounted.current) setError(message(e)); return false; }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
+  }
+
+  function commit(transform, undo = false, notice = 'Сохранено в проекте') {
+    return persist(async () => {
+      const next = validateWorkspace(keepWorkspaceAccess(saved.doc,transform(saved.doc)));
+      const raw = JSON.stringify(next);
+      await invoke('sx_project_write',{projectRoot,name:fileName,content:raw,expectedContent:saved.raw});
+      return raw;
+    },undo ? 'Изменение отменено' : notice,!undo);
+  }
+
+  function saveEditors(editors) {
+    return persist(() => invoke('sx_workspace_set_editors',{projectRoot,editors,expectedContent:saved.raw}),
+      'Права сохранены',false);
   }
 
   function exportLayout() {
@@ -232,36 +250,45 @@ function ProjectCanvas({ projectRoot }) {
   }
 
   const doc = saved?.doc;
+  const role = doc ? workspaceRole(doc,actor) : 'viewer';
+  const readOnly = role === 'viewer';
+  const cannotEdit = busy || readOnly;
   const views = useMemo(() => doc ? workspaceViews(doc,source.tasks,selections) : new Map(), [doc,source.tasks,selections]);
   return <>
     {error && <div role="alert" className="wb-alert">{error}
       <button data-stream-action="click" disabled={busy} onClick={() => { setSelections(new Map()); setSaved(null); setReload(n => n + 1); }}>Перечитать</button></div>}
     {doc && <>
-      <div className="wb-toolbar">
-        <button className="wb-primary" data-stream-action="click" disabled={busy || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'table'))}>Добавить таблицу</button>
-        <button data-stream-action="click" disabled={busy || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'chart'))}>Добавить график</button>
-        <button data-stream-action="click" disabled={busy || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d,'kpi'))}>Добавить KPI</button>
-        <button data-stream-action="click" aria-expanded={csvOpen} disabled={busy || doc.widgets.length >= 64} onClick={() => setCsvOpen(v => !v)}>Импорт CSV</button>
-        <Select label="Раскладка" value={doc.layout} disabled={busy} options={[['columns','Колонки'],['rows','По вертикали']]} onChange={layout => commit(d => ({...d,layout}))} />
+      <div className="wb-toolbar" data-workspace-role={role}>
+        <button className="wb-primary" data-stream-action="click" disabled={cannotEdit || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'table'))}>Добавить таблицу</button>
+        <button data-stream-action="click" disabled={cannotEdit || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d, 'chart'))}>Добавить график</button>
+        <button data-stream-action="click" disabled={cannotEdit || !doc.widgets.some(w => w.type === 'table') || doc.widgets.length >= 64} onClick={() => commit(d => addWidget(d,'kpi'))}>Добавить KPI</button>
+        <button data-stream-action="click" aria-expanded={csvOpen} disabled={cannotEdit || doc.widgets.length >= 64} onClick={() => setCsvOpen(v => !v)}>Импорт CSV</button>
+        <Select label="Раскладка" value={doc.layout} disabled={cannotEdit} options={[['columns','Колонки'],['rows','По вертикали']]} onChange={layout => commit(d => ({...d,layout}))} />
         <details className="wb-file"><summary>Файл</summary><div className="wb-actions">
           <button data-stream-action="click" disabled={busy} onClick={exportLayout}>{doc.widgets.some(w => w.source === 'csv') ? 'Экспорт JSON с данными CSV' : 'Экспорт схемы'}</button>
-          <button data-stream-action="click" disabled={busy} onClick={() => picker.current.click()}>Импорт схемы</button>
+          <button data-stream-action="click" disabled={cannotEdit} onClick={() => picker.current.click()}>Импорт схемы</button>
           <input ref={picker} hidden type="file" accept=".json,application/json" onChange={e => {
             const file = e.target.files[0]; e.target.value = ''; void importLayout(file);
           }} />
         </div></details>
         <button data-stream-action="click" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}>История</button>
-        {previous && <button data-stream-action="click" disabled={busy} onClick={() => commit(() => previous, true)}>Отменить изменение</button>}
+        <button type="button" aria-expanded={accessOpen} onClick={() => setAccessOpen(open => !open)}>Доступ</button>
+        {doc.access && <span>{roleNames[role]}</span>}
+        {previous && !readOnly && <button data-stream-action="click" disabled={busy} onClick={() => commit(() => previous, true)}>Отменить изменение</button>}
       </div>
-      {historyOpen && <WorkspaceHistory projectRoot={projectRoot} current={doc} busy={busy}
+      {accessOpen && <WorkspaceAccess actor={actor} role={role} policy={doc.access} busy={busy} onSave={saveEditors} />}
+      {historyOpen && <WorkspaceHistory projectRoot={projectRoot} current={doc} busy={busy} readOnly={readOnly}
         onRestore={version => commit(() => version, false, 'Версия восстановлена')} />}
-      {csvOpen && <WorkspaceCsvImport busy={busy} onCancel={() => setCsvOpen(false)}
+      {csvOpen && !readOnly && <WorkspaceCsvImport busy={busy} onCancel={() => setCsvOpen(false)}
         onApply={(title,data) => commit(d => addCsvTable(d,title,data))} />}
-      {incoming && <div className="wb-alert">Открыть схему в этом проекте? Виджетов в файле · {incoming.widgets.length}
-        <button data-stream-action="click" disabled={busy} onClick={() => commit(() => incoming)}>Применить схему</button>
+      {incoming && !readOnly && <div className="wb-alert">Открыть схему в этом проекте? Виджетов в файле · {incoming.widgets.length}
+        {doc.access ? <span>Действующие права этого проекта сохранятся.</span>
+          : incoming.access && <span>Файл содержит права. Ваша роль после импорта · {roleNames[workspaceRole(incoming,actor)]}.</span>}
+        <button data-stream-action="click" disabled={cannotEdit} onClick={() => commit(() => incoming)}>Применить схему</button>
         <button onClick={() => setIncoming(null)}>Отмена</button></div>}
       <div role="status" className="wb-status">{busy ? 'Сохранение…' : notice}</div>
-      {!doc.widgets.length && <div className="wb-start"><h3>Добавьте первую таблицу</h3><p>Выберите бэклог проекта или импортируйте свой CSV. К таблице можно подключить график и показатель.</p></div>}
+      {!doc.widgets.length && <div className="wb-start"><h3>{readOnly ? 'В пространстве пока нет виджетов' : 'Добавьте первую таблицу'}</h3>
+        {!readOnly && <p>Выберите бэклог проекта или импортируйте свой CSV. К таблице можно подключить график и показатель.</p>}</div>}
       {[...views].filter(([,view]) => view.selected).map(([id,view]) =>
         <div className="wb-selection" key={id} role="status">
           <span>{doc.widgets.find(w => w.id === id).title} · {view.selected.label} · {view.visible.length} из {view.rows.length}</span>
@@ -269,7 +296,7 @@ function ProjectCanvas({ projectRoot }) {
         </div>)}
       <div className={'wb-canvas wb-' + doc.layout}>{doc.widgets.map(w =>
         <WidgetBoundary key={w.id}><Widget widget={w} doc={doc} views={views} selectCategory={selectCategory} isLoading={source.loading}
-          sourceProblem={source.error} busy={busy} commit={commit} /></WidgetBoundary>)}</div>
+          sourceProblem={source.error} busy={cannotEdit} readOnly={readOnly} commit={commit} /></WidgetBoundary>)}</div>
     </>}
     {!doc && !error && <p role="status">Открываю рабочее пространство…</p>}
   </>;

@@ -10,6 +10,25 @@ function onlyFields(record, fields) {
     Object.keys(record).every(key => fields.includes(key));
 }
 
+export const principalPattern = /^win-[0-9a-f]{64}$/;
+
+function validateAccess(policy) {
+  if (!onlyFields(policy,['owner','editors']) || typeof policy.owner !== 'string' || !principalPattern.test(policy.owner) ||
+      !Array.isArray(policy.editors) || policy.editors.length > 64 ||
+      policy.editors.some(id => typeof id !== 'string' || !principalPattern.test(id) || id === policy.owner) ||
+      new Set(policy.editors).size !== policy.editors.length) throw new Error('Проверьте владельца и список редакторов.');
+}
+
+export function workspaceRole(doc, actor) {
+  if (!actor) return 'viewer';
+  if (!doc.access || doc.access.owner === actor) return 'owner';
+  return doc.access.editors.includes(actor) ? 'editor' : 'viewer';
+}
+
+export function keepWorkspaceAccess(current, imported) {
+  return current.access ? {...imported,schemaVersion:4,access:current.access} : imported;
+}
+
 export function tableFields(table) {
   return table.source === 'csv'
     ? table.dataset.columns.map((name, index) => ['col:' + index, name])
@@ -36,10 +55,13 @@ function validateTable(w, version) {
 }
 
 export function validateWorkspace(doc) {
-  if (!onlyFields(doc, ['schemaVersion', 'layout', 'widgets']) || ![1,2,3].includes(doc.schemaVersion) ||
+  const fields = ['schemaVersion','layout','widgets'];
+  if (doc?.schemaVersion === 4) fields.push('access');
+  if (!onlyFields(doc, fields) || ![1,2,3,4].includes(doc.schemaVersion) ||
       !['columns', 'rows'].includes(doc.layout) || !Array.isArray(doc.widgets) || doc.widgets.length > 64) {
     throw new Error('Формат рабочего пространства не поддерживается.');
   }
+  if (doc.schemaVersion === 4) validateAccess(doc.access);
   if (doc.schemaVersion >= 2 && new TextEncoder().encode(JSON.stringify(doc)).length > MAX_DOCUMENT_BYTES) {
     throw new Error('Суммарный размер рабочего пространства превышает 2 МБ.');
   }
@@ -107,7 +129,7 @@ export function setChartInteraction(doc, id, minCount) {
   const next = {...chart};
   if (minCount === null) delete next.interaction;
   else next.interaction = {event:'category.select', action:'filterBoundTable', minCount};
-  return validateWorkspace({...doc, schemaVersion:minCount === null ? doc.schemaVersion : 3,
+  return validateWorkspace({...doc, schemaVersion:minCount === null ? doc.schemaVersion : Math.max(3,doc.schemaVersion),
     widgets:doc.widgets.map(w => w.id === id ? next : w)});
 }
 

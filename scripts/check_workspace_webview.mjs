@@ -5,7 +5,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [port, expectedVersion, output, csvFixture, downloads, phase] = process.argv.slice(2);
+import { prepareAccess, verifyAccess, editorProject, viewerProject } from './check_workspace_access.mjs';
+
+const [port, expectedVersion, output, csvFixture, downloads, phase, accessFlag] = process.argv.slice(2);
 const csvProject = {id:'csv-test', name:'Приёмка CSV', path:''};
 const importedProject = {id:'restored-test', name:'Восстановленный CSV', path:''};
 const actionsProject = {id:'actions-test', name:'Перенос правила', path:''};
@@ -53,7 +55,11 @@ async function command(method, params = {}) {
 
 async function evaluate(expression) {
   const reply = await command('Runtime.evaluate', {expression, awaitPromise:true, returnByValue:true});
-  if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
+  if (reply.exceptionDetails) {
+    const {exception, text} = reply.exceptionDetails;
+    // Native commands can reject with a string, which CDP exposes as value.
+    throw Error(exception?.description || exception?.value || text);
+  }
   return reply.result.value;
 }
 
@@ -369,7 +375,9 @@ async function checkBuilder(version) {
     status:i < 15 ? 'doing' : 'done', pri:i < 9 ? 'P1' : 'P2', zone:i % 3 ? 'Интерфейс' : 'Данные',
   }));
   await native('sx_project_write', {projectRoot, name:'backlog.json', content:JSON.stringify({tasks}), expectedContent:null});
-  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify(csvFixture ? [project, csvProject, importedProject, actionsProject] : [project])) + ')');
+  const projects = csvFixture ? [project, csvProject, importedProject, actionsProject] : [project];
+  if (accessFlag === '--access') projects.push(editorProject, viewerProject);
+  await evaluate('localStorage.setItem("streamxr.projects",' + JSON.stringify(JSON.stringify(projects)) + ')');
   await command('Page.reload');
   await delay(450);
   await openBuilder();
@@ -426,8 +434,13 @@ try {
   const version = await native('app_version');
   assert.equal(version, expectedVersion);
   assert.equal((await native('figma_autostart_status')).available, false, 'must run with isolated profile');
-  if (phase === 'verify-interactions') {
+  const driver = {evaluate, native, command, click, select, openBuilder, until, loadFile, output, downloads,
+    actionsProject, pickCategory, linkedCount, button, rowCount};
+  if (phase === 'verify-access') {
+    await verifyAccess(driver);
+  } else if (phase === 'verify-interactions' || phase === 'prepare-access') {
     await checkInteractionsAfterRestart();
+    if (phase === 'prepare-access') await prepareAccess(driver);
   } else if (phase === 'verify-history' || phase === 'prepare-interactions') {
     await checkHistory();
     if (phase === 'prepare-interactions') await checkChartInteractions();

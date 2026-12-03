@@ -60,5 +60,10 @@
 .wb-history>.wb-control { max-width:28rem; margin:12px 0; }
 .wb-history .wb-diff th { width:auto; }
 .wb-history .wb-diff tbody th { position:static; background:transparent; overflow-wrap:anywhere; }
+.wb-access>.wb-control,.wb-access form label { width:min(100%,32rem); }
+.wb-access input { width:100%; }
+.wb-access ul { list-style:none; margin:8px 0; padding:0; }
+.wb-access li { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+.wb-access code { overflow-wrap:anywhere; min-width:0; }
 .wb-kpi { color:var(--ds-muted); }
 .wb-kpi strong { display:block; color:var(--ds-heading); font-size:1.75rem; font-variant-numeric:tabular-nums; }

@@ -19,7 +19,7 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def run_webview(program, node, root, version, output, csv_args, phase):
+def run_webview(program, node, root, version, output, csv_args, phase, access):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -27,7 +27,7 @@ def run_webview(program, node, root, version, output, csv_args, phase):
                WEBVIEW2_USER_DATA_FOLDER=str(root / "webview"),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-address=127.0.0.1 --remote-debugging-port={port}")
     probe = [node, str(Path(__file__).with_name("check_workspace_webview.mjs")),
-             str(port), version, str(output), *csv_args, *([phase] if phase else [])]
+             str(port), version, str(output), *csv_args, *([phase] if phase else []), *(["--access"] if access else [])]
     with subprocess.Popen([program, "--background-update"], cwd=root, env=env,
                           creationflags=subprocess.CREATE_NO_WINDOW) as client:
         try:
@@ -43,7 +43,7 @@ def run_webview(program, node, root, version, output, csv_args, phase):
                 client.wait(timeout=15)
 
 
-def check(installer, version, output, csv, history, interactions):
+def check(installer, version, output, csv, history, interactions, access):
     installer = installer.resolve(strict=True)
     output.mkdir(parents=True, exist_ok=True)
     output = output.resolve()
@@ -64,16 +64,18 @@ def check(installer, version, output, csv, history, interactions):
         program = root / "streamxr.exe"
         report["executableSha256"] = digest(program)
         csv_args = []
-        if csv or history or interactions:
+        if csv or history or interactions or access:
             fixture = root / "Проверка поставки.csv"
             fixture.write_text("Отдел;Статус\nUX;Готово\nДанные;В работе\nUX;Готово\n", encoding="utf8")
             csv_args = [str(fixture), str(root / "downloads")]
-        if interactions:
+        if access:
+            phases = ["prepare-history", "prepare-interactions", "prepare-access", "verify-access"]
+        elif interactions:
             phases = ["prepare-history", "prepare-interactions", "verify-interactions"]
         else:
             phases = ["prepare-history", "verify-history"] if history else [None]
         report["isolatedProcesses"] = [
-            run_webview(program, node, root, version, output, csv_args, phase)
+            run_webview(program, node, root, version, output, csv_args, phase, access)
             for phase in phases
         ]
     (output / "package.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
@@ -87,5 +89,7 @@ if __name__ == "__main__":
     parser.add_argument("--csv", action="store_true", help="Also require the CSV, chart and KPI workflow")
     parser.add_argument("--history", action="store_true", help="Verify CSV and two-way history restore across complete app restarts")
     parser.add_argument("--interactions", action="store_true", help="Also check chart-driven filters and portable thresholds across three app launches")
+    parser.add_argument("--access", action="store_true", help="Also verify owner, editor and viewer using distinct disposable projects")
     arguments = parser.parse_args()
-    check(arguments.installer, arguments.version, arguments.output, arguments.csv, arguments.history, arguments.interactions)
+    check(arguments.installer, arguments.version, arguments.output, arguments.csv, arguments.history,
+          arguments.interactions, arguments.access)

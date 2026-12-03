@@ -7,6 +7,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use tauri::Manager;
 
+#[path = "workspace_access.rs"]
+mod access;
 #[path = "workspace_history.rs"]
 mod history;
 
@@ -152,10 +154,11 @@ fn validate_csv_table(table: &Value) -> Result<usize, String> {
 fn validate_workspace(value: &Value) -> Result<(), String> {
     let object = value.as_object().ok_or("Ожидался объект конструктора проекта.")?;
     let version = value["schemaVersion"].as_u64();
-    if !matches!(version, Some(1 | 2 | 3)) || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
-        || object.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "widgets")) {
+    if !matches!(version, Some(1 | 2 | 3 | 4)) || !matches!(value["layout"].as_str(), Some("columns" | "rows"))
+        || object.keys().any(|key| !matches!(key.as_str(), "schemaVersion" | "layout" | "widgets") && !(key == "access" && version == Some(4))) {
         return Err("Некорректная схема или раскладка конструктора проекта.".into());
     }
+    if version == Some(4) { access::validate(&value["access"])?; }
     if version >= Some(2) && serde_json::to_vec(value).map_err(|e| e.to_string())?.len() > 2 * 1024 * 1024 {
         return Err("Рабочее пространство превышает 2 МБ.".into());
     }
@@ -194,7 +197,7 @@ fn validate_workspace(value: &Value) -> Result<(), String> {
                 let table = widget["tableId"].as_str().ok_or("Виджету нужна таблица проекта.")?;
                 linked.push((widget, table, kpi));
                 if kpi { &["id","type","title","tableId"] }
-                else if version == Some(3) {
+                else if version >= Some(3) {
                     if let Some(rule) = fields.get("interaction") {
                         if rule.as_object().is_none_or(|fields| fields.len() != 3)
                             || rule["event"] != "category.select" || rule["action"] != "filterBoundTable"
@@ -990,6 +993,10 @@ pub fn sx_project_read(app: tauri::AppHandle, project_root: String, name: String
 fn bind_project_files(dir: &Path, old: &str, new: &str) -> Result<(), String> {
     if old.trim().is_empty() || new.trim().is_empty() { return Err("Нужны исходный проект и папка.".into()); }
     if project_key(old) == project_key(new) { return Ok(()); }
+    let target = read_json(&project_path(dir,new,"workspace.json")?,Value::Null)?;
+    if target.get("access").is_some() {
+        access::allow_content(&target,&target,&access::identity()?)?;
+    }
     let mut copies = Vec::new();
     for name in ["backlog.json", "backlog_log.json", "workspace.json"] {
         let from = project_path(dir, old, name)?;
@@ -1056,6 +1063,37 @@ pub async fn sx_project_write(
 }
 
 #[tauri::command]
+pub fn sx_workspace_identity() -> Result<String,String> { access::identity() }
+
+fn update_workspace_editors(dir: &Path, project: &str, editors: Vec<String>, expected: Option<&str>) -> Result<String,String> {
+    let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
+    let path = project_path(dir,project,"workspace.json")?;
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(raw) => Some(raw),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.to_string()),
+    };
+    if existing.as_deref() != expected { return Err("Конструктор изменился. Обновите проект перед записью.".into()); }
+    let current = match &existing {
+        Some(raw) => serde_json::from_str(raw).map_err(|e|e.to_string())?,
+        None => json!({"schemaVersion":1,"layout":"columns","widgets":[]}),
+    };
+    validate_workspace(&current)?;
+    let updated = access::update(&current,&access::identity()?,editors)?;
+    validate_workspace(&updated)?;
+    let raw = serde_json::to_string(&updated).map_err(|e|e.to_string())?;
+    history::prepare(dir,project,existing.as_deref(),&updated)?;
+    atomic(&path,raw.as_bytes())?;
+    Ok(raw)
+}
+
+#[tauri::command]
+pub async fn sx_workspace_set_editors(app: tauri::AppHandle, project_root: String, editors: Vec<String>, expected_content: Option<String>) -> Result<String,String> {
+    tauri::async_runtime::spawn_blocking(move || update_workspace_editors(&root(&app)?,&project_root,editors,expected_content.as_deref()))
+        .await.map_err(|e|e.to_string())?
+}
+
+#[tauri::command]
 pub async fn sx_workspace_history(app: tauri::AppHandle, project_root: String) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let dir = root(&app)?;
@@ -1088,6 +1126,11 @@ fn write_project_file(dir: &Path, project: &str, name: &str, content: &str, expe
         if name == "workspace.json" {
             if existing.as_deref() != expected {
                 return Err("Конструктор изменился. Обновите проект перед записью.".into());
+            }
+            if let Some(raw) = &existing {
+                let current:Value = serde_json::from_str(raw).map_err(|e|e.to_string())?;
+                validate_workspace(&current)?;
+                if current.get("access").is_some() { access::allow_content(&current,&data,&access::identity()?)?; }
             }
             validate_workspace(&data)?;
             history::prepare(dir, project, existing.as_deref(), &data)?;
@@ -1209,6 +1252,67 @@ mod tests {
             *invalid.pointer_mut(pointer).unwrap() = bad;
             assert!(validate_workspace(&invalid).is_err(), "{pointer}");
         }
+    }
+
+    #[test]
+    fn portable_workspace_roles_keep_the_current_authority_on_edit_and_restore() {
+        let owner = format!("win-{}", "a".repeat(64));
+        let editor = format!("win-{}", "b".repeat(64));
+        let viewer = format!("win-{}", "c".repeat(64));
+        let previous = workspace_fixture();
+        let managed = access::update(&previous,&owner,vec![editor.clone()]).unwrap();
+        assert!(validate_workspace(&managed).is_ok());
+        let mut updated = managed.clone(); updated["layout"] = json!("rows");
+        assert!(access::allow_content(&managed,&updated,&editor).is_ok());
+        assert!(access::allow_content(&managed,&updated,&viewer).is_err());
+        assert!(access::allow_content(&managed,&previous,&editor).is_err());
+        assert!(access::allow_content(&managed,&previous,&owner).is_err());
+        assert!(access::update(&managed,&editor,vec![]).is_err());
+        assert!(access::update(&managed,&viewer,vec![]).is_err());
+        for bad in [vec![editor.clone(),editor.clone()],vec![owner.clone()],vec!["not-an-account".into()]] {
+            assert!(access::update(&managed,&owner,bad).is_err());
+        }
+        let revoked = access::update(&managed,&owner,vec![]).unwrap();
+        assert_eq!(access::role(&revoked["access"],&editor).unwrap(),"viewer");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn native_workspace_write_and_snapshot_merge_respect_persisted_owner() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let user = access::identity().unwrap();
+        assert!(access::valid_principal(&user));
+        let foreign = format!("win-{}", "d".repeat(64));
+        assert_ne!(user,foreign);
+        let private = workspace_fixture();
+        let managed = access::update(&private,&foreign,vec![user.clone()]).unwrap();
+        let raw = managed.to_string();
+        let filename = "workspace.json";
+        let project = "project:grants";
+        write_project_file(dir,project,filename,&raw,None,None).unwrap();
+        assert!(update_workspace_editors(dir,project,vec![],Some(&raw)).is_err());
+        assert!(write_project_file(dir,project,filename,&private.to_string(),Some(&raw),None).is_err());
+        let mut changed = managed.clone(); changed["layout"] = json!("rows");
+        write_project_file(dir,project,filename,&changed.to_string(),Some(&raw),None).unwrap();
+        let snapshot = export_data(dir).unwrap();
+        let restored = tempfile::tempdir().unwrap();
+        import_data(restored.path(),&snapshot).unwrap();
+        assert_eq!(read_json(&project_path(restored.path(),project,filename).unwrap(),Value::Null).unwrap(),changed);
+        let viewer = access::update(&private,&foreign,vec![]).unwrap();
+        let viewer_raw = viewer.to_string();
+        let target = "project:viewer";
+        write_project_file(dir,target,filename,&viewer_raw,None,None).unwrap();
+        assert!(write_project_file(dir,target,filename,&raw,Some(&viewer_raw),None).is_err());
+        assert!(bind_project_files(dir,project,target).is_err());
+        let mut incoming = snapshot.clone();
+        incoming["projects"][project_key(target)] = json!({"workspace":managed});
+        import_data(dir,&incoming).unwrap();
+        assert_eq!(read_json(&project_path(dir,target,filename).unwrap(),Value::Null).unwrap(),viewer);
+        let local = "project:owner";
+        let first = update_workspace_editors(dir,local,vec![],None).unwrap();
+        assert!(update_workspace_editors(dir,local,vec![foreign],None).is_err());
+        assert_eq!(serde_json::from_str::<Value>(&first).unwrap()["access"]["owner"],user);
     }
 
     #[test]

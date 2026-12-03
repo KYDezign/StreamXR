@@ -2,7 +2,7 @@ import test from 'node:test';
 import { workspaceDiff } from './src/workspaceDiff.js';
 import assert from 'node:assert/strict';
 import { addCsvTable, addWidget, categories, distribution, emptyWorkspace, moveWidget, removeWidget, updateWidget,
-  setChartInteraction, validateWorkspace, visibleTasks, workspaceViews } from './src/workspaceDocument.js';
+  setChartInteraction, validateWorkspace, visibleTasks, workspaceViews, workspaceRole, keepWorkspaceAccess } from './src/workspaceDocument.js';
 
 const tasks = [{ id:'B1', pri:'P0', status:'doing', zone:'Продукт' },
   { id:'B2', pri:'P1', status:'done', zone:'Выпуск' },
@@ -93,6 +93,22 @@ test('category rules intersect the existing backlog filter and keep stable statu
   assert.deepEqual(workspaceViews(doc,tasks,selections).get('t').visible.map(t => t.id),['B1','B3']);
   assert.equal(workspaceViews(updateWidget(doc,'g',{groupBy:'area'}),tasks,selections).get('t').selected,null);
   assert.throws(() => validateWorkspace({...doc,schemaVersion:2}));
+});
+
+test('portable access grants match identities and old revisions restore content with the active grants', () => {
+  const owner = 'win-' + 'a'.repeat(64), editor = 'win-' + 'b'.repeat(64), other = 'win-' + 'c'.repeat(64);
+  let before = addWidget(addWidget(emptyWorkspace(),'table','t'),'chart','g');
+  const access = {owner,editors:[editor]};
+  const protectedDoc = validateWorkspace({...before,schemaVersion:4,access});
+  assert.deepEqual([owner,editor,other,null].map(id => workspaceRole(protectedDoc,id)),['owner','editor','viewer','viewer']);
+  assert.deepEqual(keepWorkspaceAccess(before,protectedDoc),protectedDoc);
+  before = {...before,layout:'rows'};
+  assert.deepEqual(keepWorkspaceAccess(protectedDoc,before),{...before,schemaVersion:4,access});
+  assert.deepEqual(setChartInteraction(protectedDoc,'g',1).access,access);
+  assert.deepEqual(validateWorkspace(JSON.parse(JSON.stringify(protectedDoc))),protectedDoc);
+  for (const bad of [undefined,{},null,{owner,editors:[owner]}, {owner,editors:[editor,editor]}, {owner,editors:['local']},
+      {owner,editors:[],viewer:'all'}]) assert.throws(() => validateWorkspace({...protectedDoc,access:bad}));
+  assert.throws(() => validateWorkspace({...protectedDoc,schemaVersion:3}));
 });
 
 test('rejects broken links, duplicate IDs and embedded data without losing the original', () => {

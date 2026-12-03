@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { validateWorkspace } from './workspaceDocument.js';
+import { validateWorkspace, keepWorkspaceAccess } from './workspaceDocument.js';
 import { workspaceDiff } from './workspaceDiff.js';
 
 const time = new Intl.DateTimeFormat('ru-RU', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const message = e => String(e?.message || e);
 
-export default function WorkspaceHistory({projectRoot, current, busy, onRestore}) {
+export default function WorkspaceHistory({projectRoot, current, busy, readOnly, onRestore}) {
   const [list, setList] = useState(null);
   const [id, setId] = useState('');
   const [preview, setPreview] = useState(null);
@@ -29,7 +29,8 @@ export default function WorkspaceHistory({projectRoot, current, busy, onRestore}
     return () => { live = false; };
   }, [projectRoot,id,current,selected,retry]);
   const active = selected && preview?.id === id && preview.current === current ? preview : null;
-  const diff = useMemo(() => active?.doc ? workspaceDiff(current,active.doc) : [], [current,active]);
+  const target = useMemo(() => active?.doc && keepWorkspaceAccess(current,active.doc),[current,active]);
+  const diff = useMemo(() => target ? workspaceDiff(current,target) : [],[current,target]);
   const error = list?.error || active?.error;
   return <section className="wb-history" aria-label="История рабочего пространства">
     <h3>История версий</h3>
@@ -49,7 +50,8 @@ export default function WorkspaceHistory({projectRoot, current, busy, onRestore}
               <tbody>{diff.map((row,i) => <tr key={i}><th scope="row">{row.label}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody>
             </table>
           </div>
-          <button data-stream-action="click" disabled={busy || !diff.length} onClick={() => onRestore(active.doc)}>Восстановить версию</button>
+          {current.access && <p className="wb-empty">При восстановлении сохраняются действующие права.</p>}
+          <button data-stream-action="click" disabled={busy || readOnly || !diff.length} onClick={() => onRestore(target)}>Восстановить версию</button>
         </>}
       </>}
   </section>;
