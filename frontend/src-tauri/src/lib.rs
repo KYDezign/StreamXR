@@ -1648,8 +1648,9 @@ fn start_release(package_built: bool) -> Result<String, String> {
     ))
 }
 
-const SHELL_ALLOW: [&str; 19] = [
-    "python verify_python.py", "python programs.py",
+const SHELL_ALLOW: [&str; 30] = [
+    "python verify_python.py",
+    "python programs.py",
     "python check_project.py",
     "python backlog.py",
     "python -m py_compile",
@@ -1661,13 +1662,23 @@ const SHELL_ALLOW: [&str; 19] = [
     "python repo_hygiene.py",
     "python ai_harness.py",
     "python mistakes.py",
-
     "python stream_self.py",
     "python stream_selfknowledge.py",
     "python auto_builder.py",
     "git fetch",
     "git rev-parse",
     "git branch",
+    "python -m pytest",
+    "python -V",
+    "python -m pip",
+    "python stream_status.py",
+    "python repo_warden.py",
+    "cargo test",
+    "cargo build",
+    "npm run",
+    "git show",
+    "git add",
+    "git commit",
 ];
 
 fn installed_asset(root: &std::path::Path, name: &str, expected: &str) -> Value {
