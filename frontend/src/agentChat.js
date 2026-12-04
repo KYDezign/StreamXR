@@ -1079,7 +1079,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const editorPrompt = editorScope?.prompt || clean;
     const planningBacklog = !approvedReceipt && /^\s*(?:(?:стрим|streamxr)[,!\s]+)?(?:сначала\s+)?(?:обнови|пополни|составь|пересобери|сформируй)\s+(?:(?:наш|свой|рабочий|проектный|весь|единый|новый)\s+)*б[эе]клог(?=\s|[.,!:]|$)/iu.test(clean);
     const figmaTask = !planningBacklog && !internalOnly && !comparison && !figmaExcluded && (plannedFigma || mentionsFigmaEditor(clean));
-    const readOnly = !planRequired;
+    const readOnly = !planRequired && Boolean(backlogRoot);
     const taskIds = [...new Set((clean.match(/\bB[0-9]+\b/giu) || []).map(id => id.toUpperCase()))];
     const namedRead = readOnly && backlogRoot && taskIds.length === 1 && /через\s+backlog\.get_task/iu.test(clean) && !/не\s+(?:читай|используй|через)|без\s+backlog/iu.test(clean) ? taskIds[0] : '';
     const figmaCreateTask = figmaTask && !readOnly && !restrictions.figma && (/\bfigma_bridge\.figma_(?:page|create|update|prototype)\b/u.test(approvedReceipt?.detail || '')
@@ -1165,7 +1165,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const toolsBy = { ...fullCatalog };
     for (const id of Object.keys(toolsBy)) if (id !== 'figma_bridge' && /^figma(?:[_-]?mcp)?$/i.test(id)) delete toolsBy[id]; // PATCH_FIGMA_MCP_PURGE
     if (!preflightFigma) delete toolsBy.figma_bridge;
-    if (restrictions.repository) {
+    if (restrictions.repository && backlogRoot) {
       delete toolsBy.shell;
       if (toolsBy.files) toolsBy.files = toolsBy.files.filter(({ name }) => riskOf('files', name) === 'read');
     }
