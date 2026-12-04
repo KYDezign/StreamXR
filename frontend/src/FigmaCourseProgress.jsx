@@ -78,9 +78,9 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       <div className="arsenal-chips">
         {fileKnown && <button type="button" disabled={busy} onClick={() => act('figma_course_show')}>Показать в Figma</button>}
         {runtime && <button type="button" disabled={busy} onClick={() => act(runtime.enabled ? 'figma_course_pause' : 'figma_course_start')}>
-          {runtime.enabled ? 'Приостановить' : 'Начать или продолжить'}</button>}
+          {runtime.enabled ? 'Приостановить' : 'Изучай'}</button>}
       </div></div>
-    {runtime && !fileKnown && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
+    {runtime && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
       placeholder="https://www.figma.com/design/…" onChange={event => setFile(event.target.value)} /></label>}
     {error && <p role="alert">{error}</p>}{warning && <p role="status">{warning}</p>}
     <LiveLearningFlow flow={runtime?.activity} enabled={runtime?.enabled} />

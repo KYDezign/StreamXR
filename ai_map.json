@@ -1,0 +1,55 @@
+{
+    "install":  "C:\\Users\\Карпович Ян\\AppData\\Local\\Programs\\StreamXR",
+    "resources":  [
+                      {
+                          "target":  "resources/figma-course/",
+                          "source":  "target/figma-course/",
+                          "state":  "РАЗНО 65/73"
+                      },
+                      {
+                          "target":  "resources/brand/stream-mark.ico",
+                          "source":  "icons/icon.ico",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/bridge/streamxr-figma-startup.exe",
+                          "source":  "../../tools/streamxr-watch/target/release/streamxr-figma-startup.exe",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/mcp/streamxr_mcp_http.cjs",
+                          "source":  "../../tools/streamxr_mcp_http.cjs",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/mcp/streamxr_mcp_server.js",
+                          "source":  "../../tools/streamxr_mcp_server.js",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/mcp/streamxr-watch.exe",
+                          "source":  "../../tools/streamxr-watch/target/release/streamxr-watch.exe",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/plugins/figma/manifest.json",
+                          "source":  "../../figma-bridge/manifest.json",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/plugins/figma/code.js",
+                          "source":  "../../figma-bridge/code.js",
+                          "state":  "ХЕШ OK"
+                      },
+                      {
+                          "target":  "resources/plugins/figma/ui.html",
+                          "source":  "../../figma-bridge/ui.html",
+                          "state":  "ХЕШ OK"
+                      }
+                  ],
+    "appVersion":  "0.19.5",
+    "repo":  "D:\\XR\\StreamXR",
+    "generated":  "2026-12-04T15:46:46",
+    "repoVersion":  "0.19.5",
+    "bridgeVersion":  "0.11.8"
+}
