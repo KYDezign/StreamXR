@@ -2388,10 +2388,7 @@ function StreamApp({ archive }) {
   const [chats, setChats] = useState(archive.initial);
   const [historyError, setHistoryError] = useState('');
   const [saveAttempt, setSaveAttempt] = useState(0);
-  const [projectId, setProjectId] = useState(() => {
-    const id = load('streamxr.currentProject', null);
-    return projects.some(item => item.id === id) ? id : null;
-  });
+  const [projectId, setProjectId] = useState(null);
   useEffect(() => save('streamxr.currentProject', projectId), [projectId]);
   const [sectionId, setSectionId] = useState(null);
   const [workConsoleOpen, setWorkConsoleOpen] = useState(false);
