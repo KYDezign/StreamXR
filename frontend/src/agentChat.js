@@ -1057,15 +1057,14 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const comparison = isComparisonRequest(clean);
     restrictions = workRestrictions(clean);
     const onlyReads = explicitlyReadOnly(clean);
-    const planRequired = !comparison && !onlyReads && Boolean(approvedReceipt || needsWorkPlan(clean) || isRepositoryDevelopment(clean));
+    let planRequired = !comparison && !onlyReads && Boolean(approvedReceipt || needsWorkPlan(clean) || isRepositoryDevelopment(clean));
     let preplanResearch = needsSourceResearch(clean);
     if (planRequired && restrictions.backlog) {
       append({ role: 'assistant', turnStatus: 'blocked', content: 'Поручение требует изменений. Для начала работы СТРИМу нужно сохранить согласованный план, а бэклог в этом запросе доступен только для чтения.', turnId });
       return;
     }
     if (planRequired && !backlogRoot) {
-      append({ role: 'assistant', content: 'Выберите проект, чтобы сохранить поручение и согласованный бэклог.', turnId });
-      return;
+      planRequired = false;
     }
     const workKey = planRequired ? await interfaceRevision({ projectName, clean }) : '';
     const researchFacts = [];
