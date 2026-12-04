@@ -1,6 +1,6 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.11.7';
+const BRIDGE_RELEASE = '0.11.8';
 figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
@@ -1330,7 +1330,7 @@ async function run(tool, args) {
   if (tool === 'figma_design_context') return designContext(args);
   if (tool === 'figma_token_snapshot') return tokenSnapshot(args);
   if (tool === 'figma_help') return HELP;
-  if(tool==='figma_study_notes')return {records:await figma.clientStorage.getAsync(studyKey) || []};
+  if(tool==='figma_study_notes'){const local=await figma.clientStorage.getAsync(studyKey) || [];const core=Array.isArray(args.records)?args.records:null;if(core){const map=new Map(local.filter(x=>x&&x.key).map(x=>[x.key,x]));for(const r of core)if(r&&r.key)map.set(r.key,r);const merged=[...map.values()];await figma.clientStorage.setAsync(studyKey,merged);return {records:merged,syncedFromCore:core.length};}return {records:local};}
   if (tool === 'figma_session') return { file: figma.root.name, ...await streamDSIdentity(), session: bridgeSession, page: figma.currentPage.id, outputScope: 3, activityPanel: 1, inspectAppearance: 1, variableFaces: 1, stableAsIs: 1, independentTextRead: 1 };
 
   if (tool === 'figma_info') {
