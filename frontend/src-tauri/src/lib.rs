@@ -1257,8 +1257,9 @@ fn start_release() -> Result<String, String> {
     ))
 }
 
-const SHELL_ALLOW: [&str; 16] = [
-    "python verify_python.py", "python programs.py",
+const SHELL_ALLOW: [&str; 30] = [
+    "python verify_python.py",
+    "python programs.py",
     "python check_project.py",
     "python backlog.py",
     "python -m py_compile",
@@ -1270,10 +1271,23 @@ const SHELL_ALLOW: [&str; 16] = [
     "python repo_hygiene.py",
     "python ai_harness.py",
     "python mistakes.py",
-
     "python stream_self.py",
     "python stream_selfknowledge.py",
     "python auto_builder.py",
+    "python stream_status.py",
+    "python repo_warden.py",
+    "python -m pytest",
+    "python -V",
+    "python -m pip",
+    "git fetch",
+    "git rev-parse",
+    "git branch",
+    "git show",
+    "git add",
+    "git commit",
+    "cargo test",
+    "cargo build",
+    "npm run",
 ];
 
 #[tauri::command]

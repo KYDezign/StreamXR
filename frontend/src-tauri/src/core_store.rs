@@ -1,0 +1,893 @@
+// Собственное хранилище знаний и переносимых состояний СТРИМа.
+use base64::Engine;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
+use tauri::Manager;
+
+static STORE_LOCK: Mutex<()> = Mutex::new(());
+const SEED: &str = include_str!("knowledge_seed.factory.json");
+
+fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let base = match crate::data_dir_override() {
+        Some(path) => path,
+        None => app.path().app_data_dir().map_err(|error| error.to_string())?,
+    };
+    let path = base.join("stream-core");
+    std::fs::create_dir_all(&path).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn relative(value: &str) -> Result<PathBuf, String> {
+    let path = Path::new(value);
+    if value.is_empty() || value.contains('\\') || value.contains(':')
+        || !path.components().all(|part| matches!(part, Component::Normal(_)))
+    {
+        return Err("Нужен внутренний относительный путь без переходов между папками.".into());
+    }
+    Ok(path.to_path_buf())
+}
+
+fn inside(base: &Path, key: &str) -> Result<PathBuf, String> {
+    let target = base.join(relative(key)?);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        let canonical = parent.canonicalize().map_err(|error| error.to_string())?;
+        let allowed = base.canonicalize().map_err(|error| error.to_string())?;
+        if !canonical.starts_with(allowed) {
+            return Err("Ссылка ведёт за границы собственного хранилища.".into());
+        }
+    }
+    if target.symlink_metadata().map(|meta| meta.file_type().is_symlink()).unwrap_or(false) {
+        return Err("Символьная ссылка в хранилище не поддерживается.".into());
+    }
+    Ok(target)
+}
+
+fn read_json(path: &Path, fallback: Value) -> Result<Value, String> {
+    match std::fs::read(path) {
+        Ok(data) => serde_json::from_slice(&data).map_err(|error| format!("{}: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(fallback),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let parent = path.parent().ok_or("Нет папки назначения")?;
+    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let temporary = parent.join(format!(".pending-{}", uuid::Uuid::new_v4()));
+    let outcome = (|| {
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true)
+            .open(&temporary).map_err(|error| error.to_string())?;
+        file.write_all(bytes).map_err(|error| error.to_string())?;
+        file.sync_all().map_err(|error| error.to_string())?;
+        drop(file);
+        std::fs::rename(&temporary, path).map_err(|error| error.to_string())
+    })();
+    if outcome.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    outcome
+}
+
+fn write_json(path: &Path, value: &Value) -> Result<(), String> {
+    atomic(path, &serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?)
+}
+
+pub(crate) fn read_learning_state(app: &tauri::AppHandle, key: &str) -> Result<Value, String> {
+    read_json(&inside(&root(app)?, key)?, Value::Null)
+}
+
+pub(crate) fn save_learning_state(app: &tauri::AppHandle, key: &str, value: &Value) -> Result<(), String> {
+    write_json(&inside(&root(app)?, key)?, value)
+}
+
+pub(crate) fn save_learning_note(app: &tauri::AppHandle, topic: &str, body: &str) -> Result<String, String> {
+    if !valid_id(topic) {
+        return Err("Недопустимый ID учебного направления.".into());
+    }
+    let key = format!("learning/editors/{topic}.md");
+    let store = root(app)?.join("knowledge");
+    atomic(&inside(&store, &key)?, body.as_bytes())?;
+    Ok(key)
+}
+
+fn bytes(entry: &Value) -> Result<Vec<u8>, String> {
+    let content = entry["content"].as_str().ok_or("Нет содержимого материала")?;
+    if entry["encoding"] == "base64" {
+        base64::engine::general_purpose::STANDARD.decode(content).map_err(|error| error.to_string())
+    } else {
+        Ok(content.as_bytes().to_vec())
+    }
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 120 && !id.starts_with('.') && !id.contains("..")
+        && id.chars().all(|letter| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.'))
+}
+
+fn validate_snapshot(snapshot: &Value) -> Result<(), String> {
+    if snapshot["schemaVersion"] != 1 {
+        return Err("Неподдерживаемая версия резервной копии.".into());
+    }
+    for group in ["agents", "skills", "models", "journal", "decisions"] {
+        if !snapshot[group].is_array() {
+            return Err(format!("В копии нет массива {group}."));
+        }
+    }
+    let agents: Vec<crate::stream_core::SxAgent> = serde_json::from_value(snapshot["agents"].clone())
+        .map_err(|error| error.to_string())?;
+    let skills: Vec<crate::stream_core::SxSkill> = serde_json::from_value(snapshot["skills"].clone())
+        .map_err(|error| error.to_string())?;
+    for id in agents.iter().map(|item| item.id.as_str()).chain(skills.iter().map(|item| item.id.as_str())) {
+        if !valid_id(id) { return Err(format!("Недопустимый ID {id}")); }
+    }
+    for model in snapshot["models"].as_array().ok_or("Нет моделей")? {
+        if model["id"].as_str().filter(|id| !id.is_empty()).is_none() { return Err("У модели нет ID".into()); }
+    }
+    for skill in skills {
+        if !snapshot["skillBodies"][&skill.id].is_string() {
+            return Err(format!("Нет текста навыка {}", skill.id));
+        }
+    }
+    let documents = snapshot["documents"].as_object().ok_or("Нет списка материалов")?;
+    for (key, entry) in documents {
+        relative(key)?;
+        bytes(entry)?;
+    }
+    let projects = snapshot["projects"].as_object().ok_or("Нет списка проектов")?;
+    for (key, project) in projects {
+        if !valid_id(key) || !project["backlog"]["tasks"].is_array() {
+            return Err(format!("Некорректный проект {key}"));
+        }
+    }
+    Ok(())
+}
+
+fn archive(dir: &Path, category: &str, id: &str, value: &Value) -> Result<(), String> {
+    let data = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+    atomic(&dir.join("conflicts").join(category).join(format!("{}-{}.json", hash(id.as_bytes()), hash(&data))), &data)
+}
+
+fn merge_records(dir: &Path, group: &str, incoming: &Value) -> Result<(), String> {
+    let path = dir.join(format!("{group}.json"));
+    let current = read_json(&path, json!([]))?;
+    let mut records = current.as_array().ok_or("Повреждён локальный реестр")?.clone();
+    for item in incoming.as_array().ok_or("Ожидался массив записей")? {
+        let id = item["id"].as_str().ok_or("Нет ID записи")?;
+        let found = records.iter().position(|old| old["id"] == id && (group != "models" || old["provider"] == item["provider"]));
+        match found {
+            None => records.push(item.clone()),
+            Some(index) if records[index] == *item => (),
+            Some(index) => {
+                if item["updated"].as_u64().unwrap_or(0) > records[index]["updated"].as_u64().unwrap_or(0) {
+                    archive(dir, group, id, &records[index])?;
+                    records[index] = item.clone();
+                } else {
+                    archive(dir, group, id, item)?;
+                }
+            }
+        }
+    }
+    write_json(&path, &json!(records))
+}
+
+fn json_lines(path: &Path) -> Result<Vec<Value>, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(error) => return Err(error.to_string()),
+    };
+    text.lines().filter(|line| !line.trim().is_empty())
+        .map(|line| serde_json::from_str(line).map_err(|error| error.to_string())).collect()
+}
+
+fn merge_lines(path: &Path, incoming: &Value) -> Result<(), String> {
+    let mut rows = json_lines(path)?;
+    let mut existing = BTreeMap::<String, usize>::new();
+    for row in &rows { *existing.entry(row.to_string()).or_default() += 1; }
+    for row in incoming.as_array().ok_or("Нет журнала в копии")? {
+        if let Some(count) = existing.get_mut(&row.to_string()) {
+            if *count > 0 { *count -= 1; continue; }
+        }
+        rows.push(row.clone());
+    }
+    rows.sort_by_key(|row| row["t"].as_i64().unwrap_or(0));
+    let text = rows.iter().map(Value::to_string).collect::<Vec<_>>().join("\n") + "\n";
+    atomic(path, text.as_bytes())
+}
+
+fn import_data(dir: &Path, snapshot: &Value) -> Result<(), String> {
+    validate_snapshot(snapshot)?;
+    let previous_skills = read_json(&dir.join("skills.json"), json!([]))?;
+    merge_records(dir, "agents", &snapshot["agents"])?;
+    merge_records(dir, "skills", &snapshot["skills"])?;
+    merge_records(dir, "models", &snapshot["models"])?;
+    let selected = read_json(&dir.join("skills.json"), json!([]))?;
+    for skill in snapshot["skills"].as_array().ok_or("Нет навыков")? {
+        let id = skill["id"].as_str().ok_or("Нет ID")?;
+        let path = inside(&dir.join("skills"), &format!("{id}.md"))?;
+        let incoming = snapshot["skillBodies"][id].as_str().ok_or("Нет тела навыка")?;
+        let chosen = selected.as_array().ok_or("Нет реестра")?.iter().find(|row| row["id"] == id);
+        if !path.exists() || chosen == Some(skill) {
+            if path.exists() {
+                let old_body = std::fs::read_to_string(&path).map_err(|error| error.to_string())?;
+                if old_body != incoming {
+                    archive(dir, "skill-bodies", id, &json!({"body":old_body,"metadata":previous_skills}))?;
+                }
+            }
+            atomic(&path, incoming.as_bytes())?;
+        } else if std::fs::read_to_string(&path).map_err(|error| error.to_string())? != incoming {
+            archive(dir, "skill-bodies", id, &json!({"body":incoming,"metadata":skill}))?;
+        }
+    }
+    let knowledge = dir.join("knowledge");
+    std::fs::create_dir_all(&knowledge).map_err(|error| error.to_string())?;
+    for (key, entry) in snapshot["documents"].as_object().ok_or("Нет материалов")? {
+        let path = inside(&knowledge, key)?;
+        let content = bytes(entry)?;
+        if path.exists() && std::fs::read(&path).map_err(|error| error.to_string())? != content {
+            archive(dir, "documents", key, entry)?;
+        } else {
+            atomic(&path, &content)?;
+        }
+    }
+    for (key, project) in snapshot["projects"].as_object().ok_or("Нет проектов")? {
+        let folder = dir.join("projects").join(key);
+        let path = folder.join("backlog.json");
+        if !path.exists() {
+            write_json(&path, &project["backlog"])?;
+            write_json(&folder.join("backlog_log.json"), &project["log"])?;
+        } else {
+            let local = read_json(&path, json!({}))?;
+            if local != project["backlog"] {
+                archive(dir, "projects", key, project)?;
+                let mut merged = local.clone();
+                if let (Some(current), Some(other)) = (merged["tasks"].as_array_mut(), project["backlog"]["tasks"].as_array()) {
+                    for task in other {
+                        if !current.iter().any(|row| row["id"] == task["id"]) { current.push(task.clone()); }
+                    }
+                }
+                write_json(&path, &merged)?;
+            }
+        }
+    }
+    merge_lines(&dir.parent().ok_or("Нет профиля")?.join("journal.jsonl"), &snapshot["journal"])?;
+    merge_lines(&dir.join("decisions.jsonl"), &snapshot["decisions"])?;
+    Ok(())
+}
+
+fn collect_documents(base: &Path, path: &Path, out: &mut BTreeMap<String, Value>) -> Result<(), String> {
+    if !path.exists() { return Ok(()); }
+    for entry in std::fs::read_dir(path).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let kind = entry.file_type().map_err(|error| error.to_string())?;
+        if kind.is_symlink() { continue; }
+        if kind.is_dir() { collect_documents(base, &entry.path(), out)?; }
+        else if kind.is_file() {
+            let key = entry.path().strip_prefix(base).map_err(|error| error.to_string())?.to_string_lossy().replace('\\', "/");
+            let raw = std::fs::read(entry.path()).map_err(|error| error.to_string())?;
+            let value = match String::from_utf8(raw.clone()) {
+                Ok(text) => json!({"content":text,"encoding":"text","updated":0}),
+                Err(_) => json!({"content":base64::engine::general_purpose::STANDARD.encode(raw),"encoding":"base64","updated":0}),
+            };
+            out.insert(key, value);
+        }
+    }
+    Ok(())
+}
+
+fn sanitize(value: &mut Value) {
+    static PATTERNS: std::sync::OnceLock<Vec<regex::Regex>> = std::sync::OnceLock::new();
+    let patterns = PATTERNS.get_or_init(|| [
+        r"sk-[A-Za-z0-9_-]{20,}", r"gh[pousr]_[A-Za-z0-9_]{30,}",
+        r"glpat-[A-Za-z0-9_-]{20,}",
+        r"(?i)((?:password|passwd|api[_-]?key|access[_-]?token|secret)\s*[:=]\s*)[^\s,}\]]+",
+    ].iter().filter_map(|pattern| regex::Regex::new(pattern).ok()).collect());
+    match value {
+        Value::String(text) => {
+            for regex in patterns {
+                *text = regex.replace_all(text, "***").into_owned();
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(sanitize),
+        Value::Object(items) => items.values_mut().for_each(sanitize),
+        _ => (),
+    }
+}
+
+fn export_data(dir: &Path) -> Result<Value, String> {
+    let skills = read_json(&dir.join("skills.json"), json!([]))?;
+    let mut bodies = BTreeMap::new();
+    for skill in skills.as_array().ok_or("Повреждён реестр навыков")? {
+        let id = skill["id"].as_str().ok_or("Нет ID навыка")?;
+        let path = inside(&dir.join("skills"), &format!("{id}.md"))?;
+        bodies.insert(id.to_string(), std::fs::read_to_string(path).map_err(|error| error.to_string())?);
+    }
+    let mut documents = BTreeMap::new();
+    collect_documents(&dir.join("knowledge"), &dir.join("knowledge"), &mut documents)?;
+    let mut projects = BTreeMap::new();
+    let folder = dir.join("projects");
+    if folder.exists() {
+        for entry in std::fs::read_dir(folder).map_err(|error| error.to_string())? {
+            let entry = entry.map_err(|error| error.to_string())?;
+            if entry.file_type().map_err(|error| error.to_string())?.is_dir() {
+                projects.insert(entry.file_name().to_string_lossy().into_owned(), json!({
+                    "backlog":read_json(&entry.path().join("backlog.json"),json!({"tasks":[]}))?,
+                    "log":read_json(&entry.path().join("backlog_log.json"),json!([]))?,
+                }));
+            }
+        }
+    }
+    let mut data = json!({
+        "schemaVersion":1,"sourceVersion":env!("CARGO_PKG_VERSION"),
+        "agents":read_json(&dir.join("agents.json"),json!([]))?,
+        "skills":skills,"skillBodies":bodies,
+        "models":read_json(&dir.join("models.json"),json!([]))?,
+        "documents":documents,"projects":projects,
+        "journal":json_lines(&dir.parent().ok_or("Нет профиля")?.join("journal.jsonl"))?,
+        "decisions":json_lines(&dir.join("decisions.jsonl"))?,
+    });
+    sanitize(&mut data);
+    Ok(data)
+}
+
+pub fn initialize(app: &tauri::AppHandle) -> Result<(), String> {
+    let _guard = STORE_LOCK.lock().map_err(|error| error.to_string())?;
+    initialize_dir(&root(app)?)
+}
+
+#[derive(serde::Deserialize)]
+struct FigmaLesson {
+    id: String,
+    name: String,
+    triggers: Vec<String>,
+    agent: String,
+    method: String,
+    test: String,
+    needs: String,
+}
+
+fn add_figma_curriculum(dir: &Path) -> Result<(), String> {
+    let path = dir.join("skills.json");
+    let mut registry = read_json(&path, json!([]))?;
+    let rows = registry.as_array_mut().ok_or("Повреждён реестр навыков")?;
+    let lessons: Vec<FigmaLesson> = serde_json::from_str(include_str!("figma_curriculum.json"))
+        .map_err(|error| error.to_string())?;
+    let mut added = false;
+    for lesson in lessons {
+        if rows.iter().filter_map(|row| row["id"].as_str()).any(|id| id.eq_ignore_ascii_case(&lesson.id)) {
+            continue;
+        }
+        let body = format!("{}\nМетодика для практики. Исполнитель: {}.\nДоступ: {}.\n{}\nКонтроль: {}\nУровень подтверждается отдельной практикой с ID результата и повторной проверкой.",
+            lesson.name, lesson.agent, lesson.needs, lesson.method, lesson.test);
+        let document = inside(&dir.join("skills"), &format!("{}.md", lesson.id))?;
+        if !document.exists() { atomic(&document, body.as_bytes())?; }
+        rows.push(json!({"id":lesson.id,"name":format!("Figma · {}",lesson.name),"triggers":lesson.triggers,
+            "enabled":true,"source":"curriculum","updated":0}));
+        added = true;
+    }
+    if added { write_json(&path, &registry)?; }
+    Ok(())
+}
+
+fn initialize_dir(dir: &Path) -> Result<(), String> {
+    let marker = dir.join("knowledge_manifest.json");
+    let previous = read_json(&marker, json!({}))?;
+    if previous["version"] == env!("CARGO_PKG_VERSION") { return Ok(()); }
+    let bundle: Value = serde_json::from_str(SEED).map_err(|error| error.to_string())?;
+    validate_snapshot(&bundle["snapshot"])?;
+    if dir.join("skills.json").exists() {
+        let backup = export_data(&dir)?;
+        write_json(&dir.join("exports").join(format!("before-update-{}.json", uuid::Uuid::new_v4())), &backup)?;
+    }
+    let knowledge = dir.join("knowledge");
+    std::fs::create_dir_all(&knowledge).map_err(|error| error.to_string())?;
+    let mut hashes: BTreeMap<String, String> = match previous.get("hashes") {
+        Some(entries) => serde_json::from_value(entries.clone()).map_err(|error| error.to_string())?,
+        None => BTreeMap::new(),
+    };
+    for (key, entry) in bundle["files"].as_object().ok_or("Нет встроенных материалов")? {
+        let path = inside(&knowledge, key)?;
+        let content = bytes(entry)?;
+        let digest = hash(&content);
+        if path.exists() {
+            let current = std::fs::read(&path).map_err(|error| error.to_string())?;
+            let previous_hash = previous["hashes"][key].as_str().unwrap_or("");
+            if hash(&current) != previous_hash && current != content {
+                archive(&dir, "updated-documents", key, entry)?;
+                hashes.insert(key.clone(), digest);
+                continue;
+            }
+        }
+        atomic(&path, &content)?;
+        hashes.insert(key.clone(), digest);
+    }
+    // Снимок заводского профиля переносится один раз. После этого история принадлежит пользователю.
+    if previous.get("version").is_none() {
+        if !dir.join("agents.json").exists() {
+            crate::stream_core::sx_seed(dir)?;
+            let builtins = read_json(&dir.join("agents.json"), json!([]))?;
+            let mut defaults = bundle["snapshot"].clone();
+            if let (Some(builtins), Some(entries)) = (builtins.as_array(), defaults["agents"].as_array_mut()) {
+                entries.retain(|entry| !builtins.iter().any(|agent| agent["id"] == entry["id"]));
+            }
+            import_data(dir, &defaults)?;
+        } else {
+            import_data(dir, &bundle["snapshot"])?;
+        }
+    }
+    add_figma_curriculum(dir)?;
+    let agents_path = dir.join("agents.json");
+    let mut agents = read_json(&agents_path, json!([]))?;
+    if let Some(rows) = agents.as_array_mut() {
+        for agent in rows {
+            let id = agent["id"].as_str().unwrap_or("");
+            let key = format!("agents/{id}.md");
+            let document = knowledge.join(&key);
+            if document.is_file() {
+                let body = std::fs::read_to_string(document).map_err(|error| error.to_string())?;
+                let instruction = agent["instruction"].as_str().unwrap_or("");
+                if instruction.is_empty() || previous["hashes"][&key].as_str() == Some(hash(instruction.as_bytes()).as_str()) {
+                    agent["instruction"] = json!(body);
+                }
+            }
+        }
+    }
+    write_json(&agents_path, &agents)?;
+    let merge_index = |name: &str| {
+        let mut entries = previous[name].as_object().cloned().unwrap_or_default();
+        if let Some(incoming) = bundle[name].as_object() { entries.extend(incoming.clone()); }
+        entries
+    };
+    write_json(&marker, &json!({
+        "version":env!("CARGO_PKG_VERSION"),"hashes":hashes,
+        "aliases":merge_index("aliases"),"references":merge_index("references"),"unresolved":bundle["unresolved"],
+    }))
+}
+
+#[tauri::command]
+pub fn sx_knowledge_info(app: tauri::AppHandle) -> Result<Value, String> {
+    initialize(&app)?;
+    let dir = root(&app)?;
+    let manifest = read_json(&dir.join("knowledge_manifest.json"),json!({}))?;
+    Ok(json!({"root":dir.to_string_lossy(),"version":manifest["version"],
+        "files":manifest["hashes"].as_object().map(|items|items.len()).unwrap_or(0),
+        "unresolved":manifest["unresolved"],"conflicts":dir.join("conflicts").exists()}))
+}
+
+#[tauri::command]
+pub fn sx_knowledge_list(app: tauri::AppHandle, query: Option<String>) -> Result<Value, String> {
+    initialize(&app)?;
+    let dir = root(&app)?;
+    let mut files = BTreeMap::new();
+    collect_documents(&dir.join("knowledge"),&dir.join("knowledge"),&mut files)?;
+    let query = query.unwrap_or_default().to_lowercase();
+    Ok(json!(files.into_iter().filter(|(key,_)|key.to_lowercase().contains(&query))
+        .map(|(key,entry)|json!({"path":key,"encoding":entry["encoding"]})).collect::<Vec<_>>()))
+}
+
+#[tauri::command]
+pub fn sx_knowledge_read(app: tauri::AppHandle, path: String, start_line: Option<usize>, max_lines: Option<usize>) -> Result<Value, String> {
+    initialize(&app)?;
+    let dir = root(&app)?;
+    let manifest = read_json(&dir.join("knowledge_manifest.json"),json!({}))?;
+    let lookup = path.replace('\\', "/");
+    let key = manifest["aliases"][&lookup].as_str().unwrap_or(&lookup);
+    let file = inside(&dir.join("knowledge"),key).map_err(|error| {
+        format!("{error} core.read принимает путь документа из core.list. Для расположения и состояния ядра вызови core.info без аргументов.")
+    })?;
+    if file.is_dir() {
+        return Err("Указана папка. Вызови core.list с частью пути и выбери документ из результата.".into());
+    }
+    let raw = std::fs::read(&file).map_err(|error|format!("Материал {key} не найден внутри СТРИМа: {error}"))?;
+    let filename = key.rsplit('/').next().unwrap_or(key).to_ascii_lowercase();
+    let source_kind = if matches!(filename.as_str(), "stream_self.md" | "check_report.md" | "self_report.md") {
+        "historical_report"
+    } else if key.starts_with("source/") {
+        "source_snapshot"
+    } else {
+        "knowledge_document"
+    };
+    match String::from_utf8(raw.clone()) {
+        Ok(text) => {
+            let all: Vec<&str> = text.lines().collect();
+            let start = start_line.unwrap_or(1).max(1) - 1;
+            let end = (start + max_lines.unwrap_or(100).min(1000)).min(all.len());
+            let content = if start < all.len() { all[start..end].join("\n") } else { String::new() };
+            Ok(json!({"path":key,"encoding":"text","sourceKind":source_kind,"content":content,"lines":all.len(),"startLine":start+1}))
+        }
+        Err(_) => Ok(json!({"path":key,"encoding":"base64","sourceKind":source_kind,"content":base64::engine::general_purpose::STANDARD.encode(raw)})),
+    }
+}
+
+#[tauri::command]
+pub fn sx_mcp_poll(
+    app: tauri::AppHandle, project: String, ready: bool, actions_ready: Option<bool>, busy_chat: Option<bool>, interface_state: Option<Value>,
+) -> Result<Option<Value>, String> {
+    let bridge = root(&app)?.join("mcp");
+    if !bridge.is_dir() {
+        return Ok(None);
+    }
+    // Recover only jobs with a durable, matching result left by an earlier process.
+    if let Ok(entries) = std::fs::read_dir(bridge.join("active")) {
+        for entry in entries.filter_map(Result::ok) {
+            let name = entry.file_name();
+            let Some(id) = name.to_str().and_then(|value| value.strip_suffix(".json")) else { continue };
+            if !mcp_job_id(id) || !entry.file_type().map(|kind| kind.is_file()).unwrap_or(false) { continue; }
+            let result = inside(&bridge, &format!("results/{id}.json"))?;
+            if read_json(&result, Value::Null).is_ok_and(|value| value["id"] == id) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    let seen = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map_err(|error| error.to_string())?.as_secs();
+    let controls_ready = actions_ready.unwrap_or(false) && interface_state.is_some();
+    let mut heartbeat = json!({
+        "seen": seen, "project": project, "ready": ready, "version": env!("CARGO_PKG_VERSION"),
+    });
+    if let Some(state) = interface_state {
+        heartbeat["interface"] = state;
+        heartbeat["actionsReady"] = json!(controls_ready);
+    }
+    write_json(&inside(&bridge, "desktop.json")?, &heartbeat)?;
+    let chat_ready = ready && !project.trim().is_empty();
+    if !chat_ready && !controls_ready {
+        return Ok(None);
+    }
+    let inbox = bridge.join("inbox");
+    let entries = match std::fs::read_dir(&inbox) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let mut jobs = Vec::new();
+    for entry in entries.filter_map(Result::ok) {
+        let name = entry.file_name();
+        let Some(id) = name.to_str().and_then(|value| value.strip_suffix(".json")) else { continue };
+        if !mcp_job_id(id) || !entry.file_type().map(|kind| kind.is_file()).unwrap_or(false) {
+            continue;
+        }
+        let input = inside(&bridge, &format!("inbox/{id}.json"))?;
+        let Ok(job) = read_json(&input, Value::Null) else { continue };
+        if job["id"] != id {
+            continue;
+        }
+        if let Some(action) = job["action"].as_str() {
+            if busy_chat == Some(true) && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task") {
+                continue;
+            }
+            if !controls_ready || action.is_empty() || action.len() > 60 || !job["arguments"].is_object()
+                || job["arguments"].to_string().len() > 120_000 {
+                continue;
+            }
+        } else {
+            let request = job["request"].as_str().unwrap_or("");
+            if !chat_ready || job["project"].as_str().map(str::to_lowercase) != Some(project.to_lowercase())
+                || request.trim().is_empty() || request.chars().count() > 12_000 {
+                continue;
+            }
+        }
+        jobs.push((job["submittedAt"].as_f64().unwrap_or_default(), id.to_owned(), input, job));
+    }
+    jobs.sort_by(|left, right| left.0.total_cmp(&right.0).then(left.1.cmp(&right.1)));
+    for (_, id, input, job) in jobs {
+        let active = inside(&bridge, &format!("active/{id}.json"))?;
+        if active.exists() { continue; }
+        match std::fs::rename(input, active) {
+            Ok(()) => return Ok(Some(job)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(None)
+}
+
+fn mcp_job_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+#[tauri::command]
+pub async fn sx_execution_trace(app: tauri::AppHandle, project: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = root(&app)?.join("mcp/results");
+        let mut entries = std::fs::read_dir(dir).map_err(|e| e.to_string())?
+            .filter_map(Result::ok).filter_map(|e| {
+                let meta = e.metadata().ok()?;
+                (meta.is_file() && meta.len() < 1_000_000 && e.path().extension()?.to_str()? == "json")
+                    .then_some((meta.modified().ok()?, e.path()))
+            }).collect::<Vec<_>>();
+        entries.sort_by(|a,b| b.0.cmp(&a.0));
+        let journal = crate::journal_read(app, Some(4000))?;
+        let mut rows = Vec::new();
+        for (_, file) in entries.into_iter().take(300) {
+            let Ok(job) = read_json(&file, Value::Null) else { continue };
+            let Some(turn) = job["turnId"].as_str() else { continue };
+            if job["project"] != project { continue; }
+            let events = journal.iter().filter(|e| e["taskId"] == turn).collect::<Vec<_>>();
+            let Some(request) = events.iter().find(|e| e["type"] == "request") else { continue };
+            let steps: Vec<_> = events.iter().filter(|e| e["type"] == "exec").take(48)
+                .map(|e| json!({"connector":e["connector"],"tool":e["tool"],"status":e["status"]})).collect();
+            rows.push(json!({"job":job["id"],"turn":turn,"task":request["text"].as_str().unwrap_or("").lines().next(),
+                "steps":steps,"result":job["status"],"checkpoint":events.iter().rev().find(|e| e["type"]=="checkpoint").map(|e| &e["status"])}));
+            if rows.len() >= 6 {break;}
+        }
+        Ok(json!({"project": project, "runs": rows}))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn sx_mcp_finish(app: tauri::AppHandle, id: String, result: Value) -> Result<(), String> {
+    if !mcp_job_id(&id) || !matches!(result["status"].as_str(), Some("answered" | "interrupted" | "error" | "blocked")) {
+        return Err("Недопустимый результат поручения MCP.".into());
+    }
+    let bridge = root(&app)?.join("mcp");
+    let active = read_json(&inside(&bridge, &format!("active/{id}.json"))?, Value::Null)?;
+    if active["id"] != id {
+        return Err("Поручение MCP не было принято приложением.".into());
+    }
+    let path = inside(&bridge, &format!("results/{id}.json"))?;
+    if path.exists() { return Ok(()); }
+    let mut receipt = json!({
+        "id": id, "project": active["project"], "status": result["status"],
+        "summary": result["summary"], "steps": result["steps"], "turnId": result["turnId"],
+    });
+    if !active["action"].is_null() {
+        receipt["action"] = active["action"].clone();
+        receipt["data"] = result["data"].clone();
+    }
+    write_json(&path, &receipt)?;
+    let active_path = inside(&bridge, &format!("active/{id}.json"))?;
+    let _ = std::fs::remove_file(active_path);
+    Ok(())
+}
+
+fn project_key(value: &str) -> String {
+    let normalized = value.replace('\\', "/").trim_end_matches('/').to_lowercase();
+    if normalized.ends_with("/streamxr") || normalized == "project:streamxr" || normalized == "streamxr" {
+        "streamxr".into()
+    } else { hash(normalized.as_bytes()) }
+}
+
+fn project_path(dir: &Path, project: &str, name: &str) -> Result<PathBuf, String> {
+    if !["backlog.json","backlog_log.json"].contains(&name) {
+        return Err("Неподдерживаемый файл состояния проекта.".into());
+    }
+    Ok(dir.join("projects").join(project_key(project)).join(name))
+}
+
+#[tauri::command]
+pub async fn sx_backlog_compare(app: tauri::AppHandle, project: String) -> Result<Value, String> {
+    if project_key(&project) != "streamxr" {return Err("Для этой сверки требуется проект StreamXR.".into());}
+    tauri::async_runtime::spawn_blocking(move || {
+        let source_path = Path::new(crate::RELEASE_DIR).parent().ok_or("Нет пути к репозиторию")?.join("backlog.json");
+        let live_path = project_path(&root(&app)?, &project, "backlog.json")?;
+        let live = read_json(&live_path, Value::Null)?;
+        let source = read_json(&source_path, Value::Null)?;
+        let live_ids = backlog_task_ids(&live)?;
+        let source_ids = backlog_task_ids(&source)?;
+        let source_rows = source["tasks"].as_array().ok_or("Нет задач репозитория")?;
+        let live_rows = live["tasks"].as_array().ok_or("Нет задач профиля")?;
+        let mut rows = Vec::new();
+        let mut matched = BTreeSet::new();
+        for item in live_rows {
+            let title = item["title"].as_str().unwrap_or("").trim();
+            let matches: Vec<_> = source_rows.iter().filter(|other| !title.is_empty() && other["title"].as_str().is_some_and(|t| t.trim().eq_ignore_ascii_case(title))).collect();
+            let repo = if matches.len() == 1 { Some(matches[0]) } else { None };
+            if let Some(r) = repo {matched.insert(r["id"].clone().to_string());}
+            rows.push(json!({"live":item["id"],"title":title,"status":item["status"],"dependencies":item["deps"],
+                "evidence":item["evidence"],"source":repo.map(|r| &r["id"]),"sourceStatus":repo.map(|r| &r["status"]),
+                "ambiguous":matches.len()>1}));
+        }
+        let repository_only:Vec<_> = source_rows.iter().filter(|r| !matched.contains(&r["id"].to_string()))
+            .map(|r| json!({"id":r["id"],"title":r["title"],"status":r["status"],"evidence":r["evidence"]})).collect();
+        let out=live_path.with_file_name("backlog-reconciliation.json");
+        let report=json!({"version":app.package_info().version.to_string(),"liveSource":live_path,"repositorySource":source_path,
+            "execution":live["execution"],"live":rows,"unmatchedRepository":repository_only});
+        write_json(&out,&report)?;
+        if read_json(&out,Value::Null)? != report {return Err("Сохранённая сверка отличается от расчёта.".into());}
+        let no_proof=live_rows.iter().filter(|r|r["status"]=="done" && r["evidence"].as_str().unwrap_or("").is_empty()).count();
+        Ok(json!({"saved":out,"verified":true,"version":app.package_info().version.to_string(),"liveCount":live_ids.len(),
+            "repositoryCount":source_ids.len(),"uniqueTitleMatches":matched.len(),"closedWithoutRecordedEvidence":no_proof,
+            "current":live["execution"]["current"],"next":live["execution"]["next"].as_array().and_then(|xs|xs.first()),
+            "method":"Сопоставлены обе базы по однозначному полному названию. Статусы, зависимости, доказательства и расхождения сохранены отдельно. Статусы исходных задач не менялись."}))
+    }).await.map_err(|e|e.to_string())?
+}
+
+#[tauri::command]
+pub fn sx_project_read(app: tauri::AppHandle, project_root: String, name: String) -> Result<String, String> {
+    initialize(&app)?;
+    let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
+    std::fs::read_to_string(project_path(&root(&app)?,&project_root,&name)?).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound { format!("os error 2: {error}") }
+        else { error.to_string() }
+    })
+}
+
+fn backlog_task_ids(data: &Value) -> Result<BTreeSet<&str>, String> {
+    let tasks = data["tasks"].as_array().ok_or("Нет массива задач.")?;
+    let mut ids = BTreeSet::new();
+    for task in tasks {
+        let id = task["id"].as_str().filter(|id| !id.trim().is_empty())
+            .ok_or("В бэклоге найдена задача без ID.")?;
+        if !ids.insert(id) {
+            return Err(format!("В бэклоге повторяется ID {id}."));
+        }
+    }
+    Ok(ids)
+}
+
+fn validate_backlog_write(existing: Option<&str>, expected: Option<&str>, next: &Value, remove_id: Option<&str>) -> Result<(), String> {
+    if existing != expected {
+        return Err("Бэклог изменился или не был прочитан. Обновите его перед записью.".into());
+    }
+    let next_ids = backlog_task_ids(next)?;
+    let Some(raw) = existing else {
+        return if remove_id.is_none() { Ok(()) } else { Err("Задача для удаления не найдена.".into()) };
+    };
+    let previous: Value = serde_json::from_str(raw).map_err(|error| error.to_string())?;
+    let previous_ids = backlog_task_ids(&previous)?;
+    let mut removed = previous_ids.difference(&next_ids).copied();
+    if removed.next() != remove_id || removed.next().is_some()
+        || (remove_id.is_some() && !next_ids.is_subset(&previous_ids)) {
+        return Err("Полная замена бэклога запрещена. Импортируйте изменения по ID задач.".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn sx_project_write(
+    app: tauri::AppHandle, project_root: String, name: String, content: String,
+    expected_content: Option<String>, remove_task_id: Option<String>,
+) -> Result<(), String> {
+    initialize(&app)?;
+    let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
+    let data: Value = serde_json::from_str(&content).map_err(|error|error.to_string())?;
+    if name == "backlog.json" && !data["tasks"].is_array() { return Err("Нет массива задач.".into()); }
+    if name == "backlog_log.json" && !data.is_array() { return Err("Ожидался журнал изменений.".into()); }
+    let path = project_path(&root(&app)?, &project_root, &name)?;
+    if name == "backlog.json" {
+        let existing = match std::fs::read_to_string(&path) {
+            Ok(raw) => Some(raw),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error.to_string()),
+        };
+        validate_backlog_write(existing.as_deref(), expected_content.as_deref(), &data, remove_task_id.as_deref())?;
+    }
+    atomic(&path, content.as_bytes())
+}
+
+#[tauri::command]
+pub async fn sx_verify_restore(app: tauri::AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = root(&app)?;
+        let snapshot = {
+            let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+            export_data(&source)?
+        };
+        let temporary = tempfile::Builder::new().prefix("streamxr-restore-check-").tempdir().map_err(|e| e.to_string())?;
+        let restored = temporary.path().join("stream-core");
+        import_data(&restored, &snapshot)?;
+        let readback = export_data(&restored)?;
+        let mut sections = Vec::new();
+        for (key, location) in [("agents","agents.json"), ("skills","skills.json"), ("skillBodies","skills"),
+            ("models","models.json"), ("documents","knowledge"), ("projects","projects"),
+            ("journal","../journal.jsonl"), ("decisions","decisions.jsonl")] {
+            let items = &snapshot[key];
+            let count = items.as_array().map(Vec::len).or_else(|| items.as_object().map(|map| map.len())).unwrap_or(0);
+            sections.push(json!({"section":key,"source":source.join(location),"count":count,"matches":items == &readback[key]}));
+        }
+        temporary.close().map_err(|e| e.to_string())?;
+        Ok(json!({"snapshotSchema":snapshot["schemaVersion"],"source":source,"isolated":true,
+            "allMatched":sections.iter().all(|s| s["matches"] == true),"sections":sections,
+            "scope":"Переносимые знания, навыки, реестры, проекты и журналы. Учётные данные исключены из снимка."}))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn sx_knowledge_export(app: tauri::AppHandle) -> Result<Value, String> {
+    initialize(&app)?;
+    let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
+    let dir = root(&app)?;
+    let data = export_data(&dir)?;
+    let path = dir.join("exports").join(format!("stream-knowledge-{}.json",uuid::Uuid::new_v4()));
+    write_json(&path,&data)?;
+    Ok(json!({"path":path.to_string_lossy(),"snapshot":data}))
+}
+
+#[tauri::command]
+pub fn sx_knowledge_import(app: tauri::AppHandle, snapshot: Value) -> Result<Value, String> {
+    validate_snapshot(&snapshot)?;
+    initialize(&app)?;
+    let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
+    let dir = root(&app)?;
+    let backup = dir.join("exports").join(format!("before-import-{}.json",uuid::Uuid::new_v4()));
+    write_json(&backup,&export_data(&dir)?)?;
+    import_data(&dir,&snapshot)?;
+Ok(json!({"restored":true,"backup":backup.to_string_lossy(),"conflicts":dir.join("conflicts").exists()}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backlog_write_preserves_live_ids_and_revision() {
+        let live = json!({"tasks": [{"id": "B181"}, {"id": "B273"}, {"id": "B274"}]});
+        let raw = live.to_string();
+        let repo = json!({"tasks": [{"id": "B01"}, {"id": "B117"}]});
+        assert!(validate_backlog_write(Some(&raw), None, &repo, None).is_err());
+        assert!(validate_backlog_write(Some(&raw), Some(&raw), &repo, None).is_err());
+        assert!(validate_backlog_write(Some(&raw), Some(&raw), &repo, Some("B181")).is_err());
+        assert!(validate_backlog_write(Some(&raw), Some("{}"), &live, None).is_err());
+        assert!(validate_backlog_write(Some(&raw), Some(&raw), &live, None).is_ok());
+        let updated = json!({"tasks": [{"id": "B181", "status": "doing"}, {"id": "B273"}, {"id": "B274"}, {"id": "B275"}]});
+        assert!(validate_backlog_write(Some(&raw), Some(&raw), &updated, None).is_ok());
+        let removed = json!({"tasks": [{"id": "B181"}, {"id": "B273"}]});
+        assert!(validate_backlog_write(Some(&raw), Some(&raw), &removed, Some("B274")).is_ok());
+        assert!(validate_backlog_write(Some(&raw), Some(&raw), &removed, None).is_err());
+    }
+
+    #[test]
+    fn portable_store_preserves_local_changes_and_restores() {
+        let workspace = std::env::temp_dir().join(format!("stream-store-test-{}", uuid::Uuid::new_v4()));
+        let first = workspace.join("one").join("stream-core");
+        std::fs::create_dir_all(&first).unwrap();
+        initialize_dir(&first).unwrap();
+        let before = read_json(&first.join("agents.json"), json!([])).unwrap();
+        assert!(!before.as_array().unwrap().is_empty());
+        let skill_count = read_json(&first.join("skills.json"), json!([])).unwrap().as_array().unwrap().len();
+        assert!(skill_count >= 24);
+        let mut local = before.clone();
+        local[0]["instruction"] = json!("Проверенное местное обучение");
+        local[0]["updated"] = json!(9999999999999u64);
+        write_json(&first.join("agents.json"), &local).unwrap();
+        atomic(&first.join("knowledge").join("local-lesson.md"), b"verified-local-lesson").unwrap();
+        // Смена версии сохраняет даже намеренно удалённые задачи и пользовательские поля навыка.
+        let backlog = first.join("projects/streamxr/backlog.json");
+        atomic(&backlog, br#"{"tasks":[],"local":true}"#).unwrap();
+        let method = first.join("skills/figma-use.md");
+        atomic(&method, b"personal practice").unwrap();
+        let old_skill = read_json(&first.join("skills.json"), json!([])).unwrap();
+        let mut edited = old_skill.clone();
+        let local_skill = edited.as_array_mut().unwrap().iter_mut().find(|row| row["id"] == "figma-use").unwrap();
+        local_skill["enabled"] = json!(false);
+        local_skill["custom"] = json!("local");
+        write_json(&first.join("skills.json"), &edited).unwrap();
+        let mut manifest = read_json(&first.join("knowledge_manifest.json"), json!({})).unwrap();
+        manifest["version"] = json!("previous");
+        write_json(&first.join("knowledge_manifest.json"), &manifest).unwrap();
+        initialize_dir(&first).unwrap();
+        assert_eq!(read_json(&first.join("agents.json"), json!([])).unwrap()[0]["instruction"], "Проверенное местное обучение");
+        assert_eq!(std::fs::read(&backlog).unwrap(), br#"{"tasks":[],"local":true}"#);
+        assert_eq!(std::fs::read(&method).unwrap(), b"personal practice");
+        assert_eq!(read_json(&first.join("skills.json"), json!([])).unwrap(), edited);
+        let snapshot = export_data(&first).unwrap();
+        validate_snapshot(&snapshot).unwrap();
+        let second = workspace.join("two").join("stream-core");
+        import_data(&second, &snapshot).unwrap();
+        import_data(&second, &snapshot).unwrap();
+        let restored = export_data(&second).unwrap();
+        assert_eq!(restored["agents"], snapshot["agents"]);
+        assert_eq!(restored["skills"], snapshot["skills"]);
+        assert_eq!(restored["skillBodies"], snapshot["skillBodies"]);
+        assert_eq!(restored["projects"], snapshot["projects"]);
+        assert_eq!(restored["journal"], snapshot["journal"]);
+        assert_eq!(restored["documents"]["local-lesson.md"]["content"], "verified-local-lesson");
+        assert!(relative("../outside.md").is_err());
+        assert!(relative("C:/outside.md").is_err());
+        let mut invalid = snapshot.clone();
+        invalid["documents"]["../outside.md"] = json!({"content":"bad","encoding":"text"});
+        assert!(import_data(&second, &invalid).is_err());
+        assert!(!workspace.join("two").join("outside.md").exists());
+        std::fs::remove_dir_all(&workspace).unwrap();
+    }
+}

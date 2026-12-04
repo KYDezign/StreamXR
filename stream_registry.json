@@ -1,23 +1,19 @@
 {
- "generated": "2026-11-20 13:35",
+ "generated": "2026-12-04 13:24",
  "versions": {
-  "package": "0.1.140",
-  "tauri": "0.1.140",
-  "cargo": "0.1.140"
+  "package": "0.18.2",
+  "tauri": "0.18.2",
+  "cargo": "0.18.2"
  },
  "state": {
-  "Последний запуск": "2026-11-20 13:32:18",
-  "Статус": "ОТМЕНА: сборка не запускалась",
-  "Этап": "Tauri (ручная структура)",
-  "Установщик": "D:\\XR\\StreamXR\\release\\StreamXR_0.1.99_x64-setup.exe"
+  "Последний запуск": "2026-12-04 13:22:37",
+  "Статус": "ОШИБКА: Команда завершилась с кодом 1: npm run tauri -- build",
+  "Этап": "сборка Tauri (Rust)",
+  "Установщик": "D:\\XR\\StreamXR\\release\\StreamXR_0.9.1_x64-setup.exe"
  },
  "agents": [
   {
    "id": "architect",
-   "head": ""
-  },
-  {
-   "id": "backlog",
    "head": ""
   },
   {
@@ -301,12 +297,10 @@
  ],
  "models": {
   "local": [
-   "hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:Q4_K_M",
    "qwen3-vl:8b",
    "bge-m3:latest",
    "devstral-small-2:24b",
    "stream-1:latest",
-   "tev1:4b-q4_K_M",
    "qwen3.5:9b"
   ],
   "cloud": [
@@ -346,11 +340,11 @@
   ]
  },
  "backlog": {
-  "total": 99,
+  "total": 125,
   "counts": {
-   "done": 43,
-   "doing": 11,
-   "todo": 44,
+   "done": 52,
+   "doing": 19,
+   "todo": 53,
    "blocked": 1
   },
   "ready": [

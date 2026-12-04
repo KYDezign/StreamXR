@@ -1,0 +1,4659 @@
+{
+  "expected": 310,
+  "figmaImages": 310,
+  "matched": 310,
+  "distinctOriginals": 310,
+  "extraPhotos": [],
+  "images": [
+    {
+      "file": "accounts--top.png",
+      "figmaNode": "215:253",
+      "originalSha1": "109c15afdec5149df5f7253795727ecfc45d3420",
+      "figmaImageHash": "109c15afdec5149df5f7253795727ecfc45d3420",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "agent-map--top.png",
+      "figmaNode": "215:246",
+      "originalSha1": "044a9b735e141d278771e9d1adc3d0cdca2ec815",
+      "figmaImageHash": "044a9b735e141d278771e9d1adc3d0cdca2ec815",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "agent-map--part-001.png",
+      "figmaNode": "248:63",
+      "originalSha1": "a696c0cd96ee04d22c4f55a394ff7fbcf686fccc",
+      "figmaImageHash": "a696c0cd96ee04d22c4f55a394ff7fbcf686fccc",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--top.png",
+      "figmaNode": "215:249",
+      "originalSha1": "47c1b96ca57cd9a4ffd9d283d1eae8e589b12e32",
+      "figmaImageHash": "47c1b96ca57cd9a4ffd9d283d1eae8e589b12e32",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-001.png",
+      "figmaNode": "248:65",
+      "originalSha1": "6acb59f44a7b91fc26dd13516cbefefd81fe543a",
+      "figmaImageHash": "6acb59f44a7b91fc26dd13516cbefefd81fe543a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-002.png",
+      "figmaNode": "248:67",
+      "originalSha1": "6fe1ee9212ea0cfb3063f48d2c739a647ffe169b",
+      "figmaImageHash": "6fe1ee9212ea0cfb3063f48d2c739a647ffe169b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-003.png",
+      "figmaNode": "248:69",
+      "originalSha1": "1bbbaca3fc1257c48e70f7b89bd0f34868eb3b2d",
+      "figmaImageHash": "1bbbaca3fc1257c48e70f7b89bd0f34868eb3b2d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-004.png",
+      "figmaNode": "248:71",
+      "originalSha1": "6b691af92902143e458309d0f9164796ef4f8983",
+      "figmaImageHash": "6b691af92902143e458309d0f9164796ef4f8983",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-005.png",
+      "figmaNode": "248:73",
+      "originalSha1": "6dbe30bc9a88cf481bde44f227bc2e758f376926",
+      "figmaImageHash": "6dbe30bc9a88cf481bde44f227bc2e758f376926",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-006.png",
+      "figmaNode": "248:75",
+      "originalSha1": "b95be6f01e42ef433a43d7e5e82b14e40d934124",
+      "figmaImageHash": "b95be6f01e42ef433a43d7e5e82b14e40d934124",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-007.png",
+      "figmaNode": "248:77",
+      "originalSha1": "707fae3104dddc0733e4868a1d336a8eb0d9633f",
+      "figmaImageHash": "707fae3104dddc0733e4868a1d336a8eb0d9633f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-008.png",
+      "figmaNode": "248:79",
+      "originalSha1": "51c7a649d165bb65cbf67eeff78602f532123d56",
+      "figmaImageHash": "51c7a649d165bb65cbf67eeff78602f532123d56",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-009.png",
+      "figmaNode": "248:81",
+      "originalSha1": "ff2facdb27097fe2adb133a8d1e6c11eda836ba9",
+      "figmaImageHash": "ff2facdb27097fe2adb133a8d1e6c11eda836ba9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-010.png",
+      "figmaNode": "248:83",
+      "originalSha1": "f01288ab512f2bbfba1146d7e23481ceb6143d26",
+      "figmaImageHash": "f01288ab512f2bbfba1146d7e23481ceb6143d26",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--part-011.png",
+      "figmaNode": "248:85",
+      "originalSha1": "a1d3287919a704fbbac89e3c519064b70df72382",
+      "figmaImageHash": "a1d3287919a704fbbac89e3c519064b70df72382",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--detail-6.png",
+      "figmaNode": "254:63",
+      "originalSha1": "48a62b4021184b8a4fc741fac95f773d3af7bb2b",
+      "figmaImageHash": "48a62b4021184b8a4fc741fac95f773d3af7bb2b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--detail-7.png",
+      "figmaNode": "254:65",
+      "originalSha1": "9738d88df3aa8b0c65188f4671ef67194d7200b3",
+      "figmaImageHash": "9738d88df3aa8b0c65188f4671ef67194d7200b3",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--detail-8.png",
+      "figmaNode": "254:67",
+      "originalSha1": "53b42f41bd53ef39fcc83450788f9618af89943f",
+      "figmaImageHash": "53b42f41bd53ef39fcc83450788f9618af89943f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--detail-9.png",
+      "figmaNode": "254:69",
+      "originalSha1": "0c7241bc74f81bdcbf1cc0d04beb9019c423754e",
+      "figmaImageHash": "0c7241bc74f81bdcbf1cc0d04beb9019c423754e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "backlog--detail-10.png",
+      "figmaNode": "254:71",
+      "originalSha1": "4fa4588710700117e601f13adf61f712ecd04d74",
+      "figmaImageHash": "4fa4588710700117e601f13adf61f712ecd04d74",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "concept--top.png",
+      "figmaNode": "215:256",
+      "originalSha1": "9d3464c0cdb8cf56902a395493d6fcc803649567",
+      "figmaImageHash": "9d3464c0cdb8cf56902a395493d6fcc803649567",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "concept--part-001.png",
+      "figmaNode": "248:87",
+      "originalSha1": "354c14be713fb7ab738850fc61b30941f9dbba65",
+      "figmaImageHash": "354c14be713fb7ab738850fc61b30941f9dbba65",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-chad--top.png",
+      "figmaNode": "215:267",
+      "originalSha1": "485a978ea72fbb96b8bbc0534d6bd5aa112f4bea",
+      "figmaImageHash": "485a978ea72fbb96b8bbc0534d6bd5aa112f4bea",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-chad--part-001.png",
+      "figmaNode": "248:89",
+      "originalSha1": "ef3995c16a2307e8d9654d6684a332f1bf533791",
+      "figmaImageHash": "ef3995c16a2307e8d9654d6684a332f1bf533791",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-gigachat--top.png",
+      "figmaNode": "215:265",
+      "originalSha1": "cdb15ee17d39da4e55db7a6eed96917fa532d192",
+      "figmaImageHash": "cdb15ee17d39da4e55db7a6eed96917fa532d192",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-gigachat--part-001.png",
+      "figmaNode": "248:91",
+      "originalSha1": "e4062cbda22dec31f964d9aef2ed572c5437815c",
+      "figmaImageHash": "e4062cbda22dec31f964d9aef2ed572c5437815c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-ollama--top.png",
+      "figmaNode": "215:269",
+      "originalSha1": "ba5b439e3e28e2ebce419574cae37eb70f7b6270",
+      "figmaImageHash": "ba5b439e3e28e2ebce419574cae37eb70f7b6270",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-ollama--part-001.png",
+      "figmaNode": "248:93",
+      "originalSha1": "f2e6fa835b137a9681dd9b917937ccb7a8fa8464",
+      "figmaImageHash": "f2e6fa835b137a9681dd9b917937ccb7a8fa8464",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-ollama--part-002.png",
+      "figmaNode": "248:95",
+      "originalSha1": "faafa4d8fab22305e5b3a1631056864828eb1cc0",
+      "figmaImageHash": "faafa4d8fab22305e5b3a1631056864828eb1cc0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-ollama--part-003.png",
+      "figmaNode": "248:97",
+      "originalSha1": "f56d889fa720a915c96b5bb30418d9705c0b1cfb",
+      "figmaImageHash": "f56d889fa720a915c96b5bb30418d9705c0b1cfb",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-ollama--part-004.png",
+      "figmaNode": "248:99",
+      "originalSha1": "b3e9bd96f156398f1d6073996f73155de505173b",
+      "figmaImageHash": "b3e9bd96f156398f1d6073996f73155de505173b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-ollama--part-005.png",
+      "figmaNode": "248:101",
+      "originalSha1": "43c96ee5d6ff88a70d3ae1278c7dc816fbaab4c0",
+      "figmaImageHash": "43c96ee5d6ff88a70d3ae1278c7dc816fbaab4c0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-qwen--top.png",
+      "figmaNode": "215:270",
+      "originalSha1": "732bc8f610372c2e2fb166a962f6c4b0d7fb5e3e",
+      "figmaImageHash": "732bc8f610372c2e2fb166a962f6c4b0d7fb5e3e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-qwen--part-001.png",
+      "figmaNode": "248:103",
+      "originalSha1": "815af430addbe51eb3e6e4e76481b6379292e482",
+      "figmaImageHash": "815af430addbe51eb3e6e4e76481b6379292e482",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-router--top.png",
+      "figmaNode": "215:266",
+      "originalSha1": "f432482733111787c3a2a9f0f52e5e1d3282465b",
+      "figmaImageHash": "f432482733111787c3a2a9f0f52e5e1d3282465b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-router--part-001.png",
+      "figmaNode": "248:105",
+      "originalSha1": "ae0c007e9e4ea63f651cf8b4ef5294cf9c12156f",
+      "figmaImageHash": "ae0c007e9e4ea63f651cf8b4ef5294cf9c12156f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-yandex--top.png",
+      "figmaNode": "215:268",
+      "originalSha1": "514eb4edd3d4ad1289313dac5bda355959b4041b",
+      "figmaImageHash": "514eb4edd3d4ad1289313dac5bda355959b4041b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "conn-yandex--part-001.png",
+      "figmaNode": "248:107",
+      "originalSha1": "e0bb46a033310c9ced2536249251424ecfc99fc8",
+      "figmaImageHash": "e0bb46a033310c9ced2536249251424ecfc99fc8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "connectors--top.png",
+      "figmaNode": "215:250",
+      "originalSha1": "db9a0b47f35425c01e439bfff693db289b8b8608",
+      "figmaImageHash": "db9a0b47f35425c01e439bfff693db289b8b8608",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "control--top.png",
+      "figmaNode": "215:247",
+      "originalSha1": "f0f0052069c2ef3695a03b282e1e553369974eb4",
+      "figmaImageHash": "f0f0052069c2ef3695a03b282e1e553369974eb4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "control--part-001.png",
+      "figmaNode": "248:109",
+      "originalSha1": "7e860569461a8711ae91afa1625e87b14f3b03d9",
+      "figmaImageHash": "7e860569461a8711ae91afa1625e87b14f3b03d9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--top.png",
+      "figmaNode": "215:259",
+      "originalSha1": "1c6e59c5cd12335a5da43c295282e4f1d2f652a3",
+      "figmaImageHash": "1c6e59c5cd12335a5da43c295282e4f1d2f652a3",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-001.png",
+      "figmaNode": "248:111",
+      "originalSha1": "d46127d393d85a56408183a72ff171b52c60dda5",
+      "figmaImageHash": "d46127d393d85a56408183a72ff171b52c60dda5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-002.png",
+      "figmaNode": "248:113",
+      "originalSha1": "6cb8a6a059391cc05a2549d58cb4e98b57191395",
+      "figmaImageHash": "6cb8a6a059391cc05a2549d58cb4e98b57191395",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-003.png",
+      "figmaNode": "248:115",
+      "originalSha1": "d3b2d148975d706a057654b0486aa1972b075c8a",
+      "figmaImageHash": "d3b2d148975d706a057654b0486aa1972b075c8a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-004.png",
+      "figmaNode": "248:117",
+      "originalSha1": "9b8dd6dd41c217d5fc8b5f5038723610b9cc5da4",
+      "figmaImageHash": "9b8dd6dd41c217d5fc8b5f5038723610b9cc5da4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-005.png",
+      "figmaNode": "248:119",
+      "originalSha1": "6520b3c5725f04a6ae25eaa7a806c73016c9f431",
+      "figmaImageHash": "6520b3c5725f04a6ae25eaa7a806c73016c9f431",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-006.png",
+      "figmaNode": "248:121",
+      "originalSha1": "413a5754b4e32149e399b520bd3ad8a15a424580",
+      "figmaImageHash": "413a5754b4e32149e399b520bd3ad8a15a424580",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-007.png",
+      "figmaNode": "248:123",
+      "originalSha1": "ad127123eb4e75a870261d47ea78e16395deec38",
+      "figmaImageHash": "ad127123eb4e75a870261d47ea78e16395deec38",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--part-008.png",
+      "figmaNode": "248:125",
+      "originalSha1": "2713aaca48fc4527f50a3b791228772694fe23d6",
+      "figmaImageHash": "2713aaca48fc4527f50a3b791228772694fe23d6",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit.png",
+      "figmaNode": "254:73",
+      "originalSha1": "1d73e0b6e6e2a937017a5b8d9477c6fd326191e8",
+      "figmaImageHash": "1d73e0b6e6e2a937017a5b8d9477c6fd326191e8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y001.png",
+      "figmaNode": "254:75",
+      "originalSha1": "2341fe24fcc11f5a27b92fa32fc5149b0f0c747c",
+      "figmaImageHash": "2341fe24fcc11f5a27b92fa32fc5149b0f0c747c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y002.png",
+      "figmaNode": "254:77",
+      "originalSha1": "20a93e92994cdfaef9702c4c76d6e182edb5f27e",
+      "figmaImageHash": "20a93e92994cdfaef9702c4c76d6e182edb5f27e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y003.png",
+      "figmaNode": "254:79",
+      "originalSha1": "6f16f431befdbe4d00a0199d508ac18f0253aae8",
+      "figmaImageHash": "6f16f431befdbe4d00a0199d508ac18f0253aae8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y004.png",
+      "figmaNode": "254:81",
+      "originalSha1": "07377a62a67be88e204efc20a15273c01db306e1",
+      "figmaImageHash": "07377a62a67be88e204efc20a15273c01db306e1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y005.png",
+      "figmaNode": "254:83",
+      "originalSha1": "8efa5fbd8d81e271f9f5b39cdb68e4b5d8008d1f",
+      "figmaImageHash": "8efa5fbd8d81e271f9f5b39cdb68e4b5d8008d1f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y006.png",
+      "figmaNode": "254:85",
+      "originalSha1": "ff1922aed17c725baa7e26aa640870be7023b366",
+      "figmaImageHash": "ff1922aed17c725baa7e26aa640870be7023b366",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-agents--edit-y007.png",
+      "figmaNode": "254:87",
+      "originalSha1": "52db12eaf4b12c3c32088baa0b0f7a24c4c56753",
+      "figmaImageHash": "52db12eaf4b12c3c32088baa0b0f7a24c4c56753",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--top.png",
+      "figmaNode": "215:258",
+      "originalSha1": "99617f9f4e55c35e39d517d654a6aa98043f2e1e",
+      "figmaImageHash": "99617f9f4e55c35e39d517d654a6aa98043f2e1e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--detail-6.png",
+      "figmaNode": "254:89",
+      "originalSha1": "bd937fa67b77f93e548ab899de36b683d2a190e3",
+      "figmaImageHash": "bd937fa67b77f93e548ab899de36b683d2a190e3",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--detail-6-y001.png",
+      "figmaNode": "254:91",
+      "originalSha1": "67ca75af1f6aa0f76838778044079a8cc7858546",
+      "figmaImageHash": "67ca75af1f6aa0f76838778044079a8cc7858546",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--detail-7.png",
+      "figmaNode": "254:93",
+      "originalSha1": "b36f0ce45265bbe14d3a2029304c41557b555071",
+      "figmaImageHash": "b36f0ce45265bbe14d3a2029304c41557b555071",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--detail-7-y001.png",
+      "figmaNode": "254:95",
+      "originalSha1": "166fcc75d8519ae3f9207fb2cf4b638d40cfdb72",
+      "figmaImageHash": "166fcc75d8519ae3f9207fb2cf4b638d40cfdb72",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-0.png",
+      "figmaNode": "254:97",
+      "originalSha1": "cc15f6ae81598c649fc9681c299b18728ed4da3a",
+      "figmaImageHash": "cc15f6ae81598c649fc9681c299b18728ed4da3a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-0-y001.png",
+      "figmaNode": "254:99",
+      "originalSha1": "ef968e81402bbef769a891a0f4c9ea96d25b5365",
+      "figmaImageHash": "ef968e81402bbef769a891a0f4c9ea96d25b5365",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-0-y002.png",
+      "figmaNode": "254:101",
+      "originalSha1": "67d220644747ee48780f15dfc821569c956182a8",
+      "figmaImageHash": "67d220644747ee48780f15dfc821569c956182a8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-0-y003.png",
+      "figmaNode": "254:103",
+      "originalSha1": "223312585b9bc77d98a9e270d395ba4d00a92817",
+      "figmaImageHash": "223312585b9bc77d98a9e270d395ba4d00a92817",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-0-y004.png",
+      "figmaNode": "254:105",
+      "originalSha1": "5a2f5309a01bb0e10479b8210b8a678a4125ffa8",
+      "figmaImageHash": "5a2f5309a01bb0e10479b8210b8a678a4125ffa8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-1.png",
+      "figmaNode": "254:107",
+      "originalSha1": "ff4b6d47ab3a86f6318afdb55774a2eece731fd7",
+      "figmaImageHash": "ff4b6d47ab3a86f6318afdb55774a2eece731fd7",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-1-y001.png",
+      "figmaNode": "254:109",
+      "originalSha1": "bde8fabc659cf21437812982320bd297fec917eb",
+      "figmaImageHash": "bde8fabc659cf21437812982320bd297fec917eb",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-arsenal--sub-2.png",
+      "figmaNode": "254:111",
+      "originalSha1": "81d283ae6cf5661bb4e98096489da0c678a3d654",
+      "figmaImageHash": "81d283ae6cf5661bb4e98096489da0c678a3d654",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--top.png",
+      "figmaNode": "215:264",
+      "originalSha1": "bf787c82cf83091836a25f3ed59c9c6bf4026718",
+      "figmaImageHash": "bf787c82cf83091836a25f3ed59c9c6bf4026718",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-001.png",
+      "figmaNode": "248:127",
+      "originalSha1": "5b1ee6441583e2de8a0468e96d4fb132608c33fa",
+      "figmaImageHash": "5b1ee6441583e2de8a0468e96d4fb132608c33fa",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-002.png",
+      "figmaNode": "248:129",
+      "originalSha1": "d64ff5d674ce252be9ab515ad668d46135405476",
+      "figmaImageHash": "d64ff5d674ce252be9ab515ad668d46135405476",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-003.png",
+      "figmaNode": "248:131",
+      "originalSha1": "313b9b645adf00e53c67a9fcafff214389bc1817",
+      "figmaImageHash": "313b9b645adf00e53c67a9fcafff214389bc1817",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-004.png",
+      "figmaNode": "248:133",
+      "originalSha1": "e9ace2dea03b800891e4724ab7dc4efbc5ac6314",
+      "figmaImageHash": "e9ace2dea03b800891e4724ab7dc4efbc5ac6314",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-005.png",
+      "figmaNode": "248:135",
+      "originalSha1": "8fa25860d85c68817447229f333a0558e7b34ec6",
+      "figmaImageHash": "8fa25860d85c68817447229f333a0558e7b34ec6",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-006.png",
+      "figmaNode": "248:137",
+      "originalSha1": "1ceaa46516f3ce4e67cd4035f2c1e8dbd1ac211e",
+      "figmaImageHash": "1ceaa46516f3ce4e67cd4035f2c1e8dbd1ac211e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-007.png",
+      "figmaNode": "248:139",
+      "originalSha1": "9b88cebeae38b3025d66d15acad5f2c7b50514e8",
+      "figmaImageHash": "9b88cebeae38b3025d66d15acad5f2c7b50514e8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-008.png",
+      "figmaNode": "248:141",
+      "originalSha1": "778c1fb22babf1ef9bd3572d900010d2c563429d",
+      "figmaImageHash": "778c1fb22babf1ef9bd3572d900010d2c563429d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-009.png",
+      "figmaNode": "248:143",
+      "originalSha1": "8165cf37f8c54e4ffba46a5589ae31c220016cd3",
+      "figmaImageHash": "8165cf37f8c54e4ffba46a5589ae31c220016cd3",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-010.png",
+      "figmaNode": "248:145",
+      "originalSha1": "30159afb5b61d61aeefe5b10d3b0bd10ff4cba40",
+      "figmaImageHash": "30159afb5b61d61aeefe5b10d3b0bd10ff4cba40",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-011.png",
+      "figmaNode": "248:147",
+      "originalSha1": "6091e47e157bb0e853b76aa70d48e493467ac180",
+      "figmaImageHash": "6091e47e157bb0e853b76aa70d48e493467ac180",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-012.png",
+      "figmaNode": "248:149",
+      "originalSha1": "7d05548bde54133f9e3d8085b39eee518642419d",
+      "figmaImageHash": "7d05548bde54133f9e3d8085b39eee518642419d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-013.png",
+      "figmaNode": "248:151",
+      "originalSha1": "e4cf0aa6c60e21100f17e3eac505b3a4e9f0818b",
+      "figmaImageHash": "e4cf0aa6c60e21100f17e3eac505b3a4e9f0818b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-014.png",
+      "figmaNode": "248:153",
+      "originalSha1": "8723fbcf1fcee6bc20837cdc8e68be9ea74062d8",
+      "figmaImageHash": "8723fbcf1fcee6bc20837cdc8e68be9ea74062d8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-015.png",
+      "figmaNode": "248:155",
+      "originalSha1": "b30b7bd702f91c7b5c36ff39544be4ce2932103e",
+      "figmaImageHash": "b30b7bd702f91c7b5c36ff39544be4ce2932103e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-016.png",
+      "figmaNode": "248:157",
+      "originalSha1": "3b72cd8193c9974ef1d501c96572856321a5a411",
+      "figmaImageHash": "3b72cd8193c9974ef1d501c96572856321a5a411",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-017.png",
+      "figmaNode": "248:159",
+      "originalSha1": "883def216cf0e4af196c6a42af11ed9ab1852181",
+      "figmaImageHash": "883def216cf0e4af196c6a42af11ed9ab1852181",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-018.png",
+      "figmaNode": "248:161",
+      "originalSha1": "bc45d9a3418cdd3daf86a5d71572e962547277c4",
+      "figmaImageHash": "bc45d9a3418cdd3daf86a5d71572e962547277c4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-019.png",
+      "figmaNode": "248:163",
+      "originalSha1": "3d0b8d6ec5f98b557e8f35375af765193770d70a",
+      "figmaImageHash": "3d0b8d6ec5f98b557e8f35375af765193770d70a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-020.png",
+      "figmaNode": "248:165",
+      "originalSha1": "cca3da6e6ade68cbd740a83f328597055554a6ae",
+      "figmaImageHash": "cca3da6e6ade68cbd740a83f328597055554a6ae",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-021.png",
+      "figmaNode": "248:167",
+      "originalSha1": "c48e347febcc727e60770e505ec519fef7b1b015",
+      "figmaImageHash": "c48e347febcc727e60770e505ec519fef7b1b015",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-022.png",
+      "figmaNode": "248:169",
+      "originalSha1": "dddab1856dc09832e125f918540a7a0c4290deea",
+      "figmaImageHash": "dddab1856dc09832e125f918540a7a0c4290deea",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-023.png",
+      "figmaNode": "248:171",
+      "originalSha1": "1aea80f5c2e0e6dc1fce28f4ffa6880a9b053c29",
+      "figmaImageHash": "1aea80f5c2e0e6dc1fce28f4ffa6880a9b053c29",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-024.png",
+      "figmaNode": "248:173",
+      "originalSha1": "af9d6f472ad0090e273389888c89923f56c22998",
+      "figmaImageHash": "af9d6f472ad0090e273389888c89923f56c22998",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-025.png",
+      "figmaNode": "248:175",
+      "originalSha1": "c7a9ef0f7170e8714c2542c4ac8049d5dc2e93d4",
+      "figmaImageHash": "c7a9ef0f7170e8714c2542c4ac8049d5dc2e93d4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-026.png",
+      "figmaNode": "248:177",
+      "originalSha1": "7f8c3028d8aca0d7df20ffe2058586cc9bebadf1",
+      "figmaImageHash": "7f8c3028d8aca0d7df20ffe2058586cc9bebadf1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-027.png",
+      "figmaNode": "248:179",
+      "originalSha1": "8e1dae82041a787904ddd7cac0377063dc06fb25",
+      "figmaImageHash": "8e1dae82041a787904ddd7cac0377063dc06fb25",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-028.png",
+      "figmaNode": "248:181",
+      "originalSha1": "05a2fbbbe0e608d100e079fdb696a3090aef5b6d",
+      "figmaImageHash": "05a2fbbbe0e608d100e079fdb696a3090aef5b6d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-029.png",
+      "figmaNode": "248:183",
+      "originalSha1": "b8f79f13af7d4b867953731d05b785b337bbd4ad",
+      "figmaImageHash": "b8f79f13af7d4b867953731d05b785b337bbd4ad",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-030.png",
+      "figmaNode": "248:185",
+      "originalSha1": "661b2adb1aaf1d75673cc964f0fdbff70bc059b4",
+      "figmaImageHash": "661b2adb1aaf1d75673cc964f0fdbff70bc059b4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-031.png",
+      "figmaNode": "248:187",
+      "originalSha1": "1f91a9dc587617499cd894fda19ad133d01b141b",
+      "figmaImageHash": "1f91a9dc587617499cd894fda19ad133d01b141b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-032.png",
+      "figmaNode": "248:189",
+      "originalSha1": "efd1dfb299bfc022f8130adcb42684d55303f12c",
+      "figmaImageHash": "efd1dfb299bfc022f8130adcb42684d55303f12c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-033.png",
+      "figmaNode": "248:191",
+      "originalSha1": "5c29664790101938e0878d19929382a9fd6e1669",
+      "figmaImageHash": "5c29664790101938e0878d19929382a9fd6e1669",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-034.png",
+      "figmaNode": "248:193",
+      "originalSha1": "d7de4200e7c460fb353c0b20603123558352655d",
+      "figmaImageHash": "d7de4200e7c460fb353c0b20603123558352655d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-035.png",
+      "figmaNode": "248:195",
+      "originalSha1": "2e03fab5d9b2cbf023a50b360ba6eab1d866dad5",
+      "figmaImageHash": "2e03fab5d9b2cbf023a50b360ba6eab1d866dad5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-036.png",
+      "figmaNode": "248:197",
+      "originalSha1": "e32d79fd27bf205defc549f79b346ebc32c0c8ea",
+      "figmaImageHash": "e32d79fd27bf205defc549f79b346ebc32c0c8ea",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-037.png",
+      "figmaNode": "248:199",
+      "originalSha1": "407e1ea75abc2abd78fcd127d9c6c1fd3011dccd",
+      "figmaImageHash": "407e1ea75abc2abd78fcd127d9c6c1fd3011dccd",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-038.png",
+      "figmaNode": "248:201",
+      "originalSha1": "f09bc9f37547c40dcc50f2b1c768c705a007fbff",
+      "figmaImageHash": "f09bc9f37547c40dcc50f2b1c768c705a007fbff",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-039.png",
+      "figmaNode": "248:203",
+      "originalSha1": "0999a7a9e4d5d905d2d8eae16b43758d40d03bf9",
+      "figmaImageHash": "0999a7a9e4d5d905d2d8eae16b43758d40d03bf9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-040.png",
+      "figmaNode": "248:205",
+      "originalSha1": "e2684b6f1c51fe233da9aa6aee9b91a4b8537f8a",
+      "figmaImageHash": "e2684b6f1c51fe233da9aa6aee9b91a4b8537f8a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-041.png",
+      "figmaNode": "248:207",
+      "originalSha1": "8d4b24591784b3951299602a6534399c35ed3f06",
+      "figmaImageHash": "8d4b24591784b3951299602a6534399c35ed3f06",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-042.png",
+      "figmaNode": "248:209",
+      "originalSha1": "ea5d71802f9a08a406b86765563dae0ff403c783",
+      "figmaImageHash": "ea5d71802f9a08a406b86765563dae0ff403c783",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-043.png",
+      "figmaNode": "248:211",
+      "originalSha1": "fa6acdcc4f94e1ac8f65e2092f1e374f351a01dc",
+      "figmaImageHash": "fa6acdcc4f94e1ac8f65e2092f1e374f351a01dc",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-044.png",
+      "figmaNode": "248:213",
+      "originalSha1": "28ca402ccd90316a44e8d621be124be974f2e3d9",
+      "figmaImageHash": "28ca402ccd90316a44e8d621be124be974f2e3d9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-045.png",
+      "figmaNode": "248:215",
+      "originalSha1": "513927bdeb682816ef40a0b34d95e753ae436510",
+      "figmaImageHash": "513927bdeb682816ef40a0b34d95e753ae436510",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-046.png",
+      "figmaNode": "248:217",
+      "originalSha1": "8edfe728cff03e4725b84f958a52c900096a394c",
+      "figmaImageHash": "8edfe728cff03e4725b84f958a52c900096a394c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-047.png",
+      "figmaNode": "248:219",
+      "originalSha1": "d6ff59048f7c78791a08c5aaa6d0366f2aa48c2d",
+      "figmaImageHash": "d6ff59048f7c78791a08c5aaa6d0366f2aa48c2d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-048.png",
+      "figmaNode": "248:221",
+      "originalSha1": "f973d3515d401b679cef57df63a3f82d357fc681",
+      "figmaImageHash": "f973d3515d401b679cef57df63a3f82d357fc681",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-049.png",
+      "figmaNode": "248:223",
+      "originalSha1": "b733333b8895e014ab4fee308db3a1d2be5e815f",
+      "figmaImageHash": "b733333b8895e014ab4fee308db3a1d2be5e815f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-050.png",
+      "figmaNode": "248:225",
+      "originalSha1": "59adaf1b3c1634170ac5e834139e1a1a9c0c314d",
+      "figmaImageHash": "59adaf1b3c1634170ac5e834139e1a1a9c0c314d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-051.png",
+      "figmaNode": "248:227",
+      "originalSha1": "e648a0016c1e0cb9f2ad21e079d871026dad3b50",
+      "figmaImageHash": "e648a0016c1e0cb9f2ad21e079d871026dad3b50",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-052.png",
+      "figmaNode": "248:229",
+      "originalSha1": "e9770f3839c03673498fbfbb4f4e15ff3991a5b5",
+      "figmaImageHash": "e9770f3839c03673498fbfbb4f4e15ff3991a5b5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-053.png",
+      "figmaNode": "248:231",
+      "originalSha1": "e9f4a4aa085a20003d33287c69ed7e760ed584b3",
+      "figmaImageHash": "e9f4a4aa085a20003d33287c69ed7e760ed584b3",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-054.png",
+      "figmaNode": "248:233",
+      "originalSha1": "5f13144c8b48b5cc1c1d8a8c721dae52dceb3926",
+      "figmaImageHash": "5f13144c8b48b5cc1c1d8a8c721dae52dceb3926",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-055.png",
+      "figmaNode": "248:235",
+      "originalSha1": "a8601a87767c0307dc15574d5570b7aeda22bbcc",
+      "figmaImageHash": "a8601a87767c0307dc15574d5570b7aeda22bbcc",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-056.png",
+      "figmaNode": "248:237",
+      "originalSha1": "f4b43c58f388124364757da68d7f027629d8b69e",
+      "figmaImageHash": "f4b43c58f388124364757da68d7f027629d8b69e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-057.png",
+      "figmaNode": "248:239",
+      "originalSha1": "c3e74f1fad2709f93f47ab1febd73d7916073265",
+      "figmaImageHash": "c3e74f1fad2709f93f47ab1febd73d7916073265",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-058.png",
+      "figmaNode": "248:241",
+      "originalSha1": "326d48525f307e5fef448b1c63bcdbe24653ee0c",
+      "figmaImageHash": "326d48525f307e5fef448b1c63bcdbe24653ee0c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-059.png",
+      "figmaNode": "249:63",
+      "originalSha1": "220431eeb1236854e9869884b98e28113c3cb677",
+      "figmaImageHash": "220431eeb1236854e9869884b98e28113c3cb677",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-060.png",
+      "figmaNode": "249:65",
+      "originalSha1": "fc62ba5a438f76565efd2dfb3913c000257cb526",
+      "figmaImageHash": "fc62ba5a438f76565efd2dfb3913c000257cb526",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-061.png",
+      "figmaNode": "249:67",
+      "originalSha1": "f0a3682aee4573313d4acfd96ad1c5ac9108a00f",
+      "figmaImageHash": "f0a3682aee4573313d4acfd96ad1c5ac9108a00f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-062.png",
+      "figmaNode": "249:69",
+      "originalSha1": "8a9ca9925ad23763d646e102fa2f2c3efd5ef0b0",
+      "figmaImageHash": "8a9ca9925ad23763d646e102fa2f2c3efd5ef0b0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-063.png",
+      "figmaNode": "249:71",
+      "originalSha1": "21180e195361c61f38b3bd47bae52bb1496748f9",
+      "figmaImageHash": "21180e195361c61f38b3bd47bae52bb1496748f9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-064.png",
+      "figmaNode": "249:73",
+      "originalSha1": "9e16511091df64bd446da5398a3985edbf84c389",
+      "figmaImageHash": "9e16511091df64bd446da5398a3985edbf84c389",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-065.png",
+      "figmaNode": "249:75",
+      "originalSha1": "83c25cb44ab851dd457523911847968f914bb9aa",
+      "figmaImageHash": "83c25cb44ab851dd457523911847968f914bb9aa",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-066.png",
+      "figmaNode": "249:77",
+      "originalSha1": "3a10e2510fd3a4b20a678ab2571018edf310833d",
+      "figmaImageHash": "3a10e2510fd3a4b20a678ab2571018edf310833d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-067.png",
+      "figmaNode": "249:79",
+      "originalSha1": "1fe554bdbca2f7e9a80dbf988954fa2f75c1cb30",
+      "figmaImageHash": "1fe554bdbca2f7e9a80dbf988954fa2f75c1cb30",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-068.png",
+      "figmaNode": "249:81",
+      "originalSha1": "047325d6d35ab321255feb658ca4158383597fb8",
+      "figmaImageHash": "047325d6d35ab321255feb658ca4158383597fb8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-069.png",
+      "figmaNode": "249:83",
+      "originalSha1": "980b934a6849f921acb5d5efb4cdbe5225d4512d",
+      "figmaImageHash": "980b934a6849f921acb5d5efb4cdbe5225d4512d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-070.png",
+      "figmaNode": "249:85",
+      "originalSha1": "6db0536d1ca7b26725ba35951957e4e415b8c016",
+      "figmaImageHash": "6db0536d1ca7b26725ba35951957e4e415b8c016",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-071.png",
+      "figmaNode": "249:87",
+      "originalSha1": "b45f98c8874697c31809eb02cbc8684cee8a2802",
+      "figmaImageHash": "b45f98c8874697c31809eb02cbc8684cee8a2802",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-072.png",
+      "figmaNode": "249:89",
+      "originalSha1": "388950ad701b56c1963652d7b204d1cb9bf2602f",
+      "figmaImageHash": "388950ad701b56c1963652d7b204d1cb9bf2602f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-073.png",
+      "figmaNode": "249:91",
+      "originalSha1": "74ba96d9b52fae4a4307013571450e7b2e8c66d5",
+      "figmaImageHash": "74ba96d9b52fae4a4307013571450e7b2e8c66d5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-074.png",
+      "figmaNode": "249:93",
+      "originalSha1": "569d9ebad367fc5d1e87500fa407da7c20616f74",
+      "figmaImageHash": "569d9ebad367fc5d1e87500fa407da7c20616f74",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-075.png",
+      "figmaNode": "249:95",
+      "originalSha1": "94f9c5701fb1055822048c0c093f3c4fd366cc00",
+      "figmaImageHash": "94f9c5701fb1055822048c0c093f3c4fd366cc00",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-076.png",
+      "figmaNode": "249:97",
+      "originalSha1": "5e61911a7184a2a227cf135ed57dcc0b06b1c9d2",
+      "figmaImageHash": "5e61911a7184a2a227cf135ed57dcc0b06b1c9d2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-077.png",
+      "figmaNode": "249:99",
+      "originalSha1": "538ebb8f8ae08e3e5a30b98e7924e8170ae526aa",
+      "figmaImageHash": "538ebb8f8ae08e3e5a30b98e7924e8170ae526aa",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-078.png",
+      "figmaNode": "249:101",
+      "originalSha1": "75d91db6a0986ef8583701b996a16759b386f233",
+      "figmaImageHash": "75d91db6a0986ef8583701b996a16759b386f233",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-079.png",
+      "figmaNode": "249:103",
+      "originalSha1": "17018fa0b0869a46fb060a3a790d539939105de6",
+      "figmaImageHash": "17018fa0b0869a46fb060a3a790d539939105de6",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-080.png",
+      "figmaNode": "249:105",
+      "originalSha1": "2f4248eab717f8bcf0bf882a7957c8af47644143",
+      "figmaImageHash": "2f4248eab717f8bcf0bf882a7957c8af47644143",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-081.png",
+      "figmaNode": "249:107",
+      "originalSha1": "4c8f290cbebd8135f057850be2a98e768a7cc961",
+      "figmaImageHash": "4c8f290cbebd8135f057850be2a98e768a7cc961",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-082.png",
+      "figmaNode": "249:109",
+      "originalSha1": "c71b51bbb99aa2f7a281aea3bd2bad0c51890e93",
+      "figmaImageHash": "c71b51bbb99aa2f7a281aea3bd2bad0c51890e93",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-083.png",
+      "figmaNode": "249:111",
+      "originalSha1": "aeef4dcc11d0abbcd127ec549827e4b7e0bcf5e1",
+      "figmaImageHash": "aeef4dcc11d0abbcd127ec549827e4b7e0bcf5e1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-084.png",
+      "figmaNode": "249:113",
+      "originalSha1": "234821159223415493d3384b90fea53f09dfbe84",
+      "figmaImageHash": "234821159223415493d3384b90fea53f09dfbe84",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-085.png",
+      "figmaNode": "249:115",
+      "originalSha1": "46665eeb3aad398a81755c72d96343f830533d4d",
+      "figmaImageHash": "46665eeb3aad398a81755c72d96343f830533d4d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-086.png",
+      "figmaNode": "249:117",
+      "originalSha1": "94c373327533868163cba4e985ad98f5cb5165e8",
+      "figmaImageHash": "94c373327533868163cba4e985ad98f5cb5165e8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-087.png",
+      "figmaNode": "249:119",
+      "originalSha1": "497ebd052d19179fba3cca0bb91fe97000bc9004",
+      "figmaImageHash": "497ebd052d19179fba3cca0bb91fe97000bc9004",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-088.png",
+      "figmaNode": "249:121",
+      "originalSha1": "713757afa42d645b2f4dfe5626374d10e6ebc843",
+      "figmaImageHash": "713757afa42d645b2f4dfe5626374d10e6ebc843",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-089.png",
+      "figmaNode": "249:123",
+      "originalSha1": "5e3693cb80f7db12053c941993aa67c5df8134da",
+      "figmaImageHash": "5e3693cb80f7db12053c941993aa67c5df8134da",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-090.png",
+      "figmaNode": "249:125",
+      "originalSha1": "d02b2f1eeadff206b0d1806a752250ee74f031dd",
+      "figmaImageHash": "d02b2f1eeadff206b0d1806a752250ee74f031dd",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-091.png",
+      "figmaNode": "249:127",
+      "originalSha1": "687e3280028cb0ad2d5871794cbc6c49858d1a3a",
+      "figmaImageHash": "687e3280028cb0ad2d5871794cbc6c49858d1a3a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-092.png",
+      "figmaNode": "249:129",
+      "originalSha1": "dbd3a0d4bf579c52924f34cdab5b8484ff5ba9c1",
+      "figmaImageHash": "dbd3a0d4bf579c52924f34cdab5b8484ff5ba9c1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-093.png",
+      "figmaNode": "249:131",
+      "originalSha1": "67cd42f5c2ee0c51a391e9fe0bb8992b3a902ecd",
+      "figmaImageHash": "67cd42f5c2ee0c51a391e9fe0bb8992b3a902ecd",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-094.png",
+      "figmaNode": "249:133",
+      "originalSha1": "071838765b806c438fcae766e0b1da0cca4130f0",
+      "figmaImageHash": "071838765b806c438fcae766e0b1da0cca4130f0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-095.png",
+      "figmaNode": "249:135",
+      "originalSha1": "cd54c49db4a30716192d296e8cfce75b429706a6",
+      "figmaImageHash": "cd54c49db4a30716192d296e8cfce75b429706a6",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-096.png",
+      "figmaNode": "249:137",
+      "originalSha1": "2035559524bed76426c3fa43027f6224ccdf2df8",
+      "figmaImageHash": "2035559524bed76426c3fa43027f6224ccdf2df8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-097.png",
+      "figmaNode": "249:139",
+      "originalSha1": "a1c2d305c9d362af1c5a2faa6fc3f1b4400900cc",
+      "figmaImageHash": "a1c2d305c9d362af1c5a2faa6fc3f1b4400900cc",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-098.png",
+      "figmaNode": "249:141",
+      "originalSha1": "e1ecf5dfbb113185ce6b54182927c387a8031203",
+      "figmaImageHash": "e1ecf5dfbb113185ce6b54182927c387a8031203",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-099.png",
+      "figmaNode": "249:143",
+      "originalSha1": "e0421e80cc9eb047a9c5aa699ea2738ba67cbbb7",
+      "figmaImageHash": "e0421e80cc9eb047a9c5aa699ea2738ba67cbbb7",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-100.png",
+      "figmaNode": "249:145",
+      "originalSha1": "126ff1d4ff903ed74b6563fcd4855358d29e155d",
+      "figmaImageHash": "126ff1d4ff903ed74b6563fcd4855358d29e155d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-101.png",
+      "figmaNode": "249:147",
+      "originalSha1": "f3aa7cf386f1c193e4d7b18045dc9bf4589f89ab",
+      "figmaImageHash": "f3aa7cf386f1c193e4d7b18045dc9bf4589f89ab",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-102.png",
+      "figmaNode": "249:149",
+      "originalSha1": "0976158268c60cee98ea85d2b305e66bd5f14abd",
+      "figmaImageHash": "0976158268c60cee98ea85d2b305e66bd5f14abd",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-103.png",
+      "figmaNode": "249:151",
+      "originalSha1": "9da32bdbee2b57de274c0b901fd179375b87a0e0",
+      "figmaImageHash": "9da32bdbee2b57de274c0b901fd179375b87a0e0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-104.png",
+      "figmaNode": "250:63",
+      "originalSha1": "52f70c3e2d5019fca6cf0322d6e98759e2769696",
+      "figmaImageHash": "52f70c3e2d5019fca6cf0322d6e98759e2769696",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-105.png",
+      "figmaNode": "250:65",
+      "originalSha1": "63caa99b1bcd6a9fb4646bf77f69f6d650199006",
+      "figmaImageHash": "63caa99b1bcd6a9fb4646bf77f69f6d650199006",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-106.png",
+      "figmaNode": "250:67",
+      "originalSha1": "446bf72ab35ef0b1ebdb07fe14c5487b20fde4a4",
+      "figmaImageHash": "446bf72ab35ef0b1ebdb07fe14c5487b20fde4a4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-107.png",
+      "figmaNode": "250:69",
+      "originalSha1": "9cc8639e05f396c21edd996b75c27acd6b8ad1c8",
+      "figmaImageHash": "9cc8639e05f396c21edd996b75c27acd6b8ad1c8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-108.png",
+      "figmaNode": "250:71",
+      "originalSha1": "4fd576dd8479666804945161ed6a990f878db06e",
+      "figmaImageHash": "4fd576dd8479666804945161ed6a990f878db06e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-109.png",
+      "figmaNode": "250:73",
+      "originalSha1": "0efcfd9c175f34edd1e9c324e5d6c660484838ed",
+      "figmaImageHash": "0efcfd9c175f34edd1e9c324e5d6c660484838ed",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-110.png",
+      "figmaNode": "250:75",
+      "originalSha1": "c3eaae36b099d553d7a4e0b1659b2b2ecb4c02f7",
+      "figmaImageHash": "c3eaae36b099d553d7a4e0b1659b2b2ecb4c02f7",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-111.png",
+      "figmaNode": "250:77",
+      "originalSha1": "09291e1f27f2ad05086adac01e769ef94cb516a2",
+      "figmaImageHash": "09291e1f27f2ad05086adac01e769ef94cb516a2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-112.png",
+      "figmaNode": "250:79",
+      "originalSha1": "4f99b8ea735db2d307e2cbe1d3649c719f4a1aaa",
+      "figmaImageHash": "4f99b8ea735db2d307e2cbe1d3649c719f4a1aaa",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-113.png",
+      "figmaNode": "250:81",
+      "originalSha1": "600908684e6aea1b5dc0380b2558d6483e032a90",
+      "figmaImageHash": "600908684e6aea1b5dc0380b2558d6483e032a90",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-114.png",
+      "figmaNode": "250:83",
+      "originalSha1": "3f178f4c0bd5b17826d645a88b28a9e5a8e37197",
+      "figmaImageHash": "3f178f4c0bd5b17826d645a88b28a9e5a8e37197",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-115.png",
+      "figmaNode": "250:85",
+      "originalSha1": "0659f1f3975b651b4826de3d3e768c81fd399b05",
+      "figmaImageHash": "0659f1f3975b651b4826de3d3e768c81fd399b05",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-116.png",
+      "figmaNode": "250:87",
+      "originalSha1": "329e6f6830426737f0df39496d6af09cdcdf8df0",
+      "figmaImageHash": "329e6f6830426737f0df39496d6af09cdcdf8df0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-117.png",
+      "figmaNode": "250:89",
+      "originalSha1": "a4e403961d09ed8452910d162da2f00fc2c5c373",
+      "figmaImageHash": "a4e403961d09ed8452910d162da2f00fc2c5c373",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-118.png",
+      "figmaNode": "250:91",
+      "originalSha1": "ac0976181d573ba30cd8eba1f0a2bf612ac707f7",
+      "figmaImageHash": "ac0976181d573ba30cd8eba1f0a2bf612ac707f7",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-119.png",
+      "figmaNode": "250:93",
+      "originalSha1": "35347cd4df2f56984a5bfa7be66d01e7715c38a7",
+      "figmaImageHash": "35347cd4df2f56984a5bfa7be66d01e7715c38a7",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-120.png",
+      "figmaNode": "250:95",
+      "originalSha1": "7fae8e8f2eddaaee9b164bddd4130760e04f5118",
+      "figmaImageHash": "7fae8e8f2eddaaee9b164bddd4130760e04f5118",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-121.png",
+      "figmaNode": "250:97",
+      "originalSha1": "c81ee3d2475f91d75b52509666629ed6639436d9",
+      "figmaImageHash": "c81ee3d2475f91d75b52509666629ed6639436d9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-122.png",
+      "figmaNode": "250:99",
+      "originalSha1": "e0d3ee31ab451bca43c8c8eac4505abd75ec635b",
+      "figmaImageHash": "e0d3ee31ab451bca43c8c8eac4505abd75ec635b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-123.png",
+      "figmaNode": "250:101",
+      "originalSha1": "1db16ad70b67e4ffa8ed75d8aac8eba58b15dd48",
+      "figmaImageHash": "1db16ad70b67e4ffa8ed75d8aac8eba58b15dd48",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-124.png",
+      "figmaNode": "250:103",
+      "originalSha1": "716e65a39aec669fbfa1f386537c11611d9e9652",
+      "figmaImageHash": "716e65a39aec669fbfa1f386537c11611d9e9652",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-125.png",
+      "figmaNode": "250:105",
+      "originalSha1": "3ef14397f36b82a072988268d69a6d7a7dc66306",
+      "figmaImageHash": "3ef14397f36b82a072988268d69a6d7a7dc66306",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-126.png",
+      "figmaNode": "250:107",
+      "originalSha1": "673d6262f22990e5388a49ea577bd6f891550baa",
+      "figmaImageHash": "673d6262f22990e5388a49ea577bd6f891550baa",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-127.png",
+      "figmaNode": "250:109",
+      "originalSha1": "9a4b08c38dc71f35ed195a84a737c798159991fd",
+      "figmaImageHash": "9a4b08c38dc71f35ed195a84a737c798159991fd",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-128.png",
+      "figmaNode": "250:111",
+      "originalSha1": "8f9e1fb8fbdf7b7e318f7f4a6dd486767b50ad21",
+      "figmaImageHash": "8f9e1fb8fbdf7b7e318f7f4a6dd486767b50ad21",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-129.png",
+      "figmaNode": "250:113",
+      "originalSha1": "ca387e7c8db9770e6fc0eab6ec9bce4360129b53",
+      "figmaImageHash": "ca387e7c8db9770e6fc0eab6ec9bce4360129b53",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--part-130.png",
+      "figmaNode": "250:115",
+      "originalSha1": "59eb181252c522adb8390d27d9e3f20665097a1b",
+      "figmaImageHash": "59eb181252c522adb8390d27d9e3f20665097a1b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-knowledge--detail-7.png",
+      "figmaNode": "254:113",
+      "originalSha1": "93e1f3b63df94e49d257785e3cfcfd48ba5e3490",
+      "figmaImageHash": "93e1f3b63df94e49d257785e3cfcfd48ba5e3490",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-learn--top.png",
+      "figmaNode": "215:263",
+      "originalSha1": "1fbd260c1e43d5a20bcd7c73fec2a786715c6eed",
+      "figmaImageHash": "1fbd260c1e43d5a20bcd7c73fec2a786715c6eed",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-learn--part-001.png",
+      "figmaNode": "250:117",
+      "originalSha1": "12cbd8847cb0d83cc4639d83b856a73f3a5722fd",
+      "figmaImageHash": "12cbd8847cb0d83cc4639d83b856a73f3a5722fd",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-learn--part-002.png",
+      "figmaNode": "250:119",
+      "originalSha1": "c7de3e491020389f18044341c2c1b62e5ec9ba07",
+      "figmaImageHash": "c7de3e491020389f18044341c2c1b62e5ec9ba07",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-learn--part-003.png",
+      "figmaNode": "250:121",
+      "originalSha1": "616a4b9278904fa55490127d92e62de5f2439986",
+      "figmaImageHash": "616a4b9278904fa55490127d92e62de5f2439986",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-models--top.png",
+      "figmaNode": "215:260",
+      "originalSha1": "407cc45dc8e667888713c9eea93391ecb9566b01",
+      "figmaImageHash": "407cc45dc8e667888713c9eea93391ecb9566b01",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-models--part-001.png",
+      "figmaNode": "250:123",
+      "originalSha1": "9919a1e832d947fe31c30ea485e3723015c82389",
+      "figmaImageHash": "9919a1e832d947fe31c30ea485e3723015c82389",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--top.png",
+      "figmaNode": "215:257",
+      "originalSha1": "6daf23771152230c48fdd5522cf651bd121a0d9f",
+      "figmaImageHash": "6daf23771152230c48fdd5522cf651bd121a0d9f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--part-001.png",
+      "figmaNode": "250:125",
+      "originalSha1": "10887a235a9eac04a3b45b10c3f3475194c09d08",
+      "figmaImageHash": "10887a235a9eac04a3b45b10c3f3475194c09d08",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-6.png",
+      "figmaNode": "254:115",
+      "originalSha1": "f76e480469de66d9e835dd9b5c21d9c5d4a6dd11",
+      "figmaImageHash": "f76e480469de66d9e835dd9b5c21d9c5d4a6dd11",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-6-y001.png",
+      "figmaNode": "254:117",
+      "originalSha1": "3cd12558fd81630baa5a167679a1db0b8bec33b1",
+      "figmaImageHash": "3cd12558fd81630baa5a167679a1db0b8bec33b1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-7.png",
+      "figmaNode": "254:119",
+      "originalSha1": "0e81e7ccd31a149ac5504624464a46a4393f0dc2",
+      "figmaImageHash": "0e81e7ccd31a149ac5504624464a46a4393f0dc2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-7-y001.png",
+      "figmaNode": "254:121",
+      "originalSha1": "19527e78f9c1cd32f0f9f7e66ed72797a0c7d89e",
+      "figmaImageHash": "19527e78f9c1cd32f0f9f7e66ed72797a0c7d89e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-8.png",
+      "figmaNode": "254:123",
+      "originalSha1": "fd16fefd41a694888948f491d9743dff54ff7426",
+      "figmaImageHash": "fd16fefd41a694888948f491d9743dff54ff7426",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-8-y001.png",
+      "figmaNode": "254:125",
+      "originalSha1": "1a09d9ccbfd8e508770d91bba0146ac652f8a1a1",
+      "figmaImageHash": "1a09d9ccbfd8e508770d91bba0146ac652f8a1a1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-9.png",
+      "figmaNode": "254:127",
+      "originalSha1": "af2b685b139a42dcdd3a5bb00159e8872699d0fb",
+      "figmaImageHash": "af2b685b139a42dcdd3a5bb00159e8872699d0fb",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-9-y001.png",
+      "figmaNode": "254:129",
+      "originalSha1": "138b4a724c918d3bedccbef0ba39a722678f6eb8",
+      "figmaImageHash": "138b4a724c918d3bedccbef0ba39a722678f6eb8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-10.png",
+      "figmaNode": "254:131",
+      "originalSha1": "86794036f1f824422b1ef647d3743b54dd05e914",
+      "figmaImageHash": "86794036f1f824422b1ef647d3743b54dd05e914",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-10-y001.png",
+      "figmaNode": "254:133",
+      "originalSha1": "6f8b99d0b5bcac7984308a5ca7960997d33067e4",
+      "figmaImageHash": "6f8b99d0b5bcac7984308a5ca7960997d33067e4",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-11.png",
+      "figmaNode": "254:135",
+      "originalSha1": "62d9750063d14d84a1f5dc72b18ab0b0efb19541",
+      "figmaImageHash": "62d9750063d14d84a1f5dc72b18ab0b0efb19541",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-11-y001.png",
+      "figmaNode": "254:137",
+      "originalSha1": "8f9ea278da97fad21672d4d577480c57dd5b9cef",
+      "figmaImageHash": "8f9ea278da97fad21672d4d577480c57dd5b9cef",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-12.png",
+      "figmaNode": "254:139",
+      "originalSha1": "7d05727de674302574592ab594a2f41967ed3978",
+      "figmaImageHash": "7d05727de674302574592ab594a2f41967ed3978",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-12-y001.png",
+      "figmaNode": "254:141",
+      "originalSha1": "196e0e38fd34677fea426804e521249828da1eed",
+      "figmaImageHash": "196e0e38fd34677fea426804e521249828da1eed",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-13.png",
+      "figmaNode": "254:143",
+      "originalSha1": "80a65d5653138046358268acb468b539d102d272",
+      "figmaImageHash": "80a65d5653138046358268acb468b539d102d272",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-overview--detail-13-y001.png",
+      "figmaNode": "254:145",
+      "originalSha1": "6714643817c25f654c3861ba9287eb9e24d8651d",
+      "figmaImageHash": "6714643817c25f654c3861ba9287eb9e24d8651d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-skills--top.png",
+      "figmaNode": "215:261",
+      "originalSha1": "5b8210839a958b04ae0183ad1769cda2656ec815",
+      "figmaImageHash": "5b8210839a958b04ae0183ad1769cda2656ec815",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-skills--part-001.png",
+      "figmaNode": "250:127",
+      "originalSha1": "8be687a097734814e2dc45baf494531f7d2315ab",
+      "figmaImageHash": "8be687a097734814e2dc45baf494531f7d2315ab",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-skills--part-002.png",
+      "figmaNode": "250:129",
+      "originalSha1": "4c0f1081ba4fbc7abc077434ffe0e2a2771a2bac",
+      "figmaImageHash": "4c0f1081ba4fbc7abc077434ffe0e2a2771a2bac",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-skills--edit.png",
+      "figmaNode": "254:147",
+      "originalSha1": "b86b8389d351e39e63f9a97a85dd5549a617018c",
+      "figmaImageHash": "b86b8389d351e39e63f9a97a85dd5549a617018c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-skills--edit-y001.png",
+      "figmaNode": "254:149",
+      "originalSha1": "2d97a450e6491ae5f64158341ec2d60a773ce9ac",
+      "figmaImageHash": "2d97a450e6491ae5f64158341ec2d60a773ce9ac",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-skills--edit-y002.png",
+      "figmaNode": "254:151",
+      "originalSha1": "86998e74caad539a34af9fe1d6b5730f2586a042",
+      "figmaImageHash": "86998e74caad539a34af9fe1d6b5730f2586a042",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "core-tools--top.png",
+      "figmaNode": "215:262",
+      "originalSha1": "4655f8d123c4723a998f580cda6e21b29dc7ad89",
+      "figmaImageHash": "4655f8d123c4723a998f580cda6e21b29dc7ad89",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "free--actual.png",
+      "figmaNode": "250:131",
+      "originalSha1": "062d80ae4973f349cbfc08356cb19a472c8be06f",
+      "figmaImageHash": "062d80ae4973f349cbfc08356cb19a472c8be06f",
+      "size": [
+        1936,
+        1048
+      ],
+      "decodedInFigma": [
+        1936,
+        1048
+      ],
+      "match": true
+    },
+    {
+      "file": "free--global-search.png",
+      "figmaNode": "259:63",
+      "originalSha1": "100163bc36a3febe9b14a3f83b778e88284ad439",
+      "figmaImageHash": "100163bc36a3febe9b14a3f83b778e88284ad439",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--top.png",
+      "figmaNode": "215:251",
+      "originalSha1": "43c7693ebc8d615677314016e581b91edb9f3000",
+      "figmaImageHash": "43c7693ebc8d615677314016e581b91edb9f3000",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--part-001.png",
+      "figmaNode": "250:132",
+      "originalSha1": "b233308c76fb3696715aec528298915c1b063a94",
+      "figmaImageHash": "b233308c76fb3696715aec528298915c1b063a94",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--part-002.png",
+      "figmaNode": "250:134",
+      "originalSha1": "7db22857b76abb9e819694ab89ed2f1d83f9da56",
+      "figmaImageHash": "7db22857b76abb9e819694ab89ed2f1d83f9da56",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--part-003.png",
+      "figmaNode": "250:136",
+      "originalSha1": "9af2d479586b887e479da34541ae299890155eed",
+      "figmaImageHash": "9af2d479586b887e479da34541ae299890155eed",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--part-004.png",
+      "figmaNode": "250:138",
+      "originalSha1": "ffb1dac8109aa5c11541effc64fb01661477f832",
+      "figmaImageHash": "ffb1dac8109aa5c11541effc64fb01661477f832",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--part-005.png",
+      "figmaNode": "250:140",
+      "originalSha1": "a5a719d58bde6c9f10a53c34b7029f0e0338992f",
+      "figmaImageHash": "a5a719d58bde6c9f10a53c34b7029f0e0338992f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mcp--part-006.png",
+      "figmaNode": "250:142",
+      "originalSha1": "5b70d1941e1428ac01f22c64fa93810d5399a821",
+      "figmaImageHash": "5b70d1941e1428ac01f22c64fa93810d5399a821",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mentors--top.png",
+      "figmaNode": "215:252",
+      "originalSha1": "5d782b0da6d6c8efdf33e28525dc7a4682b7ebd9",
+      "figmaImageHash": "5d782b0da6d6c8efdf33e28525dc7a4682b7ebd9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mentors--detail-6.png",
+      "figmaNode": "256:63",
+      "originalSha1": "8127abb945c9fc611ed60e046e78b32a49761862",
+      "figmaImageHash": "8127abb945c9fc611ed60e046e78b32a49761862",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--top.png",
+      "figmaNode": "215:272",
+      "originalSha1": "5d4bf86bbd0778f4cb4464070f2c638bbffaa6d5",
+      "figmaImageHash": "5d4bf86bbd0778f4cb4464070f2c638bbffaa6d5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-001.png",
+      "figmaNode": "250:144",
+      "originalSha1": "c9fcf86b4501a74cca925d3933a44015f631381a",
+      "figmaImageHash": "c9fcf86b4501a74cca925d3933a44015f631381a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-002.png",
+      "figmaNode": "250:146",
+      "originalSha1": "5ec5edb9937ed8f494b43bb4e292ab41f83c0bd5",
+      "figmaImageHash": "5ec5edb9937ed8f494b43bb4e292ab41f83c0bd5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-003.png",
+      "figmaNode": "250:148",
+      "originalSha1": "a1643fa073ca03ece2d2634cab91ffcbdae0db87",
+      "figmaImageHash": "a1643fa073ca03ece2d2634cab91ffcbdae0db87",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-004.png",
+      "figmaNode": "250:150",
+      "originalSha1": "5ba6adb43b8eed830cacc481fca7a1468db986be",
+      "figmaImageHash": "5ba6adb43b8eed830cacc481fca7a1468db986be",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-005.png",
+      "figmaNode": "250:152",
+      "originalSha1": "d56835becdfc074cbd85cda0e5c660b901f9f47b",
+      "figmaImageHash": "d56835becdfc074cbd85cda0e5c660b901f9f47b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-006.png",
+      "figmaNode": "250:154",
+      "originalSha1": "b740e95a468ae3be07a8ae976b140357ad37e695",
+      "figmaImageHash": "b740e95a468ae3be07a8ae976b140357ad37e695",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-007.png",
+      "figmaNode": "250:156",
+      "originalSha1": "7489fd6eb575f85b475183d6c54f5d90d655f78c",
+      "figmaImageHash": "7489fd6eb575f85b475183d6c54f5d90d655f78c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-008.png",
+      "figmaNode": "250:158",
+      "originalSha1": "b29785ddea31068f4eed792e9008da99a2599a4d",
+      "figmaImageHash": "b29785ddea31068f4eed792e9008da99a2599a4d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-009.png",
+      "figmaNode": "250:160",
+      "originalSha1": "11d78d55d9368bbd8d890e304e89198811ff1df2",
+      "figmaImageHash": "11d78d55d9368bbd8d890e304e89198811ff1df2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-010.png",
+      "figmaNode": "250:162",
+      "originalSha1": "acf441cd2a5ee196e5cada9ac4cbd3a6899ba08d",
+      "figmaImageHash": "acf441cd2a5ee196e5cada9ac4cbd3a6899ba08d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-011.png",
+      "figmaNode": "250:164",
+      "originalSha1": "05f23b7ea58192378546979723ddf3f28531c29a",
+      "figmaImageHash": "05f23b7ea58192378546979723ddf3f28531c29a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-012.png",
+      "figmaNode": "250:166",
+      "originalSha1": "3b368cefd7276e6563b711fe6cd16fc09084981b",
+      "figmaImageHash": "3b368cefd7276e6563b711fe6cd16fc09084981b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-013.png",
+      "figmaNode": "250:168",
+      "originalSha1": "beaa6087a578a39aa5148ec0b65115899570089b",
+      "figmaImageHash": "beaa6087a578a39aa5148ec0b65115899570089b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-014.png",
+      "figmaNode": "250:170",
+      "originalSha1": "73135d901b4d6ab8344bac8bb5dd0deca81a9b04",
+      "figmaImageHash": "73135d901b4d6ab8344bac8bb5dd0deca81a9b04",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-015.png",
+      "figmaNode": "250:172",
+      "originalSha1": "05d24e46214bf7517eb6549ca00a70bd3bfc3a74",
+      "figmaImageHash": "05d24e46214bf7517eb6549ca00a70bd3bfc3a74",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-montage--part-016.png",
+      "figmaNode": "250:174",
+      "originalSha1": "60f0f3c94d231b0ff2edc9f09cc1cec597ff0eb1",
+      "figmaImageHash": "60f0f3c94d231b0ff2edc9f09cc1cec597ff0eb1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--top.png",
+      "figmaNode": "215:271",
+      "originalSha1": "3b0a9c33c1b32ef82467ef040959f101e0127f43",
+      "figmaImageHash": "3b0a9c33c1b32ef82467ef040959f101e0127f43",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-001.png",
+      "figmaNode": "250:176",
+      "originalSha1": "21e1cf7adfb2ba3aef07b985a615a03d58f8991f",
+      "figmaImageHash": "21e1cf7adfb2ba3aef07b985a615a03d58f8991f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-002.png",
+      "figmaNode": "250:178",
+      "originalSha1": "3b28fc91eb39198579dd746ba40d529fe9e4be89",
+      "figmaImageHash": "3b28fc91eb39198579dd746ba40d529fe9e4be89",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-003.png",
+      "figmaNode": "250:180",
+      "originalSha1": "828fdcf12e627f486cdf1dded0627a7f8581aa02",
+      "figmaImageHash": "828fdcf12e627f486cdf1dded0627a7f8581aa02",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-004.png",
+      "figmaNode": "250:182",
+      "originalSha1": "38b73de1eb3ee2ee661974c88178df1e1910a2d0",
+      "figmaImageHash": "38b73de1eb3ee2ee661974c88178df1e1910a2d0",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-005.png",
+      "figmaNode": "250:184",
+      "originalSha1": "0c3158076c1d1252f1fd75ab10077e8129171f92",
+      "figmaImageHash": "0c3158076c1d1252f1fd75ab10077e8129171f92",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-006.png",
+      "figmaNode": "250:186",
+      "originalSha1": "5dc03f853fc2a868ae595f31463548527e6097e1",
+      "figmaImageHash": "5dc03f853fc2a868ae595f31463548527e6097e1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-007.png",
+      "figmaNode": "250:188",
+      "originalSha1": "3368c0ff74e14842ac38c00a941ec175bc1a7535",
+      "figmaImageHash": "3368c0ff74e14842ac38c00a941ec175bc1a7535",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-008.png",
+      "figmaNode": "250:190",
+      "originalSha1": "96eb6b078116ffa95ff0273bbfb21488dc87c140",
+      "figmaImageHash": "96eb6b078116ffa95ff0273bbfb21488dc87c140",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-009.png",
+      "figmaNode": "250:192",
+      "originalSha1": "9025389b564cfadf2c8ca4833dc203ba009b14fe",
+      "figmaImageHash": "9025389b564cfadf2c8ca4833dc203ba009b14fe",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-010.png",
+      "figmaNode": "250:194",
+      "originalSha1": "92593595cdd2eb73266bf7bf33b8f7778d7a173a",
+      "figmaImageHash": "92593595cdd2eb73266bf7bf33b8f7778d7a173a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-011.png",
+      "figmaNode": "250:196",
+      "originalSha1": "71c20db9b38580a615d9d8b4dc869974037f474a",
+      "figmaImageHash": "71c20db9b38580a615d9d8b4dc869974037f474a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-012.png",
+      "figmaNode": "250:198",
+      "originalSha1": "fbcdab7c5e5a5b6a133d3a98fdb395250153d280",
+      "figmaImageHash": "fbcdab7c5e5a5b6a133d3a98fdb395250153d280",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-013.png",
+      "figmaNode": "250:200",
+      "originalSha1": "d3decd33ae69ce58bba07390add17ed4c7e23bf2",
+      "figmaImageHash": "d3decd33ae69ce58bba07390add17ed4c7e23bf2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-014.png",
+      "figmaNode": "250:202",
+      "originalSha1": "6d3a0777b341af4e6c44df30c3bb0fde6cd82511",
+      "figmaImageHash": "6d3a0777b341af4e6c44df30c3bb0fde6cd82511",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-015.png",
+      "figmaNode": "250:204",
+      "originalSha1": "d798e166975857483fbaaf18472ca8e192103f5f",
+      "figmaImageHash": "d798e166975857483fbaaf18472ca8e192103f5f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "mode-present--part-016.png",
+      "figmaNode": "250:206",
+      "originalSha1": "82f53e7f05764b0d6886e24c4fd44b7ff3d05394",
+      "figmaImageHash": "82f53e7f05764b0d6886e24c4fd44b7ff3d05394",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "project-tabs--passport.png",
+      "figmaNode": "250:208",
+      "originalSha1": "d5f4f09981553a4518ba269100077dd3c496295a",
+      "figmaImageHash": "d5f4f09981553a4518ba269100077dd3c496295a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "project-tabs--state.png",
+      "figmaNode": "250:209",
+      "originalSha1": "013d87f71f291e67039dfa7617349943c131eab8",
+      "figmaImageHash": "013d87f71f291e67039dfa7617349943c131eab8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "project-tabs--backlog.png",
+      "figmaNode": "250:211",
+      "originalSha1": "7e28411ca9c5ebb7c6adb509b5e90f98711636e9",
+      "figmaImageHash": "7e28411ca9c5ebb7c6adb509b5e90f98711636e9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "project-tabs--agents.png",
+      "figmaNode": "250:213",
+      "originalSha1": "9401bcc373b399dc8fdd8b587a53287a2d348ed8",
+      "figmaImageHash": "9401bcc373b399dc8fdd8b587a53287a2d348ed8",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "project-tabs--struct.png",
+      "figmaNode": "250:215",
+      "originalSha1": "5a42738f8be1702e0233f35faa8521aec83966ef",
+      "figmaImageHash": "5a42738f8be1702e0233f35faa8521aec83966ef",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "project-tabs--create.png",
+      "figmaNode": "256:65",
+      "originalSha1": "e4b2315d0b9084018363016e6b0c1e550eb06371",
+      "figmaImageHash": "e4b2315d0b9084018363016e6b0c1e550eb06371",
+      "size": [
+        1936,
+        1048
+      ],
+      "decodedInFigma": [
+        1936,
+        1048
+      ],
+      "match": true
+    },
+    {
+      "file": "refs--top.png",
+      "figmaNode": "215:255",
+      "originalSha1": "8f99980ee1b4c2c1eab7a2360b64ee4c3b8d3292",
+      "figmaImageHash": "8f99980ee1b4c2c1eab7a2360b64ee4c3b8d3292",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "screen--top.png",
+      "figmaNode": "215:248",
+      "originalSha1": "7b940689b9a9050d261022e7b243595234e54d7a",
+      "figmaImageHash": "7b940689b9a9050d261022e7b243595234e54d7a",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "shell--native.png",
+      "figmaNode": "250:217",
+      "originalSha1": "8dbb119428c364a51267daceba19a72b6d481c2c",
+      "figmaImageHash": "8dbb119428c364a51267daceba19a72b6d481c2c",
+      "size": [
+        1936,
+        1048
+      ],
+      "decodedInFigma": [
+        1936,
+        1048
+      ],
+      "match": true
+    },
+    {
+      "file": "update--top.png",
+      "figmaNode": "215:254",
+      "originalSha1": "d9ceb70f80b422d38fde258f779cc3851580fbd1",
+      "figmaImageHash": "d9ceb70f80b422d38fde258f779cc3851580fbd1",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "work-observer--top.png",
+      "figmaNode": "215:245",
+      "originalSha1": "308248df8e932513b10b69cb469aedf6f4f147be",
+      "figmaImageHash": "308248df8e932513b10b69cb469aedf6f4f147be",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "work-observer--log.png",
+      "figmaNode": "259:65",
+      "originalSha1": "a5aa6192671016b0f651dbdd3ba34ebd02a7e88b",
+      "figmaImageHash": "a5aa6192671016b0f651dbdd3ba34ebd02a7e88b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--chat-top.png",
+      "figmaNode": "250:218",
+      "originalSha1": "37efa272d12859d0c71cc523f4610baed1d888d2",
+      "figmaImageHash": "37efa272d12859d0c71cc523f4610baed1d888d2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--chat-bottom.png",
+      "figmaNode": "250:219",
+      "originalSha1": "71a39274fd59611f3ea2b26fc04aa62e1c02c713",
+      "figmaImageHash": "71a39274fd59611f3ea2b26fc04aa62e1c02c713",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-048.png",
+      "figmaNode": "250:221",
+      "originalSha1": "b66d8aa2223ea9f62b7c8f53f0294e252676cac5",
+      "figmaImageHash": "b66d8aa2223ea9f62b7c8f53f0294e252676cac5",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-049.png",
+      "figmaNode": "250:223",
+      "originalSha1": "a182d5eaee1a41664a566b823508a9eb7024e5f9",
+      "figmaImageHash": "a182d5eaee1a41664a566b823508a9eb7024e5f9",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-050.png",
+      "figmaNode": "250:225",
+      "originalSha1": "4260b37c3527d4463f3037a8d93bea0acdd9269b",
+      "figmaImageHash": "4260b37c3527d4463f3037a8d93bea0acdd9269b",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-051.png",
+      "figmaNode": "250:227",
+      "originalSha1": "532f2a12618bb347502565a65a47e69c6d5b6fe6",
+      "figmaImageHash": "532f2a12618bb347502565a65a47e69c6d5b6fe6",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-052.png",
+      "figmaNode": "250:229",
+      "originalSha1": "372a0d2f97fd2cd4ca0a26e93059c8847d788c66",
+      "figmaImageHash": "372a0d2f97fd2cd4ca0a26e93059c8847d788c66",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-053.png",
+      "figmaNode": "250:231",
+      "originalSha1": "9685b5f181b5c94be75aa0d172a8daba8d7a8e5e",
+      "figmaImageHash": "9685b5f181b5c94be75aa0d172a8daba8d7a8e5e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-054.png",
+      "figmaNode": "250:233",
+      "originalSha1": "c4acd6cf55536a8026da93fa5d151f573e65a2a7",
+      "figmaImageHash": "c4acd6cf55536a8026da93fa5d151f573e65a2a7",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-055.png",
+      "figmaNode": "250:235",
+      "originalSha1": "58fe0d17585e1de17d0f3a99fa0b448d0992c0a2",
+      "figmaImageHash": "58fe0d17585e1de17d0f3a99fa0b448d0992c0a2",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-056.png",
+      "figmaNode": "250:237",
+      "originalSha1": "77c310bdf0d7e8df9eab6dc97f2ce38f07916d9c",
+      "figmaImageHash": "77c310bdf0d7e8df9eab6dc97f2ce38f07916d9c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-057.png",
+      "figmaNode": "252:63",
+      "originalSha1": "69527fecec4ea6439081d4afbd1b2aef67d8bb28",
+      "figmaImageHash": "69527fecec4ea6439081d4afbd1b2aef67d8bb28",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-058.png",
+      "figmaNode": "252:65",
+      "originalSha1": "c939e6052c819875d79b3db807d730a98b56926c",
+      "figmaImageHash": "c939e6052c819875d79b3db807d730a98b56926c",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-059.png",
+      "figmaNode": "252:67",
+      "originalSha1": "0804256728f1594a84edfd59591a1d4bac4ae031",
+      "figmaImageHash": "0804256728f1594a84edfd59591a1d4bac4ae031",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-060.png",
+      "figmaNode": "252:69",
+      "originalSha1": "add21c040f4242b44438b473393873aff2a6db2f",
+      "figmaImageHash": "add21c040f4242b44438b473393873aff2a6db2f",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-061.png",
+      "figmaNode": "252:71",
+      "originalSha1": "869f3ae513f4df3dace3976efe36931ad9682a8d",
+      "figmaImageHash": "869f3ae513f4df3dace3976efe36931ad9682a8d",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-062.png",
+      "figmaNode": "252:73",
+      "originalSha1": "aead9a90c5b5bf5080c913833fb8bf004cbc5e8e",
+      "figmaImageHash": "aead9a90c5b5bf5080c913833fb8bf004cbc5e8e",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--part-063.png",
+      "figmaNode": "252:75",
+      "originalSha1": "70fae20e3c74f6c8be1eda177fc7c4cd38c17298",
+      "figmaImageHash": "70fae20e3c74f6c8be1eda177fc7c4cd38c17298",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    },
+    {
+      "file": "workspace--session-options.png",
+      "figmaNode": "259:67",
+      "originalSha1": "a3d84391f63965b516cd415c06b1a4b692aa2b24",
+      "figmaImageHash": "a3d84391f63965b516cd415c06b1a4b692aa2b24",
+      "size": [
+        1920,
+        1009
+      ],
+      "decodedInFigma": [
+        1920,
+        1009
+      ],
+      "match": true
+    }
+  ]
+}

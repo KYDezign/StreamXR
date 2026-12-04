@@ -1,5 +1,5 @@
 # STREAM_SELF — паспорт приложения StreamXR (факты с диска)
-Обновлён: 2026-11-20 13:33 · версия в исходниках 0.1.140
+Обновлён: 2026-12-04 13:24 · версия в исходниках 0.18.2
 
 ## 1. Кто я
 StreamXR — настольное приложение: Tauri v2 (Rust) + React в окне WebView2.
@@ -27,7 +27,7 @@ app_version, sx_ollama_tags, mcp_status, figma_bridge_status, journal_level, bac
 По модулям: figma_bridge=4, files=6, lib.rs=31, local=4, mcp=5, ollama_tools=4, screen=3, stream_core=15, sx_system=5
 
 ## 4. Инструменты
-shell_run, белый список (16): python verify_python.py, python programs.py, python check_project.py, python backlog.py, python -m py_compile, git status, git log, git diff, cargo check, python dev_release.py, python repo_hygiene.py, python ai_harness.py, python mistakes.py, python stream_self.py, python stream_selfknowledge.py, python auto_builder.py
+shell_run, белый список (30): python verify_python.py, python programs.py, python check_project.py, python backlog.py, python -m py_compile, git status, git log, git diff, cargo check, python dev_release.py, python repo_hygiene.py, python ai_harness.py, python mistakes.py, python stream_self.py, python stream_selfknowledge.py, python auto_builder.py, python stream_status.py, python repo_warden.py, python -m pytest, python -V, python -m pip, git fetch, git rev-parse, git branch, git show, git add, git commit, cargo test, cargo build, npm run
 Файлы: fs_roots_get, fs_root_add, fs_root_set_write, fs_tools, fs_call (fs_list, fs_read, fs_write, fs_edit, fs_search, fs_stat).
 Бэклог: backlog.list_tasks, get_task, set_status, add_task; файл backlog.json.
 MCP: mcp_connect, mcp_tools, mcp_call. Мост Figma: figma_help, figma_info, figma_tree,
@@ -55,7 +55,7 @@ figma_shot, figma_create, figma_update, figma_delete, figma_select, figma_page, 
 Честно: веса локальной модели пока не дообучаются.
 
 ## 7. Агенты и навыки: два слоя
-Агенты: файлов в проекте 53; пользовательский слой в данных приложения 0.
+Агенты: файлов в проекте 52; пользовательский слой в данных приложения 0.
 Навыки: папок в проекте 18; пользовательский слой 0.
 Панель «Ядро СТРИМ» считает оба слоя, поэтому её числа больше файловых — это не ошибка.
 Живые числа я беру командами sx_agents и sx_skills, теми же, что использует панель.

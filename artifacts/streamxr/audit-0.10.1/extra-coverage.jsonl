@@ -1,0 +1,38 @@
+{"state": "project/passport", "ok": true}
+{"state": "project/state", "ok": true}
+{"state": "project/backlog", "ok": true}
+{"state": "project/agents", "ok": true}
+{"state": "project/struct", "ok": true}
+{"state": "core-agents/form", "ok": false, "error": "'disabled'"}
+{"state": "core-skills/form", "ok": false, "error": "'disabled'"}
+{"state": "arsenal/Компетенции", "ok": false, "error": "Command ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'logs/audit-select.ps1', 'Компетенции', 'Button'] returned non-zero exit status 1."}
+{"state": "arsenal/Архитектура", "ok": false, "error": "Command ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'logs/audit-select.ps1', 'Архитектура', 'Button'] returned non-zero exit status 1."}
+{"state": "arsenal/Маршрут", "ok": false, "error": "Command ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'logs/audit-select.ps1', 'Маршрут', 'Button'] returned non-zero exit status 1."}
+{"state": "core-overview/Прогоны по направлениям", "ok": true}
+{"state": "core-overview/Документы\n0 из 4", "ok": true}
+{"state": "core-overview/UX\n0 из 4", "ok": true}
+{"state": "core-overview/Аналитик\n0 из 3", "ok": true}
+{"state": "core-overview/ue-ui-builder\n0 из 3", "ok": true}
+{"state": "core-overview/Blender\n0 из 2", "ok": true}
+{"state": "core-overview/Модели в реестре", "ok": true}
+{"state": "core-overview/Справочники", "ok": true}
+{"state": "core-arsenal/О СТРИМе · 0.10.1", "ok": true}
+{"state": "core-arsenal/Сценарии приёмки", "ok": true}
+{"state": "core-knowledge/Пробелы ссылок", "ok": true}
+{"state": "mentors/История проверок", "ok": true}
+{"state": "backlog/P0 · сейчас\n49", "ok": true}
+{"state": "backlog/P1 · основа\n54", "ok": true}
+{"state": "backlog/P2 · далее\n20", "ok": true}
+{"state": "backlog/P3 · позже\n5", "ok": true}
+{"state": "backlog/P4 · в конце\n1", "ok": true}
+{"state": "проект/создание", "ok": false, "error": "Expecting value: line 1 column 1 (char 0)"}
+{"state": "core-agents/form", "ok": true}
+{"state": "core-skills/form", "ok": true}
+{"state": "arsenal/Компетенции", "ok": true}
+{"state": "arsenal/Архитектура", "ok": true}
+{"state": "arsenal/Маршрут", "ok": true}
+{"state": "проект/создание", "ok": true}
+{"state": "проект/параметры", "ok": true}
+{"state": "проект/журнал", "ok": true}
+{"state": "поиск/палитра", "ok": false, "error": "Command ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'logs/audit-close-palette.ps1'] returned non-zero exit status 1."}
+{"state":"поиск/палитра","ok":true,"detail":"Штатное закрытие Escape и возврат в свободный чат подтверждены после первой попытки"}

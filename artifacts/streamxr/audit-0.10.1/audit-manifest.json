@@ -1,0 +1,4089 @@
+[
+  {
+    "route": "accounts",
+    "title": "Учётные записи",
+    "position": "top",
+    "area": "",
+    "file": "accounts--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "agent-map",
+    "title": "Карта агентов",
+    "position": "top",
+    "area": "",
+    "file": "agent-map--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "agent-map",
+    "title": "Карта агентов",
+    "position": "part-001",
+    "area": "section · y 42 / 42 px",
+    "file": "agent-map--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   42 / 42 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "top",
+    "area": "",
+    "file": "backlog--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-001",
+    "area": "section · y 744 / 7786 px",
+    "file": "backlog--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   744 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-002",
+    "area": "section · y 1488 / 7786 px",
+    "file": "backlog--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   1488 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-003",
+    "area": "section · y 2232 / 7786 px",
+    "file": "backlog--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   2232 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-004",
+    "area": "section · y 2976 / 7786 px",
+    "file": "backlog--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   2976 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-005",
+    "area": "section · y 3720 / 7786 px",
+    "file": "backlog--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   3720 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-006",
+    "area": "section · y 4464 / 7786 px",
+    "file": "backlog--part-006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   4464 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-007",
+    "area": "section · y 5208 / 7786 px",
+    "file": "backlog--part-007.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   5208 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-008",
+    "area": "section · y 5952 / 7786 px",
+    "file": "backlog--part-008.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   5952 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-009",
+    "area": "section · y 6696 / 7786 px",
+    "file": "backlog--part-009.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   6696 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-010",
+    "area": "section · y 7440 / 7786 px",
+    "file": "backlog--part-010.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   7440 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "title": "Бэклог проекта",
+    "position": "part-011",
+    "area": "section · y 7786 / 7786 px",
+    "file": "backlog--part-011.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   7786 / 7786 px"
+  },
+  {
+    "route": "backlog",
+    "position": "detail-6",
+    "title": "backlog",
+    "caption": "Раскрыт раздел «P0 · сейчас · 49»",
+    "area": "Раскрыт раздел «P0 · сейчас · 49»",
+    "file": "backlog--detail-6.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "backlog",
+    "position": "detail-7",
+    "title": "backlog",
+    "caption": "Раскрыт раздел «P1 · основа · 54»",
+    "area": "Раскрыт раздел «P1 · основа · 54»",
+    "file": "backlog--detail-7.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "backlog",
+    "position": "detail-8",
+    "title": "backlog",
+    "caption": "Раскрыт раздел «P2 · далее · 20»",
+    "area": "Раскрыт раздел «P2 · далее · 20»",
+    "file": "backlog--detail-8.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "backlog",
+    "position": "detail-9",
+    "title": "backlog",
+    "caption": "Раскрыт раздел «P3 · позже · 5»",
+    "area": "Раскрыт раздел «P3 · позже · 5»",
+    "file": "backlog--detail-9.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "backlog",
+    "position": "detail-10",
+    "title": "backlog",
+    "caption": "Раскрыт раздел «P4 · в конце · 1»",
+    "area": "Раскрыт раздел «P4 · в конце · 1»",
+    "file": "backlog--detail-10.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "concept",
+    "title": "Концепты",
+    "position": "top",
+    "area": "",
+    "file": "concept--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "concept",
+    "title": "Концепты",
+    "position": "part-001",
+    "area": "section · y 82 / 82 px",
+    "file": "concept--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   82 / 82 px"
+  },
+  {
+    "route": "conn-chad",
+    "title": "Настройки ChadGPT",
+    "position": "top",
+    "area": "",
+    "file": "conn-chad--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "conn-chad",
+    "title": "Настройки ChadGPT",
+    "position": "part-001",
+    "area": "Разделы приложения · y 5 / 5 px",
+    "file": "conn-chad--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «Разделы приложения»   /   по вертикали   5 / 5 px"
+  },
+  {
+    "route": "conn-gigachat",
+    "title": "Настройки GigaChat",
+    "position": "top",
+    "area": "",
+    "file": "conn-gigachat--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "conn-gigachat",
+    "title": "Настройки GigaChat",
+    "position": "part-001",
+    "area": "Разделы приложения · y 5 / 5 px",
+    "file": "conn-gigachat--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «Разделы приложения»   /   по вертикали   5 / 5 px"
+  },
+  {
+    "route": "conn-ollama",
+    "title": "Локальные модели",
+    "position": "top",
+    "area": "",
+    "file": "conn-ollama--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "conn-ollama",
+    "title": "Локальные модели",
+    "position": "part-001",
+    "area": "Разделы приложения · y 5 / 5 px",
+    "file": "conn-ollama--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «Разделы приложения»   /   по вертикали   5 / 5 px"
+  },
+  {
+    "route": "conn-ollama",
+    "title": "Локальные модели",
+    "position": "part-002",
+    "area": "section · y 744 / 1732 px",
+    "file": "conn-ollama--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   744 / 1732 px"
+  },
+  {
+    "route": "conn-ollama",
+    "title": "Локальные модели",
+    "position": "part-003",
+    "area": "section · y 1488 / 1732 px",
+    "file": "conn-ollama--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   1488 / 1732 px"
+  },
+  {
+    "route": "conn-ollama",
+    "title": "Локальные модели",
+    "position": "part-004",
+    "area": "sx-wrap sx-scroll · y 183 / 183 px",
+    "file": "conn-ollama--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «sx-wrap sx-scroll»   /   по вертикали   183 / 183 px"
+  },
+  {
+    "route": "conn-ollama",
+    "title": "Локальные модели",
+    "position": "part-005",
+    "area": "section · y 1732 / 1732 px",
+    "file": "conn-ollama--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   1732 / 1732 px"
+  },
+  {
+    "route": "conn-qwen",
+    "title": "Настройки Qwen",
+    "position": "top",
+    "area": "",
+    "file": "conn-qwen--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "conn-qwen",
+    "title": "Настройки Qwen",
+    "position": "part-001",
+    "area": "Разделы приложения · y 5 / 5 px",
+    "file": "conn-qwen--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «Разделы приложения»   /   по вертикали   5 / 5 px"
+  },
+  {
+    "route": "conn-router",
+    "title": "Настройки RouterAPI",
+    "position": "top",
+    "area": "",
+    "file": "conn-router--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "conn-router",
+    "title": "Настройки RouterAPI",
+    "position": "part-001",
+    "area": "Разделы приложения · y 5 / 5 px",
+    "file": "conn-router--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «Разделы приложения»   /   по вертикали   5 / 5 px"
+  },
+  {
+    "route": "conn-yandex",
+    "title": "Настройки Yandex AI Studio",
+    "position": "top",
+    "area": "",
+    "file": "conn-yandex--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "conn-yandex",
+    "title": "Настройки Yandex AI Studio",
+    "position": "part-001",
+    "area": "Разделы приложения · y 5 / 5 px",
+    "file": "conn-yandex--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «Разделы приложения»   /   по вертикали   5 / 5 px"
+  },
+  {
+    "route": "connectors",
+    "title": "Коннекторы",
+    "position": "top",
+    "area": "",
+    "file": "connectors--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "control",
+    "title": "Управление",
+    "position": "top",
+    "area": "",
+    "file": "control--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "control",
+    "title": "Управление",
+    "position": "part-001",
+    "area": "section · y 435 / 435 px",
+    "file": "control--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Секция   /   по вертикали   435 / 435 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "top",
+    "area": "",
+    "file": "core-agents--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-001",
+    "area": "section sx-flat · y 736 / 4769 px",
+    "file": "core-agents--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   736 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-002",
+    "area": "section sx-flat · y 1472 / 4769 px",
+    "file": "core-agents--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   1472 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-003",
+    "area": "section sx-flat · y 2208 / 4769 px",
+    "file": "core-agents--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   2208 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-004",
+    "area": "section sx-flat · y 2944 / 4769 px",
+    "file": "core-agents--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   2944 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-005",
+    "area": "section sx-flat · y 3680 / 4769 px",
+    "file": "core-agents--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   3680 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-006",
+    "area": "section sx-flat · y 4416 / 4769 px",
+    "file": "core-agents--part-006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   4416 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-007",
+    "area": "section sx-flat · y 4769 / 4769 px",
+    "file": "core-agents--part-007.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   4769 / 4769 px"
+  },
+  {
+    "route": "core-agents",
+    "title": "Агенты",
+    "position": "part-008",
+    "area": "section sx-flat · x 37 / 37 px",
+    "file": "core-agents--part-008.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по горизонтали   37 / 37 px"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit",
+    "title": "core-agents",
+    "caption": "Форма редактирования · до сохранения",
+    "area": "Форма редактирования · до сохранения",
+    "file": "core-agents--edit.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y001",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 736 / 4769 px",
+    "area": "Вложенные поля формы · 736 / 4769 px",
+    "file": "core-agents--edit-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y002",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 1472 / 4769 px",
+    "area": "Вложенные поля формы · 1472 / 4769 px",
+    "file": "core-agents--edit-y002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y003",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 2208 / 4769 px",
+    "area": "Вложенные поля формы · 2208 / 4769 px",
+    "file": "core-agents--edit-y003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y004",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 2944 / 4769 px",
+    "area": "Вложенные поля формы · 2944 / 4769 px",
+    "file": "core-agents--edit-y004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y005",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 3680 / 4769 px",
+    "area": "Вложенные поля формы · 3680 / 4769 px",
+    "file": "core-agents--edit-y005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y006",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 4416 / 4769 px",
+    "area": "Вложенные поля формы · 4416 / 4769 px",
+    "file": "core-agents--edit-y006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-agents",
+    "position": "edit-y007",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 4769 / 4769 px",
+    "area": "Вложенные поля формы · 4769 / 4769 px",
+    "file": "core-agents--edit-y007.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "title": "Арсенал",
+    "position": "top",
+    "area": "",
+    "file": "core-arsenal--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-arsenal",
+    "position": "detail-6",
+    "title": "core-arsenal",
+    "caption": "Раскрыт раздел «О СТРИМе · 0.10.1»",
+    "area": "Раскрыт раздел «О СТРИМе · 0.10.1»",
+    "file": "core-arsenal--detail-6.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "detail-6-y001",
+    "title": "Вложенность · О СТРИМе · 0.10.1",
+    "caption": "Вложенность · О СТРИМе · 0.10.1 · 261 / 261 px",
+    "area": "Вложенность · О СТРИМе · 0.10.1 · 261 / 261 px",
+    "file": "core-arsenal--detail-6-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "detail-7",
+    "title": "core-arsenal",
+    "caption": "Раскрыт раздел «Сценарии приёмки»",
+    "area": "Раскрыт раздел «Сценарии приёмки»",
+    "file": "core-arsenal--detail-7.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "detail-7-y001",
+    "title": "Вложенность · Сценарии приёмки",
+    "caption": "Вложенность · Сценарии приёмки · 22 / 22 px",
+    "area": "Вложенность · Сценарии приёмки · 22 / 22 px",
+    "file": "core-arsenal--detail-7-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-0",
+    "title": "Компетенции",
+    "caption": "Компетенции",
+    "area": "Компетенции",
+    "file": "core-arsenal--sub-0.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-0-y001",
+    "title": "Компетенции",
+    "caption": "Компетенции · 202 / 202 px",
+    "area": "Компетенции · 202 / 202 px",
+    "file": "core-arsenal--sub-0-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-0-y002",
+    "title": "Компетенции",
+    "caption": "Компетенции · 352 / 828 px",
+    "area": "Компетенции · 352 / 828 px",
+    "file": "core-arsenal--sub-0-y002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-0-y003",
+    "title": "Компетенции",
+    "caption": "Компетенции · 704 / 828 px",
+    "area": "Компетенции · 704 / 828 px",
+    "file": "core-arsenal--sub-0-y003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-0-y004",
+    "title": "Компетенции",
+    "caption": "Компетенции · 828 / 828 px",
+    "area": "Компетенции · 828 / 828 px",
+    "file": "core-arsenal--sub-0-y004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-1",
+    "title": "Архитектура",
+    "caption": "Архитектура",
+    "area": "Архитектура",
+    "file": "core-arsenal--sub-1.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-1-y001",
+    "title": "Архитектура",
+    "caption": "Архитектура · 583 / 583 px",
+    "area": "Архитектура · 583 / 583 px",
+    "file": "core-arsenal--sub-1-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-arsenal",
+    "position": "sub-2",
+    "title": "Маршрут",
+    "caption": "Маршрут",
+    "area": "Маршрут",
+    "file": "core-arsenal--sub-2.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "top",
+    "area": "",
+    "file": "core-knowledge--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-001",
+    "area": "section sx-flat · y 152 / 152 px",
+    "file": "core-knowledge--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   152 / 152 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-002",
+    "area": "DIV · y 192 / 24708 px",
+    "file": "core-knowledge--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   192 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-003",
+    "area": "DIV · y 384 / 24708 px",
+    "file": "core-knowledge--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   384 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-004",
+    "area": "DIV · y 576 / 24708 px",
+    "file": "core-knowledge--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   576 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-005",
+    "area": "DIV · y 768 / 24708 px",
+    "file": "core-knowledge--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   768 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-006",
+    "area": "DIV · y 960 / 24708 px",
+    "file": "core-knowledge--part-006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   960 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-007",
+    "area": "DIV · y 1152 / 24708 px",
+    "file": "core-knowledge--part-007.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   1152 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-008",
+    "area": "DIV · y 1344 / 24708 px",
+    "file": "core-knowledge--part-008.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   1344 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-009",
+    "area": "DIV · y 1536 / 24708 px",
+    "file": "core-knowledge--part-009.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   1536 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-010",
+    "area": "DIV · y 1728 / 24708 px",
+    "file": "core-knowledge--part-010.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   1728 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-011",
+    "area": "DIV · y 1920 / 24708 px",
+    "file": "core-knowledge--part-011.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   1920 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-012",
+    "area": "DIV · y 2112 / 24708 px",
+    "file": "core-knowledge--part-012.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   2112 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-013",
+    "area": "DIV · y 2304 / 24708 px",
+    "file": "core-knowledge--part-013.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   2304 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-014",
+    "area": "DIV · y 2496 / 24708 px",
+    "file": "core-knowledge--part-014.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   2496 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-015",
+    "area": "DIV · y 2688 / 24708 px",
+    "file": "core-knowledge--part-015.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   2688 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-016",
+    "area": "DIV · y 2880 / 24708 px",
+    "file": "core-knowledge--part-016.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   2880 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-017",
+    "area": "DIV · y 3072 / 24708 px",
+    "file": "core-knowledge--part-017.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   3072 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-018",
+    "area": "DIV · y 3264 / 24708 px",
+    "file": "core-knowledge--part-018.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   3264 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-019",
+    "area": "DIV · y 3456 / 24708 px",
+    "file": "core-knowledge--part-019.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   3456 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-020",
+    "area": "DIV · y 3648 / 24708 px",
+    "file": "core-knowledge--part-020.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   3648 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-021",
+    "area": "DIV · y 3840 / 24708 px",
+    "file": "core-knowledge--part-021.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   3840 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-022",
+    "area": "DIV · y 4032 / 24708 px",
+    "file": "core-knowledge--part-022.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   4032 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-023",
+    "area": "DIV · y 4224 / 24708 px",
+    "file": "core-knowledge--part-023.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   4224 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-024",
+    "area": "DIV · y 4416 / 24708 px",
+    "file": "core-knowledge--part-024.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   4416 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-025",
+    "area": "DIV · y 4608 / 24708 px",
+    "file": "core-knowledge--part-025.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   4608 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-026",
+    "area": "DIV · y 4800 / 24708 px",
+    "file": "core-knowledge--part-026.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   4800 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-027",
+    "area": "DIV · y 4992 / 24708 px",
+    "file": "core-knowledge--part-027.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   4992 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-028",
+    "area": "DIV · y 5184 / 24708 px",
+    "file": "core-knowledge--part-028.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   5184 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-029",
+    "area": "DIV · y 5376 / 24708 px",
+    "file": "core-knowledge--part-029.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   5376 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-030",
+    "area": "DIV · y 5568 / 24708 px",
+    "file": "core-knowledge--part-030.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   5568 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-031",
+    "area": "DIV · y 5760 / 24708 px",
+    "file": "core-knowledge--part-031.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   5760 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-032",
+    "area": "DIV · y 5952 / 24708 px",
+    "file": "core-knowledge--part-032.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   5952 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-033",
+    "area": "DIV · y 6144 / 24708 px",
+    "file": "core-knowledge--part-033.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   6144 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-034",
+    "area": "DIV · y 6336 / 24708 px",
+    "file": "core-knowledge--part-034.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   6336 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-035",
+    "area": "DIV · y 6528 / 24708 px",
+    "file": "core-knowledge--part-035.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   6528 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-036",
+    "area": "DIV · y 6720 / 24708 px",
+    "file": "core-knowledge--part-036.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   6720 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-037",
+    "area": "DIV · y 6912 / 24708 px",
+    "file": "core-knowledge--part-037.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   6912 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-038",
+    "area": "DIV · y 7104 / 24708 px",
+    "file": "core-knowledge--part-038.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   7104 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-039",
+    "area": "DIV · y 7296 / 24708 px",
+    "file": "core-knowledge--part-039.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   7296 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-040",
+    "area": "DIV · y 7488 / 24708 px",
+    "file": "core-knowledge--part-040.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   7488 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-041",
+    "area": "DIV · y 7680 / 24708 px",
+    "file": "core-knowledge--part-041.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   7680 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-042",
+    "area": "DIV · y 7872 / 24708 px",
+    "file": "core-knowledge--part-042.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   7872 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-043",
+    "area": "DIV · y 8064 / 24708 px",
+    "file": "core-knowledge--part-043.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   8064 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-044",
+    "area": "DIV · y 8256 / 24708 px",
+    "file": "core-knowledge--part-044.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   8256 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-045",
+    "area": "DIV · y 8448 / 24708 px",
+    "file": "core-knowledge--part-045.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   8448 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-046",
+    "area": "DIV · y 8640 / 24708 px",
+    "file": "core-knowledge--part-046.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   8640 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-047",
+    "area": "DIV · y 8832 / 24708 px",
+    "file": "core-knowledge--part-047.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   8832 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-048",
+    "area": "DIV · y 9024 / 24708 px",
+    "file": "core-knowledge--part-048.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   9024 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-049",
+    "area": "DIV · y 9216 / 24708 px",
+    "file": "core-knowledge--part-049.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   9216 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-050",
+    "area": "DIV · y 9408 / 24708 px",
+    "file": "core-knowledge--part-050.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   9408 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-051",
+    "area": "DIV · y 9600 / 24708 px",
+    "file": "core-knowledge--part-051.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   9600 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-052",
+    "area": "DIV · y 9792 / 24708 px",
+    "file": "core-knowledge--part-052.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   9792 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-053",
+    "area": "DIV · y 9984 / 24708 px",
+    "file": "core-knowledge--part-053.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   9984 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-054",
+    "area": "DIV · y 10176 / 24708 px",
+    "file": "core-knowledge--part-054.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   10176 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-055",
+    "area": "DIV · y 10368 / 24708 px",
+    "file": "core-knowledge--part-055.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   10368 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-056",
+    "area": "DIV · y 10560 / 24708 px",
+    "file": "core-knowledge--part-056.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   10560 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-057",
+    "area": "DIV · y 10752 / 24708 px",
+    "file": "core-knowledge--part-057.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   10752 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-058",
+    "area": "DIV · y 10944 / 24708 px",
+    "file": "core-knowledge--part-058.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   10944 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-059",
+    "area": "DIV · y 11136 / 24708 px",
+    "file": "core-knowledge--part-059.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   11136 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-060",
+    "area": "DIV · y 11328 / 24708 px",
+    "file": "core-knowledge--part-060.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   11328 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-061",
+    "area": "DIV · y 11520 / 24708 px",
+    "file": "core-knowledge--part-061.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   11520 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-062",
+    "area": "DIV · y 11712 / 24708 px",
+    "file": "core-knowledge--part-062.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   11712 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-063",
+    "area": "DIV · y 11904 / 24708 px",
+    "file": "core-knowledge--part-063.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   11904 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-064",
+    "area": "DIV · y 12096 / 24708 px",
+    "file": "core-knowledge--part-064.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   12096 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-065",
+    "area": "DIV · y 12288 / 24708 px",
+    "file": "core-knowledge--part-065.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   12288 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-066",
+    "area": "DIV · y 12480 / 24708 px",
+    "file": "core-knowledge--part-066.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   12480 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-067",
+    "area": "DIV · y 12672 / 24708 px",
+    "file": "core-knowledge--part-067.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   12672 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-068",
+    "area": "DIV · y 12864 / 24708 px",
+    "file": "core-knowledge--part-068.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   12864 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-069",
+    "area": "DIV · y 13056 / 24708 px",
+    "file": "core-knowledge--part-069.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   13056 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-070",
+    "area": "DIV · y 13248 / 24708 px",
+    "file": "core-knowledge--part-070.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   13248 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-071",
+    "area": "DIV · y 13440 / 24708 px",
+    "file": "core-knowledge--part-071.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   13440 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-072",
+    "area": "DIV · y 13632 / 24708 px",
+    "file": "core-knowledge--part-072.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   13632 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-073",
+    "area": "DIV · y 13824 / 24708 px",
+    "file": "core-knowledge--part-073.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   13824 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-074",
+    "area": "DIV · y 14016 / 24708 px",
+    "file": "core-knowledge--part-074.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   14016 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-075",
+    "area": "DIV · y 14208 / 24708 px",
+    "file": "core-knowledge--part-075.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   14208 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-076",
+    "area": "DIV · y 14400 / 24708 px",
+    "file": "core-knowledge--part-076.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   14400 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-077",
+    "area": "DIV · y 14592 / 24708 px",
+    "file": "core-knowledge--part-077.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   14592 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-078",
+    "area": "DIV · y 14784 / 24708 px",
+    "file": "core-knowledge--part-078.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   14784 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-079",
+    "area": "DIV · y 14976 / 24708 px",
+    "file": "core-knowledge--part-079.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   14976 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-080",
+    "area": "DIV · y 15168 / 24708 px",
+    "file": "core-knowledge--part-080.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   15168 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-081",
+    "area": "DIV · y 15360 / 24708 px",
+    "file": "core-knowledge--part-081.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   15360 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-082",
+    "area": "DIV · y 15552 / 24708 px",
+    "file": "core-knowledge--part-082.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   15552 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-083",
+    "area": "DIV · y 15744 / 24708 px",
+    "file": "core-knowledge--part-083.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   15744 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-084",
+    "area": "DIV · y 15936 / 24708 px",
+    "file": "core-knowledge--part-084.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   15936 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-085",
+    "area": "DIV · y 16128 / 24708 px",
+    "file": "core-knowledge--part-085.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   16128 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-086",
+    "area": "DIV · y 16320 / 24708 px",
+    "file": "core-knowledge--part-086.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   16320 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-087",
+    "area": "DIV · y 16512 / 24708 px",
+    "file": "core-knowledge--part-087.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   16512 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-088",
+    "area": "DIV · y 16704 / 24708 px",
+    "file": "core-knowledge--part-088.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   16704 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-089",
+    "area": "DIV · y 16896 / 24708 px",
+    "file": "core-knowledge--part-089.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   16896 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-090",
+    "area": "DIV · y 17088 / 24708 px",
+    "file": "core-knowledge--part-090.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   17088 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-091",
+    "area": "DIV · y 17280 / 24708 px",
+    "file": "core-knowledge--part-091.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   17280 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-092",
+    "area": "DIV · y 17472 / 24708 px",
+    "file": "core-knowledge--part-092.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   17472 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-093",
+    "area": "DIV · y 17664 / 24708 px",
+    "file": "core-knowledge--part-093.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   17664 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-094",
+    "area": "DIV · y 17856 / 24708 px",
+    "file": "core-knowledge--part-094.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   17856 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-095",
+    "area": "DIV · y 18048 / 24708 px",
+    "file": "core-knowledge--part-095.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   18048 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-096",
+    "area": "DIV · y 18240 / 24708 px",
+    "file": "core-knowledge--part-096.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   18240 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-097",
+    "area": "DIV · y 18432 / 24708 px",
+    "file": "core-knowledge--part-097.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   18432 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-098",
+    "area": "DIV · y 18624 / 24708 px",
+    "file": "core-knowledge--part-098.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   18624 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-099",
+    "area": "DIV · y 18816 / 24708 px",
+    "file": "core-knowledge--part-099.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   18816 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-100",
+    "area": "DIV · y 19008 / 24708 px",
+    "file": "core-knowledge--part-100.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   19008 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-101",
+    "area": "DIV · y 19200 / 24708 px",
+    "file": "core-knowledge--part-101.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   19200 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-102",
+    "area": "DIV · y 19392 / 24708 px",
+    "file": "core-knowledge--part-102.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   19392 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-103",
+    "area": "DIV · y 19584 / 24708 px",
+    "file": "core-knowledge--part-103.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   19584 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-104",
+    "area": "DIV · y 19776 / 24708 px",
+    "file": "core-knowledge--part-104.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   19776 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-105",
+    "area": "DIV · y 19968 / 24708 px",
+    "file": "core-knowledge--part-105.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   19968 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-106",
+    "area": "DIV · y 20160 / 24708 px",
+    "file": "core-knowledge--part-106.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   20160 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-107",
+    "area": "DIV · y 20352 / 24708 px",
+    "file": "core-knowledge--part-107.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   20352 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-108",
+    "area": "DIV · y 20244 / 24708 px",
+    "file": "core-knowledge--part-108.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   20244 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-109",
+    "area": "DIV · y 20436 / 24708 px",
+    "file": "core-knowledge--part-109.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   20436 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-110",
+    "area": "DIV · y 20628 / 24708 px",
+    "file": "core-knowledge--part-110.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   20628 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-111",
+    "area": "DIV · y 21220 / 24708 px",
+    "file": "core-knowledge--part-111.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   21220 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-112",
+    "area": "DIV · y 21412 / 24708 px",
+    "file": "core-knowledge--part-112.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   21412 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-113",
+    "area": "DIV · y 21604 / 24708 px",
+    "file": "core-knowledge--part-113.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   21604 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-114",
+    "area": "DIV · y 21796 / 24708 px",
+    "file": "core-knowledge--part-114.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   21796 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-115",
+    "area": "DIV · y 21988 / 24708 px",
+    "file": "core-knowledge--part-115.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   21988 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-116",
+    "area": "DIV · y 22180 / 24708 px",
+    "file": "core-knowledge--part-116.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   22180 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-117",
+    "area": "DIV · y 22372 / 24708 px",
+    "file": "core-knowledge--part-117.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   22372 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-118",
+    "area": "DIV · y 22564 / 24708 px",
+    "file": "core-knowledge--part-118.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   22564 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-119",
+    "area": "DIV · y 22756 / 24708 px",
+    "file": "core-knowledge--part-119.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   22756 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-120",
+    "area": "DIV · y 22948 / 24708 px",
+    "file": "core-knowledge--part-120.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   22948 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-121",
+    "area": "DIV · y 23140 / 24708 px",
+    "file": "core-knowledge--part-121.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   23140 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-122",
+    "area": "DIV · y 23332 / 24708 px",
+    "file": "core-knowledge--part-122.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   23332 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-123",
+    "area": "DIV · y 23524 / 24708 px",
+    "file": "core-knowledge--part-123.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   23524 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-124",
+    "area": "DIV · y 23716 / 24708 px",
+    "file": "core-knowledge--part-124.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   23716 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-125",
+    "area": "DIV · y 23908 / 24708 px",
+    "file": "core-knowledge--part-125.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   23908 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-126",
+    "area": "DIV · y 24100 / 24708 px",
+    "file": "core-knowledge--part-126.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   24100 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-127",
+    "area": "DIV · y 24292 / 24708 px",
+    "file": "core-knowledge--part-127.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   24292 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-128",
+    "area": "DIV · y 24484 / 24708 px",
+    "file": "core-knowledge--part-128.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   24484 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-129",
+    "area": "DIV · y 24676 / 24708 px",
+    "file": "core-knowledge--part-129.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   24676 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "title": "Знания и перенос",
+    "position": "part-130",
+    "area": "DIV · y 24708 / 24708 px",
+    "file": "core-knowledge--part-130.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Вложенный список   /   по вертикали   24708 / 24708 px"
+  },
+  {
+    "route": "core-knowledge",
+    "position": "detail-7",
+    "title": "core-knowledge",
+    "caption": "Раскрыт раздел «Пробелы ссылок»",
+    "area": "Раскрыт раздел «Пробелы ссылок»",
+    "file": "core-knowledge--detail-7.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-learn",
+    "title": "Обучение",
+    "position": "top",
+    "area": "",
+    "file": "core-learn--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-learn",
+    "title": "Обучение",
+    "position": "part-001",
+    "area": "section sx-flat · y 744 / 2142 px",
+    "file": "core-learn--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   744 / 2142 px"
+  },
+  {
+    "route": "core-learn",
+    "title": "Обучение",
+    "position": "part-002",
+    "area": "section sx-flat · y 1488 / 2142 px",
+    "file": "core-learn--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   1488 / 2142 px"
+  },
+  {
+    "route": "core-learn",
+    "title": "Обучение",
+    "position": "part-003",
+    "area": "section sx-flat · y 2142 / 2142 px",
+    "file": "core-learn--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   2142 / 2142 px"
+  },
+  {
+    "route": "core-models",
+    "title": "Модели",
+    "position": "top",
+    "area": "",
+    "file": "core-models--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-models",
+    "title": "Модели",
+    "position": "part-001",
+    "area": "section sx-flat · y 25 / 25 px",
+    "file": "core-models--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   25 / 25 px"
+  },
+  {
+    "route": "core-overview",
+    "title": "Обзор",
+    "position": "top",
+    "area": "",
+    "file": "core-overview--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-overview",
+    "title": "Обзор",
+    "position": "part-001",
+    "area": "section sx-flat · y 12 / 12 px",
+    "file": "core-overview--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   12 / 12 px"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-6",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «Прогоны по направлениям»",
+    "area": "Раскрыт раздел «Прогоны по направлениям»",
+    "file": "core-overview--detail-6.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-6-y001",
+    "title": "Вложенность · Прогоны по направлениям",
+    "caption": "Вложенность · Прогоны по направлениям · 275 / 275 px",
+    "area": "Вложенность · Прогоны по направлениям · 275 / 275 px",
+    "file": "core-overview--detail-6-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-7",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «Документы · 0 из 4»",
+    "area": "Раскрыт раздел «Документы · 0 из 4»",
+    "file": "core-overview--detail-7.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-7-y001",
+    "title": "Вложенность · Документы · 0 из 4",
+    "caption": "Вложенность · Документы · 0 из 4 · 260 / 260 px",
+    "area": "Вложенность · Документы · 0 из 4 · 260 / 260 px",
+    "file": "core-overview--detail-7-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-8",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «UX · 0 из 4»",
+    "area": "Раскрыт раздел «UX · 0 из 4»",
+    "file": "core-overview--detail-8.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-8-y001",
+    "title": "Вложенность · UX · 0 из 4",
+    "caption": "Вложенность · UX · 0 из 4 · 243 / 243 px",
+    "area": "Вложенность · UX · 0 из 4 · 243 / 243 px",
+    "file": "core-overview--detail-8-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-9",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «Аналитик · 0 из 3»",
+    "area": "Раскрыт раздел «Аналитик · 0 из 3»",
+    "file": "core-overview--detail-9.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-9-y001",
+    "title": "Вложенность · Аналитик · 0 из 3",
+    "caption": "Вложенность · Аналитик · 0 из 3 · 196 / 196 px",
+    "area": "Вложенность · Аналитик · 0 из 3 · 196 / 196 px",
+    "file": "core-overview--detail-9-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-10",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «ue-ui-builder · 0 из 3»",
+    "area": "Раскрыт раздел «ue-ui-builder · 0 из 3»",
+    "file": "core-overview--detail-10.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-10-y001",
+    "title": "Вложенность · ue-ui-builder · 0 из 3",
+    "caption": "Вложенность · ue-ui-builder · 0 из 3 · 196 / 196 px",
+    "area": "Вложенность · ue-ui-builder · 0 из 3 · 196 / 196 px",
+    "file": "core-overview--detail-10-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-11",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «Blender · 0 из 2»",
+    "area": "Раскрыт раздел «Blender · 0 из 2»",
+    "file": "core-overview--detail-11.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-11-y001",
+    "title": "Вложенность · Blender · 0 из 2",
+    "caption": "Вложенность · Blender · 0 из 2 · 167 / 167 px",
+    "area": "Вложенность · Blender · 0 из 2 · 167 / 167 px",
+    "file": "core-overview--detail-11-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-12",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «Модели в реестре»",
+    "area": "Раскрыт раздел «Модели в реестре»",
+    "file": "core-overview--detail-12.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-12-y001",
+    "title": "Вложенность · Модели в реестре",
+    "caption": "Вложенность · Модели в реестре · 304 / 304 px",
+    "area": "Вложенность · Модели в реестре · 304 / 304 px",
+    "file": "core-overview--detail-12-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-13",
+    "title": "core-overview",
+    "caption": "Раскрыт раздел «Справочники»",
+    "area": "Раскрыт раздел «Справочники»",
+    "file": "core-overview--detail-13.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-overview",
+    "position": "detail-13-y001",
+    "title": "Вложенность · Справочники",
+    "caption": "Вложенность · Справочники · 165 / 165 px",
+    "area": "Вложенность · Справочники · 165 / 165 px",
+    "file": "core-overview--detail-13-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-skills",
+    "title": "Навыки",
+    "position": "top",
+    "area": "",
+    "file": "core-skills--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "core-skills",
+    "title": "Навыки",
+    "position": "part-001",
+    "area": "section sx-flat · y 744 / 870 px",
+    "file": "core-skills--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   744 / 870 px"
+  },
+  {
+    "route": "core-skills",
+    "title": "Навыки",
+    "position": "part-002",
+    "area": "section sx-flat · y 870 / 870 px",
+    "file": "core-skills--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «section sx-flat»   /   по вертикали   870 / 870 px"
+  },
+  {
+    "route": "core-skills",
+    "position": "edit",
+    "title": "core-skills",
+    "caption": "Форма редактирования · до сохранения",
+    "area": "Форма редактирования · до сохранения",
+    "file": "core-skills--edit.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-skills",
+    "position": "edit-y001",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 744 / 870 px",
+    "area": "Вложенные поля формы · 744 / 870 px",
+    "file": "core-skills--edit-y001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-skills",
+    "position": "edit-y002",
+    "title": "Вложенные поля формы",
+    "caption": "Вложенные поля формы · 870 / 870 px",
+    "area": "Вложенные поля формы · 870 / 870 px",
+    "file": "core-skills--edit-y002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "core-tools",
+    "title": "Инструменты",
+    "position": "top",
+    "area": "",
+    "file": "core-tools--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "free",
+    "position": "actual",
+    "title": "Свободный чат",
+    "caption": "Свободный чат · окно Windows",
+    "area": "Свободный чат · окно Windows",
+    "file": "free--actual.png",
+    "size": [
+      1936,
+      1048
+    ],
+    "main": true,
+    "source": "Windows · PrintWindow / StreamXR"
+  },
+  {
+    "route": "free",
+    "position": "global-search",
+    "title": "Общий поиск",
+    "caption": "Палитра поиска · разделы, режимы, проекты",
+    "area": "Палитра поиска · разделы, режимы, проекты",
+    "file": "free--global-search.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "top",
+    "area": "",
+    "file": "mcp--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "part-001",
+    "area": "list · y 192 / 789 px",
+    "file": "mcp--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «list»   /   по вертикали   192 / 789 px"
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "part-002",
+    "area": "sx-pre · y 52 / 52 px",
+    "file": "mcp--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «sx-pre»   /   по вертикали   52 / 52 px"
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "part-003",
+    "area": "list · y 384 / 789 px",
+    "file": "mcp--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «list»   /   по вертикали   384 / 789 px"
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "part-004",
+    "area": "list · y 576 / 789 px",
+    "file": "mcp--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «list»   /   по вертикали   576 / 789 px"
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "part-005",
+    "area": "list · y 768 / 789 px",
+    "file": "mcp--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «list»   /   по вертикали   768 / 789 px"
+  },
+  {
+    "route": "mcp",
+    "title": "Связь с ИИ",
+    "position": "part-006",
+    "area": "list · y 789 / 789 px",
+    "file": "mcp--part-006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Область «list»   /   по вертикали   789 / 789 px"
+  },
+  {
+    "route": "mentors",
+    "title": "Наставники",
+    "position": "top",
+    "area": "",
+    "file": "mentors--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "mentors",
+    "position": "detail-6",
+    "title": "mentors",
+    "caption": "Раскрыт раздел «История проверок»",
+    "area": "Раскрыт раздел «История проверок»",
+    "file": "mentors--detail-6.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "top",
+    "area": "",
+    "file": "mode-montage--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-001",
+    "area": "section pp · y 691 / 10183 px",
+    "file": "mode-montage--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   691 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-002",
+    "area": "section pp · y 1382 / 10183 px",
+    "file": "mode-montage--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   1382 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-003",
+    "area": "section pp · y 2073 / 10183 px",
+    "file": "mode-montage--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   2073 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-004",
+    "area": "section pp · y 2764 / 10183 px",
+    "file": "mode-montage--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   2764 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-005",
+    "area": "section pp · y 3455 / 10183 px",
+    "file": "mode-montage--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   3455 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-006",
+    "area": "section pp · y 4146 / 10183 px",
+    "file": "mode-montage--part-006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   4146 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-007",
+    "area": "section pp · y 4837 / 10183 px",
+    "file": "mode-montage--part-007.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   4837 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-008",
+    "area": "section pp · y 5528 / 10183 px",
+    "file": "mode-montage--part-008.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   5528 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-009",
+    "area": "section pp · y 6219 / 10183 px",
+    "file": "mode-montage--part-009.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   6219 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-010",
+    "area": "section pp · y 6910 / 10183 px",
+    "file": "mode-montage--part-010.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   6910 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-011",
+    "area": "section pp · y 7601 / 10183 px",
+    "file": "mode-montage--part-011.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   7601 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-012",
+    "area": "section pp · y 8292 / 10183 px",
+    "file": "mode-montage--part-012.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   8292 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-013",
+    "area": "section pp · y 8983 / 10183 px",
+    "file": "mode-montage--part-013.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   8983 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-014",
+    "area": "section pp · y 9674 / 10183 px",
+    "file": "mode-montage--part-014.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   9674 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-015",
+    "area": "section pp · y 10183 / 10183 px",
+    "file": "mode-montage--part-015.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   10183 / 10183 px"
+  },
+  {
+    "route": "mode-montage",
+    "title": "Монтаж",
+    "position": "part-016",
+    "area": "pp-tabs · x 145 / 145 px",
+    "file": "mode-montage--part-016.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель вкладок   /   по горизонтали   145 / 145 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "top",
+    "area": "",
+    "file": "mode-present--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-001",
+    "area": "section pp · y 691 / 10183 px",
+    "file": "mode-present--part-001.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   691 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-002",
+    "area": "section pp · y 1382 / 10183 px",
+    "file": "mode-present--part-002.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   1382 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-003",
+    "area": "section pp · y 2073 / 10183 px",
+    "file": "mode-present--part-003.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   2073 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-004",
+    "area": "section pp · y 2764 / 10183 px",
+    "file": "mode-present--part-004.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   2764 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-005",
+    "area": "section pp · y 3455 / 10183 px",
+    "file": "mode-present--part-005.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   3455 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-006",
+    "area": "section pp · y 4146 / 10183 px",
+    "file": "mode-present--part-006.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   4146 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-007",
+    "area": "section pp · y 4837 / 10183 px",
+    "file": "mode-present--part-007.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   4837 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-008",
+    "area": "section pp · y 5528 / 10183 px",
+    "file": "mode-present--part-008.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   5528 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-009",
+    "area": "section pp · y 6219 / 10183 px",
+    "file": "mode-present--part-009.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   6219 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-010",
+    "area": "section pp · y 6910 / 10183 px",
+    "file": "mode-present--part-010.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   6910 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-011",
+    "area": "section pp · y 7601 / 10183 px",
+    "file": "mode-present--part-011.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   7601 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-012",
+    "area": "section pp · y 8292 / 10183 px",
+    "file": "mode-present--part-012.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   8292 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-013",
+    "area": "section pp · y 8983 / 10183 px",
+    "file": "mode-present--part-013.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   8983 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-014",
+    "area": "section pp · y 9674 / 10183 px",
+    "file": "mode-present--part-014.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   9674 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-015",
+    "area": "section pp · y 10183 / 10183 px",
+    "file": "mode-present--part-015.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   10183 / 10183 px"
+  },
+  {
+    "route": "mode-present",
+    "title": "Презентация",
+    "position": "part-016",
+    "area": "pp-tabs · x 145 / 145 px",
+    "file": "mode-present--part-016.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель вкладок   /   по горизонтали   145 / 145 px"
+  },
+  {
+    "route": "project-tabs",
+    "position": "passport",
+    "title": "Паспорт",
+    "caption": "Паспорт",
+    "area": "Паспорт",
+    "file": "project-tabs--passport.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": true,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "project-tabs",
+    "position": "state",
+    "title": "Состояние",
+    "caption": "Состояние",
+    "area": "Состояние",
+    "file": "project-tabs--state.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "project-tabs",
+    "position": "backlog",
+    "title": "Бэклог",
+    "caption": "Бэклог",
+    "area": "Бэклог",
+    "file": "project-tabs--backlog.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "project-tabs",
+    "position": "agents",
+    "title": "Агенты",
+    "caption": "Агенты",
+    "area": "Агенты",
+    "file": "project-tabs--agents.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "project-tabs",
+    "position": "struct",
+    "title": "Структура",
+    "caption": "Структура",
+    "area": "Структура",
+    "file": "project-tabs--struct.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "project-tabs",
+    "position": "create",
+    "title": "Новый проект",
+    "caption": "Ввод названия · блокирующий диалог WebView",
+    "area": "Создание проекта",
+    "file": "project-tabs--create.png",
+    "size": [
+      1936,
+      1048
+    ],
+    "source": "Windows · PrintWindow / StreamXR"
+  },
+  {
+    "route": "refs",
+    "title": "Справочники",
+    "position": "top",
+    "area": "",
+    "file": "refs--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "screen",
+    "title": "Экран",
+    "position": "top",
+    "area": "",
+    "file": "screen--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "shell",
+    "position": "native",
+    "title": "Окно приложения",
+    "caption": "Развёрнутое окно · системная шапка",
+    "area": "Развёрнутое окно · системная шапка",
+    "file": "shell--native.png",
+    "size": [
+      1936,
+      1048
+    ],
+    "main": true,
+    "source": "Windows · PrintWindow / StreamXR"
+  },
+  {
+    "route": "update",
+    "title": "Обновление",
+    "position": "top",
+    "area": "",
+    "file": "update--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "work-observer",
+    "title": "Ход работы",
+    "position": "top",
+    "area": "",
+    "file": "work-observer--top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": ""
+  },
+  {
+    "route": "work-observer",
+    "position": "log",
+    "title": "Журнал работы",
+    "caption": "Журнал работы рядом с перепиской",
+    "area": "Журнал работы рядом с перепиской",
+    "file": "work-observer--log.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "chat-top",
+    "area": "История переписки · начало",
+    "file": "workspace--chat-top.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "main": true,
+    "caption": "История переписки · начало"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "chat-bottom",
+    "area": "История переписки · конец",
+    "file": "workspace--chat-bottom.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "История переписки · конец"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-048",
+    "area": "section pp · y 691 / 10183 px",
+    "file": "workspace--part-048.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   691 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-049",
+    "area": "section pp · y 1382 / 10183 px",
+    "file": "workspace--part-049.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   1382 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-050",
+    "area": "section pp · y 2073 / 10183 px",
+    "file": "workspace--part-050.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   2073 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-051",
+    "area": "section pp · y 2764 / 10183 px",
+    "file": "workspace--part-051.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   2764 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-052",
+    "area": "section pp · y 3455 / 10183 px",
+    "file": "workspace--part-052.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   3455 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-053",
+    "area": "section pp · y 4146 / 10183 px",
+    "file": "workspace--part-053.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   4146 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-054",
+    "area": "section pp · y 4837 / 10183 px",
+    "file": "workspace--part-054.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   4837 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-055",
+    "area": "section pp · y 5528 / 10183 px",
+    "file": "workspace--part-055.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   5528 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-056",
+    "area": "section pp · y 6219 / 10183 px",
+    "file": "workspace--part-056.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   6219 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-057",
+    "area": "section pp · y 6910 / 10183 px",
+    "file": "workspace--part-057.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   6910 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-058",
+    "area": "section pp · y 7601 / 10183 px",
+    "file": "workspace--part-058.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   7601 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-059",
+    "area": "section pp · y 8292 / 10183 px",
+    "file": "workspace--part-059.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   8292 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-060",
+    "area": "section pp · y 8983 / 10183 px",
+    "file": "workspace--part-060.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   8983 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-061",
+    "area": "section pp · y 9674 / 10183 px",
+    "file": "workspace--part-061.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   9674 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-062",
+    "area": "section pp · y 10183 / 10183 px",
+    "file": "workspace--part-062.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель проекта   /   по вертикали   10183 / 10183 px"
+  },
+  {
+    "route": "workspace",
+    "title": "Рабочая область",
+    "position": "part-063",
+    "area": "pp-tabs · x 145 / 145 px",
+    "file": "workspace--part-063.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "source": "StreamXR · asis_reference",
+    "caption": "Панель вкладок   /   по горизонтали   145 / 145 px"
+  },
+  {
+    "route": "workspace",
+    "position": "session-options",
+    "title": "Параметры сеанса",
+    "caption": "Режим работы, провайдер и управление автономностью",
+    "area": "Режим работы, провайдер и управление автономностью",
+    "file": "workspace--session-options.png",
+    "size": [
+      1920,
+      1009
+    ],
+    "main": false,
+    "source": "StreamXR · asis_reference"
+  }
+]

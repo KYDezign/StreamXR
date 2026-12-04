@@ -1,0 +1,3263 @@
+{
+  "version": "0.3.57",
+  "document": "Stream Design",
+  "page": "AS-IS | 2026-11-24",
+  "requested": 68,
+  "captured": 40,
+  "uniqueFrames": 40,
+  "errors": [
+    {
+      "route": "workspace",
+      "label": "Рабочая область",
+      "mode": "normal",
+      "error": "Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа."
+    },
+    {
+      "route": "stream-core",
+      "label": "Ядро СТРИМ",
+      "mode": "normal",
+      "error": "Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа."
+    },
+    {
+      "route": "project-tab-backlog",
+      "label": "Проект · Бэклог",
+      "mode": "normal",
+      "error": "Плагин Figma не забрал команду из очереди. Проверьте активный экземпляр StreamXR Bridge."
+    },
+    {
+      "route": "project-tab-agents",
+      "label": "Проект · Агенты",
+      "mode": "normal",
+      "error": "Error: Состояние или размер изменились при проверке."
+    },
+    {
+      "route": "project-tab-struct",
+      "label": "Проект · Структура",
+      "mode": "normal",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "workspace-mode-present",
+      "label": "Рабочая область · Презентация",
+      "mode": "normal",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "workspace-mode-montage",
+      "label": "Рабочая область · Монтаж",
+      "mode": "normal",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "workspace-logs",
+      "label": "Рабочая область · журнал",
+      "mode": "normal",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "personal-chat",
+      "label": "Свободный чат",
+      "mode": "normal",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "backlog",
+      "label": "Бэклог проекта",
+      "mode": "maximized",
+      "error": "Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge."
+    },
+    {
+      "route": "core-tools",
+      "label": "Инструменты",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "core-learn",
+      "label": "Обучение",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "core-knowledge",
+      "label": "Знания и перенос",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "conn-gigachat",
+      "label": "Настройки GigaChat",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "conn-router",
+      "label": "Настройки RouterAPI",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "conn-chad",
+      "label": "Настройки ChadGPT",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "conn-yandex",
+      "label": "Настройки Yandex AI Studio",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "conn-ollama",
+      "label": "Локальные модели",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "conn-qwen",
+      "label": "Настройки Qwen",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "project-tab-passport",
+      "label": "Проект · Паспорт",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "project-tab-state",
+      "label": "Проект · Состояние",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "project-tab-backlog",
+      "label": "Проект · Бэклог",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "project-tab-agents",
+      "label": "Проект · Агенты",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "project-tab-struct",
+      "label": "Проект · Структура",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "workspace-mode-present",
+      "label": "Рабочая область · Презентация",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "workspace-mode-montage",
+      "label": "Рабочая область · Монтаж",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "workspace-logs",
+      "label": "Рабочая область · журнал",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    },
+    {
+      "route": "personal-chat",
+      "label": "Свободный чат",
+      "mode": "maximized",
+      "error": "Error: Для AS-IS требуется Full HD или QHD. Открой стандартный размер перед отрисовкой."
+    }
+  ],
+  "sheet": "StreamXR-ASIS-review.png",
+  "pages": [
+    {
+      "route": "agent-map",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section",
+          "viewport": 962,
+          "height": 996,
+          "captured": 996
+        }
+      ],
+      "label": "Карта агентов",
+      "heading": "КАРТА АГЕНТОВ",
+      "hint": "",
+      "controls": [
+        "+",
+        "−",
+        "Сброс"
+      ],
+      "state": "agent-map/dev/panel-hidden/-/normal",
+      "base": "StreamXR · agent-map/dev/panel-hidden/-/normal",
+      "frame": "231:3593",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 90,
+      "scrollbars": 2,
+      "diagrams": 1,
+      "changed": 1077300,
+      "match": 48.046875,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39892,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 898068,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1212,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1018,
+          "pixels": 1736
+        },
+        {
+          "region": "Диаграммы",
+          "changed": 1077300,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1077300,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1077300,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "control",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section",
+          "viewport": 962,
+          "height": 1263,
+          "captured": 1263
+        }
+      ],
+      "label": "Управление",
+      "heading": "УПРАВЛЕНИЕ",
+      "hint": "Stream — оркестратор. Ниже фазы процесса разработки и агенты внутри фаз. Зелёный — работает сейчас (шаги за последние 90 с), жёлтый — есть задачи в очереди бэклога, серый — ожидает. Метрики считаются по журналу: шаги, ус",
+      "controls": [
+        "что делал"
+      ],
+      "state": "control/dev/panel-hidden/-/normal",
+      "base": "StreamXR · control/dev/panel-hidden/-/normal",
+      "frame": "231:3710",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 134,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1181764,
+      "match": 43.00906635802469,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39932,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1002492,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1213,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1018,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1181764,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1181764,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1181764,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "screen",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Экран",
+      "heading": "ЭКРАН",
+      "hint": "",
+      "controls": [
+        "Обновить список",
+        "Снять основной дисплей",
+        "Снять"
+      ],
+      "state": "screen/dev/panel-hidden/-/normal",
+      "base": "StreamXR · screen/dev/panel-hidden/-/normal",
+      "frame": "231:3823",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 67,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1209508,
+      "match": 41.67110339506173,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 40228,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1029940,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 512,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 444,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1209508,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1209508,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "backlog",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section",
+          "viewport": 962,
+          "height": 7660,
+          "captured": 7660
+        }
+      ],
+      "label": "Бэклог проекта",
+      "heading": "БЭКЛОГ ПРОЕКТА",
+      "hint": "СТРИМ ведёт этот список сам: напишите в чате «добавь задачу…», «отметь B12 готовой», «что осталось по Unreal?». Изменения видны здесь сразу.",
+      "controls": [],
+      "state": "backlog/dev/panel-hidden/-/normal",
+      "base": "StreamXR · backlog/dev/panel-hidden/-/normal",
+      "frame": "231:3940",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 131,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1232565,
+      "match": 40.5591724537037,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39858,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1053367,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1211,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1019,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1232565,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1232565,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1232565,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "connectors",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Коннекторы",
+      "heading": "КОННЕКТОРЫ",
+      "hint": "Облачная модель видит только список инструментов. Файлы читаются и меняются шагами плана, которые вы одобряете в карточке задачи. Содержимое прочитанных файлов уходит модели только по кнопке «Отправить результат модели».",
+      "controls": [
+        "Убрать",
+        "Выдать доступ",
+        "Проверить мост"
+      ],
+      "state": "connectors/dev/panel-hidden/-/normal",
+      "base": "StreamXR · connectors/dev/panel-hidden/-/normal",
+      "frame": "231:4049",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 108,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1012713,
+      "match": 51.16160300925926,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39961,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 833412,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 442,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1012713,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1012713,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "mcp",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section",
+          "viewport": 962,
+          "height": 1653,
+          "captured": 1653
+        }
+      ],
+      "label": "Связь с ИИ",
+      "heading": "СВЯЗЬ С ИИ",
+      "hint": "Внешний ИИ подключается сам по адресу ниже. Порт 8765 оставлен нативному мосту Figma.",
+      "controls": [
+        "Скопировать JSON",
+        "Обновить",
+        "Автонастройка",
+        "Вызвать",
+        "Сбросить",
+        "Коннекторы",
+        "Ядро СТРИМ",
+        "Бэклог",
+        "Экран",
+        "Рабочая область"
+      ],
+      "state": "mcp/dev/panel-hidden/-/normal",
+      "base": "StreamXR · mcp/dev/panel-hidden/-/normal",
+      "frame": "231:4234",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 101,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1237699,
+      "match": 40.311583719135804,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 40026,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1058333,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1213,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1018,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1237699,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1237699,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "159"
+      ]
+    },
+    {
+      "route": "mentors",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Наставники",
+      "heading": "Наставники",
+      "hint": "",
+      "controls": [
+        "История проверок"
+      ],
+      "state": "mentors/dev/panel-hidden/-/normal",
+      "base": "StreamXR · mentors/dev/panel-hidden/-/normal",
+      "frame": "231:4371",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 87,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 431772,
+      "match": 79.17766203703704,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 40005,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 252427,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 500,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 439,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 431772,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 431772,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "accounts",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Учётные записи",
+      "heading": "УЧЁТНЫЕ ЗАПИСИ",
+      "hint": "Вход откроется в браузере через Git Credential Manager. Данные GitHub останутся в защищённом хранилище Windows; СТРИМ не сохраняет и не показывает токен.",
+      "controls": [
+        "Отключить",
+        "Добавить учётную запись",
+        "Обновить"
+      ],
+      "state": "accounts/dev/panel-hidden/-/normal",
+      "base": "StreamXR · accounts/dev/panel-hidden/-/normal",
+      "frame": "231:4482",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 59,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1201893,
+      "match": 42.038339120370374,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39825,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1022728,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 512,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 444,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1201893,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1201893,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 3,
+      "missingExamples": [
+        "вход выполнен",
+        "Отключить",
+        "Добавить учётную запись"
+      ]
+    },
+    {
+      "route": "update",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Обновление",
+      "heading": "ОБНОВЛЕНИЕ",
+      "hint": "Последняя проверка 17:08:37",
+      "controls": [
+        "Обновить",
+        "Проверить обновления"
+      ],
+      "state": "update/dev/panel-hidden/-/normal",
+      "base": "StreamXR · update/dev/panel-hidden/-/normal",
+      "frame": "231:4605",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 60,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1206318,
+      "match": 41.824942129629626,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39876,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1027102,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 512,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 444,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1206318,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1206318,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "17:08:37"
+      ]
+    },
+    {
+      "route": "refs",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Справочники",
+      "heading": "СПРАВОЧНИКИ",
+      "hint": "",
+      "controls": [],
+      "state": "refs/dev/panel-hidden/-/normal",
+      "base": "StreamXR · refs/dev/panel-hidden/-/normal",
+      "frame": "231:4720",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 52,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1213165,
+      "match": 41.494743441358025,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39905,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1033920,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 512,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 444,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1213165,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1213165,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "concept",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section",
+          "viewport": 962,
+          "height": 995,
+          "captured": 995
+        }
+      ],
+      "label": "Концепты",
+      "heading": "КОНЦЕПТЫ",
+      "hint": "Интерактивный просмотрщик концептов перед работой в редакторах. Откройте концепт, изучите логику, затем сгенерируйте спеку и передайте её агенту для маппинга на Figma/Blender/UE.",
+      "controls": [
+        "Сгенерировать спеку",
+        "→ Figma",
+        "→ Blender",
+        "→ UE"
+      ],
+      "state": "concept/dev/panel-hidden/-/normal",
+      "base": "StreamXR · concept/dev/panel-hidden/-/normal",
+      "frame": "231:4829",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 64,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1584169,
+      "match": 23.602961033950617,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 40068,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 1404761,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1213,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1018,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1584169,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1584169,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "core-agents",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section sx-flat",
+          "viewport": 954,
+          "height": 5269,
+          "captured": 5269
+        }
+      ],
+      "label": "Агенты",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Восстановить штатных",
+        "Импорт .md",
+        "Новый агент",
+        "все",
+        "any",
+        "cloud"
+      ],
+      "state": "core-agents/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-agents/dev/panel-hidden/-/normal",
+      "frame": "231:3448",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 310,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1098955,
+      "match": 47.002555941358025,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 44347,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 915268,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1194,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1010,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1098955,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1098955,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 3",
+          "changed": 1098955,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1098955,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "core-models",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Модели",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Проверить Ollama",
+        "↓ qwen3.5:9b",
+        "↓ llama3.1:8b",
+        "↓ gemma3:12b",
+        "↓ bge-m3:latest",
+        "worker"
+      ],
+      "state": "core-models/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-models/dev/panel-hidden/-/normal",
+      "frame": "231:4952",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 232,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 912573,
+      "match": 55.990885416666664,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 45233,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 728000,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 641,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 444,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 912573,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 912573,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 912573,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:Q4_K_M"
+      ]
+    },
+    {
+      "route": "core-skills",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section sx-flat",
+          "viewport": 964,
+          "height": 1268,
+          "captured": 1268
+        }
+      ],
+      "label": "Навыки",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Создать навыки из опыта",
+        "Новый навык",
+        "Править",
+        "Экспорт .md",
+        "Удалить"
+      ],
+      "state": "core-skills/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-skills/dev/panel-hidden/-/normal",
+      "frame": "231:5104",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 269,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1074269,
+      "match": 48.19304591049383,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 45318,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 889611,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1192,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1001,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1074269,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1074269,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1074269,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 12,
+      "missingExamples": [
+        "Границы кириллических слов при распознавании запроса",
+        "Числовой ответ по загруженным данным",
+        "Проверка области видимости итогового ответа"
+      ]
+    },
+    {
+      "route": "core-tools",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Инструменты",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты"
+      ],
+      "state": "core-tools/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-tools/dev/panel-hidden/-/normal",
+      "frame": "231:5255",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 107,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 511456,
+      "match": 75.33487654320987,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 59668,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 312448,
+          "pixels": 1609880
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 500,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 439,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 511456,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 511456,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "core-learn",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section sx-flat",
+          "viewport": 850,
+          "height": 2749,
+          "captured": 2749
+        }
+      ],
+      "label": "Обучение",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Обучить: навыки из успехов"
+      ],
+      "state": "core-learn/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-learn/dev/panel-hidden/-/normal",
+      "frame": "231:5379",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 117,
+      "scrollbars": 2,
+      "diagrams": 1,
+      "changed": 690469,
+      "match": 66.70191936728395,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 45083,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139349,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 399358,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1192,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1001,
+          "pixels": 1736
+        },
+        {
+          "region": "Диаграммы",
+          "changed": 690469,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 690469,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 690469,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "core-knowledge",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "DIV",
+          "viewport": 240,
+          "height": 22803,
+          "captured": 22803
+        }
+      ],
+      "label": "Знания и перенос",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Экспортировать знания",
+        "Найти",
+        "AGENTS.md",
+        "AGENT_RULES.md",
+        "AI_BRIEF.md",
+        "AI_STATE.md"
+      ],
+      "state": "core-knowledge/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-knowledge/dev/panel-hidden/-/normal",
+      "frame": "231:5497",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 107,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 459628,
+      "match": 77.83429783950618,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 45012,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139349,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 166986,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 500,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 439,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 459628,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 459628,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "conn-gigachat",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Настройки GigaChat",
+      "heading": "ПОДКЛЮЧЕНИЕ GIGACHAT (СБЕР)",
+      "hint": "",
+      "controls": [
+        "Сохранить",
+        "Удалить ключ",
+        "Проверить"
+      ],
+      "state": "conn-gigachat/dev/panel-hidden/-/normal",
+      "base": "StreamXR · conn-gigachat/dev/panel-hidden/-/normal",
+      "frame": "231:5627",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 91,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 983017,
+      "match": 52.59370177469136,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 38462,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 697226,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 509,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 448,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 983017,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 983017,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "conn-router",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Настройки RouterAPI",
+      "heading": "ПОДКЛЮЧЕНИЕ ROUTERAPI",
+      "hint": "",
+      "controls": [
+        "Сохранить",
+        "Удалить ключ",
+        "Добавить",
+        "Загрузить каталог",
+        "Проверить",
+        "Убрать из списка",
+        "Вернуть примеры из каталога"
+      ],
+      "state": "conn-router/dev/panel-hidden/-/normal",
+      "base": "StreamXR · conn-router/dev/panel-hidden/-/normal",
+      "frame": "231:5750",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 96,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1018408,
+      "match": 50.88695987654321,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 38635,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 732444,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 509,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 448,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1018408,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1018408,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "conn-chad",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Настройки ChadGPT",
+      "heading": "ПОДКЛЮЧЕНИЕ CHADGPT",
+      "hint": "",
+      "controls": [
+        "Сохранить",
+        "Удалить ключ",
+        "Добавить",
+        "Загрузить каталог",
+        "Проверить",
+        "Убрать из списка",
+        "Вернуть примеры из каталога"
+      ],
+      "state": "conn-chad/dev/panel-hidden/-/normal",
+      "base": "StreamXR · conn-chad/dev/panel-hidden/-/normal",
+      "frame": "231:5884",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 90,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1034846,
+      "match": 50.09423225308642,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 38688,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 748829,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 509,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 448,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1034846,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1034846,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "conn-yandex",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        }
+      ],
+      "label": "Настройки Yandex AI Studio",
+      "heading": "ПОДКЛЮЧЕНИЕ YANDEX AI STUDIO",
+      "hint": "",
+      "controls": [
+        "Сохранить",
+        "Удалить ключ",
+        "Добавить",
+        "Загрузить каталог",
+        "Проверить",
+        "Убрать из списка",
+        "Вернуть примеры из каталога"
+      ],
+      "state": "conn-yandex/dev/panel-hidden/-/normal",
+      "base": "StreamXR · conn-yandex/dev/panel-hidden/-/normal",
+      "frame": "231:6018",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 85,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 1047823,
+      "match": 49.468412422839506,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 35858,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 764636,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 509,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 448,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1047823,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1047823,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "conn-ollama",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1326,
+          "captured": 1326
+        },
+        {
+          "label": "section",
+          "viewport": 848,
+          "height": 2666,
+          "captured": 2666
+        }
+      ],
+      "label": "Локальные модели",
+      "heading": "ЛОКАЛЬНЫЕ МОДЕЛИ",
+      "hint": "",
+      "controls": [],
+      "state": "conn-ollama/dev/panel-hidden/-/normal",
+      "base": "StreamXR · conn-ollama/dev/panel-hidden/-/normal",
+      "frame": "231:6148",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 176,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1131230,
+      "match": 45.44608410493827,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 32910,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139340,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 850699,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1210,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1022,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1131230,
+          "pixels": 2073600
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1131230,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1131230,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 2,
+      "missingExamples": [
+        "· загрузка 11% · 64°C",
+        ", свободно 14.3 ГБ"
+      ]
+    },
+    {
+      "route": "conn-qwen",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "section",
+          "viewport": 848,
+          "height": 871,
+          "captured": 871
+        }
+      ],
+      "label": "Настройки Qwen",
+      "heading": "ПОДКЛЮЧЕНИЕ QWEN (ALIBABA)",
+      "hint": "Ключ Qwen хранится в профиле приложения на этом компьютере. Если нужно защищённое хранилище Windows — используйте RouterAPI с моделью вида qwen/qwen3-max.",
+      "controls": [
+        "Сохранить",
+        "Удалить ключ",
+        "Добавить",
+        "Вернуть примеры",
+        "Проверить",
+        "Убрать из списка"
+      ],
+      "state": "conn-qwen/dev/panel-hidden/-/normal",
+      "base": "StreamXR · conn-qwen/dev/panel-hidden/-/normal",
+      "frame": "231:6265",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 104,
+      "scrollbars": 2,
+      "diagrams": 0,
+      "changed": 1006239,
+      "match": 51.473813657407405,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 32936,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 725974,
+          "pixels": 1419500
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1210,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1022,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1006239,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1006239,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "project-tab-passport",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "messages",
+          "viewport": 735,
+          "height": 62701,
+          "captured": 62701
+        }
+      ],
+      "label": "Проект · Паспорт",
+      "heading": "ПРОЕКТ: STREAMXR",
+      "hint": "",
+      "controls": [
+        "Стоп",
+        "Отправить (Enter), Shift+Enter — новая строка",
+        "Начать разговор заново",
+        "Паспорт",
+        "Состояние",
+        "Бэклог",
+        "Агенты",
+        "Привязать",
+        "Обновить",
+        "Сохранить описание"
+      ],
+      "state": "workspace/dev/panel-open/Паспорт/normal/logs-hidden",
+      "base": "StreamXR · workspace/dev/panel-open/Паспорт/normal/logs-hidden",
+      "frame": "231:10936",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 115,
+      "scrollbars": 3,
+      "diagrams": 0,
+      "changed": 1079793,
+      "match": 47.92664930555556,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39583,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 792881,
+          "pixels": 1419500
+        },
+        {
+          "region": "conversation",
+          "changed": 555876,
+          "pixels": 1015560
+        },
+        {
+          "region": "message-list",
+          "changed": 543246,
+          "pixels": 911400
+        },
+        {
+          "region": "composer",
+          "changed": 12630,
+          "pixels": 104160
+        },
+        {
+          "region": "project-panel",
+          "changed": 110092,
+          "pixels": 171628
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 510,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 450,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1079793,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1079793,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "585"
+      ]
+    },
+    {
+      "route": "project-tab-state",
+      "scrollAreas": [
+        {
+          "label": "sidebar",
+          "viewport": 1080,
+          "height": 1308,
+          "captured": 1308
+        },
+        {
+          "label": "messages",
+          "viewport": 735,
+          "height": 62701,
+          "captured": 62701
+        }
+      ],
+      "label": "Проект · Состояние",
+      "heading": "ПРОЕКТ: STREAMXR",
+      "hint": "",
+      "controls": [
+        "Стоп",
+        "Отправить (Enter), Shift+Enter — новая строка",
+        "Начать разговор заново",
+        "Паспорт",
+        "Состояние",
+        "Бэклог",
+        "Агенты"
+      ],
+      "state": "workspace/dev/panel-open/Состояние/normal/logs-hidden",
+      "base": "StreamXR · workspace/dev/panel-open/Состояние/normal/logs-hidden",
+      "frame": "231:11125",
+      "size": [
+        1920,
+        1080
+      ],
+      "layers": 122,
+      "scrollbars": 3,
+      "diagrams": 0,
+      "changed": 1080714,
+      "match": 47.8822337962963,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 39583,
+          "pixels": 270000
+        },
+        {
+          "region": "toolbar",
+          "changed": 139048,
+          "pixels": 193720
+        },
+        {
+          "region": "content",
+          "changed": 793802,
+          "pixels": 1419500
+        },
+        {
+          "region": "conversation",
+          "changed": 556388,
+          "pixels": 1015560
+        },
+        {
+          "region": "message-list",
+          "changed": 543758,
+          "pixels": 911400
+        },
+        {
+          "region": "composer",
+          "changed": 12630,
+          "pixels": 104160
+        },
+        {
+          "region": "project-panel",
+          "changed": 94805,
+          "pixels": 143558
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 514,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 449,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1080714,
+          "pixels": 2073600
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1080714,
+          "pixels": 2073600
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "652"
+      ]
+    },
+    {
+      "route": "workspace",
+      "scrollAreas": [
+        {
+          "label": "messages",
+          "viewport": 1098,
+          "height": 62701,
+          "captured": 62701
+        },
+        {
+          "label": "ASIDE",
+          "viewport": 1215,
+          "height": 9584,
+          "captured": 9584
+        }
+      ],
+      "label": "Рабочая область",
+      "heading": "ПРОЕКТ: STREAMXR",
+      "hint": "",
+      "controls": [
+        "Копировать",
+        "Последний запуск",
+        "Стоп",
+        "Отправить (Enter), Shift+Enter — новая строка",
+        "Начать разговор заново",
+        "Паспорт",
+        "Состояние",
+        "Бэклог",
+        "Агенты"
+      ],
+      "state": "workspace/dev/panel-open/Бэклог/normal",
+      "base": "StreamXR · workspace/dev/panel-open/Бэклог/normal",
+      "frame": "233:78112",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 272,
+      "scrollbars": 3,
+      "diagrams": 0,
+      "changed": 2189794,
+      "match": 40.59803602430556,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 53258,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 193297,
+          "pixels": 256410
+        },
+        {
+          "region": "content",
+          "changed": 1784939,
+          "pixels": 2806650
+        },
+        {
+          "region": "conversation",
+          "changed": 868703,
+          "pixels": 1610240
+        },
+        {
+          "region": "message-list",
+          "changed": 850811,
+          "pixels": 1493280
+        },
+        {
+          "region": "composer",
+          "changed": 17892,
+          "pixels": 116960
+        },
+        {
+          "region": "project-panel",
+          "changed": 462894,
+          "pixels": 473501
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1203,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1013,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2189794,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 2189794,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 3",
+          "changed": 2189794,
+          "pixels": 3686400
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 2189794,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 2,
+      "missingExamples": [
+        "17:03:03 INFO phase Р азбираю запрос",
+        "951"
+      ]
+    },
+    {
+      "route": "stream-core",
+      "scrollAreas": [
+        {
+          "label": "DIV",
+          "viewport": 240,
+          "height": 22803,
+          "captured": 22803
+        }
+      ],
+      "label": "Ядро СТРИМ",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Экспортировать знания",
+        "Найти",
+        "AGENTS.md",
+        "AGENT_RULES.md",
+        "AI_BRIEF.md",
+        "AI_STATE.md"
+      ],
+      "state": "core-knowledge/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-knowledge/dev/panel-hidden/-/normal",
+      "frame": "234:86736",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 122,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 693378,
+      "match": 81.19091796875,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 52472,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 375922,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 588,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 534,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 693378,
+          "pixels": 3686400
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 693378,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "agent-map",
+      "scrollAreas": [
+        {
+          "label": "section",
+          "viewport": 1252,
+          "height": 1286,
+          "captured": 1286
+        }
+      ],
+      "label": "Карта агентов",
+      "heading": "КАРТА АГЕНТОВ",
+      "hint": "",
+      "controls": [
+        "+",
+        "−",
+        "Сброс"
+      ],
+      "state": "agent-map/dev/panel-hidden/-/normal",
+      "base": "StreamXR · agent-map/dev/panel-hidden/-/normal",
+      "frame": "234:89040",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 91,
+      "scrollbars": 1,
+      "diagrams": 1,
+      "changed": 1861374,
+      "match": 49.506998697916664,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46491,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1549899,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1212,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1019,
+          "pixels": 1736
+        },
+        {
+          "region": "Диаграммы",
+          "changed": 1861374,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1861374,
+          "pixels": 3686400
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 1861374,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "control",
+      "scrollAreas": [],
+      "label": "Управление",
+      "heading": "УПРАВЛЕНИЕ",
+      "hint": "Stream — оркестратор. Ниже фазы процесса разработки и агенты внутри фаз. Зелёный — работает сейчас (шаги за последние 90 с), жёлтый — есть задачи в очереди бэклога, серый — ожидает. Метрики считаются по журналу: шаги, ус",
+      "controls": [
+        "что делал"
+      ],
+      "state": "control/dev/panel-hidden/-/normal",
+      "base": "StreamXR · control/dev/panel-hidden/-/normal",
+      "frame": "234:90219",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 77,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 2114574,
+      "match": 42.638509114583336,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46551,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1803039,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 446,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2114574,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 62,
+      "missingExamples": [
+        "analyst",
+        "researcher",
+        "backlog"
+      ]
+    },
+    {
+      "route": "screen",
+      "scrollAreas": [],
+      "label": "Экран",
+      "heading": "ЭКРАН",
+      "hint": "",
+      "controls": [
+        "Обновить список",
+        "Снять основной дисплей",
+        "Снять"
+      ],
+      "state": "screen/dev/panel-hidden/-/normal",
+      "base": "StreamXR · screen/dev/panel-hidden/-/normal",
+      "frame": "234:90397",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 68,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 2143034,
+      "match": 41.866482204861114,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46811,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1831239,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 446,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2143034,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "connectors",
+      "scrollAreas": [],
+      "label": "Коннекторы",
+      "heading": "КОННЕКТОРЫ",
+      "hint": "Облачная модель видит только список инструментов. Файлы читаются и меняются шагами плана, которые вы одобряете в карточке задачи. Содержимое прочитанных файлов уходит модели только по кнопке «Отправить результат модели».",
+      "controls": [
+        "Убрать",
+        "Выдать доступ",
+        "Проверить мост"
+      ],
+      "state": "connectors/dev/panel-hidden/-/normal",
+      "base": "StreamXR · connectors/dev/panel-hidden/-/normal",
+      "frame": "231:22397",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 109,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 1942133,
+      "match": 47.31627061631944,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46556,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1630593,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 445,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1942133,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "плагин отвечает"
+      ]
+    },
+    {
+      "route": "mcp",
+      "scrollAreas": [
+        {
+          "label": "section",
+          "viewport": 1252,
+          "height": 1653,
+          "captured": 1653
+        }
+      ],
+      "label": "Связь с ИИ",
+      "heading": "СВЯЗЬ С ИИ",
+      "hint": "Внешний ИИ подключается сам по адресу ниже. Порт 8765 оставлен нативному мосту Figma.",
+      "controls": [
+        "Скопировать JSON",
+        "Обновить",
+        "Автонастройка",
+        "Вызвать",
+        "Сбросить",
+        "Коннекторы",
+        "Ядро СТРИМ",
+        "Бэклог",
+        "Экран",
+        "Рабочая область"
+      ],
+      "state": "mcp/dev/panel-hidden/-/normal",
+      "base": "StreamXR · mcp/dev/panel-hidden/-/normal",
+      "frame": "234:94420",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 120,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 2096742,
+      "match": 43.122233072916664,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46624,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1785134,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1213,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1021,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2096742,
+          "pixels": 3686400
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 2096742,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "546"
+      ]
+    },
+    {
+      "route": "mentors",
+      "scrollAreas": [],
+      "label": "Наставники",
+      "heading": "Наставники",
+      "hint": "",
+      "controls": [
+        "История проверок"
+      ],
+      "state": "mentors/dev/panel-hidden/-/normal",
+      "base": "StreamXR · mentors/dev/panel-hidden/-/normal",
+      "frame": "234:94836",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 88,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 674205,
+      "match": 81.71101888020833,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46607,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 364156,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 500,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 439,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 674205,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "accounts",
+      "scrollAreas": [],
+      "label": "Учётные записи",
+      "heading": "УЧЁТНЫЕ ЗАПИСИ",
+      "hint": "Вход откроется в браузере через Git Credential Manager. Данные GitHub останутся в защищённом хранилище Windows; СТРИМ не сохраняет и не показывает токен.",
+      "controls": [
+        "Отключить",
+        "Добавить учётную запись",
+        "Обновить"
+      ],
+      "state": "accounts/dev/panel-hidden/-/normal",
+      "base": "StreamXR · accounts/dev/panel-hidden/-/normal",
+      "frame": "234:95038",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 60,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 2135697,
+      "match": 42.065511067708336,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46424,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1825783,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 446,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2135697,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 3,
+      "missingExamples": [
+        "вход выполнен",
+        "Отключить",
+        "Добавить учётную запись"
+      ]
+    },
+    {
+      "route": "update",
+      "scrollAreas": [],
+      "label": "Обновление",
+      "heading": "ОБНОВЛЕНИЕ",
+      "hint": "Последняя проверка 17:21:28",
+      "controls": [
+        "Обновить",
+        "Проверить обновления"
+      ],
+      "state": "update/dev/panel-hidden/-/normal",
+      "base": "StreamXR · update/dev/panel-hidden/-/normal",
+      "frame": "234:95183",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 62,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 2138638,
+      "match": 41.98573133680556,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46505,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1827149,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 446,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2138638,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "17:21:28"
+      ]
+    },
+    {
+      "route": "refs",
+      "scrollAreas": [],
+      "label": "Справочники",
+      "heading": "СПРАВОЧНИКИ",
+      "hint": "",
+      "controls": [],
+      "state": "refs/dev/panel-hidden/-/normal",
+      "base": "StreamXR · refs/dev/panel-hidden/-/normal",
+      "frame": "234:95331",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 53,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 2148026,
+      "match": 41.73106553819444,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46493,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1836549,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 446,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2148026,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "concept",
+      "scrollAreas": [],
+      "label": "Концепты",
+      "heading": "КОНЦЕПТЫ",
+      "hint": "Интерактивный просмотрщик концептов перед работой в редакторах. Откройте концепт, изучите логику, затем сгенерируйте спеку и передайте её агенту для маппинга на Figma/Blender/UE.",
+      "controls": [
+        "Сгенерировать спеку",
+        "→ Figma",
+        "→ Blender",
+        "→ UE"
+      ],
+      "state": "concept/dev/panel-hidden/-/normal",
+      "base": "StreamXR · concept/dev/panel-hidden/-/normal",
+      "frame": "234:95462",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 63,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 2696940,
+      "match": 26.8408203125,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 46663,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 2385295,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 511,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 446,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2696940,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 0,
+      "missingExamples": []
+    },
+    {
+      "route": "core-agents",
+      "scrollAreas": [
+        {
+          "label": "section sx-flat",
+          "viewport": 1254,
+          "height": 4087,
+          "captured": 4087
+        }
+      ],
+      "label": "Агенты",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Восстановить штатных",
+        "Импорт .md",
+        "Новый агент",
+        "все",
+        "any",
+        "cloud"
+      ],
+      "state": "core-agents/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-agents/dev/panel-hidden/-/normal",
+      "frame": "234:95611",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 523,
+      "scrollbars": 1,
+      "diagrams": 0,
+      "changed": 2150016,
+      "match": 41.677083333333336,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 52114,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1832918,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 1201,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 1002,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 2150016,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 2150016,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 3",
+          "changed": 2150016,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 4",
+          "changed": 2150016,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 5",
+          "changed": 2150016,
+          "pixels": 3686400
+        },
+        {
+          "region": "Прокрутка",
+          "changed": 2150016,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 2,
+      "missingExamples": [
+        "Источник: ImpulsDigitalXR / _rewrite_backup_2026-10-15\\XR\\ImpulsDigitalXR\\ImpulseAgents\\agents\\knowledge-curator.md",
+        "Читает PRINCIPLES.md. Хранит каждую найденную ошибку, причину, исправление и правило «как надо» в"
+      ]
+    },
+    {
+      "route": "core-models",
+      "scrollAreas": [],
+      "label": "Модели",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Проверить Ollama",
+        "↓ qwen3.5:9b",
+        "↓ llama3.1:8b",
+        "↓ gemma3:12b",
+        "↓ bge-m3:latest",
+        "worker"
+      ],
+      "state": "core-models/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-models/dev/panel-hidden/-/normal",
+      "frame": "234:98966",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 233,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 1150689,
+      "match": 68.78556315104167,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 51588,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 834119,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 506,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 439,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1150689,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1150689,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 1,
+      "missingExamples": [
+        "hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:Q4_K_M"
+      ]
+    },
+    {
+      "route": "core-skills",
+      "scrollAreas": [],
+      "label": "Навыки",
+      "heading": "ЯДРО СТРИМ",
+      "hint": "исследования, поиск, обучение и библиотека концептов стрима",
+      "controls": [
+        "Понятно",
+        "Обновить",
+        "О СТРИМе · 0.3.57",
+        "Веб и концепты",
+        "Создать навыки из опыта",
+        "Новый навык",
+        "Править",
+        "Экспорт .md",
+        "Удалить"
+      ],
+      "state": "core-skills/dev/panel-hidden/-/normal",
+      "base": "StreamXR · core-skills/dev/panel-hidden/-/normal",
+      "frame": "234:99446",
+      "size": [
+        2560,
+        1440
+      ],
+      "layers": 319,
+      "scrollbars": 0,
+      "diagrams": 0,
+      "changed": 1611077,
+      "match": 56.29673936631944,
+      "exact": false,
+      "regions": [
+        {
+          "region": "sidebar",
+          "changed": 51315,
+          "pixels": 360000
+        },
+        {
+          "region": "toolbar",
+          "changed": 102536,
+          "pixels": 166320
+        },
+        {
+          "region": "content",
+          "changed": 1294780,
+          "pixels": 2896740
+        },
+        {
+          "region": "dock-Просмотр",
+          "changed": 509,
+          "pixels": 2100
+        },
+        {
+          "region": "dock-Модели",
+          "changed": 443,
+          "pixels": 1736
+        },
+        {
+          "region": "Подписи 1",
+          "changed": 1611077,
+          "pixels": 3686400
+        },
+        {
+          "region": "Подписи 2",
+          "changed": 1611077,
+          "pixels": 3686400
+        }
+      ],
+      "missingCount": 12,
+      "missingExamples": [
+        "Границы кириллических слов при распознавании запроса",
+        "Числовой ответ по загруженным данным",
+        "Проверка области видимости итогового ответа"
+      ]
+    }
+  ],
+  "recheck": [],
+  "view": "D:/XR/StreamXR/artifacts/streamxr/atlas-review.html"
+}

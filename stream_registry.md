@@ -1,19 +1,19 @@
 # РЕЕСТР ЯДРА СТРИМ
-Обновлён: 2026-11-20 13:35
+Обновлён: 2026-12-04 13:24
 
 ## Версия
-- package.json: 0.1.140
-- tauri.conf.json: 0.1.140
-- Cargo.toml: 0.1.140
+- package.json: 0.18.2
+- tauri.conf.json: 0.18.2
+- Cargo.toml: 0.18.2
 
 ## Состояние
-- Последний запуск: 2026-11-20 13:32:18
-- Статус: ОТМЕНА: сборка не запускалась
-- Этап: Tauri (ручная структура)
-- Установщик: D:\XR\StreamXR\release\StreamXR_0.1.99_x64-setup.exe
+- Последний запуск: 2026-12-04 13:22:37
+- Статус: ОШИБКА: Команда завершилась с кодом 1: npm run tauri -- build
+- Этап: сборка Tauri (Rust)
+- Установщик: D:\XR\StreamXR\release\StreamXR_0.9.1_x64-setup.exe
 
 ## Бэклог
-- всего задач: 99, готово: 43, в работе: 11, всего: 44, заблокировано: 1
+- всего задач: 125, готово: 52, в работе: 19, всего: 53, заблокировано: 1
 - B12 (P1) Правила записи в UE и обход блокировки экрана Windows
 - B13 (P1) Отбор инструментов под лимит 7000 символов, расчёт максимума
 - B14 (P1) Правила безопасности MCP и коннекторы для всех программ СТРИМ
@@ -23,9 +23,8 @@
 - B22 (P2) Поиск в интернете через агента РОЙ: изучить и улучшить
 - B23 (P2) Модель СТРИМ: перенос на Rust или Python-сервис рядом
 
-## Агенты (53)
+## Агенты (52)
 - architect
-- backlog
 - blender - Зона: Blender через MCP (uvx blender-mcp, аддон BlenderMCP). Читает PRINCIPLES.md и mcp-connectors.md.
 - builder
 - coder
@@ -99,7 +98,7 @@
 - version-truth · Когда применять: непонятно, какая версия реально установлена.
 
 ## Модели
-- локальные (7): hf.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:Q4_K_M, qwen3-vl:8b, bge-m3:latest, devstral-small-2:24b, stream-1:latest, tev1:4b-q4_K_M, qwen3.5:9b
+- локальные (5): qwen3-vl:8b, bge-m3:latest, devstral-small-2:24b, stream-1:latest, qwen3.5:9b
 - облачные (5): GigaChat-3-Ultra, GigaChat-2-Max, GigaChat-2-Pro, GigaChat-2, router
 
 ## Инструменты

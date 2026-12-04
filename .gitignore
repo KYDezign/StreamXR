@@ -47,3 +47,13 @@ check_report.md
 update.zip
 _StreamXR_quarantine/
 .venv
+
+# SX: служебные каталоги вне контроля версий
+work/
+.quarantine/
+audit/
+diag/
+sessions/
+patches/
+*.bak_*
+*.old_*
