@@ -1,18 +1,15 @@
 {
-    "evidence":  [
-                     "cargo test --offline --lib",
-                     "lesson_score::score_tests::padding_full_match_is_hundred",
-                     "wrong_padding_is_not_complete",
-                     "reflow_requires_exact_text",
-                     "variable_needs_one_alias_for_all",
-                     "empty_receipt_is_zero"
-                 ],
+    "version":  "0.20.6",
+    "result":  "passed",
     "method":  "испытание",
-    "statement":  "Оператор видит точность выполнения урока без внешнего наставника",
-    "version":  "0.20.4",
-    "requirement":  "SR-11",
-    "at":  "2026-12-07T11:11:52",
+    "statement":  "Оператор видит фактическую точность урока",
     "clause":  "hull:7.3",
-    "argument":  "lesson_score::score сравнивает измерения figma_exam_observe с заданием: направление, интервалы, отступы, имена и размеры элементов, колонки и промежутки сетки, высоту строк, размещение плиток, точный текст, авторазмер, одну переменную на все слои. Приёмка только при 100 процентах. LLM не участвует.",
-    "result":  "passed"
+    "requirement":  "SR-11",
+    "evidence":  [
+                     "envelope_tests::nested_data_envelope_is_unwrapped",
+                     "double_encoded_string_is_unwrapped",
+                     "array_of_receipts_is_unwrapped",
+                     "empty_envelope_stays_zero"
+                 ],
+    "argument":  "lesson_score::measurements находит объект измерений внутри конверта квитанции на любой глубине, включая двойное JSON-кодирование и массивы; score сравнивает его с заданием."
 }
