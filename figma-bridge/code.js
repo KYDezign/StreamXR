@@ -1,6 +1,6 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.11.8';
+const BRIDGE_RELEASE = '0.11.9';
 figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
@@ -80,13 +80,13 @@ async function studySelection(input){
   const records=await figma.clientStorage.getAsync(studyKey) || [];
   const location={file:figma.root.name,key:nativeFileKey() || '',page:figma.currentPage.id,node:root.id};
   const url=String(input.url || '').trim();
-  if(!/^https:\/\/(?:www\.)?figma\.com\/community\/file\/\d+(?:\/[^?#\s]*)?(?:[?#][^\s]*)?$/iu.test(url))throw new Error('Нужна ссылка на карточку файла Community.');
-  const source=url.match(/\/file\/(\d+)/u)[1],key=source+'/'+topic;
+  if(!/^https:\/\/(?:www\.)?figma\.com\/(?:community\/file\/\d+|(?:design|file)\/[A-Za-z0-9_-]+)(?:\/[^?#\s]*)?(?:[?#][^\s]*)?$/iu.test(url))throw new Error('Нужна ссылка на Figma: community/file/<id>, design/<key> или file/<key>.');
+  const cm=url.match(/\/community\/file\/(\d+)/u),dm=url.match(/\/(?:design|file)\/([A-Za-z0-9_-]+)/u);const source=cm?cm[1]:(dm?dm[1]:'');if(!source)throw new Error('Не разобрана ссылка на файл Figma.');const key=source+'/'+topic;
   let row=records.find(x=>x.key===key);
   if(input.kind==='example'){
     const author=String(input.author || '').trim().slice(0,150),license=String(input.license || '').trim().slice(0,180);
     if(!author || !license)throw new Error('Укажите автора и лицензию из карточки источника.');
-    row={key,topic,source:'https://www.figma.com/community/file/'+source,author,license,example:location,count:counts[topic],metrics:{counts,spacing:[...spacing].slice(0,12),flows:[...flows]},status:'observed'};
+    row={key,topic,source:url,author,license,example:location,count:counts[topic],metrics:{counts,spacing:[...spacing].slice(0,12),flows:[...flows]},status:'observed'};
   }else if(input.kind==='practice'){
     if(!row || figma.currentPage.getPluginData('streamxr.prototypePage')!=='StreamXR' || (row.example.page===location.page && row.example.node===root.id))throw new Error('Для проверки выберите другой объект на рабочей странице StreamXR после разбора примера.');
     row={...row,practice:location,practiceCount:counts[topic],status:'verified'};
