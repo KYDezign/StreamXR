@@ -14,6 +14,7 @@ mod learning_nav;
 mod core_db;
 mod learning_view;
 mod course_research;
+mod course_route;
 mod core_self;
 mod core_inventory;
 mod study_intake;
@@ -2084,7 +2085,7 @@ pub fn run() {
             figma_course::lesson_accept,
             figma_course::lesson_review,
             figma_course::learning_kickstart, figma_course::learning_trace,
-            figma_course::learning_promote_targets,
+            figma_course::learning_promote_targets, figma_course::learning_route_passages,
             figma_course::learning_view,
             figma_course::course_research_step,
             core_self::core_self, core_self::core_self_facts, core_self::core_self_report,

@@ -837,3 +837,11 @@ pub(crate) async fn learning_promote_targets(app: AppHandle) -> Result<Value, St
         crate::core_db::promote_targets(&db)
     }).await.map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub(crate) async fn learning_route_passages(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        crate::course_route::route_all(&db)
+    }).await.map_err(|e| e.to_string())?
+}
