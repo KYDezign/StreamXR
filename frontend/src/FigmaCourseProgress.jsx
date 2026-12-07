@@ -45,6 +45,8 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
   const [file, setFile] = useState('');
   const [sources, setSources] = useState(null);
   const [srcUrl, setSrcUrl] = useState('');
+  const [srcLimit, setSrcLimit] = useState(6);
+  const [lessonData, setLessonData] = useState(null);
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision(value => value + 1), []);
   useEffect(() => {
@@ -56,6 +58,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       setWarning(data.status === 'rejected' ? 'Не удалось обновить учебный журнал.' : '');
       if (running.status === 'fulfilled') setRuntime(running.value);
       invoke('study_sources_report').then(setSources).catch(() => {});
+      invoke('lesson_report').then(setLessonData).catch(() => {});
       timer = window.setTimeout(refresh, 4500);
     }
     void refresh();
@@ -96,7 +99,18 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       }}>Добавить источник</button>
       <button type="button" onClick={() => setSrcLimit(value => value + 6)}>Показать больше</button>
     </div>
-    {sources && (() => {
+        {lessonData && <section style={{border:'1px solid rgba(255,255,255,.16)',borderRadius:10,padding:10,marginBottom:12}}>
+      <strong>Урок · изучение и результат</strong>
+      <span style={{fontSize:12,opacity:.75}}> · принято при 100%: {lessonData.accepted} из {lessonData.total}</span>
+      {(lessonData.lessons ?? []).slice(0,6).map(item => <article key={item.id} style={{borderTop:'1px solid rgba(255,255,255,.08)',marginTop:8,paddingTop:6,fontSize:12}}>
+        <div><b>{item.technique}</b> · {item.score?.percent ?? 0}% ({item.score?.passed ?? 0}/{item.score?.total ?? 0}) · {item.id}</div>
+        {item.source && <button type="button" className="arsenal-link" style={{fontSize:12,padding:0}} onClick={() => act('figma_course_open_source',{url:item.source})}>{item.source}</button>}
+        {(item.score?.todo ?? []).length > 0 && <div><b>Что нужно сделать:</b> {item.score.todo.map(r => r.title + ': нужно ' + r.expected + ', сейчас ' + r.actual).join('; ')}</div>}
+        {(item.score?.criteria ?? []).length > 0 && <details><summary style={{cursor:'pointer'}}>Критерии урока</summary><ul style={{margin:'4px 0 0 16px',padding:0}}>{item.score.criteria.map(r => <li key={r.id}>{r.ok ? '✓' : '✗'} {r.title}: {r.expected} → {r.actual}</li>)}</ul></details>}
+      </article>)}
+      {(lessonData.experience ?? []).length > 0 && <div style={{fontSize:12,marginTop:8}}><b>Что узнано:</b> {lessonData.experience.map(r => r.technique + ' · ' + r.finding + ' (' + r.confirmations + ')').join('; ')}</div>}
+    </section>}
+{sources && (() => {
       const list = sources.sources ?? [];
       const notes = sources.notes ?? [];
       const attempts = sources.attempts ?? [];

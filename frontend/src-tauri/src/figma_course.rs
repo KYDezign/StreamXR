@@ -619,7 +619,7 @@ def rows(q):
 out={}
 out["sources"]=rows("select url,kind,discovered_from,title,state,diagnostic,attempts from sources order by rowid desc limit 400")
 out["notes"]=rows("select source,skill,evidence,exercise,criterion,level,created_at from notes order by created_at desc limit 200")
-out["attempts"]=rows("select id,source,technique,state,verdict,diagnostic,updated_at,revision,node_id from practice_attempts order by updated_at desc limit 60")
+out["attempts"]=rows("select id,source,technique,state,verdict,diagnostic,updated_at,revision,node_id,spec,observe_receipt,explanation from practice_attempts order by updated_at desc limit 60")
 out["experience"]=rows("select technique,finding,confirmations,last_source,last_verified_at from course_experience order by confirmations desc limit 60")
 out["counts"]={}
 for t in ["sources","notes","practice_attempts","practice_targets","course_experience","course_verifications"]:
@@ -698,5 +698,23 @@ pub(crate) async fn study_source_add(app: AppHandle, url: String) -> Result<Valu
         let db = folder(&base).join("catalog.sqlite3");
         if !db.is_file() { return Err("Каталог обучения ещё не создан.".into()); }
         course_py(&app, SOURCE_ADD_PY, &db, Some(trimmed))
+    }).await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub(crate) async fn lesson_report(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        let data = course_py(&app, SOURCES_REPORT_PY, &db, None)?;
+        let mut lessons = Vec::new();
+        for a in data.get("attempts").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            let p = |k: &str| a.get(k).and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok());
+            let sc = match (p("spec"), p("observe_receipt")) {
+                (Some(s), Some(o)) => crate::lesson_score::score(&s, &o),
+                _ => json!({"percent":0,"complete":false,"criteria":[],"todo":[],"total":0,"passed":0}),
+            };
+            lessons.push(json!({"id":a.get("id"),"technique":a.get("technique"),"state":a.get("state"),"source":a.get("source"),"updatedAt":a.get("updated_at"),"score":sc}));
+        }
+        let accepted = lessons.iter().filter(|l| l["score"]["complete"].as_bool() == Some(true)).count();
+        Ok(json!({"lessons":lessons,"accepted":accepted,"total":lessons.len(),"experience":data.get("experience"),"counts":data.get("counts")}))
     }).await.map_err(|e| e.to_string())?
 }
