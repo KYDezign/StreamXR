@@ -104,6 +104,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       <span style={{fontSize:12,opacity:.75}}> · принято при 100%: {lessonData.accepted} из {lessonData.total}</span>
       {(lessonData.lessons ?? []).slice(0,6).map(item => <article key={item.id} style={{borderTop:'1px solid rgba(255,255,255,.08)',marginTop:8,paddingTop:6,fontSize:12}}>
         <div><b>{item.technique}</b> · {item.score?.percent ?? 0}% ({item.score?.passed ?? 0}/{item.score?.total ?? 0}) · {item.id}</div>
+          {item.score?.complete && item.state !== 'passed' && <button type="button" disabled={busy} onClick={() => act('lesson_accept', { attemptId: item.id })}>Принять при 100%</button>}
         {item.source && <button type="button" className="arsenal-link" style={{fontSize:12,padding:0}} onClick={() => act('figma_course_open_source',{url:item.source})}>{item.source}</button>}
         {(item.score?.todo ?? []).length > 0 && <div><b>Что нужно сделать:</b> {item.score.todo.map(r => r.title + ': нужно ' + r.expected + ', сейчас ' + r.actual).join('; ')}</div>}
         {(item.score?.criteria ?? []).length > 0 && <details><summary style={{cursor:'pointer'}}>Критерии урока</summary><ul style={{margin:'4px 0 0 16px',padding:0}}>{item.score.criteria.map(r => <li key={r.id}>{r.ok ? '✓' : '✗'} {r.title}: {r.expected} → {r.actual}</li>)}</ul></details>}

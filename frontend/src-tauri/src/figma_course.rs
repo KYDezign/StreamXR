@@ -12,11 +12,10 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 static CONTROL: Mutex<()> = Mutex::new(());
-const WORKERS: [(&str, &str); 4] = [
+const WORKERS: [(&str, &str); 3] = [
     ("worker", "streamxr.runtime.figma_community_course"),
     ("progress", "streamxr.runtime.figma_course_progress"),
     ("practice", "streamxr.runtime.figma_course_practice"),
-    ("mentor", "streamxr.runtime.figma_course_reviewer"),
 ];
 const MANIFEST: &str = "course-files.json";
 const UPDATE_PAUSE: &[u8] = b"streamxr:finish-current-step-for-update";
@@ -183,7 +182,7 @@ fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
     };
     Ok(
         json!({"activity":flow,"enabled":enabled,"fileUrl":config.file_url,"model":config.model,"message":message,
-        "workers":{"study":worker,"practice":practice,"projection":progress,"mentor":mentor}}),
+        "workers":{"study":worker,"practice":practice,"projection":progress,"mentor":false}}),
     )
 }
 
@@ -712,9 +711,48 @@ pub(crate) async fn lesson_report(app: AppHandle) -> Result<Value, String> {
                 (Some(s), Some(o)) => crate::lesson_score::score(&s, &o),
                 _ => json!({"percent":0,"complete":false,"criteria":[],"todo":[],"total":0,"passed":0}),
             };
-            lessons.push(json!({"id":a.get("id"),"technique":a.get("technique"),"state":a.get("state"),"source":a.get("source"),"updatedAt":a.get("updated_at"),"score":sc}));
+            let mut state = a.get("state").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if sc["complete"].as_bool() == Some(true) && state != "passed" {
+                if let Some(id) = a.get("id").and_then(|v| v.as_str()) {
+                    if course_py(&app, LESSON_ACCEPT_PY, &db, Some(id)).is_ok() { state = String::from("passed"); }
+                }
+            }
+            lessons.push(json!({"id":a.get("id"),"technique":a.get("technique"),"state":state,"source":a.get("source"),"updatedAt":a.get("updated_at"),"score":sc}));
         }
         let accepted = lessons.iter().filter(|l| l["score"]["complete"].as_bool() == Some(true)).count();
         Ok(json!({"lessons":lessons,"accepted":accepted,"total":lessons.len(),"experience":data.get("experience"),"counts":data.get("counts")}))
+    }).await.map_err(|e| e.to_string())?
+}
+const LESSON_ACCEPT_PY: &str = r##"
+import json,sqlite3,sys,datetime
+p,aid=sys.argv[1],sys.argv[2]
+db=sqlite3.connect(p,timeout=20)
+now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+db.execute("update practice_attempts set state=?,diagnostic=?,verdict=?,updated_at=? where id=?",("passed","Принято ядром: все критерии урока совпали","verified",now,aid))
+db.execute("insert into practice_events(attempt_id,state,detail,created_at) values(?,?,?,?)",(aid,"passed","Принято ядром по детерминированной оценке",now))
+db.commit()
+r=db.execute("select id,state from practice_attempts where id=?",(aid,)).fetchone()
+print(json.dumps({"id":r[0],"state":r[1]},ensure_ascii=False))
+"##;
+
+#[tauri::command]
+pub(crate) async fn lesson_accept(app: AppHandle, attempt_id: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if attempt_id.trim().is_empty() || attempt_id.len() > 80 { return Err("Некорректный ID попытки.".into()); }
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        let data = course_py(&app, SOURCES_REPORT_PY, &db, None)?;
+        let attempts = data.get("attempts").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let found = attempts.iter().find(|a| a.get("id").and_then(|v| v.as_str()) == Some(attempt_id.as_str()))
+            .ok_or("Попытка не найдена в каталоге.")?;
+        let parse = |k: &str| found.get(k).and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok());
+        let score = match (parse("spec"), parse("observe_receipt")) {
+            (Some(s), Some(o)) => crate::lesson_score::score(&s, &o),
+            _ => return Err("Нет измерений для оценки урока.".into()),
+        };
+        if score["complete"].as_bool() != Some(true) {
+            return Err(format!("Ядро не принимает: пройдено {}% критериев.", score["percent"]));
+        }
+        course_py(&app, LESSON_ACCEPT_PY, &db, Some(&attempt_id))
     }).await.map_err(|e| e.to_string())?
 }

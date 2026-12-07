@@ -2073,6 +2073,7 @@ pub fn run() {
             figma_course::study_sources_report, figma_course::study_source_add,
             core_gate::core_gate_check, core_gate::core_gate_registry,
             figma_course::lesson_report,
+            figma_course::lesson_accept,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,
             study_runtime::study_start,
