@@ -2087,7 +2087,7 @@ pub fn run() {
             figma_course::learning_kickstart, figma_course::learning_trace,
             figma_course::learning_view,
             figma_course::course_research_step,
-            core_self::core_self,
+            core_self::core_self, core_self::core_self_report,
             figma_course::study_brief_create, figma_course::study_brief_list, figma_course::study_brief_place, figma_course::study_brief_start, figma_course::study_place_options, figma_course::study_plan_create, figma_course::study_plan_list, figma_course::study_plan_start,
             figma_course::study_subscribe, figma_course::study_check_updates,
             figma_course::learning_context, figma_course::core_architecture,
