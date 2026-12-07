@@ -1381,8 +1381,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const savedEditor = approvedReceipt?.editor;
     let editor = availableEditors.includes(savedEditor) ? savedEditor : availableEditors[0] || 'none';
     live.workflow('plan', 'run', 'Подбираю роли и инструменты');
-    const selfTopic = /архитектур|из чего (ты|вы|он) состо|на чем (ты|вы|он) (разработан|построен|сделан)|расскажи о себе|свой функционал|что ты умеешь|чем ты владеешь|самоанализ|состав системы/iu.test(clean);
-  if (!selfTopic && !approvedReceipt && !comparison && (planRequired || availableEditors.length || /изучи|разработ|сделай|создай|агент|навык|инструмент/iu.test(clean))) {
+      if (!approvedReceipt && !comparison && (planRequired || availableEditors.length || /изучи|разработ|сделай|создай|агент|навык|инструмент/iu.test(clean))) {
       try {
         const relevant = (items) => items.filter(({ enabled }) => enabled)
           .map(({ id, name, zone, triggers }) => ({ id, name, zone, triggers: triggers?.slice(0, 5) }));
@@ -1413,9 +1412,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       } catch { /* Переходим к подтверждённым требованиям и каталогу ядра. */ }
     }
     if (takeStop()) return;
-    const sxRes = selfTopic
-    ? { plan: { agents: [], skills: [], roles: [], targets: [], intent: 'общение' }, figmaSkill: null, context: '' }
-    : await sxOrchestrate({ text: clean, provider, model, internalOnly, toolsBy, roots, append, registry, selection });
+    const sxRes = await sxOrchestrate({ text: clean, provider, model, internalOnly, toolsBy, roots, append, registry, selection });
     live.agents(sxRes.plan.agents);
     live.workflow('plan', 'ok', [...sxRes.plan.agents, ...sxRes.plan.skills].map(({ name }) => name).join(', '));
     live.workflow('editor', editor === 'none' ? 'skip' : 'run', editor === 'none' ? 'Редактор не требуется' : editor);
