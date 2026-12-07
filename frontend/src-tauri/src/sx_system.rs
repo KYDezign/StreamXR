@@ -18,14 +18,23 @@ fn hide(cmd: &mut Command) {
 }
 
 fn ps(script: &str, envs: &[(&str, &str)]) -> Result<String, String> {
+    let dir = std::env::temp_dir().join("streamxr-ps");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("каталог сценариев: {}", e))?;
+    let path = dir.join(format!("sx-{}.ps1", uuid::Uuid::new_v4()));
+    let mut bytes = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend_from_slice(script.as_bytes());
+    std::fs::write(&path, &bytes).map_err(|e| format!("запись сценария: {}", e))?;
     let mut c = Command::new("powershell");
-    c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
+    c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File"]);
+    c.arg(&path);
     for (k, v) in envs {
         c.env(k, v);
     }
     c.stdout(Stdio::piped()).stderr(Stdio::piped());
     hide(&mut c);
-    let out = c.output().map_err(|e| format!("powershell: {}", e))?;
+    let out = c.output();
+    let _ = std::fs::remove_file(&path);
+    let out = out.map_err(|e| format!("powershell: {}", e))?;
     let s = String::from_utf8_lossy(&out.stdout).to_string();
     if s.trim().is_empty() {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
