@@ -605,3 +605,98 @@ mod tests {
         assert!(!settings(root.path()).unwrap().enabled);
     }
 }
+
+
+const SOURCES_REPORT_PY: &str = r##"
+import json,sqlite3,sys
+p=sys.argv[1]
+db=sqlite3.connect("file:"+p.replace("\\","/")+"?mode=ro",uri=True)
+db.row_factory=sqlite3.Row
+names={r[0] for r in db.execute("select name from sqlite_master where type='table'")}
+def rows(q):
+    try: return [dict(r) for r in db.execute(q)]
+    except Exception: return []
+out={}
+out["sources"]=rows("select url,kind,discovered_from,title,state,diagnostic,attempts from sources order by rowid desc limit 400")
+out["notes"]=rows("select source,skill,evidence,exercise,criterion,level,created_at from notes order by created_at desc limit 200")
+out["attempts"]=rows("select id,source,technique,state,verdict,diagnostic,updated_at,revision,node_id from practice_attempts order by updated_at desc limit 60")
+out["experience"]=rows("select technique,finding,confirmations,last_source,last_verified_at from course_experience order by confirmations desc limit 60")
+out["counts"]={}
+for t in ["sources","notes","practice_attempts","practice_targets","course_experience","course_verifications"]:
+    out["counts"][t]=db.execute("select count(*) from "+t).fetchone()[0] if t in names else 0
+print(json.dumps(out,ensure_ascii=False))
+"##;
+
+const SOURCE_ADD_PY: &str = r##"
+import json,sqlite3,sys
+p,url=sys.argv[1],sys.argv[2]
+db=sqlite3.connect(p,timeout=20)
+db.execute("insert or ignore into sources(url,kind,discovered_from,title,state,diagnostic,attempts) values(?,?,?,?,?,?,0)",(url,"index","пользователь",None,"queued",""))
+db.commit()
+r=db.execute("select url,state,attempts from sources where url=?",(url,)).fetchone()
+print(json.dumps({"url":r[0],"state":r[1],"attempts":r[2]},ensure_ascii=False))
+"##;
+
+fn course_python(app: &AppHandle, base: &Path) -> Result<std::path::PathBuf, String> {
+    let mut exe = base.join("runtime/figma-course").join(FINGERPRINT).join("python/python.exe");
+    if !exe.is_file() {
+        let runtime = course_package(app, base)?;
+        exe = runtime.join("python/python.exe");
+    }
+    if !exe.is_file() { return Err("Runtime курса не развёрнут.".into()); }
+    Ok(exe)
+}
+
+fn course_py(app: &AppHandle, code: &str, db: &Path, extra: Option<&str>) -> Result<Value, String> {
+    let base = profile(app)?;
+    let exe = course_python(app, &base)?;
+    let mut cmd = Command::new(exe);
+    cmd.arg("-B").arg("-c").arg(code).arg(db);
+    if let Some(v) = extra { cmd.arg(v); }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let out = cmd.output().map_err(|e| format!("python: {}", e))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() { "пустой ответ каталога обучения".into() } else { err });
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub(crate) async fn study_sources_report(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения ещё не создан.".into()); }
+        course_py(&app, SOURCES_REPORT_PY, &db, None)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn study_source_add(app: AppHandle, url: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let trimmed = url.trim();
+        if trimmed.len() > 500 { return Err("Ссылка слишком длинная.".into()); }
+        let parsed = tauri::Url::parse(trimmed).map_err(|_| "Некорректная ссылка")?;
+        if parsed.scheme() != "https" { return Err("Нужна ссылка https://".into()); }
+        if !parsed.username().is_empty() || parsed.password().is_some() || parsed.port().is_some() {
+            return Err("Ссылка не должна содержать учётные данные или порт.".into());
+        }
+        let host = parsed.host_str().ok_or("Не разобран адрес сайта")?.to_ascii_lowercase();
+        let base = profile(&app)?;
+        let hosts_path = base.join("stream-core/learning/allowed-hosts.json");
+        let mut hosts: Vec<String> = std::fs::read_to_string(&hosts_path).ok()
+            .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        if !hosts.iter().any(|h| h == &host) { hosts.push(host.clone()); }
+        if hosts.len() > 64 { return Err("Достигнут лимит разрешённых сайтов: 64.".into()); }
+        std::fs::create_dir_all(hosts_path.parent().ok_or("Пустой путь списка сайтов")?).map_err(|e| e.to_string())?;
+        let text = serde_json::to_string_pretty(&hosts).map_err(|e| e.to_string())?;
+        crate::core_store::atomic(&hosts_path, text.as_bytes())?;
+        let db = folder(&base).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения ещё не создан.".into()); }
+        course_py(&app, SOURCE_ADD_PY, &db, Some(trimmed))
+    }).await.map_err(|e| e.to_string())?
+}

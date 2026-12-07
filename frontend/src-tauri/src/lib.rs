@@ -2068,6 +2068,7 @@ pub fn run() {
             figma_course::figma_course_start,
             figma_course::figma_course_pause,
             figma_course::figma_course_show, figma_course::figma_course_open_source, figma_course::figma_course_retry_review,
+            figma_course::study_sources_report, figma_course::study_source_add,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,
             study_runtime::study_start,

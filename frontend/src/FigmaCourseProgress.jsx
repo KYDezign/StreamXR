@@ -43,6 +43,8 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState('');
+  const [sources, setSources] = useState(null);
+  const [srcUrl, setSrcUrl] = useState('');
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision(value => value + 1), []);
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       if (data.status === 'fulfilled') setReport(data.value);
       setWarning(data.status === 'rejected' ? 'Не удалось обновить учебный журнал.' : '');
       if (running.status === 'fulfilled') setRuntime(running.value);
+      invoke('study_sources_report').then(setSources).catch(() => {});
       timer = window.setTimeout(refresh, 4500);
     }
     void refresh();
@@ -82,6 +85,31 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       </div></div>
     {runtime && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
       placeholder="https://www.figma.com/design/…" onChange={event => setFile(event.target.value)} /></label>}
+    <div className="arsenal-chips">
+      <input type="url" className="sc-input" value={srcUrl} placeholder="https://… любой сайт для изучения"
+        onChange={event => setSrcUrl(event.target.value)} />
+      <button type="button" disabled={busy || !srcUrl.trim()} onClick={async () => {
+        setBusy(true); setError('');
+        try { await invoke('study_source_add', { url: srcUrl.trim() }); setSrcUrl(''); reload(); }
+        catch (reason) { setError(String(reason)); } finally { setBusy(false); }
+      }}>Добавить источник</button>
+    </div>
+    {sources && <details className="arsenal-scenarios" open>
+      <summary>Источники знаний · ссылок {sources.counts?.sources ?? 0} · конспектов {sources.counts?.notes ?? 0}</summary>
+      <dl>{(sources.sources ?? []).slice(0,80).map(item => <div key={item.url}>
+        <dt>{item.title || item.url}</dt>
+        <dd>{item.state}{item.diagnostic ? ' · ' + item.diagnostic : ''} · попыток {item.attempts} · {item.kind}</dd>
+        <dd>{(sources.notes ?? []).filter(n => n.source === item.url).map(n => n.skill).join(' · ') || 'ещё не изучено'}</dd>
+      </div>)}</dl>
+    </details>}
+    {sources?.attempts?.length > 0 && <details className="arsenal-scenarios" open>
+      <summary>Практика в редакторе · попыток {sources.counts?.practice_attempts ?? 0}</summary>
+      <dl>{sources.attempts.slice(0,20).map(item => <div key={item.id}>
+        <dt>{item.technique} · {item.id}</dt>
+        <dd>{item.state}{item.verdict ? ' · ' + item.verdict : ''}{item.diagnostic ? ' · ' + item.diagnostic : ''}</dd>
+        <dd>{displayTime(item.updated_at)} · ревизия {item.revision}</dd>
+      </div>)}</dl>
+    </details>}
     {error && <p role="alert">{error}</p>}{warning && <p role="status">{warning}</p>}
     <LiveLearningFlow flow={runtime?.activity} enabled={runtime?.enabled} />
     {report?.analytics && <LearningDynamics {...report.analytics} agents={agents} lessons={report.lessons || []}
