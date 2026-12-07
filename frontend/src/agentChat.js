@@ -1413,7 +1413,9 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       } catch { /* Переходим к подтверждённым требованиям и каталогу ядра. */ }
     }
     if (takeStop()) return;
-    const sxRes = await sxOrchestrate({ text: clean, provider, model, internalOnly, toolsBy, roots, append, registry, selection });
+    const sxRes = selfTopic
+    ? { plan: { agents: [], skills: [], roles: [], targets: [], intent: 'общение' }, figmaSkill: null, context: '' }
+    : await sxOrchestrate({ text: clean, provider, model, internalOnly, toolsBy, roots, append, registry, selection });
     live.agents(sxRes.plan.agents);
     live.workflow('plan', 'ok', [...sxRes.plan.agents, ...sxRes.plan.skills].map(({ name }) => name).join(', '));
     live.workflow('editor', editor === 'none' ? 'skip' : 'run', editor === 'none' ? 'Редактор не требуется' : editor);
