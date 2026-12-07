@@ -10,7 +10,9 @@ mod work_observer;
 mod study_runtime;
 mod figma_course;
 mod core_gate;
+mod learning_nav;
 mod core_db;
+mod source_link;
 mod lesson_score;
 mod figma_startup;
 mod study_control;
@@ -2076,6 +2078,7 @@ pub fn run() {
             figma_course::lesson_report,
             figma_course::lesson_accept,
             figma_course::lesson_review,
+            learning_nav::learning_open, learning_nav::learning_open_browser,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,
             study_runtime::study_start,

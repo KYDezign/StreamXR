@@ -1,0 +1,252 @@
+import { useMemo, useState } from 'react';
+import './LearningPanel.css';
+
+const TABS = [
+  { id: 'lessons', label: 'Уроки' },
+  { id: 'sources', label: 'Источники' },
+  { id: 'practice', label: 'Практика' },
+  { id: 'review', label: 'Проверка' }
+];
+
+function editorOf(url) {
+  const host = String(url || '').replace(/^https?:\/\//, '').split('/')[0].toLowerCase();
+  if (host.endsWith('figma.com')) return 'Figma';
+  if (host.endsWith('blender.org')) return 'Blender';
+  if (host.endsWith('epicgames.com')) return 'Unreal Engine';
+  if (host.endsWith('microsoft.com')) return 'Office';
+  return host || 'Прочее';
+}
+
+function Ring({ percent }) {
+  const p = Math.max(0, Math.min(100, percent || 0));
+  const hue = p === 100 ? '#4ade80' : p >= 60 ? '#2fe0cd' : p > 0 ? '#fbbf24' : '#61748f';
+  const style = { background: 'conic-gradient(' + hue + ' ' + (p * 3.6) + 'deg, #1b2740 0deg)' };
+  return <div className="sx-ring" style={style}><span style={{ color: hue }}>{p}%</span></div>;
+}
+
+function Badge({ state }) {
+  const map = {
+    passed: ['is-ok', 'принято'], read: ['is-ok', 'прочитано'],
+    queued: ['is-warn', 'в очереди'], unavailable: ['is-bad', 'недоступно'],
+    locally_verified: ['is-info', 'проверено локально'], awaiting_mentor: ['is-warn', 'ожидает проверки']
+  };
+  const [cls, label] = map[state] || ['is-info', state || '—'];
+  return <span className={'sx-badge ' + cls}>{label}</span>;
+}
+
+export default function LearningPanel({ lessons, sources, busy, onOpen, onShow, onReview, onAddSource }) {
+  const [tab, setTab] = useState('lessons');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState({});
+  const [url, setUrl] = useState('');
+
+  const lessonRows = lessons?.lessons ?? [];
+  const sourceRows = sources?.sources ?? [];
+  const notes = sources?.notes ?? [];
+  const attempts = sources?.attempts ?? [];
+  const requests = lessons?.requests ?? [];
+  const reviews = lessons?.reviews ?? [];
+  const pending = requests.filter(r => !reviews.some(v => v.source === r.source));
+
+  const counts = {
+    lessons: lessonRows.length,
+    sources: sourceRows.length,
+    practice: attempts.length,
+    review: pending.length
+  };
+
+  const filteredSources = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sourceRows.filter(s => {
+      if (filter === 'learned' && !notes.some(n => n.source === s.url)) return false;
+      if (filter === 'failed' && s.state !== 'unavailable') return false;
+      if (filter === 'queued' && s.state !== 'queued') return false;
+      if (q && !((s.title || '') + ' ' + s.url).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [sourceRows, notes, filter, query]);
+
+  const groups = useMemo(() => {
+    const g = {};
+    filteredSources.forEach(s => {
+      const k = editorOf(s.url);
+      if (!g[k]) g[k] = [];
+      g[k].push(s);
+    });
+    return g;
+  }, [filteredSources]);
+
+  const toggle = id => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
+
+  return (
+    <div className="sx-learn">
+      <div className="sx-fields">
+        <div className="sx-field">
+          <label htmlFor="sx-src">Источник знаний · любой редактор</label>
+          <div className="sx-row">
+            <input id="sx-src" className="sx-input" type="url" value={url}
+              placeholder="https://docs.blender.org/… или help.figma.com/…"
+              onChange={e => setUrl(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && url.trim()) { onAddSource(url.trim()); setUrl(''); } }} />
+            <button className="sx-btn is-primary" disabled={busy || !url.trim()}
+              onClick={() => { onAddSource(url.trim()); setUrl(''); }}>Добавить</button>
+          </div>
+        </div>
+        <div className="sx-field">
+          <label>Что изучено</label>
+          <div className="sx-row" style={{ alignItems: 'center', gap: 14 }}>
+            <span className="sx-note">Уроков принято при 100%: <b style={{ color: '#4ade80' }}>{lessons?.accepted ?? 0}</b> из {lessons?.total ?? 0}</span>
+            <span className="sx-note">Конспектов: <b>{sources?.counts?.notes ?? 0}</b></span>
+            <span className="sx-note">Ждут твоей проверки: <b style={{ color: '#fbbf24' }}>{pending.length}</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div className="sx-tabs" role="tablist">
+        {TABS.map(t => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id}
+            className={'sx-tab' + (tab === t.id ? ' is-on' : '')} onClick={() => setTab(t.id)}>
+            {t.label}<span className="sx-count">{counts[t.id]}</span>
+          </button>
+        ))}
+      </div>
+
+      {tab === 'lessons' && (
+        <div className="sx-list">
+          {lessonRows.length === 0 && <div className="sx-empty"><b>Уроков пока нет</b>Добавь источник и нажми «Изучай» — курс начнёт разбор.</div>}
+          {lessonRows.map(l => (
+            <article className="sx-card" key={l.id}>
+              <div className="sx-card-top">
+                <Ring percent={l.score?.percent} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="sx-card-title">{l.technique}</div>
+                  <div className="sx-card-sub">{l.id} · критериев {l.score?.passed ?? 0}/{l.score?.total ?? 0}</div>
+                  {l.source && <button className="sx-link" onClick={() => onOpen(l.source)}>{l.source}</button>}
+                </div>
+                <Badge state={l.state} />
+              </div>
+              {(l.score?.todo ?? []).length > 0 && (
+                <div className="sx-todo">
+                  <b>Что нужно сделать</b>
+                  {l.score.todo.map((r, i) => <div key={i}>{r.title}: нужно {r.expected}, сейчас {r.actual}</div>)}
+                </div>
+              )}
+              {(l.score?.criteria ?? []).length > 0 && (
+                <>
+                  <button className="sx-btn is-ghost is-sm" style={{ marginTop: 9 }} onClick={() => toggle(l.id)}>
+                    {expanded[l.id] ? 'Скрыть критерии' : 'Показать критерии'}
+                  </button>
+                  {expanded[l.id] && (
+                    <div className="sx-crit">
+                      {l.score.criteria.map(c => (
+                        <div className="sx-crit-row" key={c.id}>
+                          <span className={'sx-crit-mark ' + (c.ok ? 'is-ok' : 'is-bad')}>{c.ok ? '✓' : '✗'}</span>
+                          <span><b>{c.title}</b><div className="sx-crit-val">ожидалось {c.expected} → получено {c.actual}</div></span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {tab === 'sources' && (
+        <>
+          <div className="sx-toolbar">
+            <input className="sx-input" style={{ maxWidth: 320 }} value={query}
+              placeholder="Поиск по названию или адресу…" onChange={e => setQuery(e.target.value)} />
+            {[['all', 'Все'], ['learned', 'Изучено'], ['failed', 'Недоступно'], ['queued', 'В очереди']].map(([k, label]) => (
+              <button key={k} className={'sx-chip' + (filter === k ? ' is-on' : '')} onClick={() => setFilter(k)}>{label}</button>
+            ))}
+            <span className="sx-note">показано {filteredSources.length} из {sourceRows.length}</span>
+          </div>
+          {Object.keys(groups).length === 0 && <div className="sx-empty"><b>Ничего не найдено</b>Измени фильтр или запрос.</div>}
+          {Object.keys(groups).sort().map(name => (
+            <section className="sx-group" key={name}>
+              <header className="sx-group-head">
+                <strong>{name}</strong>
+                <span>{groups[name].length} источников</span>
+              </header>
+              <div className="sx-group-body">
+                {groups[name].slice(0, 40).map(s => {
+                  const learned = notes.filter(n => n.source === s.url);
+                  return (
+                    <div className="sx-card" key={s.url} style={{ padding: '10px 12px' }}>
+                      <div className="sx-card-top">
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="sx-card-title" style={{ fontSize: 13 }}>{s.title || s.url}</div>
+                          <button className="sx-link" onClick={() => onOpen(s.url)}>{s.url}</button>
+                          {s.diagnostic && <div className="sx-card-sub" style={{ color: '#fb7185' }}>{s.diagnostic}</div>}
+                          <div className="sx-card-sub">
+                            {learned.length ? 'Выучено: ' + learned.map(n => n.skill).join(' · ') : 'Темы не выделены'}
+                          </div>
+                        </div>
+                        <Badge state={s.state} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
+
+      {tab === 'practice' && (
+        <div className="sx-list">
+          {attempts.length === 0 && <div className="sx-empty"><b>Попыток нет</b>Практика появится после первого разбора источника.</div>}
+          {attempts.map(a => (
+            <article className="sx-card" key={a.id}>
+              <div className="sx-card-top">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="sx-card-title">{a.technique}</div>
+                  <div className="sx-card-sub">{a.id} · ревизия {a.revision}</div>
+                  {a.diagnostic && <div className="sx-card-sub">{a.diagnostic}</div>}
+                </div>
+                <Badge state={a.state} />
+              </div>
+              <div className="sx-toolbar" style={{ marginTop: 9 }}>
+                <button className="sx-btn is-sm" disabled={busy} onClick={() => onShow(a.id)}>Показать в Figma</button>
+                {a.source && <button className="sx-link" onClick={() => onOpen(a.source)}>Источник</button>}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {tab === 'review' && (
+        <div className="sx-list">
+          {pending.length === 0 && <div className="sx-empty"><b>Всё проверено</b>Приёмы без механического экзамена появятся здесь.</div>}
+          {pending.map(r => (
+            <article className="sx-card" key={r.source}>
+              <div className="sx-card-title">{r.skill}</div>
+              {r.exercise && <div className="sx-card-sub" style={{ color: '#8ea4c9' }}>{r.exercise}</div>}
+              <button className="sx-link" onClick={() => onOpen(r.source)}>{r.source}</button>
+              <div className="sx-toolbar" style={{ marginTop: 9 }}>
+                <button className="sx-btn is-ok is-sm" disabled={busy}
+                  onClick={() => onReview(r.source, r.skill, 'approved')}>Подтверждаю</button>
+                <button className="sx-btn is-bad is-sm" disabled={busy}
+                  onClick={() => onReview(r.source, r.skill, 'rejected')}>Не подтверждено</button>
+              </div>
+            </article>
+          ))}
+          {reviews.length > 0 && (
+            <div className="sx-card">
+              <div className="sx-card-title" style={{ marginBottom: 7 }}>Твои решения</div>
+              {reviews.map(v => (
+                <div className="sx-crit-row" key={v.source}>
+                  <span className={'sx-crit-mark ' + (v.decision === 'approved' ? 'is-ok' : 'is-bad')}>{v.decision === 'approved' ? '✓' : '✗'}</span>
+                  <span>{v.skill}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
