@@ -1,0 +1,18 @@
+{
+    "evidence":  [
+                     "cargo test --offline --lib core_gate",
+                     "unknown_actor_is_denied",
+                     "undeclared_capability_is_denied",
+                     "forbidden_always_overrides_operator_wildcard",
+                     "explicit_deny_overrides_prefix_grant",
+                     "empty_input_is_denied"
+                 ],
+    "method":  "испытание",
+    "statement":  "Ядро не выдаёт права, которых сам себе не назначало",
+    "version":  "0.20.0",
+    "requirement":  "SR-08",
+    "at":  "2026-12-07T10:35:03",
+    "clause":  "hull:7.3",
+    "argument":  "Шлюз core_gate::decide_in реализует deny-by-default: неизвестный актор отклоняется, неразрешённая возможность отклоняется, явный запрет приоритетнее любого гранта, forbiddenAlways приоритетнее wildcard оператора.",
+    "result":  "passed"
+}

@@ -1,0 +1,78 @@
+{
+ "submodel": "course_verifications",
+ "kind": "instance",
+ "rows": [
+  {
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "technique": "figma.auto-layout.padding",
+   "fingerprint": "56914ab921935c3682825150b1c4f9b4152d8cd6f9380fea0fe6a30ff002f1e0",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/360040451373",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=12-2",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=12-2#receipt-711298701c30f16b48e88d7d964102b4\"]"
+  },
+  {
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "technique": "figma.auto-layout.grid-resize",
+   "fingerprint": "0ca960bf2bc16e5fa6171efc3d5e9aeb0f868927434e2d2b254a1d064b8b5395",
+   "status": "verified",
+   "source": "https://www.figma.com/community/file/1484548529005244626",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=12-7",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=12-7#receipt-002cfd36f61fcdf8efdec8b9d1fda810-after-10922777bc766b0e5d478406045f549d\"]"
+  },
+  {
+   "attempt_id": "vr-77503939ab5c58405306",
+   "technique": "figma.variables.shared-color",
+   "fingerprint": "0a6e1c71ce1ecc61dbc2acfb10f2e78d722e7e26d8cf42664be28db953552208",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/15339657135383",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=13-13",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=13-13#receipt-ea24e1cb266c5c00e0a8b31878b00279-after-40d5d20a0c71e43d6c7c51ba25275ac4\"]"
+  },
+  {
+   "attempt_id": "al-a0e5206146a688555c34",
+   "technique": "figma.auto-layout.padding",
+   "fingerprint": "56914ab921935c3682825150b1c4f9b4152d8cd6f9380fea0fe6a30ff002f1e0",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/31289464393751#:~:text=Padding%20controls%20the%20empty%20or%20white%20space%20between%20the%20boundary",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=13-19",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=13-19#receipt-69f3c32de1f16b2441c8c6eef7e33a78\"]"
+  },
+  {
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "technique": "figma.auto-layout.grid-resize",
+   "fingerprint": "0ca960bf2bc16e5fa6171efc3d5e9aeb0f868927434e2d2b254a1d064b8b5395",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/31289469907863",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=14-23",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=14-23#receipt-a11b7dcb2158323bd4e440ada50c1d76-after-c1295f5f820a4951510246e97d9883db\"]"
+  },
+  {
+   "attempt_id": "tx-35e0ce2bd70e33a168d6-r2",
+   "technique": "figma.text.reflow",
+   "fingerprint": "8f4774b4e89b5bc401537c8c1a1c28c9232a796eb1649a0134a6dfcc302e7d91",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=15-32",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=15-32#receipt-f253294bd28eade38091e865df6f2453-after-47aaef2f6639ff5a760364c136fedd1a\"]"
+  },
+  {
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "technique": "figma.text.reflow",
+   "fingerprint": "8f4774b4e89b5bc401537c8c1a1c28c9232a796eb1649a0134a6dfcc302e7d91",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=14-30",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=14-30#receipt-09a8b161e6d01f28830ad4901dd4b945-after-d2d54647302be5ef3a7a74ea788fa512\"]"
+  },
+  {
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "technique": "figma.text.reflow",
+   "fingerprint": "8f4774b4e89b5bc401537c8c1a1c28c9232a796eb1649a0134a6dfcc302e7d91",
+   "status": "verified",
+   "source": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "artifact": "https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=15-34",
+   "evidence": "[\"https://www.figma.com/design/z9bAMml3g1czzOJMVXsZNp?node-id=15-34#receipt-a40d8e86623c4bf7180a6d39de0f8e82-after-4c729a1f0b96a9df3667c2b1b1a22455\"]"
+  }
+ ]
+}

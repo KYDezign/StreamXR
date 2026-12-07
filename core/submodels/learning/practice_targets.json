@@ -1,0 +1,46 @@
+{
+ "submodel": "practice_targets",
+ "kind": "instance",
+ "rows": [
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360040451373",
+   "reference_source": "https://help.figma.com/hc/en-us/articles/360040451373",
+   "technique": "figma.auto-layout.padding"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1484548529005244626",
+   "reference_source": "https://www.figma.com/community/file/1484548529005244626",
+   "technique": "figma.auto-layout.grid-resize"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15339657135383",
+   "reference_source": "https://help.figma.com/hc/en-us/articles/15339657135383",
+   "technique": "figma.variables.shared-color"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289464393751#:~:text=Padding%20controls%20the%20empty%20or%20white%20space%20between%20the%20boundary",
+   "reference_source": "https://help.figma.com/hc/en-us/articles/360040451373",
+   "technique": "figma.auto-layout.padding"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289469907863",
+   "reference_source": "https://www.figma.com/community/file/1484548529005244626",
+   "technique": "figma.auto-layout.grid-resize"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "reference_source": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "technique": "figma.text.reflow"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "reference_source": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "technique": "figma.text.reflow"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "reference_source": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "technique": "figma.text.reflow"
+  }
+ ]
+}

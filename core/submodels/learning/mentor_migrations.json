@@ -1,0 +1,9 @@
+{
+ "submodel": "mentor_migrations",
+ "kind": "instance",
+ "rows": [
+  {
+   "id": "scoped_lesson_read_v2"
+  }
+ ]
+}

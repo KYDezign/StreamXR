@@ -1,0 +1,65 @@
+{
+    "default":  "deny",
+    "forbiddenAlways":  [
+                            "self-grant",
+                            "prod-code-merge-without-review",
+                            "security-policy-change",
+                            "data-access-outside-policy"
+                        ],
+    "schema":  1,
+    "issuer":  "stream-core",
+    "actors":  [
+                   {
+                       "denied":  [
+
+                                  ],
+                       "id":  "operator",
+                       "grants":  [
+                                      "*"
+                                  ],
+                       "kind":  "human"
+                   },
+                   {
+                       "denied":  [
+                                      "figma.eval",
+                                      "shell.grant"
+                                  ],
+                       "id":  "figma-bridge",
+                       "grants":  [
+                                      "figma.read",
+                                      "figma.exam.apply",
+                                      "figma.exam.observe",
+                                      "figma.write.scoped"
+                                  ],
+                       "kind":  "editor-plugin"
+                   },
+                   {
+                       "denied":  [
+                                      "core.write",
+                                      "shell.grant",
+                                      "figma.eval"
+                                  ],
+                       "id":  "local-model",
+                       "grants":  [
+                                      "core.read",
+                                      "core.propose"
+                                  ],
+                       "kind":  "llm"
+                   },
+                   {
+                       "denied":  [
+                                      "shell.grant",
+                                      "figma.eval",
+                                      "net.external"
+                                  ],
+                       "id":  "course-worker",
+                       "grants":  [
+                                      "core.read",
+                                      "core.write.learning"
+                                  ],
+                       "kind":  "internal"
+                   }
+               ],
+    "clause":  "gost:6.1.5 + tauri:capabilities",
+    "audit":  "каждый запрос и каждый отказ журналируется"
+}

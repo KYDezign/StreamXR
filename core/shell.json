@@ -1,0 +1,45 @@
+{
+    "body":  {
+                 "submodels":  [
+                                   {
+                                       "clause":  "gost:6.2.4",
+                                       "path":  "standards/",
+                                       "id":  "Standards"
+                                   },
+                                   {
+                                       "clause":  "hull:1.9",
+                                       "path":  "requirements/",
+                                       "id":  "Requirements"
+                                   },
+                                   {
+                                       "clause":  "gost:6.2.4",
+                                       "path":  "core/submodels/learning/",
+                                       "id":  "Learning"
+                                   },
+                                   {
+                                       "clause":  "gost:6.1.5",
+                                       "path":  "core/capabilities.json",
+                                       "id":  "Capability"
+                                   }
+                               ]
+             },
+    "componentManager":  {
+                             "role":  "адресация, идентификация, доступ к ресурсам, защита использования",
+                             "clause":  "gost:6.2.6.2",
+                             "implemented":  "pending"
+                         },
+    "nesting":  [
+                    "figma-bridge",
+                    "figma-course"
+                ],
+    "header":  {
+                   "appVersion":  "0.19.9",
+                   "assetId":  "stream-core",
+                   "owner":  "Ян Карпович",
+                   "lifecycleState":  "in-use",
+                   "kind":  "instance",
+                   "type":  "self-adaptive-workspace-core",
+                   "shellId":  "stream-core-shell"
+               },
+    "manifest":  "core/manifest.json"
+}

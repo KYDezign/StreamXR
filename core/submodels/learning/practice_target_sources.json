@@ -1,0 +1,46 @@
+{
+ "submodel": "practice_target_sources",
+ "kind": "instance",
+ "rows": [
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289464393751#:~:text=Padding%20controls%20the%20empty%20or%20white%20space%20between%20the%20boundary",
+   "title": "Use the horizontal and vertical flows in auto layout – Figma Learn - Help Center",
+   "excerpt": "Padding controls the empty or white space between the boundary of an auto layout frame and the frame’s child objects.",
+   "locator": "https://help.figma.com/hc/en-us/articles/31289464393751#:~:text=Padding%20controls%20the%20empty%20or%20white%20space%20between%20the%20boundary",
+   "technique": "figma.auto-layout.padding",
+   "equivalent_source": null
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289469907863",
+   "title": "Use the grid auto layout flow – Figma Learn - Help Center",
+   "excerpt": "You can span a child object to stretch across multiple cells in a grid, allowing it to resize when the parent is resized.",
+   "locator": "https://help.figma.com/hc/en-us/articles/31289469907863#:~:text=You%20can%20span%20a%20child%20object%20to%20stretch%20across%20multiple",
+   "technique": "figma.auto-layout.grid-resize",
+   "equivalent_source": null
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "title": "FD4B: Build your bio using text layers – Figma Learn - Help Center",
+   "excerpt": "Auto height: The text layer's height will grow and shrink as its contents change",
+   "locator": "https://help.figma.com/hc/en-us/articles/30938465113751#:~:text=Auto%20height%3A%20The%20text%20layer%27s%20height%20will%20grow%20and%20shrink",
+   "technique": "figma.text.reflow",
+   "equivalent_source": null
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "title": "FD4B: Create the card and container system – Figma Learn - Help Center",
+   "excerpt": "Select the two text layers and check to make sure their Width resizing properties are set to Fill container.",
+   "locator": "https://help.figma.com/hc/en-us/articles/30987538800023#:~:text=Select%20the%20two%20text%20layers%20and%20check%20to%20make%20sure",
+   "technique": "figma.text.reflow",
+   "equivalent_source": null
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "title": "Adjust text dimensions and resizing – Figma Learn - Help Center",
+   "excerpt": "Resizing: Control how a text layer should wrap or reflow as you change the text contents.",
+   "locator": "https://help.figma.com/hc/en-us/articles/27378154668951#:~:text=Resizing%3A%20Control%20how%20a%20text%20layer%20should%20wrap%20or%20reflow",
+   "technique": "figma.text.reflow",
+   "equivalent_source": null
+  }
+ ]
+}

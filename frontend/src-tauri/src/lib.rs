@@ -9,6 +9,7 @@ use tauri::{Emitter, Manager, State};
 mod work_observer;
 mod study_runtime;
 mod figma_course;
+mod core_gate;
 mod figma_startup;
 mod study_control;
 mod ollama_tools;
@@ -2069,6 +2070,7 @@ pub fn run() {
             figma_course::figma_course_pause,
             figma_course::figma_course_show, figma_course::figma_course_open_source, figma_course::figma_course_retry_review,
             figma_course::study_sources_report, figma_course::study_source_add,
+            core_gate::core_gate_check, core_gate::core_gate_registry,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,
             study_runtime::study_start,

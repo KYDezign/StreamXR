@@ -231,13 +231,29 @@ async fn run_topic(app: &tauri::AppHandle, plan: &Plan, topic: &Topic) -> Result
     Ok(state == "checked")
 }
 
+fn user_hosts() -> Vec<String> {
+    let base = crate::data_dir_override().or_else(|| {
+        std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("data/profile")))
+    });
+    let Some(base) = base else { return Vec::new() };
+    let path = base.join("stream-core/learning/allowed-hosts.json");
+    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
+    let Ok(list) = serde_json::from_str::<Vec<String>>(&text) else { return Vec::new() };
+    list.into_iter().map(|h| h.trim().to_ascii_lowercase())
+        .filter(|h| !h.is_empty() && h.len() <= 253 && h.contains('.')
+            && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'))
+        .take(64).collect()
+}
+
 pub fn permitted_url(url: &reqwest::Url) -> bool {
-    url.scheme() == "https" && url.username().is_empty() && url.password().is_none()
-        && url.port().is_none()
-        && matches!(url.host_str(), Some(
-            "www.figma.com" | "developers.figma.com" | "help.figma.com"
-            | "dev.epicgames.com" | "docs.blender.org" | "support.microsoft.com"
-        ))
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return false;
+    }
+    let Some(host) = url.host_str() else { return false };
+    if matches!(host, "www.figma.com" | "developers.figma.com" | "help.figma.com"
+        | "dev.epicgames.com" | "docs.blender.org" | "support.microsoft.com") { return true; }
+    let host = host.to_ascii_lowercase();
+    user_hosts().iter().any(|h| *h == host)
 }
 
 async fn study(app: &tauri::AppHandle, item: &Item, topic: &Topic, model: &str) -> Result<String, String> {
