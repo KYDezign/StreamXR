@@ -21,6 +21,19 @@ import { requestedTaskCard } from './backlogOps.js';
 import { readKnowledge } from './readKnowledge.js';
 import { selectLessonEvidence } from './lessonEvidence.js';
 import { arsenalResource } from './arsenal';
+
+// Факты инструментов уходят в сообщения модели, а не только в журнал.
+// Если область видимости сообщений недоступна — тихо пропускаем, без падения хода.
+function sxFactFromTool(target, label, text, connector) {
+  try {
+    if (connector !== 'core') return 0;
+    if (!Array.isArray(target)) return 0;
+    const fact = String(text || '').slice(0, 1200);
+    if (!fact) return 0;
+    target.push({ role: 'system', content: 'ФАКТ ОТ ИНСТРУМЕНТА ' + String(label || '') + '. Отвечай по этим данным, с числами и именами. Не подменяй их общими словами о себе: ' + fact });
+    return fact.length;
+  } catch { return 0; }
+}
 import { effectiveTask, figmaCommandError, isFigmaWrite, inspectAsIs, jsonObject, normalizeAsIsGeometry, normalizeFigmaPaints, prepareFigmaWrite, resolveOutputPage, stepCriterion, stepDestinations, taskReport, unsupportedPlanStep, verifyFigmaWrite } from './workGuard';
 import { namedPrototypePage, runNamedPrototype, runUxReview } from './uxReview';
 import { invoke } from '@tauri-apps/api/core';
@@ -1324,6 +1337,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         const call = { connector: 'files', tool, arguments: { path, ...extra } };
         const result = await runCall(call, toolsBy, append, turnId, true);
         append({ role: 'tool', content: result.label + ' — ' + (result.ok ? 'готово' : 'ошибка'), failed: !result.ok });
+      try { sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, result.label, result.text, call.connector); } catch { /* msgs вне области */ }
         await log(turnId, 'exec', { connector: 'files', tool, status: result.ok ? 'ok' : 'error',
           callId: result.observationId, label: result.label, changed: false });
         return result;
@@ -1727,6 +1741,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
           const result = await runCall(call, toolsBy, append, turnId, false);
           live.stepEnd(step, result.ok, result.ms);
           append({ role: 'tool', content: result.label + ' — ' + (result.ok ? 'готово' : 'ошибка'), failed: !result.ok });
+      try { sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, result.label, result.text, call.connector); } catch { /* msgs вне области */ }
           await log(turnId, 'exec', { connector, tool, label: result.label, status: result.ok ? 'ok' : 'error',
             result: result.text.slice(0, 2500), changed: toolChangedState(call, result) });
           return result;
@@ -1760,6 +1775,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         const r = await runCall(call, toolsBy, append, turnId, false);
         live.stepEnd(step, r.ok, r.ms);
         append({ role: 'tool', content: `${r.label} — ${r.ok ? 'готово' : 'ошибка'}`, failed: !r.ok });
+      try { sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, r.label, r.text, connector); } catch { /* msgs вне области */ }
         await log(turnId, 'exec', { connector, tool, label: r.label, status: r.ok ? 'ok' : 'error',
           result: r.text.slice(0, 2500), changed: toolChangedState(call, r) });
         return r;
@@ -3072,6 +3088,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         if (didChange && call.connector === 'backlog' && /^(add_task|update_task|set_status|set_resume|set_plan|archive_current)$/.test(call.tool)) {
           backlogChanges += 1;
         }
+        try { const n = sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, r.label, r.text, call.connector); if (n) await log(turnId, 'facts', { connector: call.connector, tool: call.tool, label: String(r.label || '').slice(0,200), status: 'ok', chars: n, changed: false }); } catch { /* msgs вне области */ }
         append({ role: 'tool', content: `${r.label} — ${r.unverified ? 'результат требует проверки' : !r.ok ? 'ошибка' : risk !== 'read' && !didChange ? 'без изменений' : 'готово'}`, failed: !r.ok, toolKey: call.connector + "." + call.tool });
         await log(turnId, 'exec', {
           connector: call.connector, tool: call.tool, risk, label: String(r.label || '').slice(0, 350),
