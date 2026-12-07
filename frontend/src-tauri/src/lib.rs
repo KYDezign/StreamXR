@@ -2074,6 +2074,7 @@ pub fn run() {
             core_gate::core_gate_check, core_gate::core_gate_registry,
             figma_course::lesson_report,
             figma_course::lesson_accept,
+            figma_course::lesson_review,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,
             study_runtime::study_start,

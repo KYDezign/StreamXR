@@ -99,7 +99,23 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       }}>Добавить источник</button>
       <button type="button" onClick={() => setSrcLimit(value => value + 6)}>Показать больше</button>
     </div>
-        {lessonData && <section style={{border:'1px solid rgba(255,255,255,.16)',borderRadius:10,padding:10,marginBottom:12}}>
+            {lessonData && (lessonData.requests ?? []).length > 0 && <section style={{border:'1px solid rgba(255,255,255,.16)',borderRadius:10,padding:10,marginBottom:12}}>
+      <strong>Требует твоей проверки</strong>
+      <span style={{fontSize:12,opacity:.75}}> · механического экзамена для этих приёмов нет, вердикт выносишь ты или внешнее ИИ</span>
+      <div style={{display:'grid',gap:8,marginTop:8}}>
+        {(lessonData.requests ?? []).filter(r => !(lessonData.reviews ?? []).some(v => v.source === r.source)).slice(0,10).map(r => <article key={r.source} style={{borderTop:'1px solid rgba(255,255,255,.08)',paddingTop:6,fontSize:12}}>
+          <div style={{fontWeight:600}}>{r.skill}</div>
+          {r.exercise && <div style={{opacity:.8}}>{r.exercise}</div>}
+          {r.source && <button type="button" className="arsenal-link" style={{fontSize:12,padding:0,textAlign:'left'}} onClick={() => act('figma_course_open_source', { url: r.source })}>{r.source}</button>}
+          <div style={{display:'flex',gap:8,marginTop:4}}>
+            <button type="button" disabled={busy} onClick={() => act('lesson_review', { source: r.source, skill: r.skill, decision: 'approved', note: 'подтверждено человеком' })}>Подтверждаю</button>
+            <button type="button" disabled={busy} onClick={() => act('lesson_review', { source: r.source, skill: r.skill, decision: 'rejected', note: 'не подтверждено человеком' })}>Не подтверждено</button>
+          </div>
+        </article>)}
+      </div>
+      {(lessonData.reviews ?? []).length > 0 && <div style={{fontSize:12,marginTop:8,opacity:.8}}><b>Твои решения:</b> {lessonData.reviews.map(v => v.skill + ' · ' + (v.decision === 'approved' ? 'подтверждено' : 'отклонено')).join('; ')}</div>}
+    </section>}
+{lessonData && <section style={{border:'1px solid rgba(255,255,255,.16)',borderRadius:10,padding:10,marginBottom:12}}>
       <strong>Урок · изучение и результат</strong>
       <span style={{fontSize:12,opacity:.75}}> · принято при 100%: {lessonData.accepted} из {lessonData.total}</span>
       {(lessonData.lessons ?? []).slice(0,6).map(item => <article key={item.id} style={{borderTop:'1px solid rgba(255,255,255,.08)',marginTop:8,paddingTop:6,fontSize:12}}>

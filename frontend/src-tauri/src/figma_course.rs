@@ -623,6 +623,8 @@ out["experience"]=rows("select technique,finding,confirmations,last_source,last_
 out["counts"]={}
 for t in ["sources","notes","practice_attempts","practice_targets","course_experience","course_verifications"]:
     out["counts"][t]=db.execute("select count(*) from "+t).fetchone()[0] if t in names else 0
+out["requests"]=rows("select source,skill,exercise,criterion,created_at from practice_capability_requests order by created_at desc limit 40")
+out["reviews"]=rows("select source,skill,decision,note,decided_at from human_reviews")
 print(json.dumps(out,ensure_ascii=False))
 "##;
 
@@ -754,5 +756,54 @@ pub(crate) async fn lesson_accept(app: AppHandle, attempt_id: String) -> Result<
             return Err(format!("Ядро не принимает: пройдено {}% критериев.", score["percent"]));
         }
         course_py(&app, LESSON_ACCEPT_PY, &db, Some(&attempt_id))
+    }).await.map_err(|e| e.to_string())?
+}
+const LESSON_REVIEW_PY: &str = r##"
+import json,sqlite3,sys,datetime
+p,src,skill,dec,note=sys.argv[1:6]
+db=sqlite3.connect(p,timeout=20)
+db.execute("create table if not exists human_reviews(source text primary key, skill text not null, decision text not null, note text not null default '', decided_at text not null)")
+now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+db.execute("insert or replace into human_reviews(source,skill,decision,note,decided_at) values(?,?,?,?,?)",(src,skill,dec,note,now))
+db.commit()
+r=db.execute("select source,decision from human_reviews where source=?",(src,)).fetchone()
+print(json.dumps({"source":r[0],"decision":r[1]},ensure_ascii=False))
+"##;
+
+fn course_py_args(app: &AppHandle, code: &str, db: &Path, extra: &[&str]) -> Result<Value, String> {
+    let base = profile(app)?;
+    let mut exe = base.join("runtime/figma-course").join(FINGERPRINT).join("python/python.exe");
+    if !exe.is_file() {
+        let runtime = course_package(app, &base)?;
+        exe = runtime.join("python/python.exe");
+    }
+    if !exe.is_file() { return Err("Runtime курса не развёрнут.".into()); }
+    let mut cmd = Command::new(exe);
+    cmd.arg("-B").arg("-c").arg(code).arg(db);
+    for a in extra { cmd.arg(a); }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let out = cmd.output().map_err(|e| format!("python: {}", e))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() { "пустой ответ каталога".into() } else { err });
+    }
+    serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub(crate) async fn lesson_review(app: AppHandle, source: String, skill: String, decision: String, note: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if source.trim().is_empty() || source.len() > 500 { return Err("Некорректный источник.".into()); }
+        if skill.len() > 240 { return Err("Слишком длинное имя приёма.".into()); }
+        if decision != "approved" && decision != "rejected" { return Err("Решение должно быть approved или rejected.".into()); }
+        let note = note.unwrap_or_default();
+        if note.len() > 2000 { return Err("Слишком длинная заметка.".into()); }
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        course_py_args(&app, LESSON_REVIEW_PY, &db, &[source.as_str(), skill.as_str(), decision.as_str(), note.as_str()])
     }).await.map_err(|e| e.to_string())?
 }
