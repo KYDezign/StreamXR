@@ -106,6 +106,47 @@ pub fn capability_of(tool: &str, action: Option<&str>) -> String {
     }
     String::from("figma.unknown")
 }
+
+pub fn resolve_actor(declared: Option<&str>) -> String {
+    let d = declared.unwrap_or("").trim();
+    if d.is_empty() || d.chars().count() > 48 { return String::from("app-agent"); }
+    if !d.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.') {
+        return String::from("app-agent");
+    }
+    d.to_string()
+}
+
+#[cfg(test)]
+mod actor_tests {
+    use super::resolve_actor;
+
+    #[test]
+    fn undeclared_falls_back_to_internal_executor() {
+        assert_eq!(resolve_actor(None), "app-agent");
+        assert_eq!(resolve_actor(Some("   ")), "app-agent");
+    }
+
+    #[test]
+    fn declared_operator_is_honoured() {
+        assert_eq!(resolve_actor(Some("operator")), "operator");
+        assert_eq!(resolve_actor(Some(" course-worker ")), "course-worker");
+        assert_eq!(resolve_actor(Some("figma.bridge")), "figma.bridge");
+    }
+
+    #[test]
+    fn malformed_declaration_is_rejected() {
+        assert_eq!(resolve_actor(Some("operator; drop")), "app-agent");
+        assert_eq!(resolve_actor(Some("../operator")), "app-agent");
+        assert_eq!(resolve_actor(Some(&"x".repeat(60))), "app-agent");
+    }
+
+    #[test]
+    fn declared_actor_still_cannot_self_grant() {
+        let reg = super::default_registry();
+        assert!(!super::decide_in(&reg, &resolve_actor(Some("operator")), "self-grant").0);
+        assert!(!super::decide_in(&reg, &resolve_actor(Some("course-worker")), "figma.eval").0);
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::decide_in;

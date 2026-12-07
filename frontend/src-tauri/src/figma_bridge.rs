@@ -737,12 +737,17 @@ pub fn figma_tools() -> Result<serde_json::Value, String> {
 
 #[tauri::command]
 pub async fn figma_call(app: tauri::AppHandle, tool: String, arguments: serde_json::Value, project_root: Option<String>, cache_run: Option<String>,temporary:Option<bool>, target_file:Option<String>) -> Result<String, String> {
+    figma_call_as(app, tool, arguments, project_root, cache_run, temporary, target_file, None).await
+}
+
+pub async fn figma_call_as(app: tauri::AppHandle, tool: String, arguments: serde_json::Value, project_root: Option<String>, cache_run: Option<String>,temporary:Option<bool>, target_file:Option<String>, actor:Option<String>) -> Result<String, String> {
     ensure_started()?;
     if !plugin_alive() {
         return Err("Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge.".to_string());
     }
     let gate_action = arguments.get("action").and_then(|v| v.as_str());
-    crate::core_gate::authorize(&app, "app-agent", &tool, gate_action)?;
+    let declared_actor = crate::core_gate::resolve_actor(actor.as_deref());
+    crate::core_gate::authorize(&app, &declared_actor, &tool, gate_action)?;
     let id = {
         let mut g = st().lock().unwrap();
         if g.updating {return Err(UPDATE_BUSY.into());}

@@ -98,8 +98,8 @@ pub(crate) async fn learning_open(app: AppHandle, url: String) -> Result<Value, 
     }
     let tool = if t.node.is_empty() { "figma_info" } else { "figma_select" };
     let args = if t.node.is_empty() { json!({}) } else { json!({"node_ids":[t.node.clone()], "zoom": true}) };
-    let attempt = crate::figma_bridge::figma_call(
-        app.clone(), tool.to_string(), args, None, None, None, Some(t.key.clone())
+    let attempt = crate::figma_bridge::figma_call_as(
+        app.clone(), tool.to_string(), args, None, None, None, Some(t.key.clone()), Some(String::from("operator"))
     ).await;
     let plugin_error = match attempt { Ok(_) => String::new(), Err(e) => e };
     if plugin_error.is_empty() {
