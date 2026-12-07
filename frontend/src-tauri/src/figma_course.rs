@@ -157,7 +157,7 @@ fn state(dir: &Path, config: &Settings) -> Result<Value, String> {
     let worker = held(dir, "worker")?;
     let practice = held(dir, "practice")?;
     let progress = held(dir, "progress")?;
-    let mentor = held(dir, "mentor")?;
+    let _mentor = held(dir, "mentor")?;
     let problem = fs::read_to_string(dir.join("runtime-error.txt")).unwrap_or_default();
     let message = if enabled && pause == Pause::Update {
         "Учебная служба завершает текущий шаг перед переходом на новую версию"
@@ -606,66 +606,13 @@ mod tests {
 }
 
 
-const SOURCES_REPORT_PY: &str = r##"
-import json,sqlite3,sys
-p=sys.argv[1]
-db=sqlite3.connect("file:"+p.replace("\\","/")+"?mode=ro",uri=True)
-db.row_factory=sqlite3.Row
-names={r[0] for r in db.execute("select name from sqlite_master where type='table'")}
-def rows(q):
-    try: return [dict(r) for r in db.execute(q)]
-    except Exception: return []
-out={}
-out["sources"]=rows("select url,kind,discovered_from,title,state,diagnostic,attempts from sources order by rowid desc limit 400")
-out["notes"]=rows("select source,skill,evidence,exercise,criterion,level,created_at from notes order by created_at desc limit 200")
-out["attempts"]=rows("select id,source,technique,state,verdict,diagnostic,updated_at,revision,node_id,spec,observe_receipt,explanation from practice_attempts order by updated_at desc limit 60")
-out["experience"]=rows("select technique,finding,confirmations,last_source,last_verified_at from course_experience order by confirmations desc limit 60")
-out["counts"]={}
-for t in ["sources","notes","practice_attempts","practice_targets","course_experience","course_verifications"]:
-    out["counts"][t]=db.execute("select count(*) from "+t).fetchone()[0] if t in names else 0
-out["requests"]=rows("select source,skill,exercise,criterion,created_at from practice_capability_requests order by created_at desc limit 40")
-out["reviews"]=rows("select source,skill,decision,note,decided_at from human_reviews")
-print(json.dumps(out,ensure_ascii=False))
-"##;
 
-const SOURCE_ADD_PY: &str = r##"
-import json,sqlite3,sys
-p,url=sys.argv[1],sys.argv[2]
-db=sqlite3.connect(p,timeout=20)
-db.execute("insert or ignore into sources(url,kind,discovered_from,title,state,diagnostic,attempts) values(?,?,?,?,?,?,0)",(url,"index","пользователь",None,"queued",""))
-db.commit()
-r=db.execute("select url,state,attempts from sources where url=?",(url,)).fetchone()
-print(json.dumps({"url":r[0],"state":r[1],"attempts":r[2]},ensure_ascii=False))
-"##;
 
-fn course_python(app: &AppHandle, base: &Path) -> Result<std::path::PathBuf, String> {
-    let mut exe = base.join("runtime/figma-course").join(FINGERPRINT).join("python/python.exe");
-    if !exe.is_file() {
-        let runtime = course_package(app, base)?;
-        exe = runtime.join("python/python.exe");
-    }
-    if !exe.is_file() { return Err("Runtime курса не развёрнут.".into()); }
-    Ok(exe)
-}
 
-fn course_py(app: &AppHandle, code: &str, db: &Path, extra: Option<&str>) -> Result<Value, String> {
-    let base = profile(app)?;
-    let exe = course_python(app, &base)?;
-    let mut cmd = Command::new(exe);
-    cmd.arg("-B").arg("-c").arg(code).arg(db);
-    if let Some(v) = extra { cmd.arg(v); }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
-    let out = cmd.output().map_err(|e| format!("python: {}", e))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(if err.is_empty() { "пустой ответ каталога обучения".into() } else { err });
-    }
-    serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
-}
+
+
+
+
 
 #[tauri::command]
 pub(crate) async fn study_sources_report(app: AppHandle) -> Result<Value, String> {
@@ -725,17 +672,7 @@ pub(crate) async fn lesson_report(app: AppHandle) -> Result<Value, String> {
         Ok(json!({"lessons":lessons,"accepted":accepted,"total":lessons.len(),"experience":data.get("experience"),"counts":data.get("counts"),"requests":data.get("requests"),"reviews":data.get("reviews")}))
     }).await.map_err(|e| e.to_string())?
 }
-const LESSON_ACCEPT_PY: &str = r##"
-import json,sqlite3,sys,datetime
-p,aid=sys.argv[1],sys.argv[2]
-db=sqlite3.connect(p,timeout=20)
-now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-db.execute("update practice_attempts set state=?,diagnostic=?,verdict=?,updated_at=? where id=?",("passed","Принято ядром: все критерии урока совпали","verified",now,aid))
-db.execute("insert into practice_events(attempt_id,state,detail,created_at) values(?,?,?,?)",(aid,"passed","Принято ядром по детерминированной оценке",now))
-db.commit()
-r=db.execute("select id,state from practice_attempts where id=?",(aid,)).fetchone()
-print(json.dumps({"id":r[0],"state":r[1]},ensure_ascii=False))
-"##;
+
 
 #[tauri::command]
 pub(crate) async fn lesson_accept(app: AppHandle, attempt_id: String) -> Result<Value, String> {
@@ -758,41 +695,9 @@ pub(crate) async fn lesson_accept(app: AppHandle, attempt_id: String) -> Result<
         crate::core_db::accept(&db, &attempt_id)
     }).await.map_err(|e| e.to_string())?
 }
-const LESSON_REVIEW_PY: &str = r##"
-import json,sqlite3,sys,datetime
-p,src,skill,dec,note=sys.argv[1:6]
-db=sqlite3.connect(p,timeout=20)
-db.execute("create table if not exists human_reviews(source text primary key, skill text not null, decision text not null, note text not null default '', decided_at text not null)")
-now=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-db.execute("insert or replace into human_reviews(source,skill,decision,note,decided_at) values(?,?,?,?,?)",(src,skill,dec,note,now))
-db.commit()
-r=db.execute("select source,decision from human_reviews where source=?",(src,)).fetchone()
-print(json.dumps({"source":r[0],"decision":r[1]},ensure_ascii=False))
-"##;
 
-fn course_py_args(app: &AppHandle, code: &str, db: &Path, extra: &[&str]) -> Result<Value, String> {
-    let base = profile(app)?;
-    let mut exe = base.join("runtime/figma-course").join(FINGERPRINT).join("python/python.exe");
-    if !exe.is_file() {
-        let runtime = course_package(app, &base)?;
-        exe = runtime.join("python/python.exe");
-    }
-    if !exe.is_file() { return Err("Runtime курса не развёрнут.".into()); }
-    let mut cmd = Command::new(exe);
-    cmd.arg("-B").arg("-c").arg(code).arg(db);
-    for a in extra { cmd.arg(a); }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
-    let out = cmd.output().map_err(|e| format!("python: {}", e))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(if err.is_empty() { "пустой ответ каталога".into() } else { err });
-    }
-    serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
-}
+
+
 
 #[tauri::command]
 pub(crate) async fn lesson_review(app: AppHandle, source: String, skill: String, decision: String, note: Option<String>) -> Result<Value, String> {

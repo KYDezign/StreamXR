@@ -18,7 +18,6 @@ mod core_self;
 mod core_inventory;
 mod study_intake;
 mod study_brief;
-mod source_link;
 mod lesson_score;
 mod figma_startup;
 mod study_control;
