@@ -277,18 +277,19 @@ mod context_tests {
 pub fn exam_kind_for(text: &str) -> Option<&'static str> {
     let t = text.to_lowercase();
     let has = |w: &str| t.contains(w);
-    if (has("variable") || has("переменн")) && (has("color") || has("цвет") || has("fill") || has("заливк")) {
-        return Some("figma.variables.shared-color");
-    }
-    if has("grid") || has("сетк") || has("column") || has("колонк") {
-        return Some("figma.auto-layout.grid-resize");
-    }
-    if has("reflow") || has("перенос") || has("wrap") || has("auto resize") || has("text resize") || has("обрез") {
-        return Some("figma.text.reflow");
-    }
-    if has("padding") || has("отступ") || has("item spacing") || has("spacing") || has("промежут") {
-        return Some("figma.auto-layout.padding");
-    }
+    let var = has("variable") || has("переменн");
+    let color = has("color") || has("цвет") || has("fill") || has("заливк");
+    let shared = has("shared") || has("общ") || has("одну") || has("одна") || has("все слои") || has("двух");
+    if var && color && shared { return Some("figma.variables.shared-color"); }
+    let grid = has("grid") || has("сетк");
+    let cols = has("column") || has("колонк") || has("track") || has("дорожк");
+    if grid && cols { return Some("figma.auto-layout.grid-resize"); }
+    let texty = has("текст") || has("text") || has("подпис") || has("символ") || has("шрифт") || has("label");
+    let reflow = has("reflow") || has("перенос") || has("wrap") || has("auto resize") || has("text resize") || has("обрез");
+    if texty && reflow { return Some("figma.text.reflow"); }
+    let pad = has("padding") || has("отступ") || has("item spacing") || has("промежут");
+    let layout = has("auto layout") || has("auto-layout") || has("автолейаут") || has("авторасклад") || has("frame") || has("фрейм") || has("контейнер");
+    if pad && layout { return Some("figma.auto-layout.padding"); }
     None
 }
 
@@ -328,25 +329,36 @@ mod promote_tests {
     use rusqlite::Connection;
 
     #[test]
-    fn known_exam_kinds_recognised() {
-        assert_eq!(exam_kind_for("Padding controls empty space"), Some("figma.auto-layout.padding"));
-        assert_eq!(exam_kind_for("Отступы Auto Layout"), Some("figma.auto-layout.padding"));
-        assert_eq!(exam_kind_for("Native grid columns resize"), Some("figma.auto-layout.grid-resize"));
-        assert_eq!(exam_kind_for("Перенос длинной подписи"), Some("figma.text.reflow"));
-        assert_eq!(exam_kind_for("Shared color variable"), Some("figma.variables.shared-color"));
-        assert_eq!(exam_kind_for("Общая цветовая переменная"), Some("figma.variables.shared-color"));
+    fn strict_markers_recognise_known_exams() {
+        assert_eq!(exam_kind_for("Padding controls space in an Auto Layout frame"), Some("figma.auto-layout.padding"));
+        assert_eq!(exam_kind_for("Отступы Auto Layout во фрейме"), Some("figma.auto-layout.padding"));
+        assert_eq!(exam_kind_for("Native grid columns keep fractional width"), Some("figma.auto-layout.grid-resize"));
+        assert_eq!(exam_kind_for("Перенос длинной подписи, текст без обрезки"), Some("figma.text.reflow"));
+        assert_eq!(exam_kind_for("Общая цветовая переменная на двух слоях"), Some("figma.variables.shared-color"));
     }
 
     #[test]
-    fn unrelated_topic_is_not_promoted() {
-        assert_eq!(exam_kind_for("Ветвление if else в прототипе"), None);
-        assert_eq!(exam_kind_for("Режим Draw и векторные иллюстрации"), None);
+    fn wrap_flow_is_not_grid_resize() {
+        let real = "Автоматический перенос объектов в новый столбец с помощью параметра Wrap Vertical flow objects fill the frame from top to bottom and wrap into a new column when they run out of vertical space";
+        assert_eq!(exam_kind_for(real), None);
+    }
+
+    #[test]
+    fn weak_matches_are_not_promoted() {
+        assert_eq!(exam_kind_for("Выбор режима переменной во взаимодействии"), None);
         assert_eq!(exam_kind_for("Слоты компонентов"), None);
+        assert_eq!(exam_kind_for("Режим Draw и векторные иллюстрации"), None);
+        assert_eq!(exam_kind_for("Ветвление if else в прототипе"), None);
+        assert_eq!(exam_kind_for("Multi-edit text layers"), None);
+        assert_eq!(exam_kind_for("настройка многоуровневого Auto Layout для реагирования на контент"), None);
     }
 
     #[test]
-    fn variable_wins_over_generic_color() {
-        assert_eq!(exam_kind_for("цветовая переменная для заливки"), Some("figma.variables.shared-color"));
+    fn variable_needs_shared_and_reflow_needs_text() {
+        assert_eq!(exam_kind_for("цветовая переменная для заливки одного слоя"), None);
+        assert_eq!(exam_kind_for("одна цветовая переменная на все слои"), Some("figma.variables.shared-color"));
+        assert_eq!(exam_kind_for("перенос слоёв при изменении контейнера"), None);
+        assert_eq!(exam_kind_for("перенос текста без потери символов"), Some("figma.text.reflow"));
     }
 
     #[test]
@@ -357,7 +369,7 @@ mod promote_tests {
             create table practice_targets(source text, reference_source text, technique text, primary key(source, technique));
             create table practice_attempts(source text, technique text);
             create table notes(source text primary key, skill text, evidence text, exercise text, criterion text);
-            insert into notes values('https://a.test/p','Отступы','Padding controls the empty space between the boundary and children','','');
+            insert into notes values('https://a.test/p','Отступы','Padding controls the empty space inside an Auto Layout frame','','');
             insert into notes values('https://a.test/x','Слоты','Слоты позволяют менять содержимое экземпляра без разъединения','','');
             insert into notes values('https://a.test/s','Короткий','мало','','');
         ").unwrap();
@@ -365,9 +377,30 @@ mod promote_tests {
         assert_eq!(r["added"], 1);
         assert_eq!(r["targets"], 1);
         assert_eq!(r["free"], 1);
+        assert_eq!(r["skipped"], 2);
         let again = promote_targets(&dir).unwrap();
         assert_eq!(again["added"], 0);
-        assert_eq!(again["targets"], 1);
         let _ = std::fs::remove_file(&dir);
+    }
+
+    #[test]
+    fn real_catalog_candidates_preview() {
+        let base = match std::env::var_os("LOCALAPPDATA") { Some(v) => v, None => return };
+        let path = std::path::PathBuf::from(base)
+            .join("Programs/StreamXR/data/profile/stream-core/learning/figma-community/catalog.sqlite3");
+        if !path.is_file() { println!("PREVIEW каталог не найден"); return; }
+        let conn = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let mut st = conn.prepare("select n.skill, n.evidence from notes n where not exists (select 1 from practice_targets t where t.source=n.source)").unwrap();
+        let mut rows = st.query([]).unwrap();
+        let mut total = 0; let mut qualify = 0;
+        while let Ok(Some(r)) = rows.next() {
+            total += 1;
+            let skill: String = r.get(0).unwrap_or_default();
+            let ev: String = r.get(1).unwrap_or_default();
+            let kind = exam_kind_for(&format!("{} {}", skill, ev));
+            if kind.is_some() { qualify += 1; }
+            println!("PREVIEW {:?} | {}", kind, skill);
+        }
+        println!("PREVIEW ИТОГО без цели={} подходят={}", total, qualify);
     }
 }
