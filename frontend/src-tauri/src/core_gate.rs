@@ -82,6 +82,30 @@ pub(crate) fn core_gate_registry(app: AppHandle) -> Result<Value, String> {
     load_registry(&app)
 }
 
+pub fn capability_of(tool: &str, action: Option<&str>) -> String {
+    if tool == "figma_eval" { return String::from("figma.eval"); }
+    if matches!(tool, "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable") {
+        return String::from("figma.exam.apply");
+    }
+    if matches!(tool, "figma_exam_observe" | "figma_exam_capabilities") {
+        return String::from("figma.exam.observe");
+    }
+    if matches!(tool, "figma_page" | "figma_vars" | "figma_styles") {
+        let read = matches!(action, None | Some("list") | Some("select") | Some("get") | Some("switch"));
+        return String::from(if read { "figma.read" } else { "figma.write.scoped" });
+    }
+    if matches!(tool, "figma_create" | "figma_update" | "figma_delete" | "figma_prototype"
+        | "figma_render_asis" | "figma_prune_asis" | "figma_ds_text" | "figma_local_gradients"
+        | "figma_practice_target") {
+        return String::from("figma.write.scoped");
+    }
+    if matches!(tool, "figma_tree" | "figma_info" | "figma_components" | "figma_design_context"
+        | "figma_token_snapshot" | "figma_shot" | "figma_read_text" | "figma_session"
+        | "figma_help" | "figma_study_notes" | "figma_select" | "figma_capabilities") {
+        return String::from("figma.read");
+    }
+    String::from("figma.unknown")
+}
 #[cfg(test)]
 mod tests {
     use super::decide_in;
@@ -140,5 +164,147 @@ mod tests {
     fn empty_input_is_denied() {
         let (ok, _) = decide_in(&registry(), "", "figma.read");
         assert!(!ok);
+    }
+}
+#[cfg(test)]
+mod capability_tests {
+    use super::{capability_of, decide_in};
+    use serde_json::Value;
+
+    fn registry() -> Value {
+        serde_json::from_str(r#"{
+            "default":"deny",
+            "actors":[
+                {"id":"operator","grants":["*"],"denied":[]},
+                {"id":"figma-bridge","grants":["figma.read","figma.exam.apply","figma.exam.observe","figma.write.scoped"],"denied":["figma.eval","shell.grant"]},
+                {"id":"local-model","grants":["core.read","core.propose"],"denied":["core.write","shell.grant","figma.eval"]},
+                {"id":"course-worker","grants":["core.read","core.write.learning"],"denied":["shell.grant","figma.eval","net.external"]}
+            ],
+            "forbiddenAlways":["self-grant","security-policy-change"]
+        }"#).unwrap()
+    }
+
+    fn allowed(actor: &str, tool: &str, action: Option<&str>) -> bool {
+        let cap = capability_of(tool, action);
+        decide_in(&registry(), actor, &cap).0
+    }
+
+    #[test]
+    fn eval_is_denied_for_every_programmatic_actor() {
+        assert_eq!(capability_of("figma_eval", None), "figma.eval");
+        assert!(!allowed("course-worker", "figma_eval", None));
+        assert!(!allowed("local-model", "figma_eval", None));
+        assert!(!allowed("figma-bridge", "figma_eval", None));
+    }
+
+    #[test]
+    fn unknown_tool_is_denied() {
+        assert_eq!(capability_of("figma_make_coffee", None), "figma.unknown");
+        assert!(!allowed("figma-bridge", "figma_make_coffee", None));
+    }
+
+    #[test]
+    fn reading_is_allowed_for_bridge() {
+        assert!(allowed("figma-bridge", "figma_tree", None));
+        assert!(allowed("figma-bridge", "figma_design_context", None));
+        assert!(allowed("figma-bridge", "figma_page", Some("list")));
+    }
+
+    #[test]
+    fn writing_action_is_scoped_write() {
+        assert_eq!(capability_of("figma_vars", Some("create")), "figma.write.scoped");
+        assert!(allowed("figma-bridge", "figma_vars", Some("create")));
+        assert!(!allowed("local-model", "figma_vars", Some("create")));
+    }
+
+    #[test]
+    fn exam_apply_and_observe_are_separate() {
+        assert_eq!(capability_of("figma_exam_apply", None), "figma.exam.apply");
+        assert_eq!(capability_of("figma_exam_observe", None), "figma.exam.observe");
+        assert!(allowed("figma-bridge", "figma_exam_apply", None));
+        assert!(!allowed("course-worker", "figma_exam_apply", None));
+    }
+
+    #[test]
+    fn operator_may_eval_but_not_self_grant() {
+        assert!(allowed("operator", "figma_eval", None));
+        assert!(!decide_in(&registry(), "operator", "self-grant").0);
+    }
+}
+
+const DEFAULT_REGISTRY: &str = r##"{
+ "default":"deny",
+ "actors":[
+  {"id":"operator","grants":["*"],"denied":[]},
+  {"id":"app-agent","grants":["figma.read","figma.write.scoped","figma.exam.apply","figma.exam.observe"],"denied":["figma.eval","shell.grant"]},
+  {"id":"figma-bridge","grants":["figma.read","figma.exam.apply","figma.exam.observe","figma.write.scoped"],"denied":["figma.eval","shell.grant"]},
+  {"id":"local-model","grants":["core.read","core.propose"],"denied":["core.write","shell.grant","figma.eval"]},
+  {"id":"course-worker","grants":["core.read","core.write.learning","figma.read","figma.exam.apply","figma.exam.observe"],"denied":["shell.grant","figma.eval","figma.write.scoped","net.external"]}
+ ],
+ "forbiddenAlways":["self-grant","prod-code-merge-without-review","security-policy-change","data-access-outside-policy"]
+}"##;
+
+pub fn default_registry() -> Value {
+    serde_json::from_str(DEFAULT_REGISTRY).expect("встроенный реестр прав повреждён")
+}
+
+fn registry_or_default(app: &AppHandle) -> Value {
+    load_registry(app).unwrap_or_else(|_| default_registry())
+}
+
+pub fn authorize(app: &AppHandle, actor: &str, tool: &str, action: Option<&str>) -> Result<(), String> {
+    let registry = registry_or_default(app);
+    let capability = capability_of(tool, action);
+    let (allowed, reason) = decide_in(&registry, actor, &capability);
+    let entry = json!({"at": stamp(), "actor": actor, "tool": tool, "capability": capability, "allowed": allowed, "reason": reason});
+    audit(app, &entry);
+    if allowed { return Ok(()); }
+    Err(format!("Ядро не разрешило {} ({}): {}", capability, actor, reason))
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::{capability_of, decide_in, default_registry};
+
+    fn allows(actor: &str, tool: &str, action: Option<&str>) -> bool {
+        let cap = capability_of(tool, action);
+        decide_in(&default_registry(), actor, &cap).0
+    }
+
+    #[test]
+    fn embedded_registry_is_valid() {
+        assert!(default_registry().get("actors").is_some());
+    }
+
+    #[test]
+    fn app_agent_cannot_eval() {
+        assert!(!allows("app-agent", "figma_eval", None));
+    }
+
+    #[test]
+    fn app_agent_reads_and_writes_within_scope() {
+        assert!(allows("app-agent", "figma_tree", None));
+        assert!(allows("app-agent", "figma_create", None));
+        assert!(allows("app-agent", "figma_vars", Some("create")));
+    }
+
+    #[test]
+    fn course_worker_practices_but_cannot_write_freely() {
+        assert!(allows("course-worker", "figma_exam_apply", None));
+        assert!(allows("course-worker", "figma_exam_observe", None));
+        assert!(!allows("course-worker", "figma_create", None));
+        assert!(!allows("course-worker", "figma_eval", None));
+    }
+
+    #[test]
+    fn unknown_tool_denied_for_every_actor() {
+        assert!(!allows("app-agent", "figma_make_coffee", None));
+        assert!(!allows("course-worker", "figma_make_coffee", None));
+        assert!(!allows("figma-bridge", "figma_make_coffee", None));
+    }
+
+    #[test]
+    fn operator_still_cannot_self_grant() {
+        assert!(!decide_in(&default_registry(), "operator", "self-grant").0);
     }
 }

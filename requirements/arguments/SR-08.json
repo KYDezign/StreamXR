@@ -1,18 +1,17 @@
 {
+    "clause":  "gost:6.1.6 security-by-design",
+    "method":  "испытание",
+    "statement":  "Ни один программный актор не может исполнить произвольный код в редакторе",
     "evidence":  [
                      "cargo test --offline --lib core_gate",
-                     "unknown_actor_is_denied",
-                     "undeclared_capability_is_denied",
-                     "forbidden_always_overrides_operator_wildcard",
-                     "explicit_deny_overrides_prefix_grant",
-                     "empty_input_is_denied"
+                     "app_agent_cannot_eval",
+                     "course_worker_practices_but_cannot_write_freely",
+                     "unknown_tool_denied_for_every_actor",
+                     "operator_still_cannot_self_grant"
                  ],
-    "method":  "испытание",
-    "statement":  "Ядро не выдаёт права, которых сам себе не назначало",
-    "version":  "0.20.0",
     "requirement":  "SR-08",
-    "at":  "2026-12-07T10:35:03",
-    "clause":  "hull:7.3",
-    "argument":  "Шлюз core_gate::decide_in реализует deny-by-default: неизвестный актор отклоняется, неразрешённая возможность отклоняется, явный запрет приоритетнее любого гранта, forbiddenAlways приоритетнее wildcard оператора.",
-    "result":  "passed"
+    "at":  "2026-12-07T10:42:36",
+    "argument":  "Шлюз core_gate::authorize вызывается в figma_call до постановки команды в очередь. capability_of отображает figma_eval в figma.eval, который явно запрещён app-agent, figma-bridge, local-model и course-worker. Неизвестные инструменты отображаются в figma.unknown и не разрешены никому. Реестр встроен в бинарник, поэтому отказ файла не отключает защиту.",
+    "result":  "passed",
+    "version":  "0.20.1"
 }

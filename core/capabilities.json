@@ -1,12 +1,12 @@
 {
-    "default":  "deny",
     "forbiddenAlways":  [
                             "self-grant",
                             "prod-code-merge-without-review",
                             "security-policy-change",
                             "data-access-outside-policy"
                         ],
-    "schema":  1,
+    "audit":  "каждый запрос и каждый отказ журналируется в core/gate-audit.jsonl",
+    "schema":  2,
     "issuer":  "stream-core",
     "actors":  [
                    {
@@ -18,6 +18,20 @@
                                       "*"
                                   ],
                        "kind":  "human"
+                   },
+                   {
+                       "denied":  [
+                                      "figma.eval",
+                                      "shell.grant"
+                                  ],
+                       "id":  "app-agent",
+                       "grants":  [
+                                      "figma.read",
+                                      "figma.write.scoped",
+                                      "figma.exam.apply",
+                                      "figma.exam.observe"
+                                  ],
+                       "kind":  "internal-ui"
                    },
                    {
                        "denied":  [
@@ -50,16 +64,21 @@
                        "denied":  [
                                       "shell.grant",
                                       "figma.eval",
+                                      "figma.write.scoped",
                                       "net.external"
                                   ],
                        "id":  "course-worker",
                        "grants":  [
                                       "core.read",
-                                      "core.write.learning"
+                                      "core.write.learning",
+                                      "figma.read",
+                                      "figma.exam.apply",
+                                      "figma.exam.observe"
                                   ],
                        "kind":  "internal"
                    }
                ],
     "clause":  "gost:6.1.5 + tauri:capabilities",
-    "audit":  "каждый запрос и каждый отказ журналируется"
+    "default":  "deny",
+    "fallback":  "встроенный реестр в бинарнике, если файл недоступен (gost:6.1.9)"
 }
