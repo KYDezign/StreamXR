@@ -5,7 +5,8 @@ const TABS = [
   { id: 'lessons', label: 'Уроки' },
   { id: 'sources', label: 'Источники' },
   { id: 'practice', label: 'Практика' },
-  { id: 'review', label: 'Проверка' }
+  { id: 'review', label: 'Проверка' },
+  { id: 'process', label: 'Процесс' }
 ];
 
 function editorOf(url) {
@@ -34,7 +35,7 @@ function Badge({ state }) {
   return <span className={'sx-badge ' + cls}>{label}</span>;
 }
 
-export default function LearningPanel({ lessons, sources, busy, onOpen, onShow, onReview, onAddSource }) {
+export default function LearningPanel({ lessons, sources, trace, busy, onOpen, onShow, onReview, onAddSource, onKickstart }) {
   const [tab, setTab] = useState('lessons');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -53,7 +54,8 @@ export default function LearningPanel({ lessons, sources, busy, onOpen, onShow, 
     lessons: lessonRows.length,
     sources: sourceRows.length,
     practice: attempts.length,
-    review: pending.length
+    review: pending.length,
+    process: (trace?.events ?? []).length
   };
 
   const filteredSources = useMemo(() => {
@@ -218,6 +220,32 @@ export default function LearningPanel({ lessons, sources, busy, onOpen, onShow, 
         </div>
       )}
 
+      {tab === 'process' && (
+        <div className="sx-list">
+          <div className="sx-toolbar">
+            <button className="sx-btn is-primary" disabled={busy} onClick={onKickstart}>Возобновить поиск источников</button>
+            <span className="sx-note">в очереди: <b>{trace?.queued ?? 0}</b></span>
+            <span className="sx-note">ждут адаптера: <b style={{color:'#fbbf24'}}>{trace?.waiting ?? 0}</b></span>
+            <span className="sx-note">активных попыток: <b>{trace?.active ?? 0}</b></span>
+          </div>
+          {(trace?.events ?? []).length === 0 && <div className="sx-empty"><b>Событий пока нет</b>Нажми «Возобновить поиск» — исследователь начнёт читать источники, и шаги появятся здесь.</div>}
+          {(trace?.events ?? []).map((e, i) => (
+            <article className="sx-card" key={i} style={{padding:'9px 12px'}}>
+              <div className="sx-card-top">
+                <div style={{flex:1,minWidth:0}}>
+                  <div className="sx-card-title" style={{fontSize:12.5}}>{e.detail}</div>
+                  <div className="sx-card-sub">{e.attempt_id} · {e.created_at}</div>
+                </div>
+                <Badge state={e.state} />
+              </div>
+            </article>
+          ))}
+          {(trace?.refresh ?? []).length > 0 && <div className="sx-card">
+            <div className="sx-card-title" style={{marginBottom:6}}>Обновления источников</div>
+            {trace.refresh.map((r, i) => <div className="sx-card-sub" key={i}>{r.reason} · {r.source}</div>)}
+          </div>}
+        </div>
+      )}
       {tab === 'review' && (
         <div className="sx-list">
           {pending.length === 0 && <div className="sx-empty"><b>Всё проверено</b>Приёмы без механического экзамена появятся здесь.</div>}

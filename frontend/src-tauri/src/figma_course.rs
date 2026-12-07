@@ -807,3 +807,20 @@ pub(crate) async fn lesson_review(app: AppHandle, source: String, skill: String,
         crate::core_db::review(&db, &source, &skill, &decision, &note)
     }).await.map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub(crate) async fn learning_kickstart(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        crate::core_db::kickstart(&db)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn learning_trace(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        crate::core_db::trace(&db)
+    }).await.map_err(|e| e.to_string())?
+}

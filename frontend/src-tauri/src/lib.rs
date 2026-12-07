@@ -2078,6 +2078,7 @@ pub fn run() {
             figma_course::lesson_report,
             figma_course::lesson_accept,
             figma_course::lesson_review,
+            figma_course::learning_kickstart, figma_course::learning_trace,
             learning_nav::learning_open, learning_nav::learning_open_browser,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
             study_runtime::study_status,

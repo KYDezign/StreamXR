@@ -38,6 +38,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
   const [runtime, setRuntime] = useState(null);
   const [sources, setSources] = useState(null);
   const [lessonData, setLessonData] = useState(null);
+  const [trace, setTrace] = useState(null);
   const [warning, setWarning] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,6 +57,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       if (running.status === 'fulfilled') setRuntime(running.value);
       invoke('study_sources_report').then(v => { if (!closed) setSources(v); }).catch(() => {});
       invoke('lesson_report').then(v => { if (!closed) setLessonData(v); }).catch(() => {});
+      invoke('learning_trace').then(v => { if (!closed) setTrace(v); }).catch(() => {});
       timer = window.setTimeout(refresh, 5000);
     }
     void refresh();
@@ -122,7 +124,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
 
     <LiveLearningFlow flow={runtime?.activity} enabled={runtime?.enabled} />
 
-    <LearningPanel lessons={lessonData} sources={sources} busy={busy}
+    <LearningPanel lessons={lessonData} sources={sources} trace={trace} busy={busy} onKickstart={() => act('learning_kickstart')}
       onOpen={openLink}
       onShow={id => act('figma_course_show', { attemptId: id })}
       onReview={(source, skill, decision) => act('lesson_review', { source, skill, decision, note: 'решение оператора' })}

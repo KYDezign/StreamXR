@@ -181,3 +181,62 @@ mod source_tests {
         let _ = std::fs::remove_file(&dir);
     }
 }
+pub fn kickstart(path: &Path) -> Result<Value, String> {
+    let conn = open(path)?;
+    let requeued = conn.execute("update sources set state='queued', diagnostic='' where state='unavailable'", [])
+        .map_err(|e| e.to_string())?;
+    let refreshed = conn.execute("update course_source_checks set next_at=0, failures=0", [])
+        .map_err(|e| e.to_string())?;
+    let queued: i64 = conn.query_row("select count(*) from sources where state='queued'", [], |r| r.get(0)).unwrap_or(0);
+    Ok(json!({"requeued": requeued, "refreshed": refreshed, "queued": queued}))
+}
+
+pub fn trace(path: &Path) -> Result<Value, String> {
+    let conn = open(path)?;
+    let queued: i64 = conn.query_row("select count(*) from sources where state='queued'", [], |r| r.get(0)).unwrap_or(0);
+    let waiting: i64 = conn.query_row("select count(*) from practice_attempts where state like 'waiting_for%'", [], |r| r.get(0)).unwrap_or(0);
+    let active: i64 = conn.query_row("select count(*) from practice_attempts where state not in ('passed','failed')", [], |r| r.get(0)).unwrap_or(0);
+    Ok(json!({
+        "events": rows(&conn, "select attempt_id,state,detail,created_at from practice_events order by id desc limit 40"),
+        "refresh": rows(&conn, "select source,reason,at from course_refresh_runs order by id desc limit 12"),
+        "checks": rows(&conn, "select source,last_at,next_at,failures,diagnostic from course_source_checks order by last_at desc limit 12"),
+        "queued": queued, "waiting": waiting, "active": active
+    }))
+}
+
+#[cfg(test)]
+mod process_tests {
+    use rusqlite::Connection;
+
+    #[test]
+    fn kickstart_requeues_unavailable_sources() {
+        let dir = std::env::temp_dir().join(format!("sx-kick-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        Connection::open(&dir).unwrap().execute_batch("
+            create table sources(url text primary key, state text, diagnostic text);
+            create table course_source_checks(source text, next_at real, failures integer);
+            insert into sources values('a','unavailable','HTTP 202'),('b','read','');
+            insert into course_source_checks values('a',9999999999,3);
+        ").unwrap();
+        let r = super::kickstart(&dir).unwrap();
+        assert_eq!(r["requeued"], 1);
+        assert_eq!(r["refreshed"], 1);
+        assert_eq!(r["queued"], 1);
+        let _ = std::fs::remove_file(&dir);
+    }
+
+    #[test]
+    fn trace_reads_events_without_panic() {
+        let dir = std::env::temp_dir().join(format!("sx-trace-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        Connection::open(&dir).unwrap().execute_batch("
+            create table practice_events(id integer primary key, attempt_id text, state text, detail text, created_at text);
+            create table practice_attempts(id text, state text);
+            create table sources(url text, state text);
+            insert into practice_events(attempt_id,state,detail,created_at) values('tx-1','queued','Создаю фрейм','now');
+        ").unwrap();
+        let r = super::trace(&dir).unwrap();
+        assert_eq!(r["events"][0]["detail"], "Создаю фрейм");
+        let _ = std::fs::remove_file(&dir);
+    }
+}
