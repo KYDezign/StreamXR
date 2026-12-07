@@ -139,7 +139,7 @@ pub fn render_report(v: &Value, arsenal: Option<&Value>) -> String {
     let mut top = mods.clone();
     top.sort_by(|a, b| b.1.cmp(&a.1));
     let biggest: Vec<String> = top.iter().take(5).map(|(n, l)| format!("{} — {}", n, l)).collect();
-    let counts = v.get("catalogCounts").map(|x| x.to_string()).unwrap_or_else(|| String::from("{}"));
+    let counts = v.get("storage").and_then(|x| x.get("counts")).or_else(|| v.get("catalogCounts")).map(|x| x.to_string()).unwrap_or_else(|| String::from("{}"));
 
     let mut s = String::new();
     s.push_str(&format!("Я — {}, версия {}. Оболочка: Tauri v2 — ядро на Rust, интерфейс на React, один исполняемый файл. Внешний интерпретатор в пути данных не участвует.\n\n", s_of("product"), s_of("version")));
@@ -230,7 +230,7 @@ pub fn facts(v: &Value) -> String {
     mods.sort_by(|a, b| b.1.cmp(&a.1));
     let top: Vec<String> = mods.iter().take(8).map(|(m, l)| format!("{}={}", m, l)).collect();
     let port = |k: &str| v.get("transports").and_then(|t| t.get(k)).and_then(|x| x.get("listening")).and_then(|x| x.as_bool()).unwrap_or(false);
-    let counts = v.get("catalogCounts").map(|x| x.to_string()).unwrap_or_else(|| String::from("{}"));
+    let counts = v.get("storage").and_then(|x| x.get("counts")).or_else(|| v.get("catalogCounts")).map(|x| x.to_string()).unwrap_or_else(|| String::from("{}"));
     let viol = v.get("architecture").and_then(|a| a.get("openViolations")).and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
     let engine = v.get("storage").and_then(|x| x.get("engine")).and_then(|x| x.as_str()).unwrap_or("неизвестно");
     format!(
@@ -246,7 +246,7 @@ pub fn facts(v: &Value) -> String {
 #[tauri::command]
 pub(crate) fn core_self_facts(app: AppHandle) -> Result<String, String> {
     let v = measure(&app)?;
-    Ok(facts(&v))
+    Ok(facts_full(&v))
 }
 
 #[cfg(test)]
@@ -288,6 +288,76 @@ mod facts_tests {
     #[test]
     fn facts_are_not_a_ready_answer() {
         let f = facts(&sample());
+        assert!(f.contains("не готовый ответ"));
+        assert!(!f.contains("Я — ИИ-помощник"));
+    }
+}
+pub fn facts_full(v: &Value) -> String {
+    let mut s = facts(v);
+    let mods: Vec<String> = v.get("modules").and_then(|x| x.as_array()).map(|a| {
+        a.iter().filter_map(|m| m.get("module").and_then(|x| x.as_str()).map(|t| t.to_string())).collect()
+    }).unwrap_or_default();
+    let has = |n: &str| mods.iter().any(|m| m == n);
+    let mut roles: Vec<&str> = Vec::new();
+    if has("core_db") { roles.push("core_db=каталог обучения через rusqlite без интерпретатора"); }
+    if has("core_gate") { roles.push("core_gate=шлюз прав deny-by-default с журналом решений"); }
+    if has("lesson_score") { roles.push("lesson_score=детерминированная оценка урока, приёмка при 100 процентах"); }
+    if has("learning_nav") { roles.push("learning_nav=ссылка через плагин в Desktop, браузер по согласию"); }
+    if has("learning_view") { roles.push("learning_view=классификация и отбор источников, фронт только рисует"); }
+    if has("course_research") { roles.push("course_research=чтение источников на reqwest, темы из заголовков"); }
+    if has("study_intake") { roles.push("study_intake=разбор материала, сравнение с освоенным, бэклог"); }
+    if has("mcp") { roles.push("mcp=хост инструментов для агентов"); }
+    if has("figma_bridge") { roles.push("figma_bridge=relay и очередь команд плагина"); }
+    if has("work_observer") { roles.push("work_observer=наблюдение за ходом работы"); }
+    if has("core_self") { roles.push("core_self=самоописание замером при вызове"); }
+    if !roles.is_empty() {
+        s.push_str(" ролиМодулей: ");
+        s.push_str(&roles.join("; "));
+        s.push('.');
+    }
+    s
+}
+
+#[cfg(test)]
+mod facts_full_tests {
+    use super::facts_full;
+    use serde_json::json;
+
+    fn sample() -> serde_json::Value {
+        json!({
+            "product":"СТРИМ","version":"0.25.4","shell":"Tauri v2",
+            "moduleCount":32,"totalLines":12609,"figmaProcesses":0,
+            "modules":[{"module":"core_db","lines":300},{"module":"core_gate","lines":333},
+                       {"module":"lesson_score","lines":250},{"module":"lib","lines":2142}],
+            "transports":{"mcp":{"listening":true},"relay":{"listening":true}},
+            "storage":{"engine":"SQLite через rusqlite","counts":{"sources":243,"notes":32,"practice_attempts":8}},
+            "architecture":{"openViolations":[1,2,3]}
+        })
+    }
+
+    #[test]
+    fn counts_come_from_storage_and_are_not_empty() {
+        let f = facts_full(&sample());
+        assert!(f.contains("243"), "нет счётчика: {}", f);
+        assert!(!f.contains("каталог={}"), "пустой счётчик: {}", f);
+    }
+
+    #[test]
+    fn counts_appear_exactly_once() {
+        let f = facts_full(&sample());
+        assert_eq!(f.matches("каталог=").count(), 1, "дубль: {}", f);
+    }
+
+    #[test]
+    fn roles_are_present() {
+        let f = facts_full(&sample());
+        assert!(f.contains("core_gate=шлюз прав"));
+        assert!(f.contains("lesson_score=детерминированная оценка"));
+    }
+
+    #[test]
+    fn still_facts_not_ready_answer() {
+        let f = facts_full(&sample());
         assert!(f.contains("не готовый ответ"));
         assert!(!f.contains("Я — ИИ-помощник"));
     }
