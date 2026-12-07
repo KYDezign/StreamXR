@@ -121,7 +121,44 @@ fn score_variable(spec: &Value, obs: &Value, out: &mut Vec<Criterion>) {
         format!("{} слоёв", children.len()), bound);
 }
 
+fn measure_key(v: &Value) -> bool {
+    match v.as_object() {
+        Some(o) => ["layoutMode","padding","children","gridColumnCount","gridRowSizes","variableName","textAutoResize"]
+            .iter().any(|k| o.contains_key(*k)),
+        None => false,
+    }
+}
+
+pub fn measurements(v: &Value) -> Value {
+    fn walk(v: &Value, depth: u32) -> Option<Value> {
+        if depth > 6 { return None; }
+        if let Some(s) = v.as_str() {
+            if let Ok(parsed) = serde_json::from_str::<Value>(s) { return walk(&parsed, depth + 1); }
+            return None;
+        }
+        if measure_key(v) { return Some(v.clone()); }
+        if let Some(o) = v.as_object() {
+            for key in ["data","result","receipt","observe","observation","payload","value","measurements"] {
+                if let Some(inner) = o.get(key) {
+                    if let Some(found) = walk(inner, depth + 1) { return Some(found); }
+                }
+            }
+            for (_, inner) in o {
+                if let Some(found) = walk(inner, depth + 1) { return Some(found); }
+            }
+        }
+        if let Some(a) = v.as_array() {
+            for inner in a {
+                if let Some(found) = walk(inner, depth + 1) { return Some(found); }
+            }
+        }
+        None
+    }
+    walk(v, 0).unwrap_or_else(|| v.clone())
+}
 pub fn score(spec: &Value, obs: &Value) -> Value {
+    let obs = measurements(obs);
+    let obs = &obs;
     let mut out: Vec<Criterion> = Vec::new();
     let kind = text(spec.get("kind"));
     if kind == "grid_resize" { score_grid(spec, obs, &mut out); }
@@ -193,5 +230,46 @@ mod score_tests {
         let r = score(&json!({}), &json!({}));
         assert_eq!(r["complete"], false);
         assert_eq!(r["percent"], 0);
+    }
+}
+#[cfg(test)]
+mod envelope_tests {
+    use super::{measurements, score};
+    use serde_json::json;
+
+    fn spec() -> serde_json::Value {
+        json!({"kind":"text_reflow","width":320,"secondWidth":1024,"padding":16,"characters":"текст урока"})
+    }
+    fn flat() -> serde_json::Value {
+        json!({"layoutMode":"VERTICAL","width":1024,"padding":[16,16,16,16],
+            "children":[{"type":"TEXT","characters":"текст урока","textAutoResize":"HEIGHT","horizontalSizing":"FILL","missingFont":false,"visible":true}]})
+    }
+
+    #[test]
+    fn nested_data_envelope_is_unwrapped() {
+        let wrapped = json!({"job":"abc","ok":true,"data":flat()});
+        let r = score(&spec(), &wrapped);
+        assert_eq!(r["percent"], 100, "criteria: {}", r["criteria"]);
+    }
+
+    #[test]
+    fn double_encoded_string_is_unwrapped() {
+        let inner = serde_json::to_string(&flat()).unwrap();
+        let wrapped = json!({"receipt": inner});
+        let r = score(&spec(), &wrapped);
+        assert_eq!(r["percent"], 100);
+    }
+
+    #[test]
+    fn array_of_receipts_is_unwrapped() {
+        let wrapped = json!([{"status":"verified"}, {"observe": flat()}]);
+        assert!(measurements(&wrapped).get("layoutMode").is_some());
+        assert_eq!(score(&spec(), &wrapped)["percent"], 100);
+    }
+
+    #[test]
+    fn empty_envelope_stays_zero() {
+        let wrapped = json!({"status":"verified","evidenceRefs":["x"]});
+        assert_eq!(score(&spec(), &wrapped)["complete"], false);
     }
 }
