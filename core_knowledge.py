@@ -197,7 +197,7 @@ def build(check_only=False):
     """Package or verify versioned product materials independently of the user profile."""
     files, aliases, skills, bodies, agents = {}, {}, [], {}, []
     sources = []
-    for folder in ("agents", "skills", "knowledge/figma_ref"):
+    for folder in ("agents", "skills", "knowledge/figma_ref", "knowledge/self"):
         sources.extend(walk(ROOT / folder))
     sources.extend(ROOT / name for name in (
         "STREAM_SELF.md", "STREAM_UI.md", "RELEASE_PIPELINE_SKILL.md", "CHANGELOG.md",
