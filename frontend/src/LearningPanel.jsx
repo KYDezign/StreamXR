@@ -6,7 +6,8 @@ const TABS = [
   { id: 'sources', label: 'Источники' },
   { id: 'practice', label: 'Практика' },
   { id: 'review', label: 'Проверка' },
-  { id: 'process', label: 'Процесс' }
+  { id: 'process', label: 'Процесс' },
+  { id: 'context', label: 'Контекст' }
 ];
 
 function editorOf(url) {
@@ -35,7 +36,7 @@ function Badge({ state }) {
   return <span className={'sx-badge ' + cls}>{label}</span>;
 }
 
-export default function LearningPanel({ lessons, sources, trace, busy, onOpen, onShow, onReview, onAddSource, onKickstart }) {
+export default function LearningPanel({ lessons, sources, trace, context, arch, busy, onOpen, onShow, onReview, onAddSource, onKickstart }) {
   const [tab, setTab] = useState('lessons');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -55,7 +56,8 @@ export default function LearningPanel({ lessons, sources, trace, busy, onOpen, o
     sources: sourceRows.length,
     practice: attempts.length,
     review: pending.length,
-    process: (trace?.events ?? []).length
+    process: (trace?.events ?? []).length,
+    context: (context?.attempts ?? []).length
   };
 
   const filteredSources = useMemo(() => {
@@ -220,6 +222,38 @@ export default function LearningPanel({ lessons, sources, trace, busy, onOpen, o
         </div>
       )}
 
+      {tab === 'context' && (
+        <div className="sx-list">
+          <div className="sx-card">
+            <div className="sx-card-title">Где проходит практика</div>
+            <div className="sx-card-sub">Файл: {arch?.practiceContext?.fileName ?? '—'} · ключ {arch?.practiceContext?.fileKey ?? '—'}</div>
+            <div className="sx-card-sub">Страница: {arch?.practiceContext?.page ?? '—'}</div>
+            <div className="sx-card-sub" style={{color:'#fbbf24'}}>Дизайн-система: {arch?.practiceContext?.designSystem ?? '—'}</div>
+            <div className="sx-card-sub">{arch?.practiceContext?.note ?? ''}</div>
+            <div className="sx-card-sub">Экзамены: {(arch?.practiceContext?.examKinds ?? []).join(' · ')}</div>
+          </div>
+          {(context?.attempts ?? []).map(a => {
+            const lessonsFor = (context?.notes ?? []).filter(n => n.source === a.source);
+            const target = (context?.targetSources ?? []).find(x => x.source === a.source);
+            return <article className="sx-card" key={a.id}>
+              <div className="sx-card-top">
+                <div style={{flex:1,minWidth:0}}>
+                  <div className="sx-card-title">{target?.title || a.technique}</div>
+                  <button className="sx-link" onClick={() => onOpen(a.source)}>{a.source}</button>
+                  <div className="sx-card-sub">Рабочая область: файл {a.file_key} · узел {a.node_id || '—'}</div>
+                  <div className="sx-card-sub">Уроков из источника: {lessonsFor.length}</div>
+                  {lessonsFor.map((n,i) => <div className="sx-card-sub" key={i}>· {n.skill} — {n.criterion}</div>)}
+                  {target?.excerpt && <div className="sx-card-sub" style={{opacity:.7}}>Цитата: {target.excerpt}</div>}
+                </div>
+                <Badge state={a.state} />
+              </div>
+              <div className="sx-toolbar" style={{marginTop:8}}>
+                <button className="sx-btn is-sm" disabled={busy} onClick={() => onShow(a.id)}>Показать в Figma</button>
+              </div>
+            </article>;
+          })}
+        </div>
+      )}
       {tab === 'process' && (
         <div className="sx-list">
           <div className="sx-toolbar">

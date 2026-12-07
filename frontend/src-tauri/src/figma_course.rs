@@ -824,3 +824,19 @@ pub(crate) async fn learning_trace(app: AppHandle) -> Result<Value, String> {
         crate::core_db::trace(&db)
     }).await.map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub(crate) async fn learning_context(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        crate::core_db::context(&db)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub(crate) fn core_architecture(app: AppHandle) -> Result<Value, String> {
+    let base = profile(&app)?;
+    let path = base.join("stream-core/core/architecture.json");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("Модель архитектуры недоступна: {}", e))?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}

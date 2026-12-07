@@ -240,3 +240,37 @@ mod process_tests {
         let _ = std::fs::remove_file(&dir);
     }
 }
+pub fn context(path: &Path) -> Result<Value, String> {
+    let conn = open(path)?;
+    Ok(json!({
+        "targets": rows(&conn, "select source,reference_source,technique from practice_targets"),
+        "targetSources": rows(&conn, "select source,title,excerpt,locator,technique from practice_target_sources"),
+        "attempts": rows(&conn, "select id,source,technique,file_key,node_id,state,updated_at from practice_attempts order by updated_at desc limit 40"),
+        "notes": rows(&conn, "select source,skill,exercise,criterion,level from notes order by created_at desc limit 120"),
+        "experience": rows(&conn, "select technique,finding,confirmations,last_source from course_experience")
+    }))
+}
+
+#[cfg(test)]
+mod context_tests {
+    use rusqlite::Connection;
+
+    #[test]
+    fn context_reads_links_between_source_and_lessons() {
+        let dir = std::env::temp_dir().join(format!("sx-ctx-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        Connection::open(&dir).unwrap().execute_batch("
+            create table practice_targets(source text, reference_source text, technique text);
+            create table practice_target_sources(source text, title text, excerpt text, locator text, technique text);
+            create table practice_attempts(id text, source text, technique text, file_key text, node_id text, state text, updated_at text);
+            create table notes(source text, skill text, exercise text, criterion text, level text, created_at text);
+            create table course_experience(technique text, finding text, confirmations integer, last_source text);
+            insert into practice_attempts values('tx-1','https://a.test','figma.text.reflow','KEY','12:2','passed','now');
+            insert into notes values('https://a.test','перенос','упражнение','критерий','verified','now');
+        ").unwrap();
+        let r = super::context(&dir).unwrap();
+        assert_eq!(r["attempts"][0]["file_key"], "KEY");
+        assert_eq!(r["notes"][0]["source"], "https://a.test");
+        let _ = std::fs::remove_file(&dir);
+    }
+}
