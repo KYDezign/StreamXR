@@ -1,14 +1,15 @@
 {
-    "version":  "0.25.6",
-    "result":  "implemented",
+    "version":  "0.25.7",
+    "result":  "reverted",
     "method":  "испытание",
-    "statement":  "Вопрос о составе системы не запускает служебные модельные прогоны",
+    "statement":  "Оптимизация пути не должна ломать ответ",
     "clause":  "hull:7.3",
     "requirement":  "SR-19",
     "evidence":  [
                      "npx vite build",
                      "cargo test 118",
-                     "отсутствие analysis и plan перед core.self в журнале"
+                     "selfTopic отсутствует",
+                     "sxOrchestrate вызывается безусловно"
                  ],
-    "argument":  "selfTopic отсекает подбор ролей и sxOrchestrate; пустой план покрывает все девять обращений к sxRes/sxPlanRef; ответ строит модель по замеру core_self_facts. Данных меньше не стало, путь короче."
+    "argument":  "Пропуск sxOrchestrate лишал модель заземляющего контекста и приводил к отказу. Пропуск отменён; sxRes.context снова приходит из оркестрации. Улучшения фактов (storage.counts, роли, объявление актора) сохранены."
 }
