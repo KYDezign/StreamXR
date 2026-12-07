@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import './LearningPanel.css';
 
 const TABS = [
@@ -12,14 +13,7 @@ const TABS = [
   { id: 'context', label: 'Контекст' }
 ];
 
-function editorOf(url) {
-  const host = String(url || '').replace(/^https?:\/\//, '').split('/')[0].toLowerCase();
-  if (host.endsWith('figma.com')) return 'Figma';
-  if (host.endsWith('blender.org')) return 'Blender';
-  if (host.endsWith('epicgames.com')) return 'Unreal Engine';
-  if (host.endsWith('microsoft.com')) return 'Office';
-  return host || 'Прочее';
-}
+
 
 function Ring({ percent }) {
   const p = Math.max(0, Math.min(100, percent || 0));
@@ -40,6 +34,12 @@ function Badge({ state }) {
 
 export default function LearningPanel({ lessons, sources, trace, context, arch, plans, briefs, placeOptions, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates, onBriefCreate, onBriefPlace, onBriefStart, onLoadPlaces }) {
   const [tab, setTab] = useState('lessons');
+  const [view, setView] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    invoke('learning_view', { filter, query }).then(v => { if (alive) setView(v); }).catch(() => {});
+    return () => { alive = false; };
+  }, [filter, query, sources]);
   const [bTitle, setBTitle] = useState('');
   const [bUrl, setBUrl] = useState('');
   const [bText, setBText] = useState('');
@@ -70,26 +70,7 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
     brief: (briefs?.briefs ?? []).length
   };
 
-  const filteredSources = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return sourceRows.filter(s => {
-      if (filter === 'learned' && !notes.some(n => n.source === s.url)) return false;
-      if (filter === 'failed' && s.state !== 'unavailable') return false;
-      if (filter === 'queued' && s.state !== 'queued') return false;
-      if (q && !((s.title || '') + ' ' + s.url).toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [sourceRows, notes, filter, query]);
-
-  const groups = useMemo(() => {
-    const g = {};
-    filteredSources.forEach(s => {
-      const k = editorOf(s.url);
-      if (!g[k]) g[k] = [];
-      g[k].push(s);
-    });
-    return g;
-  }, [filteredSources]);
+  const groups = view?.groups ?? {};
 
   const toggle = id => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
 
@@ -176,18 +157,18 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
             {[['all', 'Все'], ['learned', 'Изучено'], ['failed', 'Недоступно'], ['queued', 'В очереди']].map(([k, label]) => (
               <button key={k} className={'sx-chip' + (filter === k ? ' is-on' : '')} onClick={() => setFilter(k)}>{label}</button>
             ))}
-            <span className="sx-note">показано {filteredSources.length} из {sourceRows.length}</span>
+            <span className="sx-note">показано {view?.shown ?? 0} из {view?.total ?? 0}</span>
           </div>
           {Object.keys(groups).length === 0 && <div className="sx-empty"><b>Ничего не найдено</b>Измени фильтр или запрос.</div>}
           {Object.keys(groups).sort().map(name => (
             <section className="sx-group" key={name}>
               <header className="sx-group-head">
                 <strong>{name}</strong>
-                <span>{groups[name].length} источников</span>
+                <span>{groups[name].count ?? 0} источников · изучено {groups[name].learned ?? 0}</span>
               </header>
               <div className="sx-group-body">
-                {groups[name].slice(0, 40).map(s => {
-                  const learned = notes.filter(n => n.source === s.url);
+                {(groups[name].rows ?? []).slice(0, 40).map(s => {
+                  const learned = s.topics || [];
                   return (
                     <div className="sx-card" key={s.url} style={{ padding: '10px 12px' }}>
                       <div className="sx-card-top">

@@ -903,3 +903,18 @@ pub(crate) async fn study_place_options(app: AppHandle, file_key: String) -> Res
     let styles = crate::figma_bridge::figma_call(app.clone(), "figma_styles".into(), json!({"action":"list"}), None, None, None, Some(key.clone())).await.ok().and_then(pick);
     Ok(json!({"fileKey": key, "pages": pages, "variables": vars, "styles": styles}))
 }
+#[tauri::command]
+pub(crate) async fn learning_view(app: AppHandle, filter: Option<String>, query: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        let data = crate::core_db::report(&db)?;
+        let blank = Value::Null;
+        Ok(crate::learning_view::build(
+            data.get("sources").unwrap_or(&blank),
+            data.get("notes").unwrap_or(&blank),
+            filter.as_deref().unwrap_or("all"),
+            query.as_deref().unwrap_or(""),
+        ))
+    }).await.map_err(|e| e.to_string())?
+}

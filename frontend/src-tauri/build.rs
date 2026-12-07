@@ -16,5 +16,24 @@ fn main() {
     }
     let status = command.status().expect("Для проверки ресурсов StreamXR требуется Python 3.11+");
     assert!(status.success(), "Проверка ресурсов и сборки Stream DS не пройдена");
+    {
+        let mut rows: Vec<(String, usize)> = Vec::new();
+        if let Ok(entries) = std::fs::read_dir("src") {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("rs") { continue; }
+                let name = match path.file_stem() { Some(n) => n.to_string_lossy().to_string(), None => continue };
+                let lines = std::fs::read_to_string(&path).map(|t| t.lines().count()).unwrap_or(0);
+                rows.push((name, lines));
+            }
+        }
+        rows.sort();
+        let mut out = String::from("pub const MODULES: &[(&str, usize)] = &[\n");
+        for (name, lines) in &rows { out.push_str(&format!("    (\"{}\", {}),\n", name, lines)); }
+        out.push_str("];\n");
+        let dest = std::path::Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("inventory.rs");
+        std::fs::write(dest, out).expect("inventory write");
+        println!("cargo:rerun-if-changed=src");
+    }
     tauri_build::build()
 }
