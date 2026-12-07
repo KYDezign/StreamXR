@@ -35,11 +35,6 @@ function Badge({ state }) {
 export default function LearningPanel({ lessons, sources, trace, context, arch, plans, briefs, placeOptions, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates, onBriefCreate, onBriefPlace, onBriefStart, onLoadPlaces, onPromote }) {
   const [tab, setTab] = useState('lessons');
   const [view, setView] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    invoke('learning_view', { filter, query }).then(v => { if (alive) setView(v); }).catch(() => {});
-    return () => { alive = false; };
-  }, [filter, query, sources]);
   const [bTitle, setBTitle] = useState('');
   const [bUrl, setBUrl] = useState('');
   const [bText, setBText] = useState('');
@@ -50,6 +45,12 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
   const [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
   const [url, setUrl] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    invoke('learning_view', { filter, query }).then(v => { if (alive) setView(v); }).catch(() => {});
+    return () => { alive = false; };
+  }, [filter, query, sources]);
 
   const lessonRows = lessons?.lessons ?? [];
   const sourceRows = sources?.sources ?? [];
