@@ -13,6 +13,7 @@ mod core_gate;
 mod learning_nav;
 mod core_db;
 mod learning_view;
+mod course_research;
 mod core_self;
 mod core_inventory;
 mod study_intake;
@@ -2085,6 +2086,7 @@ pub fn run() {
             figma_course::lesson_review,
             figma_course::learning_kickstart, figma_course::learning_trace,
             figma_course::learning_view,
+            figma_course::course_research_step,
             core_self::core_self,
             figma_course::study_brief_create, figma_course::study_brief_list, figma_course::study_brief_place, figma_course::study_brief_start, figma_course::study_place_options, figma_course::study_plan_create, figma_course::study_plan_list, figma_course::study_plan_start,
             figma_course::study_subscribe, figma_course::study_check_updates,

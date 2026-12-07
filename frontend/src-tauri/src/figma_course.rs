@@ -918,3 +918,9 @@ pub(crate) async fn learning_view(app: AppHandle, filter: Option<String>, query:
         ))
     }).await.map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub(crate) async fn course_research_step(app: AppHandle) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+    crate::course_research::step(&db).await
+}
