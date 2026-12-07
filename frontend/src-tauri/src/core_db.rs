@@ -79,6 +79,17 @@ pub fn review(path: &Path, source: &str, skill: &str, decision: &str, note: &str
     Ok(json!({"source": source, "decision": decision}))
 }
 
+
+pub fn add_source(path: &Path, url: &str) -> Result<Value, String> {
+    let conn = open(path)?;
+    conn.execute(
+        "insert or ignore into sources(url,kind,discovered_from,title,state,diagnostic,attempts) values(?1,'index','пользователь',NULL,'queued','',0)",
+        params![url],
+    ).map_err(|e| e.to_string())?;
+    let state: String = conn.query_row("select state from sources where url=?1", params![url], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    Ok(json!({"url": url, "state": state}))
+}
 #[cfg(test)]
 mod db_tests {
     use super::{accept, report_on, review};
@@ -145,6 +156,27 @@ mod db_tests {
         assert_eq!(r["decision"], "approved");
         let c = Connection::open(&dir).unwrap();
         let n: i64 = c.query_row("select count(*) from human_reviews", [], |x| x.get(0)).unwrap();
+        assert_eq!(n, 1);
+        let _ = std::fs::remove_file(&dir);
+    }
+}
+#[cfg(test)]
+mod source_tests {
+    use rusqlite::Connection;
+
+    #[test]
+    fn add_source_is_idempotent() {
+        let dir = std::env::temp_dir().join(format!("sx-src-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        Connection::open(&dir).unwrap().execute_batch(
+            "create table sources(url text primary key, kind text, discovered_from text, title text, state text, diagnostic text, attempts integer);"
+        ).unwrap();
+        let a = super::add_source(&dir, "https://example.test/doc").unwrap();
+        assert_eq!(a["state"], "queued");
+        let b = super::add_source(&dir, "https://example.test/doc").unwrap();
+        assert_eq!(b["state"], "queued");
+        let c = Connection::open(&dir).unwrap();
+        let n: i64 = c.query_row("select count(*) from sources", [], |x| x.get(0)).unwrap();
         assert_eq!(n, 1);
         let _ = std::fs::remove_file(&dir);
     }

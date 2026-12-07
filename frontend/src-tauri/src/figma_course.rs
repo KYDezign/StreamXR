@@ -672,7 +672,7 @@ pub(crate) async fn study_sources_report(app: AppHandle) -> Result<Value, String
     tauri::async_runtime::spawn_blocking(move || {
         let db = folder(&profile(&app)?).join("catalog.sqlite3");
         if !db.is_file() { return Err("Каталог обучения ещё не создан.".into()); }
-        course_py(&app, SOURCES_REPORT_PY, &db, None)
+        crate::core_db::report(&db)
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -698,7 +698,7 @@ pub(crate) async fn study_source_add(app: AppHandle, url: String) -> Result<Valu
         crate::core_store::atomic(&hosts_path, text.as_bytes())?;
         let db = folder(&base).join("catalog.sqlite3");
         if !db.is_file() { return Err("Каталог обучения ещё не создан.".into()); }
-        course_py(&app, SOURCE_ADD_PY, &db, Some(trimmed))
+        crate::core_db::add_source(&db, trimmed)
     }).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
@@ -722,7 +722,7 @@ pub(crate) async fn lesson_report(app: AppHandle) -> Result<Value, String> {
             lessons.push(json!({"id":a.get("id"),"technique":a.get("technique"),"state":state,"source":a.get("source"),"updatedAt":a.get("updated_at"),"score":sc}));
         }
         let accepted = lessons.iter().filter(|l| l["score"]["complete"].as_bool() == Some(true)).count();
-        Ok(json!({"lessons":lessons,"accepted":accepted,"total":lessons.len(),"experience":data.get("experience"),"counts":data.get("counts")}))
+        Ok(json!({"lessons":lessons,"accepted":accepted,"total":lessons.len(),"experience":data.get("experience"),"counts":data.get("counts"),"requests":data.get("requests"),"reviews":data.get("reviews")}))
     }).await.map_err(|e| e.to_string())?
 }
 const LESSON_ACCEPT_PY: &str = r##"
