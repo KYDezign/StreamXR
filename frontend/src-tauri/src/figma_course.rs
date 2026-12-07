@@ -705,7 +705,7 @@ pub(crate) async fn study_source_add(app: AppHandle, url: String) -> Result<Valu
 pub(crate) async fn lesson_report(app: AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let db = folder(&profile(&app)?).join("catalog.sqlite3");
-        let data = course_py(&app, SOURCES_REPORT_PY, &db, None)?;
+        let data = crate::core_db::report(&db)?;
         let mut lessons = Vec::new();
         for a in data.get("attempts").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
             let p = |k: &str| a.get(k).and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok());
@@ -716,7 +716,7 @@ pub(crate) async fn lesson_report(app: AppHandle) -> Result<Value, String> {
             let mut state = a.get("state").and_then(|v| v.as_str()).unwrap_or("").to_string();
             if sc["complete"].as_bool() == Some(true) && state != "passed" {
                 if let Some(id) = a.get("id").and_then(|v| v.as_str()) {
-                    if course_py(&app, LESSON_ACCEPT_PY, &db, Some(id)).is_ok() { state = String::from("passed"); }
+                    if crate::core_db::accept(&db, id).is_ok() { state = String::from("passed"); }
                 }
             }
             lessons.push(json!({"id":a.get("id"),"technique":a.get("technique"),"state":state,"source":a.get("source"),"updatedAt":a.get("updated_at"),"score":sc}));
@@ -743,7 +743,7 @@ pub(crate) async fn lesson_accept(app: AppHandle, attempt_id: String) -> Result<
         if attempt_id.trim().is_empty() || attempt_id.len() > 80 { return Err("Некорректный ID попытки.".into()); }
         let db = folder(&profile(&app)?).join("catalog.sqlite3");
         if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
-        let data = course_py(&app, SOURCES_REPORT_PY, &db, None)?;
+        let data = crate::core_db::report(&db)?;
         let attempts = data.get("attempts").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let found = attempts.iter().find(|a| a.get("id").and_then(|v| v.as_str()) == Some(attempt_id.as_str()))
             .ok_or("Попытка не найдена в каталоге.")?;
@@ -755,7 +755,7 @@ pub(crate) async fn lesson_accept(app: AppHandle, attempt_id: String) -> Result<
         if score["complete"].as_bool() != Some(true) {
             return Err(format!("Ядро не принимает: пройдено {}% критериев.", score["percent"]));
         }
-        course_py(&app, LESSON_ACCEPT_PY, &db, Some(&attempt_id))
+        crate::core_db::accept(&db, &attempt_id)
     }).await.map_err(|e| e.to_string())?
 }
 const LESSON_REVIEW_PY: &str = r##"
@@ -804,6 +804,6 @@ pub(crate) async fn lesson_review(app: AppHandle, source: String, skill: String,
         if note.len() > 2000 { return Err("Слишком длинная заметка.".into()); }
         let db = folder(&profile(&app)?).join("catalog.sqlite3");
         if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
-        course_py_args(&app, LESSON_REVIEW_PY, &db, &[source.as_str(), skill.as_str(), decision.as_str(), note.as_str()])
+        crate::core_db::review(&db, &source, &skill, &decision, &note)
     }).await.map_err(|e| e.to_string())?
 }

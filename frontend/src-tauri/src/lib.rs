@@ -10,6 +10,7 @@ mod work_observer;
 mod study_runtime;
 mod figma_course;
 mod core_gate;
+mod core_db;
 mod lesson_score;
 mod figma_startup;
 mod study_control;

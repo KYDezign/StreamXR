@@ -1,0 +1,151 @@
+// core_db.rs — каталог обучения читает и пишет Rust. Python в пути данных не участвует.
+use rusqlite::{params, Connection};
+use serde_json::{json, Map, Value};
+use std::path::Path;
+use std::time::Duration;
+
+fn open(path: &Path) -> Result<Connection, String> {
+    let conn = Connection::open(path).map_err(|e| format!("Каталог обучения недоступен: {}", e))?;
+    let _ = conn.busy_timeout(Duration::from_secs(8));
+    Ok(conn)
+}
+
+fn rows(conn: &Connection, sql: &str) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut stmt = match conn.prepare(sql) { Ok(s) => s, Err(_) => return out };
+    let names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let mut cursor = match stmt.query([]) { Ok(c) => c, Err(_) => return out };
+    while let Ok(Some(row)) = cursor.next() {
+        let mut obj = Map::new();
+        for (i, name) in names.iter().enumerate() {
+            let raw: rusqlite::types::Value = match row.get(i) { Ok(v) => v, Err(_) => continue };
+            let val = match raw {
+                rusqlite::types::Value::Null => Value::Null,
+                rusqlite::types::Value::Integer(n) => json!(n),
+                rusqlite::types::Value::Real(f) => json!(f),
+                rusqlite::types::Value::Text(s) => json!(s),
+                rusqlite::types::Value::Blob(b) => json!(b.len()),
+            };
+            obj.insert(name.clone(), val);
+        }
+        out.push(Value::Object(obj));
+    }
+    out
+}
+
+fn count(conn: &Connection, table: &str) -> i64 {
+    conn.query_row(&format!("select count(*) from {}", table), [], |r| r.get(0)).unwrap_or(0)
+}
+
+pub fn report_on(conn: &Connection) -> Value {
+    let mut counts = Map::new();
+    for t in ["sources","notes","practice_attempts","practice_targets","course_experience","course_verifications"] {
+        counts.insert(t.to_string(), json!(count(conn, t)));
+    }
+    json!({
+        "sources": rows(conn, "select url,kind,discovered_from,title,state,diagnostic,attempts from sources order by rowid desc limit 400"),
+        "notes": rows(conn, "select source,skill,evidence,exercise,criterion,level,created_at from notes order by created_at desc limit 200"),
+        "attempts": rows(conn, "select id,source,technique,state,verdict,diagnostic,updated_at,revision,node_id,spec,observe_receipt,explanation from practice_attempts order by updated_at desc limit 60"),
+        "experience": rows(conn, "select technique,finding,confirmations,last_source,last_verified_at from course_experience order by confirmations desc limit 60"),
+        "requests": rows(conn, "select source,skill,exercise,criterion,created_at from practice_capability_requests order by created_at desc limit 40"),
+        "reviews": rows(conn, "select source,skill,decision,note,decided_at from human_reviews"),
+        "counts": Value::Object(counts)
+    })
+}
+
+pub fn report(path: &Path) -> Result<Value, String> { Ok(report_on(&open(path)?)) }
+
+pub fn accept(path: &Path, attempt_id: &str) -> Result<Value, String> {
+    let conn = open(path)?;
+    let n = conn.execute(
+        "update practice_attempts set state='passed', diagnostic=?1, verdict='verified', updated_at=strftime('%Y-%m-%dT%H:%M:%S+00:00','now') where id=?2",
+        params!["Принято ядром: все критерии урока совпали", attempt_id],
+    ).map_err(|e| e.to_string())?;
+    if n == 0 { return Err("Попытка не найдена в каталоге.".into()); }
+    conn.execute(
+        "insert into practice_events(attempt_id,state,detail,created_at) values(?1,'passed',?2,strftime('%Y-%m-%dT%H:%M:%S+00:00','now'))",
+        params![attempt_id, "Принято ядром по детерминированной оценке"],
+    ).map_err(|e| e.to_string())?;
+    Ok(json!({"id": attempt_id, "state": "passed"}))
+}
+
+pub fn review(path: &Path, source: &str, skill: &str, decision: &str, note: &str) -> Result<Value, String> {
+    let conn = open(path)?;
+    conn.execute("create table if not exists human_reviews(source text primary key, skill text not null, decision text not null, note text not null default '', decided_at text not null)", []).map_err(|e| e.to_string())?;
+    conn.execute(
+        "insert or replace into human_reviews(source,skill,decision,note,decided_at) values(?1,?2,?3,?4,strftime('%Y-%m-%dT%H:%M:%S+00:00','now'))",
+        params![source, skill, decision, note],
+    ).map_err(|e| e.to_string())?;
+    Ok(json!({"source": source, "decision": decision}))
+}
+
+#[cfg(test)]
+mod db_tests {
+    use super::{accept, report_on, review};
+    use rusqlite::Connection;
+
+    fn memory() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch("
+            create table sources(url text primary key, kind text, discovered_from text, title text, state text, diagnostic text, attempts integer);
+            create table notes(source text, skill text, evidence text, exercise text, criterion text, level text, created_at text);
+            create table practice_attempts(id text primary key, source text, technique text, state text, verdict text, diagnostic text, updated_at text, revision integer, node_id text, spec text, observe_receipt text, explanation text);
+            create table practice_events(id integer primary key, attempt_id text, state text, detail text, created_at text);
+            create table practice_targets(source text, reference_source text, technique text);
+            create table course_experience(technique text, finding text, confirmations integer, last_source text, last_verified_at text);
+            create table course_verifications(attempt_id text, technique text, status text, source text, evidence text);
+            create table practice_capability_requests(source text, skill text, exercise text, criterion text, created_at text);
+            insert into practice_attempts(id,technique,state) values('tx-1','figma.text.reflow','locally_verified');
+        ").unwrap();
+        c
+    }
+
+    #[test]
+    fn report_reads_without_python() {
+        let c = memory();
+        let r = report_on(&c);
+        assert_eq!(r["counts"]["practice_attempts"], 1);
+        assert_eq!(r["attempts"][0]["id"], "tx-1");
+    }
+
+    #[test]
+    fn missing_table_does_not_panic() {
+        let c = Connection::open_in_memory().unwrap();
+        let r = report_on(&c);
+        assert_eq!(r["counts"]["sources"], 0);
+        assert!(r["reviews"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn accept_writes_state_and_event() {
+        let dir = std::env::temp_dir().join(format!("sx-db-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        {
+            let c = Connection::open(&dir).unwrap();
+            c.execute_batch("
+                create table practice_attempts(id text primary key, state text, diagnostic text, verdict text, updated_at text);
+                create table practice_events(id integer primary key, attempt_id text, state text, detail text, created_at text);
+                insert into practice_attempts(id,state) values('tx-9','locally_verified');
+            ").unwrap();
+        }
+        let r = accept(&dir, "tx-9").unwrap();
+        assert_eq!(r["state"], "passed");
+        let c = Connection::open(&dir).unwrap();
+        let n: i64 = c.query_row("select count(*) from practice_events", [], |x| x.get(0)).unwrap();
+        assert_eq!(n, 1);
+        let _ = std::fs::remove_file(&dir);
+    }
+
+    #[test]
+    fn review_creates_table_and_stores_decision() {
+        let dir = std::env::temp_dir().join(format!("sx-rev-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        Connection::open(&dir).unwrap().execute_batch("create table dummy(x);").unwrap();
+        let r = review(&dir, "https://example.test/a", "приём", "approved", "проверено").unwrap();
+        assert_eq!(r["decision"], "approved");
+        let c = Connection::open(&dir).unwrap();
+        let n: i64 = c.query_row("select count(*) from human_reviews", [], |x| x.get(0)).unwrap();
+        assert_eq!(n, 1);
+        let _ = std::fs::remove_file(&dir);
+    }
+}
