@@ -1,0 +1,13 @@
+{
+    "version":  "0.20.7",
+    "result":  "implemented",
+    "method":  "контроль",
+    "statement":  "Приёмы без механического экзамена проверяет человек",
+    "clause":  "hull:7.3",
+    "requirement":  "SR-13",
+    "evidence":  [
+                     "очередь показывает приёмы без экзамена",
+                     "lesson_review пишет approved/rejected"
+                 ],
+    "argument":  "practice_capability_requests выводятся в очередь проверки; lesson_review пишет вердикт в human_reviews; бесконечное ожидание адаптера больше не единственный исход."
+}
