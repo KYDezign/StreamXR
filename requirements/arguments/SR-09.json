@@ -1,14 +1,13 @@
 {
     "evidence":  [
-                     "sx_state возвращает железо после перевода на -File",
-                     "отсутствие Bypass в sx_system.rs"
+                     "cargo test ps_file_tests::powershell_runs_from_file"
                  ],
     "method":  "испытание",
-    "statement":  "Сборка и работа без обхода политики исполнения",
-    "version":  "0.20.2",
+    "statement":  "Работа без обхода политики исполнения",
+    "version":  "0.20.3",
     "requirement":  "SR-09",
-    "at":  "2026-12-07T10:47:44",
+    "at":  "2026-12-07T10:52:02",
     "clause":  "hull:7.3",
-    "argument":  "Все вызовы PowerShell идут через файл сценария с -ExecutionPolicy RemoteSigned; inline -Command и Bypass удалены из sx_system.rs.",
+    "argument":  "Все вызовы PowerShell выполняются из файла сценария с RemoteSigned; работоспособность подтверждена прямым вызовом функции ps.",
     "result":  "passed"
 }

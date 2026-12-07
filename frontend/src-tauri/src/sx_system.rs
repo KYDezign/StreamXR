@@ -199,3 +199,12 @@ pub async fn sxl_ollama(path: String, body: Option<String>) -> Result<String, St
         Err(e) => Err(e.to_string()),
     }
 }
+
+#[cfg(test)]
+mod ps_file_tests {
+    #[test]
+    fn powershell_runs_from_file() {
+        let out = super::ps("Write-Output 'sx-file-ok'", &[]).expect("powershell failed");
+        assert!(out.contains("sx-file-ok"), "unexpected output: {}", out);
+    }
+}

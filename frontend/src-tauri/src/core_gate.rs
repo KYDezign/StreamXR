@@ -308,3 +308,26 @@ mod wire_tests {
         assert!(!decide_in(&default_registry(), "operator", "self-grant").0);
     }
 }
+#[cfg(test)]
+mod course_access_tests {
+    use super::{capability_of, decide_in, default_registry};
+
+    fn allows(actor: &str, tool: &str) -> bool {
+        let cap = capability_of(tool, None);
+        decide_in(&default_registry(), actor, &cap).0
+    }
+
+    #[test]
+    fn app_agent_can_run_exam_practice() {
+        assert!(allows("app-agent", "figma_exam_capabilities"), "capabilities denied");
+        assert!(allows("app-agent", "figma_exam_apply"), "apply denied");
+        assert!(allows("app-agent", "figma_exam_resize"), "resize denied");
+        assert!(allows("app-agent", "figma_exam_update_variable"), "variable denied");
+        assert!(allows("app-agent", "figma_exam_observe"), "observe denied");
+    }
+
+    #[test]
+    fn app_agent_still_cannot_eval() {
+        assert!(!allows("app-agent", "figma_eval"));
+    }
+}
