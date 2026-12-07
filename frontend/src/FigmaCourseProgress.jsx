@@ -85,31 +85,70 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       </div></div>
     {runtime && <label>Учебный файл Figma<input type="url" className="sc-input" value={file}
       placeholder="https://www.figma.com/design/…" onChange={event => setFile(event.target.value)} /></label>}
-    <div className="arsenal-chips">
-      <input type="url" className="sc-input" value={srcUrl} placeholder="https://… любой сайт для изучения"
+    <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',margin:'10px 0'}}>
+      <input type="url" className="sc-input" style={{flex:'1 1 340px',minWidth:240}} value={srcUrl}
+        placeholder="https://… документация любого редактора"
         onChange={event => setSrcUrl(event.target.value)} />
       <button type="button" disabled={busy || !srcUrl.trim()} onClick={async () => {
         setBusy(true); setError('');
         try { await invoke('study_source_add', { url: srcUrl.trim() }); setSrcUrl(''); reload(); }
         catch (reason) { setError(String(reason)); } finally { setBusy(false); }
       }}>Добавить источник</button>
+      <button type="button" onClick={() => setSrcLimit(value => value + 6)}>Показать больше</button>
     </div>
-    {sources && <details className="arsenal-scenarios" open>
-      <summary>Источники знаний · ссылок {sources.counts?.sources ?? 0} · конспектов {sources.counts?.notes ?? 0}</summary>
-      <dl>{(sources.sources ?? []).slice(0,80).map(item => <div key={item.url}>
-        <dt>{item.title || item.url}</dt>
-        <dd>{item.state}{item.diagnostic ? ' · ' + item.diagnostic : ''} · попыток {item.attempts} · {item.kind}</dd>
-        <dd>{(sources.notes ?? []).filter(n => n.source === item.url).map(n => n.skill).join(' · ') || 'ещё не изучено'}</dd>
-      </div>)}</dl>
-    </details>}
-    {sources?.attempts?.length > 0 && <details className="arsenal-scenarios" open>
-      <summary>Практика в редакторе · попыток {sources.counts?.practice_attempts ?? 0}</summary>
-      <dl>{sources.attempts.slice(0,20).map(item => <div key={item.id}>
-        <dt>{item.technique} · {item.id}</dt>
-        <dd>{item.state}{item.verdict ? ' · ' + item.verdict : ''}{item.diagnostic ? ' · ' + item.diagnostic : ''}</dd>
-        <dd>{displayTime(item.updated_at)} · ревизия {item.revision}</dd>
-      </div>)}</dl>
-    </details>}
+    {sources && (() => {
+      const list = sources.sources ?? [];
+      const notes = sources.notes ?? [];
+      const attempts = sources.attempts ?? [];
+      const editorOf = value => {
+        const host = String(value).replace(/^https?:\/\//, '').split('/')[0].toLowerCase();
+        if (host.endsWith('figma.com')) return 'Figma';
+        if (host.endsWith('blender.org')) return 'Blender';
+        if (host.endsWith('epicgames.com')) return 'Unreal Engine';
+        if (host.endsWith('microsoft.com')) return 'Office';
+        return host || 'Прочее';
+      };
+      const groups = {};
+      list.forEach(item => { const key = editorOf(item.url); if (!groups[key]) groups[key] = []; groups[key].push(item); });
+      return <div style={{display:'grid',gap:14}}>
+        {Object.keys(groups).sort().map(name => {
+          const rows = groups[name];
+          const learned = rows.filter(row => notes.some(note => note.source === row.url)).length;
+          const failed = rows.filter(row => row.state === 'unavailable').length;
+          return <section key={name} style={{border:'1px solid rgba(255,255,255,.14)',borderRadius:10,padding:'10px 12px'}}>
+            <header style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:12,flexWrap:'wrap'}}>
+              <strong style={{fontSize:15}}>{name}</strong>
+              <span style={{fontSize:12,opacity:.7}}>источников {rows.length} · изучено {learned} · недоступно {failed}</span>
+            </header>
+            <div style={{display:'grid',gap:10,marginTop:10}}>
+              {rows.slice(0, srcLimit).map(item => {
+                const itemNotes = notes.filter(note => note.source === item.url);
+                const itemAttempts = attempts.filter(row => row.source === item.url);
+                return <article key={item.url} style={{borderTop:'1px solid rgba(255,255,255,.08)',paddingTop:8}}>
+                  <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+                    <span style={{fontWeight:600}}>{item.title || item.url}</span>
+                    <span style={{fontSize:12,opacity:.75}}>{item.state}</span>
+                  </div>
+                  <button type="button" className="arsenal-link" style={{fontSize:12,padding:0,textAlign:'left'}}
+                    onClick={() => act('figma_course_open_source', { url: item.url })}>{item.url}</button>
+                  {item.diagnostic && <div style={{fontSize:12,opacity:.7}}>Причина: {item.diagnostic}</div>}
+                  <div style={{fontSize:12,marginTop:5}}><b>Темы к изучению:</b> {itemNotes.length ? itemNotes.map(note => note.skill).join(' · ') : 'не выделены'}</div>
+                  {itemNotes.map(note => <div key={note.source + note.skill} style={{fontSize:12,opacity:.8}}>
+                    {note.skill} · {note.level}{note.criterion ? ' · проверка: ' + note.criterion : ''}</div>)}
+                  <div style={{fontSize:12,marginTop:5}}><b>Практика:</b> {itemAttempts.length ? '' : 'попыток нет'}</div>
+                  {itemAttempts.map(row => <div key={row.id} style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:12}}>
+                    <span>{row.technique} · {row.state}{row.verdict ? ' · ' + row.verdict : ''}</span>
+                    <button type="button" className="arsenal-link" disabled={busy}
+                      onClick={() => act('figma_course_show', { attemptId: row.id })}>Показать в Figma</button>
+                  </div>)}
+                </article>;
+              })}
+            </div>
+            {rows.length > srcLimit && <div style={{fontSize:12,opacity:.65,marginTop:8}}>показано {srcLimit} из {rows.length}</div>}
+          </section>;
+        })}
+      </div>;
+    })()}
     {error && <p role="alert">{error}</p>}{warning && <p role="status">{warning}</p>}
     <LiveLearningFlow flow={runtime?.activity} enabled={runtime?.enabled} />
     {report?.analytics && <LearningDynamics {...report.analytics} agents={agents} lessons={report.lessons || []}
