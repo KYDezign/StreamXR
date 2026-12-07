@@ -1,0 +1,13 @@
+{
+    "version":  "0.21.0",
+    "result":  "passed",
+    "method":  "испытание",
+    "statement":  "Ядро читает и пишет каталог обучения без внешнего интерпретатора",
+    "clause":  "hull:7.3 + gost:6.1.9",
+    "requirement":  "SR-14",
+    "evidence":  [
+                     "cargo test core_db::db_tests",
+                     "отсутствие course_py в четырёх командах"
+                 ],
+    "argument":  "rusqlite со встроенным SQLite; core_db::report/accept/review работают напрямую; команды study_sources_report, lesson_report, lesson_accept, lesson_review больше не запускают python.exe."
+}
