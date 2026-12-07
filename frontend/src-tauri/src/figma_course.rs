@@ -869,3 +869,37 @@ pub(crate) async fn study_check_updates(app: AppHandle) -> Result<Value, String>
     let db = folder(&profile(&app)?).join("catalog.sqlite3");
     crate::study_intake::check(&db).await
 }
+#[tauri::command]
+pub(crate) async fn study_brief_create(app: AppHandle, title: String, url: String, material: String) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_brief::create(&db, &title, &url, &material)
+}
+
+#[tauri::command]
+pub(crate) async fn study_brief_list(app: AppHandle) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_brief::list(&db)
+}
+
+#[tauri::command]
+pub(crate) async fn study_brief_place(app: AppHandle, brief_id: String, file_key: String, page_id: String, page_name: String, ds_key: String, ds_name: String) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_brief::place(&db, &brief_id, &file_key, &page_id, &page_name, &ds_key, &ds_name)
+}
+
+#[tauri::command]
+pub(crate) async fn study_brief_start(app: AppHandle, brief_id: String) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_brief::start(&db, &brief_id)
+}
+
+#[tauri::command]
+pub(crate) async fn study_place_options(app: AppHandle, file_key: String) -> Result<Value, String> {
+    let key = file_key.trim().to_string();
+    if key.is_empty() { return Err("Укажите ключ файла Figma.".into()); }
+    let pick = |s: String| serde_json::from_str::<Value>(&s).ok();
+    let pages = crate::figma_bridge::figma_call(app.clone(), "figma_page".into(), json!({"action":"list"}), None, None, None, Some(key.clone())).await.ok().and_then(pick);
+    let vars = crate::figma_bridge::figma_call(app.clone(), "figma_vars".into(), json!({"action":"list"}), None, None, None, Some(key.clone())).await.ok().and_then(pick);
+    let styles = crate::figma_bridge::figma_call(app.clone(), "figma_styles".into(), json!({"action":"list"}), None, None, None, Some(key.clone())).await.ok().and_then(pick);
+    Ok(json!({"fileKey": key, "pages": pages, "variables": vars, "styles": styles}))
+}

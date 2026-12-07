@@ -7,6 +7,7 @@ const TABS = [
   { id: 'practice', label: 'Практика' },
   { id: 'review', label: 'Проверка' },
   { id: 'process', label: 'Процесс' },
+  { id: 'brief', label: 'Материал' },
   { id: 'plan', label: 'Задание' },
   { id: 'context', label: 'Контекст' }
 ];
@@ -37,8 +38,14 @@ function Badge({ state }) {
   return <span className={'sx-badge ' + cls}>{label}</span>;
 }
 
-export default function LearningPanel({ lessons, sources, trace, context, arch, plans, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates }) {
+export default function LearningPanel({ lessons, sources, trace, context, arch, plans, briefs, placeOptions, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates, onBriefCreate, onBriefPlace, onBriefStart, onLoadPlaces }) {
   const [tab, setTab] = useState('lessons');
+  const [bTitle, setBTitle] = useState('');
+  const [bUrl, setBUrl] = useState('');
+  const [bText, setBText] = useState('');
+  const [bFile, setBFile] = useState('');
+  const [bPage, setBPage] = useState('');
+  const [bDs, setBDs] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
@@ -59,7 +66,8 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
     review: pending.length,
     process: (trace?.events ?? []).length,
     context: (context?.attempts ?? []).length,
-    plan: (plans?.plans ?? []).length
+    plan: (plans?.plans ?? []).length,
+    brief: (briefs?.briefs ?? []).length
   };
 
   const filteredSources = useMemo(() => {
@@ -224,6 +232,93 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
         </div>
       )}
 
+      {tab === 'brief' && (
+        <div className="sx-list">
+          <div className="sx-card">
+            <div className="sx-card-title">Задание на обучение</div>
+            <div className="sx-card-sub">Вставьте текст материала. Ссылка необязательна — разбор идёт по тексту, без обращения к сайту.</div>
+            <div className="sx-field" style={{marginTop:8}}>
+              <label>Название</label>
+              <input className="sx-input" value={bTitle} onChange={e => setBTitle(e.target.value)} placeholder="Например: Отступы и сетка Auto Layout" />
+            </div>
+            <div className="sx-field" style={{marginTop:8}}>
+              <label>Ссылка на источник (необязательно)</label>
+              <input className="sx-input" value={bUrl} onChange={e => setBUrl(e.target.value)} placeholder="https://help.figma.com/hc/..." />
+            </div>
+            <div className="sx-field" style={{marginTop:8}}>
+              <label>Текст материала</label>
+              <textarea className="sx-input" rows={8} value={bText} onChange={e => setBText(e.target.value)}
+                placeholder="Вставьте описание приёма, заголовки и абзацы из документации…" style={{resize:'vertical',fontFamily:'inherit'}} />
+            </div>
+            <div className="sx-toolbar" style={{marginTop:9}}>
+              <button className="sx-btn is-primary" disabled={busy || bText.trim().length < 40}
+                onClick={() => { onBriefCreate(bTitle, bUrl, bText); setBText(''); setBTitle(''); setBUrl(''); }}>Разобрать материал</button>
+              <span className="sx-note">символов: {bText.trim().length}</span>
+            </div>
+          </div>
+          {(briefs?.briefs ?? []).map(b => {
+            const tp = (briefs?.topics ?? []).filter(x => x.brief_id === b.id);
+            const ls = (briefs?.lessons ?? []).filter(x => x.brief_id === b.id);
+            const pages = placeOptions?.pages?.pages ?? placeOptions?.pages ?? [];
+            const cols = placeOptions?.variables?.collections ?? [];
+            return <article className="sx-card" key={b.id}>
+              <div className="sx-card-top">
+                <div style={{flex:1,minWidth:0}}>
+                  <div className="sx-card-title">{b.title}</div>
+                  {b.source_url && <button className="sx-link" onClick={() => onOpen(b.source_url)}>{b.source_url}</button>}
+                  <div className="sx-card-sub"><b>Цель:</b> {b.goal}</div>
+                  <div className="sx-card-sub"><b>Ожидаемый результат:</b> {b.expected}</div>
+                </div>
+                <Badge state={b.state} />
+              </div>
+              <div className="sx-crit">
+                {tp.map((x,i) => <div className="sx-crit-row" key={i}>
+                  <span className={'sx-crit-mark ' + (x.verdict === 'known' ? 'is-ok' : 'is-bad')}>{x.verdict === 'known' ? '✓' : (x.verdict === 'compare' ? '⇄' : '+')}</span>
+                  <span><b>{x.topic}</b><div className="sx-crit-val">{x.why}</div></span>
+                </div>)}
+              </div>
+              <div className="sx-field" style={{marginTop:10}}>
+                <label>Место практики · ключ файла Figma</label>
+                <div className="sx-row">
+                  <input className="sx-input" value={bFile} onChange={e => setBFile(e.target.value)} placeholder="z9bAMml3g1czzOJMVXsZNp" />
+                  <button className="sx-btn" disabled={busy || !bFile.trim()} onClick={() => onLoadPlaces(bFile.trim())}>Загрузить страницы и DS</button>
+                </div>
+              </div>
+              <div className="sx-fields" style={{marginTop:8}}>
+                <div className="sx-field">
+                  <label>Страница</label>
+                  <select className="sx-input" value={bPage} onChange={e => setBPage(e.target.value)}>
+                    <option value="">— выберите —</option>
+                    {(Array.isArray(pages) ? pages : []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </div>
+                <div className="sx-field">
+                  <label>Дизайн-система / коллекция токенов</label>
+                  <select className="sx-input" value={bDs} onChange={e => setBDs(e.target.value)}>
+                    <option value="">— без DS —</option>
+                    {(Array.isArray(cols) ? cols : []).map(cn => <option key={cn.id} value={cn.id}>{cn.name}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="sx-toolbar" style={{marginTop:9}}>
+                <button className="sx-btn" disabled={busy || !bFile.trim() || !bPage}
+                  onClick={() => {
+                    const pg = (Array.isArray(pages) ? pages : []).find(x => x.id === bPage);
+                    const ds = (Array.isArray(cols) ? cols : []).find(x => x.id === bDs);
+                    onBriefPlace(b.id, bFile.trim(), bPage, pg?.name || '', bDs, ds?.name || '');
+                  }}>Зафиксировать место</button>
+                <button className="sx-btn is-primary" disabled={busy || !b.file_key || !b.page_id}
+                  onClick={() => onBriefStart(b.id)}>Сформировать бэклог и начать</button>
+              </div>
+              {b.file_key && <div className="sx-card-sub" style={{marginTop:6}}>Практика: файл {b.file_key} · страница {b.page_name || b.page_id} · DS {b.ds_name || 'не задана'}</div>}
+              {ls.length > 0 && <div className="sx-todo">
+                <b>Бэклог уроков · {ls.length}</b>
+                {ls.map(x => <div key={x.ordinal}>{x.ordinal}. {x.title} — {x.task}</div>)}
+              </div>}
+            </article>;
+          })}
+        </div>
+      )}
       {tab === 'plan' && (
         <div className="sx-list">
           <div className="sx-toolbar">
