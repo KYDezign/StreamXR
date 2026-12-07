@@ -1,0 +1,382 @@
+"""StreamXR Bridge for Blender. Локальный мост: опрос реле, исполнение, возврат результата."""
+import json
+import time
+import urllib.request
+
+import bpy
+
+bl_info = {
+    "name": "StreamXR Bridge",
+    "author": "StreamXR",
+    "version": (0, 1, 0),
+    "blender": (4, 0, 0),
+    "location": "View3D > Sidebar > StreamXR",
+    "description": "Локальный мост СТРИМ: сцена, объекты, материалы, анимация, рендер, экспорт",
+    "category": "Interface",
+}
+
+RELAY = "http://127.0.0.1:8767"
+EDITOR = "blender"
+STATE = {"session": None, "busy": False, "last": "", "count": 0}
+
+
+def post(path, payload):
+    req = urllib.request.Request(RELAY + path, data=json.dumps(payload).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=8) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def get(path):
+    with urllib.request.urlopen(RELAY + path, timeout=8) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def obj_by_name(name):
+    obj = bpy.data.objects.get(name)
+    if obj is None:
+        raise ValueError("Объект не найден: " + str(name))
+    return obj
+
+
+def vec(value, size=3):
+    if not isinstance(value, (list, tuple)) or len(value) != size:
+        raise ValueError("Ожидается вектор из " + str(size) + " чисел")
+    return tuple(float(v) for v in value)
+
+
+def t_session(a):
+    scene = bpy.context.scene
+    return {
+        "file": bpy.data.filepath or "несохранённый",
+        "blender": bpy.app.version_string,
+        "scene": scene.name,
+        "engine": scene.render.engine,
+        "unit": scene.unit_settings.system,
+        "scale": scene.unit_settings.scale_length,
+        "frame_start": scene.frame_start,
+        "frame_end": scene.frame_end,
+        "frame_current": scene.frame_current,
+        "objects": len(bpy.data.objects),
+        "materials": len(bpy.data.materials),
+        "collections": len(bpy.data.collections),
+    }
+
+
+def t_tree(a):
+    depth = int(a.get("depth", 3))
+
+    def walk(obj, level):
+        node = {"name": obj.name, "type": obj.type, "hidden": obj.hide_get(),
+                "parent": obj.parent.name if obj.parent else None}
+        if level < depth and obj.children:
+            node["children"] = [walk(c, level + 1) for c in obj.children]
+        return node
+
+    roots = [o for o in bpy.context.scene.objects if o.parent is None]
+    return {"roots": [walk(o, 0) for o in roots], "total": len(bpy.context.scene.objects)}
+
+
+def t_object_info(a):
+    obj = obj_by_name(a["name"])
+    mesh = obj.data if obj.type == "MESH" else None
+    return {
+        "name": obj.name, "type": obj.type,
+        "location": list(obj.location), "rotation": list(obj.rotation_euler),
+        "scale": list(obj.scale), "dimensions": list(obj.dimensions),
+        "vertices": len(mesh.vertices) if mesh else 0,
+        "polygons": len(mesh.polygons) if mesh else 0,
+        "triangles": sum(len(p.vertices) - 2 for p in mesh.polygons) if mesh else 0,
+        "modifiers": [{"name": m.name, "type": m.type} for m in obj.modifiers],
+        "materials": [s.material.name for s in obj.material_slots if s.material],
+        "uv_layers": [u.name for u in mesh.uv_layers] if mesh else [],
+        "parent": obj.parent.name if obj.parent else None,
+    }
+
+
+PRIMITIVES = {
+    "cube": lambda: bpy.ops.mesh.primitive_cube_add(),
+    "sphere": lambda: bpy.ops.mesh.primitive_uv_sphere_add(),
+    "cylinder": lambda: bpy.ops.mesh.primitive_cylinder_add(),
+    "cone": lambda: bpy.ops.mesh.primitive_cone_add(),
+    "plane": lambda: bpy.ops.mesh.primitive_plane_add(),
+    "torus": lambda: bpy.ops.mesh.primitive_torus_add(),
+}
+
+
+def t_create(a):
+    kind = a.get("kind", "cube")
+    if kind not in PRIMITIVES:
+        raise ValueError("Неизвестная примитивная форма: " + str(kind))
+    PRIMITIVES[kind]()
+    obj = bpy.context.active_object
+    obj.name = a.get("name") or obj.name
+    if "location" in a:
+        obj.location = vec(a["location"])
+    if "scale" in a:
+        obj.scale = vec(a["scale"])
+    return {"created": [{"name": obj.name, "type": obj.type}]}
+
+
+def t_update(a):
+    obj = obj_by_name(a["name"])
+    if "location" in a:
+        obj.location = vec(a["location"])
+    if "rotation" in a:
+        obj.rotation_euler = vec(a["rotation"])
+    if "scale" in a:
+        obj.scale = vec(a["scale"])
+    if "new_name" in a:
+        obj.name = a["new_name"]
+    if "hide" in a:
+        obj.hide_set(bool(a["hide"]))
+    return {"name": obj.name, "location": list(obj.location), "scale": list(obj.scale)}
+
+
+def t_delete(a):
+    obj = obj_by_name(a["name"])
+    name = obj.name
+    bpy.data.objects.remove(obj, do_unlink=True)
+    return {"deleted": name}
+
+
+def t_material(a):
+    name = a.get("name") or "StreamXR Material"
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is None:
+        bsdf = mat.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
+    if "base_color" in a:
+        c = vec(a["base_color"], 3)
+        bsdf.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1.0)
+    for key, socket in (("metallic", "Metallic"), ("roughness", "Roughness"),
+                        ("ior", "IOR"), ("alpha", "Alpha"), ("emission", "Emission Strength")):
+        if key in a:
+            bsdf.inputs[socket].default_value = float(a[key])
+    if "assign_to" in a:
+        obj = obj_by_name(a["assign_to"])
+        if obj.data and hasattr(obj.data, "materials"):
+            if obj.data.materials:
+                obj.data.materials[0] = mat
+            else:
+                obj.data.materials.append(mat)
+    return {"material": mat.name, "assigned": a.get("assign_to")}
+
+
+MODIFIERS = {"SUBSURF", "ARRAY", "BEVEL", "MIRROR", "SOLIDIFY", "BOOLEAN", "DECIMATE", "TRIANGULATE"}
+
+
+def t_modifier(a):
+    obj = obj_by_name(a["name"])
+    kind = a["type"]
+    if kind not in MODIFIERS:
+        raise ValueError("Модификатор не разрешён: " + str(kind))
+    mod = obj.modifiers.new(a.get("modifier_name") or kind.title(), kind)
+    for key, value in (a.get("properties") or {}).items():
+        if hasattr(mod, key):
+            setattr(mod, key, value)
+    return {"modifier": mod.name, "type": mod.type,
+            "all": [m.name for m in obj.modifiers]}
+
+
+def t_animation(a):
+    obj = obj_by_name(a["name"])
+    frame = int(a.get("frame", bpy.context.scene.frame_current))
+    paths = a.get("paths") or ["location", "rotation_euler", "scale"]
+    for path in paths:
+        obj.keyframe_insert(data_path=path, frame=frame)
+    action = obj.animation_data.action if obj.animation_data else None
+    return {"frame": frame, "keyed": paths,
+            "fcurves": [f.data_path for f in action.fcurves] if action else []}
+
+
+def t_render(a):
+    scene = bpy.context.scene
+    if "engine" in a:
+        scene.render.engine = a["engine"]
+    if "resolution" in a:
+        scene.render.resolution_x = int(a["resolution"][0])
+        scene.render.resolution_y = int(a["resolution"][1])
+    if "samples" in a and hasattr(scene, "cycles"):
+        scene.cycles.samples = int(a["samples"])
+    scene.render.image_settings.file_format = a.get("format", "PNG")
+    scene.render.filepath = a["path"]
+    bpy.ops.render.render(write_still=True)
+    return {"path": scene.render.filepath, "engine": scene.render.engine,
+            "resolution": [scene.render.resolution_x, scene.render.resolution_y]}
+
+
+EXPORTERS = {
+    "gltf": lambda p, o: bpy.ops.export_scene.gltf(filepath=p, **o),
+    "fbx": lambda p, o: bpy.ops.export_scene.fbx(filepath=p, **o),
+    "obj": lambda p, o: bpy.ops.wm.obj_export(filepath=p, **o),
+    "usd": lambda p, o: bpy.ops.wm.usd_export(filepath=p, **o),
+}
+
+
+def t_export(a):
+    fmt = a.get("format", "gltf")
+    if fmt not in EXPORTERS:
+        raise ValueError("Формат не поддержан: " + str(fmt))
+    EXPORTERS[fmt](a["path"], a.get("options") or {})
+    return {"path": a["path"], "format": fmt}
+
+
+def t_collection(a):
+    name = a["name"]
+    col = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+    if col.name not in [c.name for c in bpy.context.scene.collection.children]:
+        bpy.context.scene.collection.children.link(col)
+    for obj_name in a.get("link") or []:
+        obj = obj_by_name(obj_name)
+        if obj.name not in col.objects:
+            col.objects.link(obj)
+    return {"collection": col.name, "objects": [o.name for o in col.objects]}
+
+
+def t_shade(a):
+    obj = obj_by_name(a["name"])
+    if obj.type != "MESH":
+        raise ValueError("Сглаживание только для сетки")
+    for poly in obj.data.polygons:
+        poly.use_smooth = a.get("smooth", True)
+    return {"name": obj.name, "smooth": a.get("smooth", True)}
+
+
+def t_apply(a):
+    obj = obj_by_name(a["name"])
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    what = a.get("what", "transform")
+    if what == "transform":
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    elif what == "modifier":
+        for mod in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+    return {"name": obj.name, "applied": what}
+
+
+def t_stats(a):
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    return {
+        "objects": len(bpy.context.scene.objects),
+        "meshes": len(meshes),
+        "vertices": sum(len(o.data.vertices) for o in meshes),
+        "polygons": sum(len(o.data.polygons) for o in meshes),
+        "triangles": sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes),
+        "modifiers": sum(len(o.modifiers) for o in meshes),
+        "materials": len(bpy.data.materials),
+    }
+
+
+def t_select(a):
+    if "names" in a:
+        for obj in bpy.context.scene.objects:
+            obj.select_set(obj.name in a["names"])
+        if a["names"]:
+            bpy.context.view_layer.objects.active = obj_by_name(a["names"][0])
+    return {"selected": [o.name for o in bpy.context.selected_objects],
+            "active": bpy.context.active_object.name if bpy.context.active_object else None}
+
+
+TOOLS = {
+    "blender_session": t_session, "blender_tree": t_tree, "blender_object_info": t_object_info,
+    "blender_create": t_create, "blender_update": t_update, "blender_delete": t_delete,
+    "blender_material": t_material, "blender_modifier": t_modifier, "blender_animation": t_animation,
+    "blender_render": t_render, "blender_export": t_export, "blender_collection": t_collection,
+    "blender_shade": t_shade, "blender_apply": t_apply, "blender_stats": t_stats,
+    "blender_select": t_select,
+}
+WRITE_TOOLS = {"blender_create", "blender_update", "blender_delete", "blender_material",
+               "blender_modifier", "blender_animation", "blender_render", "blender_export",
+               "blender_collection", "blender_shade", "blender_apply", "blender_select"}
+
+
+def tick():
+    if not STATE["session"]:
+        return 2.0
+    try:
+        post("/heartbeat", {"session": STATE["session"], "editor": EDITOR, "busy": STATE["busy"]})
+        batch = get("/poll?session=" + STATE["session"])
+        for command in batch.get("commands") or []:
+            tool = command.get("tool")
+            started = time.time()
+            STATE["busy"] = True
+            try:
+                if tool not in TOOLS:
+                    raise ValueError("Инструмент не объявлен: " + str(tool))
+                data = TOOLS[tool](command.get("arguments") or {})
+                data["tool"] = tool
+                data["write"] = tool in WRITE_TOOLS
+                post("/result", {"id": command["id"], "ok": True, "data": data,
+                                 "ms": int((time.time() - started) * 1000)})
+                STATE["count"] += 1
+                STATE["last"] = tool
+            except Exception as exc:
+                post("/result", {"id": command["id"], "ok": False, "error": str(exc)[:400],
+                                 "ms": int((time.time() - started) * 1000)})
+            finally:
+                STATE["busy"] = False
+    except Exception as exc:
+        STATE["last"] = "связь: " + str(exc)[:120]
+    return 0.5
+
+
+class STREAMXR_OT_connect(bpy.types.Operator):
+    bl_idname = "streamxr.connect"
+    bl_label = "Подключить мост"
+
+    def execute(self, context):
+        info = t_session({})
+        reply = post("/hello", {"editor": EDITOR, "version": ".".join(map(str, bl_info["version"])),
+                                "project": info["file"], "tools": sorted(TOOLS)})
+        STATE["session"] = reply["session"]
+        if not bpy.app.timers.is_registered(tick):
+            bpy.app.timers.register(tick, first_interval=0.5)
+        return {"FINISHED"}
+
+
+class STREAMXR_OT_disconnect(bpy.types.Operator):
+    bl_idname = "streamxr.disconnect"
+    bl_label = "Отключить мост"
+
+    def execute(self, context):
+        STATE["session"] = None
+        if bpy.app.timers.is_registered(tick):
+            bpy.app.timers.unregister(tick)
+        return {"FINISHED"}
+
+
+class STREAMXR_PT_panel(bpy.types.Panel):
+    bl_label = "StreamXR"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "StreamXR"
+
+    def draw(self, context):
+        col = self.layout.column()
+        if STATE["session"]:
+            col.label(text="Подключено", icon="LINKED")
+            col.label(text="Команд: " + str(STATE["count"]))
+            col.label(text=STATE["last"][:40])
+            col.operator("streamxr.disconnect")
+        else:
+            col.label(text="Не подключено", icon="UNLINKED")
+            col.operator("streamxr.connect")
+        col.label(text="Инструментов: " + str(len(TOOLS)))
+
+
+CLASSES = (STREAMXR_OT_connect, STREAMXR_OT_disconnect, STREAMXR_PT_panel)
+
+
+def register():
+    for cls in CLASSES:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    if bpy.app.timers.is_registered(tick):
+        bpy.app.timers.unregister(tick)
+    for cls in reversed(CLASSES):
+        bpy.utils.unregister_class(cls)
