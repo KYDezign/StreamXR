@@ -77,7 +77,8 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
     try {
       const r = await invoke('learning_open', { url });
       if (r.needsConsent) setConsent(url);
-      else if (r.opened === 'desktop') setWarning('Открыто в Figma Desktop' + (r.node ? ' · слой ' + r.node : ''));
+      else if (r.opened === 'plugin') setWarning('Открыто через плагин' + (r.node ? ' · слой ' + r.node : ''));
+      else if (r.opened === 'desktop') setWarning('Figma Desktop запущен' + (r.node ? ' · слой ' + r.node : '') + '. Мост не был подключён: ' + (r.pluginError || ''));
     } catch (reason) { setError(String(reason)); }
     finally { setBusy(false); }
   }

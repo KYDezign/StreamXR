@@ -1,5 +1,8 @@
-// learning_nav.rs — ссылка на место в Figma ведёт в Desktop, браузер только по согласию.
+// learning_nav.rs — ссылка на место в Figma идёт через плагин, затем Desktop, браузер только по согласию.
 use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::time::SystemTime;
+use tauri::AppHandle;
 
 pub struct Target { pub kind: String, pub key: String, pub node: String }
 
@@ -34,18 +37,35 @@ pub fn desktop_uri(t: &Target) -> String {
     else { format!("figma://file/{}?node-id={}", t.key, t.node.replace(':', "-")) }
 }
 
-pub fn desktop_running() -> bool {
-    let mut cmd = std::process::Command::new("tasklist");
-    cmd.args(["/FI", "IMAGENAME eq Figma.exe", "/FO", "CSV", "/NH"]);
+pub fn figma_exe() -> Option<PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA")?;
+    let root = PathBuf::from(base).join("Figma");
+    let direct = root.join("Figma.exe");
+    if direct.is_file() { return Some(direct); }
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    for entry in std::fs::read_dir(&root).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.starts_with("app-") { continue; }
+        let exe = entry.path().join("Figma.exe");
+        if !exe.is_file() { continue; }
+        let stamp = entry.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
+        let newer = match &best { Some((t, _)) => stamp > *t, None => true };
+        if newer { best = Some((stamp, exe)); }
+    }
+    best.map(|(_, p)| p)
+}
+
+fn launch_desktop(uri: &str) -> Result<(), String> {
+    let exe = figma_exe().ok_or("Figma Desktop не найден.")?;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.arg(uri);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    match cmd.output() {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).contains("Figma.exe"),
-        Err(_) => false,
-    }
+    cmd.spawn().map_err(|e| format!("Не удалось запустить Figma Desktop: {}", e))?;
+    Ok(())
 }
 
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() }
@@ -70,18 +90,28 @@ fn shell_open(target: &str) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) fn learning_open(url: String) -> Result<Value, String> {
+pub(crate) async fn learning_open(app: AppHandle, url: String) -> Result<Value, String> {
     let t = classify(&url)?;
     if t.kind == "web" {
         shell_open(url.trim())?;
         return Ok(json!({"opened":"browser","kind":"web"}));
     }
-    if !desktop_running() {
-        return Ok(json!({"opened":"none","needsConsent":true,"url":url.trim(),"kind":t.kind}));
+    let tool = if t.node.is_empty() { "figma_info" } else { "figma_select" };
+    let args = if t.node.is_empty() { json!({}) } else { json!({"node_ids":[t.node.clone()], "zoom": true}) };
+    let attempt = crate::figma_bridge::figma_call(
+        app.clone(), tool.to_string(), args, None, None, None, Some(t.key.clone())
+    ).await;
+    let plugin_error = match attempt { Ok(_) => String::new(), Err(e) => e };
+    if plugin_error.is_empty() {
+        return Ok(json!({"opened":"plugin","kind":t.kind,"key":t.key,"node":t.node}));
     }
     let uri = desktop_uri(&t);
-    shell_open(&uri)?;
-    Ok(json!({"opened":"desktop","kind":t.kind,"key":t.key,"node":t.node,"uri":uri}))
+    match launch_desktop(&uri) {
+        Ok(()) => Ok(json!({"opened":"desktop","kind":t.kind,"key":t.key,"node":t.node,
+                            "uri":uri,"pluginError":plugin_error})),
+        Err(e) => Ok(json!({"opened":"none","needsConsent":true,"url":url.trim(),"kind":t.kind,
+                            "pluginError":plugin_error,"desktopError":e})),
+    }
 }
 
 #[tauri::command]
@@ -93,7 +123,7 @@ pub(crate) fn learning_open_browser(url: String) -> Result<Value, String> {
 
 #[cfg(test)]
 mod nav_tests {
-    use super::{classify, desktop_uri};
+    use super::{classify, desktop_uri, figma_exe};
 
     #[test]
     fn design_link_becomes_desktop_uri_with_node() {
@@ -112,18 +142,24 @@ mod nav_tests {
 
     #[test]
     fn documentation_stays_browser() {
-        let t = classify("https://help.figma.com/hc/en-us/articles/31289464393751").unwrap();
-        assert_eq!(t.kind, "web");
+        assert_eq!(classify("https://help.figma.com/hc/en-us/articles/31289464393751").unwrap().kind, "web");
     }
 
     #[test]
     fn lookalike_host_rejected_as_figma() {
-        let t = classify("https://figma.com.example.com/design/AbC").unwrap();
-        assert_eq!(t.kind, "web");
+        assert_eq!(classify("https://figma.com.example.com/design/AbC").unwrap().kind, "web");
     }
 
     #[test]
     fn plain_http_rejected() {
         assert!(classify("http://figma.com/design/AbC").is_err());
+    }
+
+    #[test]
+    fn desktop_executable_is_discoverable() {
+        if std::env::var_os("LOCALAPPDATA").is_some() {
+            let found = figma_exe();
+            if let Some(p) = found { assert!(p.is_file()); }
+        }
     }
 }
