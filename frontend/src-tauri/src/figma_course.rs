@@ -924,3 +924,11 @@ pub(crate) async fn course_research_step(app: AppHandle) -> Result<Value, String
     if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
     crate::course_research::step(&db).await
 }
+#[tauri::command]
+pub(crate) async fn learning_promote_targets(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = folder(&profile(&app)?).join("catalog.sqlite3");
+        if !db.is_file() { return Err("Каталог обучения недоступен.".into()); }
+        crate::core_db::promote_targets(&db)
+    }).await.map_err(|e| e.to_string())?
+}

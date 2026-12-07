@@ -2085,6 +2085,7 @@ pub fn run() {
             figma_course::lesson_accept,
             figma_course::lesson_review,
             figma_course::learning_kickstart, figma_course::learning_trace,
+            figma_course::learning_promote_targets,
             figma_course::learning_view,
             figma_course::course_research_step,
             core_self::core_self, core_self::core_self_facts, core_self::core_self_report,

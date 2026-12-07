@@ -274,3 +274,100 @@ mod context_tests {
         let _ = std::fs::remove_file(&dir);
     }
 }
+pub fn exam_kind_for(text: &str) -> Option<&'static str> {
+    let t = text.to_lowercase();
+    let has = |w: &str| t.contains(w);
+    if (has("variable") || has("переменн")) && (has("color") || has("цвет") || has("fill") || has("заливк")) {
+        return Some("figma.variables.shared-color");
+    }
+    if has("grid") || has("сетк") || has("column") || has("колонк") {
+        return Some("figma.auto-layout.grid-resize");
+    }
+    if has("reflow") || has("перенос") || has("wrap") || has("auto resize") || has("text resize") || has("обрез") {
+        return Some("figma.text.reflow");
+    }
+    if has("padding") || has("отступ") || has("item spacing") || has("spacing") || has("промежут") {
+        return Some("figma.auto-layout.padding");
+    }
+    None
+}
+
+pub fn promote_targets(path: &Path) -> Result<Value, String> {
+    let conn = open(path)?;
+    let notes = rows(&conn, "select source, skill, evidence, exercise, criterion from notes");
+    let mut added = 0usize;
+    let mut skipped = 0usize;
+    let mut kinds: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for n in &notes {
+        let source = n.get("source").and_then(|v| v.as_str()).unwrap_or("");
+        let evidence = n.get("evidence").and_then(|v| v.as_str()).unwrap_or("");
+        if source.is_empty() || evidence.trim().len() < 40 { skipped += 1; continue; }
+        let joined = format!("{} {} {} {}",
+            n.get("skill").and_then(|v| v.as_str()).unwrap_or(""),
+            evidence,
+            n.get("exercise").and_then(|v| v.as_str()).unwrap_or(""),
+            n.get("criterion").and_then(|v| v.as_str()).unwrap_or(""));
+        let kind = match exam_kind_for(&joined) { Some(k) => k, None => { skipped += 1; continue; } };
+        let n_added = conn.execute(
+            "insert or ignore into practice_targets(source, reference_source, technique) values(?1, ?1, ?2)",
+            params![source, kind],
+        ).map_err(|e| e.to_string())?;
+        added += n_added;
+        if n_added > 0 { *kinds.entry(kind.to_string()).or_default() += 1; }
+    }
+    let total: i64 = conn.query_row("select count(*) from practice_targets", [], |r| r.get(0)).unwrap_or(0);
+    let free: i64 = conn.query_row(
+        "select count(*) from practice_targets t where not exists (select 1 from practice_attempts a where a.source=t.source and a.technique=t.technique)",
+        [], |r| r.get(0)).unwrap_or(0);
+    Ok(json!({"added": added, "skipped": skipped, "targets": total, "free": free, "byKind": kinds}))
+}
+
+#[cfg(test)]
+mod promote_tests {
+    use super::{exam_kind_for, promote_targets};
+    use rusqlite::Connection;
+
+    #[test]
+    fn known_exam_kinds_recognised() {
+        assert_eq!(exam_kind_for("Padding controls empty space"), Some("figma.auto-layout.padding"));
+        assert_eq!(exam_kind_for("Отступы Auto Layout"), Some("figma.auto-layout.padding"));
+        assert_eq!(exam_kind_for("Native grid columns resize"), Some("figma.auto-layout.grid-resize"));
+        assert_eq!(exam_kind_for("Перенос длинной подписи"), Some("figma.text.reflow"));
+        assert_eq!(exam_kind_for("Shared color variable"), Some("figma.variables.shared-color"));
+        assert_eq!(exam_kind_for("Общая цветовая переменная"), Some("figma.variables.shared-color"));
+    }
+
+    #[test]
+    fn unrelated_topic_is_not_promoted() {
+        assert_eq!(exam_kind_for("Ветвление if else в прототипе"), None);
+        assert_eq!(exam_kind_for("Режим Draw и векторные иллюстрации"), None);
+        assert_eq!(exam_kind_for("Слоты компонентов"), None);
+    }
+
+    #[test]
+    fn variable_wins_over_generic_color() {
+        assert_eq!(exam_kind_for("цветовая переменная для заливки"), Some("figma.variables.shared-color"));
+    }
+
+    #[test]
+    fn promotion_needs_evidence_and_is_idempotent() {
+        let dir = std::env::temp_dir().join(format!("sx-promo-{}.sqlite", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        Connection::open(&dir).unwrap().execute_batch("
+            create table practice_targets(source text, reference_source text, technique text, primary key(source, technique));
+            create table practice_attempts(source text, technique text);
+            create table notes(source text primary key, skill text, evidence text, exercise text, criterion text);
+            insert into notes values('https://a.test/p','Отступы','Padding controls the empty space between the boundary and children','','');
+            insert into notes values('https://a.test/x','Слоты','Слоты позволяют менять содержимое экземпляра без разъединения','','');
+            insert into notes values('https://a.test/s','Короткий','мало','','');
+        ").unwrap();
+        let r = promote_targets(&dir).unwrap();
+        assert_eq!(r["added"], 1);
+        assert_eq!(r["targets"], 1);
+        assert_eq!(r["free"], 1);
+        let again = promote_targets(&dir).unwrap();
+        assert_eq!(again["added"], 0);
+        assert_eq!(again["targets"], 1);
+        let _ = std::fs::remove_file(&dir);
+    }
+}

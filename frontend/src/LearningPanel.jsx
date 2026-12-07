@@ -32,7 +32,7 @@ function Badge({ state }) {
   return <span className={'sx-badge ' + cls}>{label}</span>;
 }
 
-export default function LearningPanel({ lessons, sources, trace, context, arch, plans, briefs, placeOptions, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates, onBriefCreate, onBriefPlace, onBriefStart, onLoadPlaces }) {
+export default function LearningPanel({ lessons, sources, trace, context, arch, plans, briefs, placeOptions, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates, onBriefCreate, onBriefPlace, onBriefStart, onLoadPlaces, onPromote }) {
   const [tab, setTab] = useState('lessons');
   const [view, setView] = useState(null);
   useEffect(() => {
@@ -384,6 +384,7 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
         <div className="sx-list">
           <div className="sx-toolbar">
             <button className="sx-btn is-primary" disabled={busy} onClick={onKickstart}>Возобновить поиск источников</button>
+            <button className="sx-btn" disabled={busy} onClick={onPromote}>Дополнить цели практики из конспектов</button>
             <span className="sx-note">в очереди: <b>{trace?.queued ?? 0}</b></span>
             <span className="sx-note">ждут адаптера: <b style={{color:'#fbbf24'}}>{trace?.waiting ?? 0}</b></span>
             <span className="sx-note">активных попыток: <b>{trace?.active ?? 0}</b></span>
