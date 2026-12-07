@@ -1004,7 +1004,7 @@ const EXAM_ATTEMPT = 'streamxr.autolayout.attempt.v1';
 const EXAM_REQUEST = 'streamxr.autolayout.request.v1';
 
 function examCapabilities() {
-  return {file_key:EXAM_FILE_KEY,page_id:EXAM_PAGE_ID,kinds:['auto_layout_padding','grid_resize','shared_variable','text_reflow'],
+  return {file_key:EXAM_FILE_KEY,page_id:EXAM_PAGE_ID,kinds:['auto_layout_padding','grid_resize','shared_variable','text_reflow','layout_wrap'],
     apply:'figma_exam_apply',observe:'figma_exam_observe',resize:'figma_exam_resize',updateVariable:'figma_exam_update_variable'};
 }
 
@@ -1050,6 +1050,14 @@ function examSpec(input) {
       throw new Error('Укажите имя цветовой переменной, два разных цвета и от двух до четырёх разных слоёв.');
     return {kind:'shared_variable',variableName:input.variableName.trim(),initialColor:input.initialColor.toUpperCase(),
       secondColor:input.secondColor.toUpperCase(),items:input.items.map(item=>({name:item.name.trim()}))};
+  }
+  if (input?.kind === 'layout_wrap') {
+    const {width, secondWidth, gap, padding, itemSize, count} = input;
+    if (!integer(width, 160, 1920) || !integer(secondWidth, 160, 1920) || width === secondWidth ||
+        !integer(gap, 0, 96) || !integer(padding, 0, 96) || !integer(itemSize, 16, 240) ||
+        !integer(count, 3, 12) || Math.min(width, secondWidth) < 2 * padding + itemSize)
+      throw new Error('Для проверки переноса нужны две разные ширины, промежуток, отступ, размер элемента и от трёх до двенадцати элементов.');
+    return {kind:'layout_wrap', width, secondWidth, gap, padding, itemSize, count};
   }
   if (input?.kind === 'grid_resize') {
     const {width, secondWidth, columns, margin, gutter, rowHeight} = input;
@@ -1184,6 +1192,7 @@ async function applyExam(args) {
     const grid = spec.kind === 'grid_resize';
     const sharedColor = spec.kind === 'shared_variable';
     const reflow = spec.kind === 'text_reflow';
+    const wrap = spec.kind === 'layout_wrap';
     let variable = null;
     if (sharedColor) {
       collection = figma.variables.createVariableCollection('Практика · ' + args.attempt_id);
@@ -1194,10 +1203,10 @@ async function applyExam(args) {
       frame.setPluginData(EXAM_VARIABLE,variable.id);
       frame.setPluginData(EXAM_COLLECTION,collection.id);
     }
-    frame.name = (grid ? 'Grid · ' : sharedColor ? 'Переменная · ' : reflow ? 'Карточка · ' : 'Auto Layout · ') + args.attempt_id;
+    frame.name = (grid ? 'Grid · ' : sharedColor ? 'Переменная · ' : reflow ? 'Карточка · ' : wrap ? 'Перенос · ' : 'Auto Layout · ') + args.attempt_id;
     frame.x = 40;
     frame.y = y;
-    frame.layoutMode = grid ? 'GRID' : sharedColor ? 'HORIZONTAL' : reflow ? 'VERTICAL' : spec.direction;
+    frame.layoutMode = grid ? 'GRID' : sharedColor ? 'HORIZONTAL' : reflow ? 'VERTICAL' : wrap ? 'HORIZONTAL' : spec.direction;
     if (grid) {
       const rows = Math.max(...spec.tiles.map(tile => tile.row)) + 1;
       frame.resize(spec.width, 2 * spec.margin + rows * spec.rowHeight + (rows - 1) * spec.gutter);
@@ -1213,6 +1222,13 @@ async function applyExam(args) {
       frame.resize(spec.width, 80);
       frame.counterAxisSizingMode = 'FIXED';
       frame.primaryAxisSizingMode = 'AUTO';
+    } else if (wrap) {
+      frame.resize(spec.width, 2 * spec.padding + spec.itemSize);
+      frame.layoutWrap = 'WRAP';
+      frame.primaryAxisSizingMode = 'FIXED';
+      frame.counterAxisSizingMode = 'AUTO';
+      frame.itemSpacing = spec.gap;
+      frame.counterAxisSpacing = spec.gap;
     } else {
       frame.primaryAxisSizingMode = 'AUTO';
       frame.counterAxisSizingMode = 'AUTO';
@@ -1223,7 +1239,7 @@ async function applyExam(args) {
     frame.fills = [{type:'SOLID', color:{r:0.12,g:0.16,b:0.22}}];
     reportExamStep(args.attempt_id, sharedColor ? 'Создана общая цветовая переменная' : 'Настроены направление, интервалы и отступы', frame);
     if (reflow) await createReflowText(frame, spec, createdChildren);
-    for (const child of grid ? spec.tiles : sharedColor ? spec.items : spec.children || []) {
+    for (const child of grid ? spec.tiles : sharedColor ? spec.items : wrap ? Array.from({length: spec.count}, (_, i) => ({name: 'Элемент ' + (i + 1), width: spec.itemSize, height: spec.itemSize})) : spec.children || []) {
       const node = figma.createRectangle();
       createdChildren.push(node);
       if (grid) {
@@ -1266,7 +1282,7 @@ async function ownedExamFrame(args) {
 async function resizeExam(args) {
   const {page, node} = await ownedExamFrame(args);
   const spec = examSpec(JSON.parse(node.getPluginData(EXAM_REQUEST)));
-  const layout = {grid_resize:'GRID',text_reflow:'VERTICAL'}[spec.kind];
+  const layout = {grid_resize:'GRID',text_reflow:'VERTICAL',layout_wrap:'HORIZONTAL'}[spec.kind];
   if (!layout || node.layoutMode !== layout || ![spec.width,spec.secondWidth].includes(node.width))
     throw new Error('Фрейм изменился или не предназначен для проверки ширины.');
   if (node.width !== spec.secondWidth) node.resize(spec.secondWidth, node.height);
@@ -1281,6 +1297,14 @@ async function observeExam(args) {
   const spec = JSON.parse(node.getPluginData(EXAM_REQUEST));
   if (spec.kind === 'shared_variable') return observeVariable(args,page,node,spec);
   if (spec.kind === 'text_reflow') return observeReflow(args,page,node,spec);
+  if (spec.kind === 'layout_wrap') {
+    const stage = node.width === spec.width ? 'initial' : node.width === spec.secondWidth ? 'resized' : 'changed';
+    const rows = new Set(node.children.map(n => Math.round(n.y))).size;
+    return {...examReceipt(args,page,node), kind:'layout_wrap', stage, layoutMode:node.layoutMode, layoutWrap:node.layoutWrap,
+      width:node.width, height:node.height, itemSpacing:node.itemSpacing, counterAxisSpacing:node.counterAxisSpacing,
+      padding:[node.paddingTop,node.paddingRight,node.paddingBottom,node.paddingLeft], rows,
+      children:node.children.map(n => ({id:n.id,name:n.name,type:n.type,x:n.x,y:n.y,width:n.width,height:n.height}))};
+  }
   if (spec.kind === 'grid_resize') {
     const tracks = sizes => sizes.map(track => ({type:track.type, value:track.value}));
     const grid = node.layoutMode === 'GRID';
