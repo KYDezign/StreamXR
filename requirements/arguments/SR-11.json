@@ -1,0 +1,18 @@
+{
+    "evidence":  [
+                     "cargo test --offline --lib",
+                     "lesson_score::score_tests::padding_full_match_is_hundred",
+                     "wrong_padding_is_not_complete",
+                     "reflow_requires_exact_text",
+                     "variable_needs_one_alias_for_all",
+                     "empty_receipt_is_zero"
+                 ],
+    "method":  "испытание",
+    "statement":  "Оператор видит точность выполнения урока без внешнего наставника",
+    "version":  "0.20.4",
+    "requirement":  "SR-11",
+    "at":  "2026-12-07T11:11:52",
+    "clause":  "hull:7.3",
+    "argument":  "lesson_score::score сравнивает измерения figma_exam_observe с заданием: направление, интервалы, отступы, имена и размеры элементов, колонки и промежутки сетки, высоту строк, размещение плиток, точный текст, авторазмер, одну переменную на все слои. Приёмка только при 100 процентах. LLM не участвует.",
+    "result":  "passed"
+}
