@@ -1,5 +1,5 @@
 {
-    "version":  "0.21.0",
+    "version":  "0.21.1",
     "result":  "passed",
     "method":  "испытание",
     "statement":  "Ядро читает и пишет каталог обучения без внешнего интерпретатора",
@@ -7,7 +7,8 @@
     "requirement":  "SR-14",
     "evidence":  [
                      "cargo test core_db::db_tests",
-                     "отсутствие course_py в четырёх командах"
+                     "cargo test core_db::source_tests",
+                     "course_py в пути данных = 0"
                  ],
-    "argument":  "rusqlite со встроенным SQLite; core_db::report/accept/review работают напрямую; команды study_sources_report, lesson_report, lesson_accept, lesson_review больше не запускают python.exe."
+    "argument":  "core_db на rusqlite обслуживает report, accept, review, add_source; команды study_sources_report, study_source_add, lesson_report, lesson_accept, lesson_review не запускают python.exe."
 }
