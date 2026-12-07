@@ -60,7 +60,7 @@ export default function FigmaCourseProgress({ openAbility, agents = [] }) {
       if (data.status === 'fulfilled') setReport(data.value);
       setWarning(data.status === 'rejected' ? 'Не удалось обновить учебный журнал.' : '');
       if (running.status === 'fulfilled') setRuntime(running.value);
-      if (running.status === 'fulfilled' && running.value?.enabled) { invoke('course_research_step').catch(() => {}); }
+      /* Учебные процессы выключены. */
       invoke('study_sources_report').then(v => { if (!closed) setSources(v); }).catch(() => {});
       invoke('lesson_report').then(v => { if (!closed) setLessonData(v); }).catch(() => {});
       invoke('learning_trace').then(v => { if (!closed) setTrace(v); }).catch(() => {});

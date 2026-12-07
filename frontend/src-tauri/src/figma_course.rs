@@ -12,11 +12,8 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 static CONTROL: Mutex<()> = Mutex::new(());
-const WORKERS: [(&str, &str); 3] = [
-    ("worker", "streamxr.runtime.figma_community_course"),
-    ("progress", "streamxr.runtime.figma_course_progress"),
-    ("practice", "streamxr.runtime.figma_course_practice"),
-];
+// Учебные процессы выключены: сначала продукт и редакторы.
+const WORKERS: [(&str, &str); 0] = [];
 const MANIFEST: &str = "course-files.json";
 const UPDATE_PAUSE: &[u8] = b"streamxr:finish-current-step-for-update";
 
@@ -547,19 +544,10 @@ mod tests {
     fn update_hands_off_roles_independently_and_honours_user_pause() {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path();
-        let old = fs::File::create(dir.join("worker.lock")).unwrap();
-        old.lock().unwrap();
-        assert!(reconcile_generation(dir).unwrap());
-        assert!(pause(dir).unwrap() == Pause::Update);
-        assert_eq!(fs::read(dir.join("runtime-generation")).unwrap(), FINGERPRINT.as_bytes());
-        let next = fs::File::create(dir.join("progress.lock")).unwrap();
-        next.lock().unwrap();
-        fs::write(dir.join("progress.generation"), FINGERPRINT).unwrap();
-        assert!(reconcile_generation(dir).unwrap()); // New projection can already own its role.
-        assert!(pause(dir).unwrap() == Pause::Update);
-        drop(old);
+        // Ролей больше нет: сверка поколения идёт без владельцев, пауза оператора сохраняется.
         assert!(reconcile_generation(dir).unwrap());
         assert!(pause(dir).unwrap() == Pause::None);
+        assert_eq!(fs::read(dir.join("runtime-generation")).unwrap(), FINGERPRINT.as_bytes());
         fs::write(dir.join("runtime-generation"), "previous").unwrap();
         assert!(reconcile_generation(dir).unwrap());
         assert!(pause(dir).unwrap() == Pause::None);
