@@ -12,6 +12,7 @@ mod figma_course;
 mod core_gate;
 mod learning_nav;
 mod core_db;
+mod study_intake;
 mod source_link;
 mod lesson_score;
 mod figma_startup;
@@ -2079,6 +2080,8 @@ pub fn run() {
             figma_course::lesson_accept,
             figma_course::lesson_review,
             figma_course::learning_kickstart, figma_course::learning_trace,
+            figma_course::study_plan_create, figma_course::study_plan_list, figma_course::study_plan_start,
+            figma_course::study_subscribe, figma_course::study_check_updates,
             figma_course::learning_context, figma_course::core_architecture,
             learning_nav::learning_open, learning_nav::learning_open_browser,
             figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,

@@ -840,3 +840,32 @@ pub(crate) fn core_architecture(app: AppHandle) -> Result<Value, String> {
     let text = std::fs::read_to_string(&path).map_err(|e| format!("Модель архитектуры недоступна: {}", e))?;
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
+#[tauri::command]
+pub(crate) async fn study_plan_create(app: AppHandle, url: String) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_intake::create(&db, &url).await
+}
+
+#[tauri::command]
+pub(crate) async fn study_plan_list(app: AppHandle) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_intake::list(&db)
+}
+
+#[tauri::command]
+pub(crate) async fn study_plan_start(app: AppHandle, plan_id: String) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_intake::start(&db, &plan_id)
+}
+
+#[tauri::command]
+pub(crate) async fn study_subscribe(app: AppHandle, url: String) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_intake::subscribe(&db, &url)
+}
+
+#[tauri::command]
+pub(crate) async fn study_check_updates(app: AppHandle) -> Result<Value, String> {
+    let db = folder(&profile(&app)?).join("catalog.sqlite3");
+    crate::study_intake::check(&db).await
+}

@@ -7,6 +7,7 @@ const TABS = [
   { id: 'practice', label: 'Практика' },
   { id: 'review', label: 'Проверка' },
   { id: 'process', label: 'Процесс' },
+  { id: 'plan', label: 'Задание' },
   { id: 'context', label: 'Контекст' }
 ];
 
@@ -36,7 +37,7 @@ function Badge({ state }) {
   return <span className={'sx-badge ' + cls}>{label}</span>;
 }
 
-export default function LearningPanel({ lessons, sources, trace, context, arch, busy, onOpen, onShow, onReview, onAddSource, onKickstart }) {
+export default function LearningPanel({ lessons, sources, trace, context, arch, plans, busy, onOpen, onShow, onReview, onAddSource, onKickstart, onPlanStart, onSubscribe, onCheckUpdates }) {
   const [tab, setTab] = useState('lessons');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -57,7 +58,8 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
     practice: attempts.length,
     review: pending.length,
     process: (trace?.events ?? []).length,
-    context: (context?.attempts ?? []).length
+    context: (context?.attempts ?? []).length,
+    plan: (plans?.plans ?? []).length
   };
 
   const filteredSources = useMemo(() => {
@@ -222,6 +224,54 @@ export default function LearningPanel({ lessons, sources, trace, context, arch, 
         </div>
       )}
 
+      {tab === 'plan' && (
+        <div className="sx-list">
+          <div className="sx-toolbar">
+            <button className="sx-btn" disabled={busy} onClick={onCheckUpdates}>Проверить обновления источников</button>
+            <span className="sx-note">планов: <b>{(plans?.plans ?? []).length}</b> · подписок: <b>{(plans?.subscriptions ?? []).length}</b></span>
+          </div>
+          {(plans?.plans ?? []).length === 0 && <div className="sx-empty"><b>Заданий пока нет</b>Вставь ссылку в поле «Источник знаний» и нажми «Добавить» — ядро разберёт материал, сравнит с имеющимися навыками и составит бэклог уроков.</div>}
+          {(plans?.plans ?? []).map(p => {
+            const tp = (plans?.topics ?? []).filter(x => x.plan_id === p.id);
+            const ls = (plans?.lessons ?? []).filter(x => x.plan_id === p.id);
+            const done = ls.filter(x => x.percent === 100).length;
+            const sub = (plans?.subscriptions ?? []).some(s => s.url === p.source_url);
+            return <article className="sx-card" key={p.id}>
+              <div className="sx-card-top">
+                <div style={{flex:1,minWidth:0}}>
+                  <div className="sx-card-title">{p.title || p.source_url}</div>
+                  <button className="sx-link" onClick={() => onOpen(p.source_url)}>{p.source_url}</button>
+                  <div className="sx-card-sub" style={{marginTop:5}}><b>Цель:</b> {p.goal}</div>
+                  <div className="sx-card-sub"><b>Ожидаемый результат:</b> {p.expected_result}</div>
+                </div>
+                <Badge state={p.state} />
+              </div>
+              <div className="sx-crit">
+                {tp.map((x,i) => <div className="sx-crit-row" key={i}>
+                  <span className={'sx-crit-mark ' + (x.verdict === 'known' ? 'is-ok' : 'is-bad')}>{x.verdict === 'known' ? '✓' : (x.verdict === 'compare' ? '⇄' : '+')}</span>
+                  <span><b>{x.topic}</b>
+                    <div className="sx-crit-val">{x.rationale}</div>
+                    {x.verdict === 'compare' && x.existing_skill && <div className="sx-crit-val">Текущий навык: {x.existing_skill} · совпадение {Math.round((x.similarity||0)*100)}%</div>}
+                  </span>
+                </div>)}
+              </div>
+              {ls.length > 0 && <div className="sx-todo">
+                <b>Бэклог уроков · {done} из {ls.length} при 100%</b>
+                {ls.map(x => <div key={x.ordinal}>{x.ordinal}. {x.title} — {x.task} <span style={{opacity:.7}}>({x.percent}%)</span></div>)}
+              </div>}
+              <div className="sx-toolbar" style={{marginTop:9}}>
+                {p.state !== 'running' && <button className="sx-btn is-primary is-sm" disabled={busy} onClick={() => onPlanStart(p.id)}>Начать обучение</button>}
+                {!sub && <button className="sx-btn is-sm" disabled={busy} onClick={() => onSubscribe(p.source_url)}>Подписаться на источник</button>}
+                {sub && <span className="sx-badge is-ok">подписка активна</span>}
+              </div>
+            </article>;
+          })}
+          {(plans?.subscriptions ?? []).some(s => s.new_items > 0) && <div className="sx-todo">
+            <b>В источниках появилось новое</b>
+            {plans.subscriptions.filter(s => s.new_items > 0).map(s => <div key={s.url}>{s.url} — добавь как задание, чтобы разобрать новые темы</div>)}
+          </div>}
+        </div>
+      )}
       {tab === 'context' && (
         <div className="sx-list">
           <div className="sx-card">
