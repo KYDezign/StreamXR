@@ -220,3 +220,75 @@ mod report_tests {
         assert!(r.contains("а не моя архитектура"));
     }
 }
+pub fn facts(v: &Value) -> String {
+    let n = |k: &str| v.get(k).and_then(|x| x.as_u64()).unwrap_or(0);
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let mut mods: Vec<(String, u64)> = v.get("modules").and_then(|x| x.as_array()).map(|a| {
+        a.iter().filter_map(|m| Some((m.get("module").and_then(|x| x.as_str())?.to_string(),
+                                     m.get("lines").and_then(|x| x.as_u64()).unwrap_or(0)))).collect()
+    }).unwrap_or_default();
+    mods.sort_by(|a, b| b.1.cmp(&a.1));
+    let top: Vec<String> = mods.iter().take(8).map(|(m, l)| format!("{}={}", m, l)).collect();
+    let port = |k: &str| v.get("transports").and_then(|t| t.get(k)).and_then(|x| x.get("listening")).and_then(|x| x.as_bool()).unwrap_or(false);
+    let counts = v.get("catalogCounts").map(|x| x.to_string()).unwrap_or_else(|| String::from("{}"));
+    let viol = v.get("architecture").and_then(|a| a.get("openViolations")).and_then(|x| x.as_array()).map(|a| a.len()).unwrap_or(0);
+    let engine = v.get("storage").and_then(|x| x.get("engine")).and_then(|x| x.as_str()).unwrap_or("неизвестно");
+    format!(
+        "ЗАМЕР ЯДРА (факты, не готовый ответ). продукт={} версия={} оболочка={}. модулейRust={} строк={}. крупные: {}. MCP8766={} relay8765={}. хранилище={}. каталог={} процессовFigma={} открытыхНарушений={} примечание=Figma/Blender/Unreal это адаптеры инструментов, не состав ядра; наставникCodex удалён, приёмка детерминированная.",
+        s("product"), s("version"), s("shell"), n("moduleCount"), n("totalLines"),
+        top.join(" "),
+        if port("mcp") { "слушает" } else { "не_слушает" },
+        if port("relay") { "слушает" } else { "не_слушает" },
+        engine, counts, n("figmaProcesses"), viol
+    )
+}
+
+#[tauri::command]
+pub(crate) fn core_self_facts(app: AppHandle) -> Result<String, String> {
+    let v = measure(&app)?;
+    Ok(facts(&v))
+}
+
+#[cfg(test)]
+mod facts_tests {
+    use super::facts;
+    use serde_json::json;
+
+    fn sample() -> serde_json::Value {
+        json!({
+            "product":"СТРИМ","version":"0.25.3","shell":"Tauri v2",
+            "moduleCount":32,"totalLines":12424,"figmaProcesses":14,
+            "modules":[{"module":"lib","lines":2135},{"module":"core_store","lines":1658},
+                       {"module":"figma_course","lines":905},{"module":"core_db","lines":300}],
+            "transports":{"mcp":{"listening":true},"relay":{"listening":false}},
+            "storage":{"engine":"SQLite через rusqlite"},
+            "catalogCounts":{"sources":243,"notes":32},
+            "architecture":{"openViolations":[1,2,3],"rustModules":[]}
+        })
+    }
+
+    #[test]
+    fn facts_carry_all_measured_numbers() {
+        let f = facts(&sample());
+        assert!(f.contains("модулейRust=32"));
+        assert!(f.contains("строк=12424"));
+        assert!(f.contains("MCP8766=слушает"));
+        assert!(f.contains("relay8765=не_слушает"));
+        assert!(f.contains("rusqlite"));
+        assert!(f.contains("243"));
+        assert!(f.contains("открытыхНарушений=3"));
+    }
+
+    #[test]
+    fn facts_fit_the_injection_window() {
+        let f = facts(&sample());
+        assert!(f.chars().count() < 1200, "факты слишком длинные: {}", f.chars().count());
+    }
+
+    #[test]
+    fn facts_are_not_a_ready_answer() {
+        let f = facts(&sample());
+        assert!(f.contains("не готовый ответ"));
+        assert!(!f.contains("Я — ИИ-помощник"));
+    }
+}

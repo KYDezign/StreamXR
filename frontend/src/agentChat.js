@@ -28,7 +28,7 @@ function sxFactFromTool(target, label, text, connector) {
   try {
     if (connector !== 'core') return 0;
     if (!Array.isArray(target)) return 0;
-    const fact = String(text || '').slice(0, 1200);
+    const fact = String(text || '').slice(0, 3000);
     if (!fact) return 0;
     target.push({ role: 'system', content: 'ФАКТ ОТ ИНСТРУМЕНТА ' + String(label || '') + '. Отвечай по этим данным, с числами и именами. Не подменяй их общими словами о себе: ' + fact });
     return fact.length;
@@ -479,7 +479,7 @@ async function log(taskId, type, data, required = false) {
         return JSON.stringify(selectLessonEvidence(report, call.arguments?.id));
       }
       if (call.tool === 'arsenal') return JSON.stringify(arsenalResource(call.arguments));
-    if (call.tool === 'self') return JSON.stringify(await invoke('core_self'));
+    if (call.tool === 'self') return await invoke('core_self_facts');
       const commands = { info: 'sx_knowledge_info', list: 'sx_knowledge_list', read: 'sx_knowledge_read' };
       if (!commands[call.tool]) throw new Error('Нет внутреннего инструмента ' + call.tool);
       const args = { ...(call.arguments || {}) };
