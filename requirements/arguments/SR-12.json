@@ -1,0 +1,14 @@
+{
+    "version":  "0.20.5",
+    "result":  "passed",
+    "method":  "испытание",
+    "statement":  "Ядро принимает урок только при полном совпадении критериев, без внешнего наставника",
+    "clause":  "hull:7.3",
+    "requirement":  "SR-12",
+    "evidence":  [
+                     "cargo test lesson_score::score_tests",
+                     "WORKERS содержит 3 роли",
+                     "автоприёмка в lesson_report"
+                 ],
+    "argument":  "lesson_score даёт процент; lesson_report автоматически принимает попытку при complete=true; lesson_accept отказывает при неполном совпадении; worker наставника удалён из WORKERS."
+}
