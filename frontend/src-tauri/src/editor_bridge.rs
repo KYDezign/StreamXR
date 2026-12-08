@@ -83,7 +83,7 @@ pub fn matches_known(name: &str) -> Option<String> {
 pub fn program_roots() -> Vec<PathBuf> {
     let mut out = Vec::new();
     for letter in b'A'..=b'Z' {
-        let drive = PathBuf::from(format!("{}:", letter as char));
+        let drive = PathBuf::from(format!("{}:\\", letter as char));
         if !drive.is_dir() { continue; }
         for sub in ["Program Files", "Program Files (x86)", "Programs"] {
             out.push(drive.join(sub));
@@ -561,8 +561,33 @@ pub fn find_bridge_root(start: &Path) -> Option<PathBuf> {
 }
 
 pub fn bridge_root() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    find_bridge_root(exe.parent()?)
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if let Some(found) = find_bridge_root(dir) { return Some(found); }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        if let Some(found) = find_bridge_root(&cwd) { return Some(found); }
+    }
+    None
+}
+
+fn relay_ping(port: u16) -> Value {
+    let mut stream = match TcpStream::connect(("127.0.0.1", port)) {
+        Ok(s) => s,
+        Err(error) => return json!({"reachable": false, "error": error.to_string()}),
+    };
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(700)));
+    let crlf = std::str::from_utf8(&[13u8, 10u8]).unwrap_or(" ");
+    let request = format!("GET /ping HTTP/1.1{c}Host: 127.0.0.1{c}Connection: close{c}{c}", c = crlf);
+    if stream.write_all(request.as_bytes()).is_err() { return json!({"reachable": false}); }
+    let mut buf = Vec::new();
+    let _ = stream.read_to_end(&mut buf);
+    let text = String::from_utf8_lossy(&buf).to_string();
+    let split = format!("{}{}", crlf, crlf);
+    let body = text.split_once(&split).map(|(_, b)| b.to_string()).unwrap_or_default();
+    let parsed: Value = serde_json::from_str(body.trim()).unwrap_or(Value::Null);
+    json!({"reachable": true, "body": parsed})
 }
 
 fn fingerprint(path: &Path) -> String {
@@ -633,6 +658,7 @@ pub fn plugin_manifest() -> Value {
             "pluginVersion": root.as_ref().map(|r| plugin_version(id, r)).unwrap_or_default(),
             "relayPort": port,
             "relayAlive": ping(port),
+            "relayInfo": relay_ping(port),
             "sessions": sessions,
             "connected": sessions > 0,
             "tools": e["tools"],
@@ -796,5 +822,15 @@ mod discover_tests {
         assert_eq!(super::version_from(ue, ""), "5.8");
         let plain = std::path::Path::new("C:\\Users\\x\\AppData\\Local\\Figma\\Figma.exe");
         assert_eq!(super::version_from(plain, "124.5.6"), "124.5.6");
+    }
+
+    #[test]
+    fn drive_roots_are_absolute() {
+        for root in super::program_roots() {
+            let text = root.to_string_lossy().to_string();
+            assert!(text.len() >= 3, "корень короткий: {}", text);
+            assert!(text.as_bytes()[1] == b':', "нет диска: {}", text);
+            assert!(text.as_bytes()[2] == b'\\', "путь драйв-относительный: {}", text);
+        }
     }
 }

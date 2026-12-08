@@ -23,6 +23,11 @@ RESOURCES = {
     "STREAMXR_BRIDGE_CODE_SHA256": ("../../figma-bridge/code.js", "resources/plugins/figma/code.js"),
     "STREAMXR_BRIDGE_UI_SHA256": ("../../figma-bridge/ui.html", "resources/plugins/figma/ui.html"),
     "STREAMXR_BRIDGE_MANIFEST_SHA256": ("../../figma-bridge/manifest.json", "resources/plugins/figma/manifest.json"),
+    "STREAMXR_BLENDER_BRIDGE_SHA256": ("../../blender-bridge/streamxr_blender.py", "resources/editors/blender-bridge/streamxr_blender.py"),
+    "STREAMXR_BLENDER_INIT_SHA256": ("../../blender-bridge/init_blender.py", "resources/editors/blender-bridge/init_blender.py"),
+    "STREAMXR_UNREAL_BRIDGE_SHA256": ("../../unreal-bridge/streamxr_unreal.py", "resources/editors/unreal-bridge/streamxr_unreal.py"),
+    "STREAMXR_UNREAL_INIT_SHA256": ("../../unreal-bridge/init_unreal.py", "resources/editors/unreal-bridge/init_unreal.py"),
+    "STREAMXR_UNREAL_UPLUGIN_SHA256": ("../../unreal-bridge/StreamXRBridge.uplugin", "resources/editors/unreal-bridge/StreamXRBridge.uplugin"),
     "STREAMXR_ICON_SHA256": ("icons/icon.ico", "resources/brand/stream-mark.ico"),
 }
 

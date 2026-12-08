@@ -1445,7 +1445,7 @@ function FigmaBridgeCard() {
   })[panel.state];
   return (
     <div className="conn">
-      <PluginsPanel />
+      <PluginsPanel figmaStatus={st} />
       <div className="conn-head">
         <span className={`dot ${st?.plugin ? 'ok' : ''}`}>Figma · нативный мост</span>
         <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>

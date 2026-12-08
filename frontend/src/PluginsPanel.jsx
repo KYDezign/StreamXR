@@ -1,114 +1,158 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import './PluginsPanel.css';
 
-function Badge({ ok, children }) {
-  return <span className={'sx-badge ' + (ok ? 'is-ok' : 'is-off')}>{children}</span>;
+const MARK = { figma: 'F', blender: 'B', unreal: 'U' };
+
+function Chip({ tone, children }) {
+  return <span className={'sx-plug-chip' + (tone ? ' is-' + tone : '')}>{children}</span>;
 }
 
-export default function PluginsPanel() {
+function Flow({ relay, connected }) {
+  return (
+    <div className="sx-plug-flow">
+      <span className="sx-plug-node"><i className="sx-plug-dot is-on" />Ядро</span>
+      <span className="sx-plug-link" />
+      <span className="sx-plug-node"><i className={'sx-plug-dot' + (relay ? ' is-on' : '')} />Реле</span>
+      <span className="sx-plug-link" />
+      <span className="sx-plug-node"><i className={'sx-plug-dot' + (connected ? ' is-on' : '')} />Плагин</span>
+    </div>
+  );
+}
+
+export default function PluginsPanel({ figmaStatus }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState('');
   const [probe, setProbe] = useState({});
   const [error, setError] = useState('');
+  const timer = useRef(null);
 
   const load = async (force) => {
     setBusy('load'); setError('');
-    try {
-      const view = await invoke(force ? 'plugin_refresh' : 'plugin_state');
-      setData(view);
-    } catch (e) { setError(String(e)); }
+    try { setData(await invoke(force ? 'plugin_refresh' : 'plugin_state')); }
+    catch (e) { setError(String(e)); }
     setBusy('');
   };
 
   useEffect(() => { load(false); }, []);
+  useEffect(() => {
+    timer.current = setInterval(() => { load(false); }, 9000);
+    return () => clearInterval(timer.current);
+  }, []);
 
-  const launch = async (id) => {
+  const open = async (id) => {
     setBusy(id); setError('');
-    try { await invoke('editor_launch', { editor: id }); }
-    catch (e) { setError(String(e)); }
+    try {
+      if (id === 'figma') await invoke('figma_open_desktop', {});
+      else await invoke('editor_launch', { editor: id });
+    } catch (e) { setError(String(e)); }
     setBusy('');
-    setTimeout(() => load(false), 4000);
+    setTimeout(() => load(false), 5000);
   };
 
   const check = async (id) => {
     setBusy(id); setError('');
     try {
       const answer = await invoke('editor_probe', { editor: id });
-      setProbe((prev) => ({ ...prev, [id]: answer }));
+      setProbe((prev) => Object.assign({}, prev, { [id]: answer }));
     } catch (e) { setError(String(e)); }
     setBusy('');
+    load(false);
   };
 
   const plugins = (data && data.plugins) || [];
+  const isLive = (p) => (p.id === 'figma' ? !!(figmaStatus && figmaStatus.plugin) : p.connected);
+  const live = plugins.filter(isLive).length;
 
   return (
-    <section className="sx-card">
-      <header className="sx-card-head">
-        <h3>Плагины редакторов</h3>
-        <button className="sx-btn" disabled={busy === 'load'} onClick={() => load(true)}>
+    <section className="sx-plug-wrap">
+      <header className="sx-plug-head">
+        <i className={'sx-plug-pulse' + (live ? '' : ' is-off')} />
+        <div>
+          <div className="sx-plug-title">Плагины редакторов</div>
+          <div className="sx-plug-sub">
+            Пути установок не зашиты: ядро читает реестр Windows, каталоги программ и PATH.
+            Проверка коннектора — это ответ плагина, а не наличие файла.
+          </div>
+        </div>
+        <span className="sx-plug-spacer" />
+        <Chip tone={live ? 'ok' : 'warn'}>{live + ' из ' + plugins.length + ' на связи'}</Chip>
+        <button className="sx-plug-btn is-primary" disabled={busy === 'load'} onClick={() => load(true)}>
           {busy === 'load' ? 'Ищу…' : 'Найти заново'}
         </button>
       </header>
-      <p className="sx-hint">
-        Пути установок не зашиты: ядро читает реестр Windows, каталоги программ и PATH.
-        Проверка коннектора — это ответ плагина, а не наличие файла.
-      </p>
-      {error ? <div className="sx-error">{error}</div> : null}
-      {plugins.map((p) => {
-        const tools = p.tools || [];
-        const write = p.writeTools || [];
-        const files = p.files || [];
-        const answer = probe[p.id];
-        return (
-          <article key={p.id} className="sx-plugin">
-            <div className="sx-plugin-head">
-              <strong>{p.name}</strong>
-              <Badge ok={p.installed}>{p.installed ? 'найден' : 'не найден'}</Badge>
-              <Badge ok={p.relayAlive}>{'реле ' + p.relayPort}</Badge>
-              <Badge ok={p.connected}>{p.connected ? 'плагин на связи' : 'плагин не подключён'}</Badge>
-            </div>
-            <dl className="sx-plugin-facts">
-              <div><dt>Вендор</dt><dd>{p.vendor || '—'}</dd></div>
-              <div><dt>Версия редактора</dt><dd>{p.editorVersion || '—'}</dd></div>
-              <div><dt>Версия плагина</dt><dd>{p.pluginVersion || '—'}</dd></div>
-              <div><dt>Откуда найден</dt><dd>{p.origin || '—'}</dd></div>
-              <div><dt>Исполняемый файл</dt><dd className="sx-path">{p.exe || '—'}</dd></div>
-              <div><dt>Инструментов</dt><dd>{tools.length + ' (запись: ' + write.length + ')'}</dd></div>
-              <div><dt>Сессий</dt><dd>{p.sessions}</dd></div>
-              <div><dt>Запуск</dt><dd className="sx-path">{(p.launch || []).join(' ') || 'вручную'}</dd></div>
-            </dl>
-            <details>
-              <summary>Файлы плагина ({files.filter((f) => f.present).length + ' из ' + files.length})</summary>
-              <ul className="sx-files">
-                {files.map((f) => (
-                  <li key={f.path}>
-                    <span className="sx-path">{f.path}</span>
-                    <span>{f.present ? f.bytes + ' Б' : 'отсутствует'}</span>
-                    <span className="sx-hash">{f.fingerprint ? f.fingerprint.slice(0, 12) : '—'}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-            <details>
-              <summary>Инструментарий</summary>
-              <ul className="sx-tools">
-                {tools.map((t) => (
-                  <li key={t}>{t}{write.indexOf(t) >= 0 ? ' · запись' : ' · чтение'}</li>
-                ))}
-              </ul>
-            </details>
-            <div className="sx-plugin-actions">
-              <button className="sx-btn is-primary" disabled={!!busy || !p.installed} onClick={() => launch(p.id)}>Открыть</button>
-              <button className="sx-btn" disabled={!!busy} onClick={() => check(p.id)}>Проверить</button>
-              {p.download ? <a className="sx-btn" href={p.download} target="_blank" rel="noreferrer">Скачать редактор</a> : null}
-            </div>
-            {answer ? (
-              <pre className="sx-probe">{JSON.stringify(answer, null, 2)}</pre>
-            ) : null}
-          </article>
-        );
-      })}
-      {data && data.bridgeRoot ? <p className="sx-hint">Корень мостов: <span className="sx-path">{data.bridgeRoot}</span></p> : null}
+
+      {error ? <div className="sx-plug-err">{error}</div> : null}
+
+      <div className="sx-plug-grid">
+        {plugins.map((p) => {
+          const connected = isLive(p);
+          const tools = p.tools || [];
+          const write = p.writeTools || [];
+          const files = p.files || [];
+          const present = files.filter((f) => f.present).length;
+          const answer = probe[p.id];
+          const info = p.relayInfo && p.relayInfo.body;
+          return (
+            <article className="sx-plug-card" data-editor={p.id} key={p.id}>
+              <div className="sx-plug-name">
+                <span className="sx-plug-mark">{MARK[p.id] || '?'}</span>
+                {p.name}
+              </div>
+              <div className="sx-plug-chips">
+                <Chip tone={p.installed ? 'ok' : 'bad'}>{p.installed ? 'найден' : 'не найден'}</Chip>
+                <Chip tone={p.relayAlive ? 'ok' : 'bad'}>{'реле ' + p.relayPort}</Chip>
+                <Chip tone={connected ? 'ok' : 'warn'}>{connected ? 'плагин на связи' : 'плагин не подключён'}</Chip>
+                <Chip tone={files.length && present === files.length ? 'ok' : 'bad'}>{present + '/' + files.length + ' файлов'}</Chip>
+              </div>
+              <Flow relay={p.relayAlive} connected={connected} />
+              <dl className="sx-plug-facts">
+                <div><dt>Вендор</dt><dd>{p.vendor || '—'}</dd></div>
+                <div><dt>Версия редактора</dt><dd>{p.editorVersion || '—'}</dd></div>
+                <div><dt>Версия плагина</dt><dd>{p.pluginVersion || '—'}</dd></div>
+                <div><dt>Откуда найден</dt><dd>{p.origin || '—'}</dd></div>
+                <div className="sx-plug-wide"><dt>Исполняемый файл</dt><dd className="sx-plug-mono">{p.exe || '—'}</dd></div>
+                <div><dt>Инструментов</dt><dd>{tools.length + ' (запись ' + write.length + ')'}</dd></div>
+                <div><dt>Сессий</dt><dd>{p.id === 'figma' ? (connected ? 1 : 0) : p.sessions}</dd></div>
+                <div className="sx-plug-wide"><dt>Запуск</dt><dd className="sx-plug-mono">{(p.launch || []).join(' ') || 'кнопкой моста Figma'}</dd></div>
+              </dl>
+              <details className="sx-plug-det">
+                <summary>Файлы плагина</summary>
+                <ul className="sx-plug-files">
+                  {files.map((f) => (
+                    <li key={f.path} className={f.present ? '' : 'is-missing'}>
+                      <span className="sx-plug-mono">{f.path}</span>
+                      <span>{f.present ? f.bytes + ' Б' : 'нет'}</span>
+                      <span className="sx-plug-hash">{f.fingerprint ? f.fingerprint.slice(0, 10) : '—'}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <details className="sx-plug-det">
+                <summary>Инструментарий</summary>
+                <div className="sx-plug-tools">
+                  {tools.map((t) => (
+                    <span key={t} className={'sx-plug-tool' + (write.indexOf(t) >= 0 ? ' is-write' : '')}>{t}</span>
+                  ))}
+                </div>
+              </details>
+              {info ? (
+                <details className="sx-plug-det">
+                  <summary>Ответ реле</summary>
+                  <pre className="sx-plug-probe">{JSON.stringify(info, null, 2)}</pre>
+                </details>
+              ) : null}
+              <div className="sx-plug-actions">
+                <button className="sx-plug-btn is-primary" disabled={!!busy || !p.installed} onClick={() => open(p.id)}>Открыть</button>
+                <button className="sx-plug-btn" disabled={!!busy} onClick={() => check(p.id)}>Проверить</button>
+                {p.download ? <a className="sx-plug-btn" href={p.download} target="_blank" rel="noreferrer">Скачать</a> : null}
+              </div>
+              {answer ? <pre className="sx-plug-probe">{JSON.stringify(answer, null, 2)}</pre> : null}
+            </article>
+          );
+        })}
+      </div>
+      {data && data.bridgeRoot ? <div className="sx-plug-sub">Корень мостов: <span className="sx-plug-mono">{data.bridgeRoot}</span></div> : null}
     </section>
   );
 }
