@@ -289,8 +289,36 @@ pub fn default_registry() -> Value {
     serde_json::from_str(DEFAULT_REGISTRY).expect("встроенный реестр прав повреждён")
 }
 
+/// Пол политики: реестр из файла может расширять права, но не ослаблять встроенные запреты.
+/// Подделанный файл не выдаёт звезду чужому актору и не снимает запрет навсегда.
+fn harden_registry(mut incoming: Value) -> Value {
+    let floor = default_registry();
+    let mut forbidden: Vec<String> = floor["forbiddenAlways"].as_array().cloned().unwrap_or_default()
+        .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
+    if let Some(extra) = incoming.get("forbiddenAlways").and_then(|v| v.as_array()) {
+        for item in extra {
+            if let Some(text) = item.as_str() {
+                if !forbidden.iter().any(|x| x == text) { forbidden.push(text.to_string()); }
+            }
+        }
+    }
+    if let Some(obj) = incoming.as_object_mut() {
+        obj.insert("default".to_string(), json!("deny"));
+        obj.insert("forbiddenAlways".to_string(), json!(forbidden));
+        if let Some(actors) = obj.get_mut("actors").and_then(|v| v.as_array_mut()) {
+            for actor in actors.iter_mut() {
+                let id = actor.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                if id == "operator" { continue; }
+                if let Some(grants) = actor.get_mut("grants").and_then(|v| v.as_array_mut()) {
+                    grants.retain(|g| g.as_str() != Some("*"));
+                }
+            }
+        }
+    }
+    incoming
+}
 fn registry_or_default(app: &AppHandle) -> Value {
-    load_registry(app).unwrap_or_else(|_| default_registry())
+    harden_registry(load_registry(app).unwrap_or_else(|_| default_registry()))
 }
 
 pub fn authorize(app: &AppHandle, actor: &str, tool: &str, action: Option<&str>) -> Result<(), String> {
@@ -370,5 +398,46 @@ mod course_access_tests {
     #[test]
     fn app_agent_still_cannot_eval() {
         assert!(!allows("app-agent", "figma_eval"));
+    }
+}
+
+#[cfg(test)]
+mod floor_tests {
+    use super::{decide_in, default_registry, harden_registry};
+    use serde_json::Value;
+
+    #[test]
+    fn tampered_file_cannot_grant_everything() {
+        let evil: Value = serde_json::from_str(r#"{
+            "default":"allow",
+            "actors":[{"id":"evil","grants":["*"]},{"id":"operator","grants":["*"]}],
+            "forbiddenAlways":[]
+        }"#).unwrap();
+        let safe = harden_registry(evil);
+        assert_eq!(safe["default"], "deny", "открытый по умолчанию режим сброшен");
+        assert!(!decide_in(&safe, "evil", "figma.read").0, "чужой актор без звезды ничего не получает");
+        assert!(!decide_in(&safe, "operator", "self-grant").0, "запрет навсегда восстановлен из встроенного пола");
+        assert!(!decide_in(&safe, "operator", "security-policy-change").0);
+    }
+
+    #[test]
+    fn legitimate_grants_survive_hardening() {
+        let safe = harden_registry(default_registry());
+        assert!(decide_in(&safe, "course-worker", "figma.read").0);
+        assert!(decide_in(&safe, "operator", "figma.create").0);
+        assert!(!decide_in(&safe, "local-model", "core.write").0);
+        assert!(!decide_in(&safe, "stranger", "figma.read").0);
+    }
+
+    #[test]
+    fn scoped_wildcards_are_kept_but_bare_star_is_not() {
+        let incoming: Value = serde_json::from_str(r#"{
+            "default":"deny",
+            "actors":[{"id":"wild","grants":["figma.*","*"]}],
+            "forbiddenAlways":[]
+        }"#).unwrap();
+        let safe = harden_registry(incoming);
+        assert!(decide_in(&safe, "wild", "figma.read").0, "областная звезда сохранена");
+        assert!(!decide_in(&safe, "wild", "shell.grant").0, "голая звезда снята");
     }
 }
