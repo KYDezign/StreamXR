@@ -27,17 +27,44 @@ pub struct Found {
 
 /// Конфигурация мостов: имена файлов и схема запуска. Путей установки здесь нет.
 pub fn known_editors() -> Vec<Value> {
-    serde_json::from_str(r#"[
+    let mut list: Vec<Value> = serde_json::from_str(r#"[
       {"id":"figma","name":"Figma Desktop","exe_names":["Figma.exe"],"exe_rel":[],"launch":[],"bridge":"","port":8765,
+       "download":"https://www.figma.com/downloads/","vendor":"Figma",
        "tools":["figma_session","figma_tree","figma_capabilities","figma_design_context","figma_token_snapshot","figma_create","figma_update"],
        "write_tools":["figma_create","figma_update"]},
       {"id":"blender","name":"Blender","exe_names":["blender.exe"],"exe_rel":[],"launch":["--python","{bridge}"],"bridge":"blender-bridge/init_blender.py","port":8767,
+       "download":"https://www.blender.org/download/","vendor":"Blender Foundation",
        "tools":["blender_session","blender_tree","blender_object_info","blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_stats","blender_select"],
        "write_tools":["blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_select"]},
       {"id":"unreal","name":"Unreal Engine","exe_names":["UnrealEditor.exe"],"exe_rel":["Engine/Binaries/Win64/UnrealEditor.exe"],"launch":["-ExecutePythonScript={bridge}"],"bridge":"unreal-bridge/init_unreal.py","port":8768,
+       "download":"https://www.unrealengine.com/download","vendor":"Epic Games",
        "tools":["ue_session","ue_tree","ue_actor_info","ue_spawn","ue_update","ue_delete","ue_asset_list","ue_asset_import","ue_material","ue_mesh_info","ue_level","ue_sequence","ue_render","ue_lighting","ue_telemetry","ue_pie","ue_select"],
        "write_tools":["ue_spawn","ue_update","ue_delete","ue_asset_import","ue_material","ue_level","ue_sequence","ue_render","ue_lighting","ue_pie","ue_select"]}
-    ]"#).expect("конфигурация редакторов повреждена")
+    ]"#).expect("конфигурация плагинов повреждена");
+    if let Some(path) = registry_file() {
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            if let Ok(Value::Array(extra)) = serde_json::from_str::<Value>(&raw) {
+                for item in extra {
+                    let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    if id.is_empty() { continue; }
+                    match list.iter_mut().find(|e| e["id"].as_str() == Some(id.as_str())) {
+                        Some(existing) => {
+                            if let (Some(base), Some(add)) = (existing.as_object_mut(), item.as_object()) {
+                                for (k, v) in add { base.insert(k.clone(), v.clone()); }
+                            }
+                        }
+                        None => list.push(item),
+                    }
+                }
+            }
+        }
+    }
+    list
+}
+
+fn registry_file() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join("data").join("profile").join("stream-core").join("editors").join("plugins.json"))
 }
 
 fn exe_name(p: &Path) -> String {
@@ -62,10 +89,32 @@ pub fn program_roots() -> Vec<PathBuf> {
             out.push(drive.join(sub));
         }
     }
-    if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        out.push(PathBuf::from(local).join("Programs"));
+    out
+}
+
+pub fn user_roots() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for key in ["LOCALAPPDATA", "APPDATA"] {
+        if let Ok(dir) = std::env::var(key) {
+            let base = PathBuf::from(dir);
+            out.push(base.join("Programs"));
+            out.push(base);
+        }
     }
     out
+}
+
+pub fn newer(a: &str, b: &str) -> bool {
+    let parse = |s: &str| -> Vec<u64> {
+        s.split('.').map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+            .map(|p| p.parse::<u64>().unwrap_or(0)).collect()
+    };
+    let (x, y) = (parse(a), parse(b));
+    for i in 0..x.len().max(y.len()) {
+        let (l, r) = (x.get(i).copied().unwrap_or(0), y.get(i).copied().unwrap_or(0));
+        if l != r { return l > r; }
+    }
+    false
 }
 
 pub fn scan_dirs(roots: &[PathBuf], depth: u32) -> Vec<PathBuf> {
@@ -137,9 +186,10 @@ pub fn discover() -> Vec<Found> {
         if let Some(id) = matches_known(&exe_name(&exe)) {
             if exe.is_file() {
                 let ver = version_from(&exe, version);
-                found.entry(id.clone()).or_insert_with(|| Found {
-                    editor: id, exe, version: ver, origin: origin.to_string(),
-                });
+                let replace = match found.get(&id) { Some(old) => newer(&ver, &old.version), None => true };
+                if replace {
+                    found.insert(id.clone(), Found { editor: id, exe, version: ver, origin: origin.to_string() });
+                }
             }
         }
     };
@@ -156,9 +206,11 @@ pub fn discover() -> Vec<Found> {
                     push(loc.join(n.as_str().unwrap_or("")), "uninstall", &version);
                 }
             }
+            for exe in scan_dirs(&[loc], 6) { push(exe, "uninstall-tree", &version); }
         }
     }
-    for exe in scan_dirs(&program_roots(), 4) { push(exe, "program-dirs", ""); }
+    for exe in scan_dirs(&program_roots(), 6) { push(exe, "program-dirs", ""); }
+    for exe in scan_dirs(&user_roots(), 3) { push(exe, "user-dirs", ""); }
     for exe in scan_path_env() { push(exe, "path", ""); }
     let mut out: Vec<Found> = found.into_values().collect();
     out.sort_by(|a, b| a.editor.cmp(&b.editor));
@@ -438,6 +490,106 @@ pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, ar
         }
     }).await.map_err(|e| e.to_string())?
 }
+
+pub fn find_bridge_root(start: &Path) -> Option<PathBuf> {
+    for ancestor in start.ancestors() {
+        for candidate in [ancestor.join("resources").join("editors"), ancestor.to_path_buf()] {
+            if candidate.join("blender-bridge").join("init_blender.py").is_file()
+                || candidate.join("figma-bridge").join("code.js").is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+pub fn bridge_root() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    find_bridge_root(exe.parent()?)
+}
+
+fn fingerprint(path: &Path) -> String {
+    use std::hash::{Hash, Hasher};
+    match std::fs::read(path) {
+        Ok(bytes) => { let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h); format!("{:016x}", h.finish()) }
+        Err(_) => String::new(),
+    }
+}
+
+fn plugin_version(editor: &str, root: &Path) -> String {
+    let read = |p: PathBuf| std::fs::read_to_string(p).unwrap_or_default();
+    match editor {
+        "figma" => {
+            let text = read(root.join("figma-bridge").join("code.js"));
+            text.lines().find_map(|l| l.strip_prefix("const BRIDGE_RELEASE = "))
+                .map(|v| v.trim().trim_matches(|c| c == '\'' || c == '"' || c == ';').to_string())
+                .unwrap_or_default()
+        }
+        "blender" => {
+            let text = read(root.join("blender-bridge").join("streamxr_blender.py"));
+            text.lines().find(|l| l.contains("\"version\""))
+                .map(|l| l.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ' ').collect::<String>().trim().replace(' ', "."))
+                .unwrap_or_default()
+        }
+        "unreal" => {
+            let text = read(root.join("unreal-bridge").join("StreamXRBridge.uplugin"));
+            serde_json::from_str::<Value>(&text).ok()
+                .and_then(|v| v["VersionName"].as_str().map(|s| s.to_string())).unwrap_or_default()
+        }
+        _ => String::new(),
+    }
+}
+
+pub fn plugin_manifest() -> Value {
+    let found = discover();
+    let root = bridge_root();
+    let rows: Vec<Value> = known_editors().iter().map(|e| {
+        let id = e["id"].as_str().unwrap_or("");
+        let item = found.iter().find(|f| f.editor == id);
+        let port = e["port"].as_u64().unwrap_or(0) as u16;
+        let list: Vec<&str> = match id {
+            "figma" => vec!["figma-bridge/code.js", "figma-bridge/ui.html", "figma-bridge/manifest.json"],
+            "blender" => vec!["blender-bridge/streamxr_blender.py", "blender-bridge/init_blender.py"],
+            "unreal" => vec!["unreal-bridge/streamxr_unreal.py", "unreal-bridge/init_unreal.py", "unreal-bridge/StreamXRBridge.uplugin"],
+            _ => Vec::new(),
+        };
+        let files: Vec<Value> = list.iter().map(|rel| {
+            let path = root.as_ref().map(|r| r.join(rel));
+            let exists = path.as_ref().map(|p| p.is_file()).unwrap_or(false);
+            json!({
+                "path": rel,
+                "present": exists,
+                "bytes": path.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len()).unwrap_or(0),
+                "fingerprint": path.as_ref().map(|p| fingerprint(p)).unwrap_or_default(),
+            })
+        }).collect();
+        let sessions = store().values().filter(|s| s.editor == id).count();
+        json!({
+            "id": id,
+            "name": e["name"].as_str().unwrap_or(id),
+            "vendor": e["vendor"],
+            "download": e["download"],
+            "installed": item.is_some(),
+            "editorVersion": item.map(|f| f.version.clone()),
+            "exe": item.map(|f| f.exe.to_string_lossy().to_string()),
+            "origin": item.map(|f| f.origin.clone()),
+            "pluginVersion": root.as_ref().map(|r| plugin_version(id, r)).unwrap_or_default(),
+            "relayPort": port,
+            "relayAlive": ping(port),
+            "sessions": sessions,
+            "connected": sessions > 0,
+            "tools": e["tools"],
+            "writeTools": e["write_tools"],
+            "launch": e["launch"],
+            "bridgeScript": e["bridge"],
+            "files": files,
+        })
+    }).collect();
+    json!({"plugins": rows, "bridgeRoot": root.map(|p| p.to_string_lossy().to_string())})
+}
+
+#[tauri::command]
+pub fn plugin_state() -> Value { plugin_manifest() }
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
@@ -520,5 +672,37 @@ mod discover_tests {
         assert!(!super::is_write("unreal", "ue_tree"));
         assert!(super::declares("blender", "blender_stats"));
         assert!(!super::declares("blender", "ue_spawn"), "чужой инструмент не объявлен");
+    }
+
+    #[test]
+    fn newest_version_wins() {
+        assert!(super::newer("5.2", "5.1"));
+        assert!(super::newer("5.10", "5.9"));
+        assert!(!super::newer("4.2", "5.1"));
+        assert!(!super::newer("5.1", "5.1"));
+    }
+
+    #[test]
+    fn deep_tree_is_scanned() {
+        let dir = std::env::temp_dir().join(format!("sx-deep-{}", std::process::id()));
+        let deep = dir.join("Epic Games").join("UE_9.9").join("Engine").join("Binaries").join("Win64");
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(deep.join("UnrealEditor.exe"), "x").unwrap();
+        assert_eq!(super::scan_dirs(&[dir.clone()], 4).len(), 0);
+        assert_eq!(super::scan_dirs(&[dir.clone()], 6).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn manifest_describes_every_plugin() {
+        let m = super::plugin_manifest();
+        let plugins = m["plugins"].as_array().unwrap();
+        assert_eq!(plugins.len(), 3);
+        for p in plugins {
+            assert!(p["tools"].as_array().unwrap().len() > 0);
+            assert!(p["files"].as_array().unwrap().len() > 0);
+            assert!(p["download"].as_str().unwrap_or("").starts_with("https://"));
+            assert!(p["relayPort"].as_u64().unwrap() > 0);
+        }
     }
 }

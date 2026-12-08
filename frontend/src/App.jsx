@@ -447,7 +447,7 @@ const PERSONAL = [
   { id: 'local-routing', label: 'Локальные модели' },
   { id: 'backlog', label: 'Бэклог проекта' },
   { id: 'workspace-builder', label: 'Конструктор' },
-  { id: 'connectors', label: 'Коннекторы' },
+  { id: 'connectors', label: 'Плагины' },
   { id: 'mcp', label: 'Связь с ИИ' },
   { id: 'mentors', label: 'Наставники' },
   { id: 'accounts', label: 'Учётные записи' },
@@ -1752,7 +1752,7 @@ function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, j
     catch (e) { setCopied('Выдели текст и нажми Ctrl+C'); }
   }
 
-  const nav = [['connectors', 'Коннекторы'], ['stream-core', 'Ядро СТРИМ'], ['backlog', 'Бэклог'], ['screen', 'Экран'], ['workspace', 'Рабочая область']];
+  const nav = [['connectors', 'Плагины'], ['stream-core', 'Ядро СТРИМ'], ['backlog', 'Бэклог'], ['screen', 'Экран'], ['workspace', 'Рабочая область']];
 
   return (
     <div className="ds-connections">
