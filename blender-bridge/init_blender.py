@@ -5,12 +5,14 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(os.environ.get("TEMP", HERE), "streamxr-blender-plugin.log")
 
+
 def note(text):
     try:
         with open(LOG, "a", encoding="utf-8") as handle:
-            handle.write(text + "\n")
+            handle.write(str(text) + "\n")
     except Exception:
         pass
+
 
 try:
     open(LOG, "w", encoding="utf-8").close()
@@ -25,7 +27,7 @@ try:
     note("BLENDER " + bpy.app.version_string)
     import streamxr_blender as sb
     note("MODULE OK tools=" + str(len(getattr(sb, "TOOLS", {}))))
-    note("TOKEN seen=" + str(bool(os.environ.get("STREAMXR_RELAY_TOKEN"))))
+    note("TOKEN seen=" + str(bool(sb.read_token())))
     sb.register()
     note("REGISTER OK")
     info = sb.t_session({})
@@ -33,10 +35,15 @@ try:
     reply = sb.post("/hello", {"editor": "blender", "version": "0.1.0",
                                "project": info.get("file", ""), "tools": sorted(sb.TOOLS)})
     note("HELLO REPLY " + str(reply)[:400])
+    if "session" not in reply:
+        note("HELLO DENIED — ядро не выдало сессию, автоподключение повторит попытку")
+        raise SystemExit(0)
     sb.STATE["session"] = reply["session"]
     if not bpy.app.timers.is_registered(sb.tick):
         bpy.app.timers.register(sb.tick, first_interval=0.5)
     note("TIMER OK session=" + str(reply["session"]))
+except SystemExit:
+    pass
 except Exception:
     note("FAIL")
     note(traceback.format_exc())
