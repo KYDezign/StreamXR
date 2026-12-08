@@ -186,11 +186,14 @@ pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
 }
 
 fn version_from(path: &Path, fallback: &str) -> String {
-    for ancestor in path.ancestors().take(4) {
+    for ancestor in path.ancestors().skip(1).take(5) {
         let name = ancestor.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        let dotted = name.split(|c: char| !c.is_ascii_digit() && c != '.').find(|s| s.contains('.'));
-        if let Some(digits) = dotted {
-            if !digits.is_empty() { return digits.to_string(); }
+        for token in name.split(|c: char| !c.is_ascii_digit() && c != '.') {
+            let parts: Vec<&str> = token.split('.').collect();
+            if parts.len() < 2 { continue; }
+            if parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())) {
+                return token.to_string();
+            }
         }
     }
     fallback.to_string()
@@ -257,14 +260,12 @@ fn discover_uncached() -> Vec<Found> {
 }
 
 pub fn discover() -> Vec<Found> {
-    {
-        let guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((at, list)) = guard.as_ref() {
-            if now_ms().saturating_sub(*at) < DISCOVERY_TTL_MS { return list.clone(); }
-        }
+    let mut guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, list)) = guard.as_ref() {
+        if now_ms().saturating_sub(*at) < DISCOVERY_TTL_MS { return list.clone(); }
     }
     let fresh = discover_uncached();
-    *discovery_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((now_ms(), fresh.clone()));
+    *guard = Some((now_ms(), fresh.clone()));
     fresh
 }
 
@@ -641,11 +642,18 @@ pub fn plugin_manifest() -> Value {
             "files": files,
         })
     }).collect();
-    json!({"plugins": rows, "bridgeRoot": root.map(|p| p.to_string_lossy().to_string())})
+    json!({"plugins": rows, "bridgeRoot": root.map(|p| p.to_string_lossy().to_string()), "discoveryAgeMs": discovery_age_ms()})
 }
 
 #[tauri::command]
 pub fn plugin_state() -> Value { plugin_manifest() }
+
+#[tauri::command]
+pub fn plugin_refresh() -> Value {
+    refresh_discovery();
+    let _ = sync_registry();
+    plugin_manifest()
+}
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
@@ -778,5 +786,15 @@ mod discover_tests {
         assert_eq!(first.len(), second.len());
         let refreshed = super::refresh_discovery();
         assert_eq!(first.len(), refreshed.len());
+    }
+
+    #[test]
+    fn version_comes_from_directory_not_extension() {
+        let blender = std::path::Path::new("C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe");
+        assert_eq!(super::version_from(blender, ""), "5.2");
+        let ue = std::path::Path::new("C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor.exe");
+        assert_eq!(super::version_from(ue, ""), "5.8");
+        let plain = std::path::Path::new("C:\\Users\\x\\AppData\\Local\\Figma\\Figma.exe");
+        assert_eq!(super::version_from(plain, "124.5.6"), "124.5.6");
     }
 }

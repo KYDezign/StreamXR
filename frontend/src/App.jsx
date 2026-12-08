@@ -1,3 +1,4 @@
+import PluginsPanel from './PluginsPanel.jsx';
 import StreamCorePanel, { CORE_TABS } from './StreamCorePanel';
 import WorkObserver from './WorkObserver';
 import WindowControls from './WindowControls';
@@ -1444,6 +1445,7 @@ function FigmaBridgeCard() {
   })[panel.state];
   return (
     <div className="conn">
+      <PluginsPanel />
       <div className="conn-head">
         <span className={`dot ${st?.plugin ? 'ok' : ''}`}>Figma · нативный мост</span>
         <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>
