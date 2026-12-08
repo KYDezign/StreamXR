@@ -1927,6 +1927,7 @@ pub fn run() {
             #[cfg(windows)]
             figma_bridge::watch_installed(handle);
             editor_bridge::serve_editors();
+            if let Err(error) = editor_bridge::sync_registry() { eprintln!("Реестр редакторов: {error}"); }
             if let Err(error) = figma_startup::resume() {
                 eprintln!("Автозапуск Bridge: {error}");
             }
@@ -2086,7 +2087,7 @@ pub fn run() {
             figma_course::lesson_accept,
             figma_course::lesson_review,
             figma_course::learning_kickstart, figma_course::learning_trace,
-            editor_bridge::editor_discover, editor_bridge::editor_launch,
+            editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions,
             figma_course::learning_promote_targets, figma_course::learning_route_passages,
             figma_course::learning_view,
             figma_course::course_research_step,

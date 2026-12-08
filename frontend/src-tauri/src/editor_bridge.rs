@@ -28,9 +28,15 @@ pub struct Found {
 /// Конфигурация мостов: имена файлов и схема запуска. Путей установки здесь нет.
 pub fn known_editors() -> Vec<Value> {
     serde_json::from_str(r#"[
-      {"id":"figma","exe_names":["Figma.exe"],"exe_rel":[],"launch":[],"bridge":"","port":8765},
-      {"id":"blender","exe_names":["blender.exe"],"exe_rel":[],"launch":["--python","{bridge}"],"bridge":"blender-bridge/init_blender.py","port":8767},
-      {"id":"unreal","exe_names":["UnrealEditor.exe"],"exe_rel":["Engine/Binaries/Win64/UnrealEditor.exe"],"launch":["-ExecutePythonScript={bridge}"],"bridge":"unreal-bridge/init_unreal.py","port":8768}
+      {"id":"figma","name":"Figma Desktop","exe_names":["Figma.exe"],"exe_rel":[],"launch":[],"bridge":"","port":8765,
+       "tools":["figma_session","figma_tree","figma_capabilities","figma_design_context","figma_token_snapshot","figma_create","figma_update"],
+       "write_tools":["figma_create","figma_update"]},
+      {"id":"blender","name":"Blender","exe_names":["blender.exe"],"exe_rel":[],"launch":["--python","{bridge}"],"bridge":"blender-bridge/init_blender.py","port":8767,
+       "tools":["blender_session","blender_tree","blender_object_info","blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_stats","blender_select"],
+       "write_tools":["blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_select"]},
+      {"id":"unreal","name":"Unreal Engine","exe_names":["UnrealEditor.exe"],"exe_rel":["Engine/Binaries/Win64/UnrealEditor.exe"],"launch":["-ExecutePythonScript={bridge}"],"bridge":"unreal-bridge/init_unreal.py","port":8768,
+       "tools":["ue_session","ue_tree","ue_actor_info","ue_spawn","ue_update","ue_delete","ue_asset_list","ue_asset_import","ue_material","ue_mesh_info","ue_level","ue_sequence","ue_render","ue_lighting","ue_telemetry","ue_pie","ue_select"],
+       "write_tools":["ue_spawn","ue_update","ue_delete","ue_asset_import","ue_material","ue_level","ue_sequence","ue_render","ue_lighting","ue_pie","ue_select"]}
     ]"#).expect("конфигурация редакторов повреждена")
 }
 
@@ -300,6 +306,138 @@ pub fn editor_launch(editor: String, bridge_root: String) -> Result<Value, Strin
     Ok(json!({"editor": editor, "exe": exe.to_string_lossy(), "args": args, "version": item.version, "origin": item.origin}))
 }
 
+
+fn editor_config(id: &str) -> Option<Value> {
+    known_editors().into_iter().find(|e| e["id"].as_str() == Some(id))
+}
+
+pub fn is_write(editor: &str, tool: &str) -> bool {
+    editor_config(editor)
+        .and_then(|e| e["write_tools"].as_array().cloned())
+        .map(|list| list.iter().any(|x| x.as_str() == Some(tool)))
+        .unwrap_or(false)
+}
+
+pub fn declares(editor: &str, tool: &str) -> bool {
+    editor_config(editor)
+        .and_then(|e| e["tools"].as_array().cloned())
+        .map(|list| list.iter().any(|x| x.as_str() == Some(tool)))
+        .unwrap_or(false)
+}
+
+fn registry_path() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join("data").join("profile").join("stream-core").join("editors").join("registry.json"))
+}
+
+/// Реестр ядра заполняется обнаружением: пути приходят из системы, не из кода.
+pub fn registry_entries() -> Value {
+    let found = discover();
+    let editors: Vec<Value> = known_editors().iter().map(|e| {
+        let id = e["id"].as_str().unwrap_or("");
+        let item = found.iter().find(|f| f.editor == id);
+        json!({
+            "id": id,
+            "name": e["name"].as_str().unwrap_or(id),
+            "relayPort": e["port"],
+            "plugin": e["bridge"],
+            "capabilities": e["tools"],
+            "acceptsCoreState": true,
+            "installed": item.is_some(),
+            "exe": item.map(|f| f.exe.to_string_lossy().to_string()),
+            "version": item.map(|f| f.version.clone()),
+            "origin": item.map(|f| f.origin.clone()),
+        })
+    }).collect();
+    json!({"schema": 1, "editors": editors,
+           "knowledgeRoot": "stream-core/editors/<editor>/observations.json",
+           "principle": "Редакторный плагин — инструмент исполнения. Знания хранятся только в ядре StreamXR."})
+}
+
+pub fn sync_registry() -> Result<Value, String> {
+    let value = registry_entries();
+    if let Some(path) = registry_path() {
+        if let Some(dir) = path.parent() { let _ = std::fs::create_dir_all(dir); }
+        let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+        std::fs::write(&path, bytes).map_err(|e| format!("Не удалось записать реестр редакторов: {e}"))?;
+    }
+    Ok(value)
+}
+
+fn session_of(editor: &str) -> Option<String> {
+    store().iter().find(|(_, s)| s.editor == editor).map(|(k, _)| k.clone())
+}
+
+fn await_answer(sid: &str, id: &str, ticks: u32) -> Option<Value> {
+    for _ in 0..ticks {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let got = store().get(sid).and_then(|s| s.results.get(id).cloned());
+        if got.is_some() { return got; }
+    }
+    None
+}
+
+#[tauri::command]
+pub fn editor_registry() -> Result<Value, String> { sync_registry() }
+
+#[tauri::command]
+pub fn editor_sessions() -> Value {
+    let guard = store();
+    let rows: Vec<Value> = guard.iter().map(|(id, s)| json!({
+        "session": id, "editor": s.editor,
+        "age_ms": now_ms().saturating_sub(s.last_seen),
+        "queued": s.queue.len(), "answers": s.results.len(),
+    })).collect();
+    json!({"sessions": rows})
+}
+
+/// Проверка коннектора ядром: команда в очередь реле, ожидание ответа плагина.
+#[tauri::command]
+pub async fn editor_probe(editor: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sid = match session_of(&editor) {
+            Some(s) => s,
+            None => return Ok(json!({"connected": false, "editor": editor,
+                "reason": "Плагин не подключён к реле. Открой редактор кнопкой запуска."})),
+        };
+        let tool = match editor.as_str() {
+            "blender" => "blender_session",
+            "unreal" => "ue_session",
+            _ => "figma_session",
+        };
+        let id = format!("probe-{}", now_ms());
+        let request = json!({"session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
+        route(&editor, "POST", "/enqueue", &request);
+        match await_answer(&sid, &id, 50) {
+            Some(answer) => Ok(json!({"connected": true, "editor": editor, "tool": tool, "answer": answer})),
+            None => Ok(json!({"connected": true, "editor": editor, "tool": tool, "timeout": true})),
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Исполнение инструмента редактора: право проверяет шлюз, ответ читает ядро.
+#[tauri::command]
+pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value) -> Result<Value, String> {
+    if !declares(&editor, &tool) {
+        return Err(format!("Редактор {editor} не объявляет инструмент {tool}"));
+    }
+    let actor = crate::core_gate::resolve_actor(Some("operator"));
+    let action = if is_write(&editor, &tool) { Some("write") } else { None };
+    crate::core_gate::authorize(&app, &actor, &tool, action)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let sid = session_of(&editor).ok_or_else(|| format!("Плагин {editor} не подключён к реле"))?;
+        let id = format!("call-{}", now_ms());
+        let request = json!({"session": sid, "id": id, "tool": tool, "arguments": arguments}).to_string();
+        route(&editor, "POST", "/enqueue", &request);
+        let answer = await_answer(&sid, &id, 100)
+            .ok_or_else(|| format!("Плагин {editor} не ответил за 20 секунд"))?;
+        if answer.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+            Ok(answer.get("data").cloned().unwrap_or_else(|| json!({})))
+        } else {
+            Err(answer.get("error").and_then(|v| v.as_str()).unwrap_or("Плагин вернул ошибку").to_string())
+        }
+    }).await.map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
@@ -359,5 +497,28 @@ mod discover_tests {
         assert_eq!(again["commands"].as_array().unwrap().len(), 0, "очередь должна опустошаться");
         assert!(route("unreal", "GET", &format!("/poll?session={}", sid), "").contains("неизвестная сессия"));
         assert!(route("blender", "GET", "/ping", "").contains("ok"));
+    }
+
+    #[test]
+    fn registry_lists_all_editors_without_baked_paths() {
+        let reg = super::registry_entries();
+        let editors = reg["editors"].as_array().unwrap();
+        assert_eq!(editors.len(), 3);
+        let ids: Vec<&str> = editors.iter().map(|e| e["id"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"blender") && ids.contains(&"unreal") && ids.contains(&"figma"));
+        for e in editors {
+            assert!(e["capabilities"].as_array().unwrap().len() > 0);
+            assert!(e["relayPort"].as_u64().unwrap() > 0);
+        }
+    }
+
+    #[test]
+    fn write_tools_are_declared_not_guessed() {
+        assert!(super::is_write("blender", "blender_create"));
+        assert!(!super::is_write("blender", "blender_session"));
+        assert!(super::is_write("unreal", "ue_spawn"));
+        assert!(!super::is_write("unreal", "ue_tree"));
+        assert!(super::declares("blender", "blender_stats"));
+        assert!(!super::declares("blender", "ue_spawn"), "чужой инструмент не объявлен");
     }
 }
