@@ -445,6 +445,17 @@ pub async fn fs_call(
     arguments: Option<Value>,
 ) -> Result<String, String> {
     let a = arguments.unwrap_or_else(|| json!({}));
+    // Автономность продукта: файловые инструменты не меняют ядро, права, сборку и плагины самого СТРИМа.
+    if matches!(tool.as_str(), "fs_edit" | "fs_write" | "fs_delete" | "fs_mkdir") {
+        if let Some(path) = a.get("path").and_then(|v| v.as_str()) {
+            if crate::core_policy::guards_self(path) {
+                audit(&app, &format!("policy_deny {} {}", tool, path));
+                return Err(format!(
+                    "Файл защищён политикой автономности: {path}. Ядро, права и сборку меняет только оператор через релизный процесс."
+                ));
+            }
+        }
+    }
     match tool.as_str() {
         "fs_roots" => t_roots(&app),
         "fs_list" => t_list(&app, &a),

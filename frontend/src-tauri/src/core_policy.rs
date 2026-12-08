@@ -164,9 +164,8 @@ pub fn core_policy_report() -> Value {
 pub fn self_roots() -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().take(4) {
-            let dir = ancestor.to_path_buf();
-            if dir.is_dir() && !out.contains(&dir) { out.push(dir); }
+        if let Some(dir) = exe.parent() {
+            if dir.is_dir() { out.push(dir.to_path_buf()); }
         }
     }
     out
@@ -176,8 +175,8 @@ pub fn self_roots() -> Vec<std::path::PathBuf> {
 pub fn guards_self(path: &str) -> bool {
     let low = path.replace('\\', "/").to_lowercase();
     let patterns = protected_patterns();
-    let named = patterns.iter().any(|p| low.contains(*p));
-    if !named { return false; }
+    if !patterns.iter().any(|p| low.contains(*p)) { return false; }
+    if low.contains("/streamxr/") { return true; }
     self_roots().iter().any(|root| {
         let text = root.to_string_lossy().replace('\\', "/").to_lowercase();
         !text.is_empty() && low.starts_with(&text)
@@ -250,5 +249,17 @@ mod policy_tests {
         assert!(!roots.is_empty(), "корни продукта находятся");
         let inside = roots[0].to_string_lossy().replace('\\', "/") + "/data/profile/stream-core/capabilities.json";
         assert!(super::guards_self(&inside), "реестр прав внутри продукта защищён");
+    }
+
+    #[test]
+    fn neighbours_and_other_projects_stay_editable() {
+        assert!(!super::guards_self("D:/SomeOtherProject/package.json"), "чужой проект правится");
+        assert!(!super::guards_self("C:/Users/x/AppData/Local/OtherApp/manifest.json"), "соседнее приложение правится");
+        assert!(!super::guards_self("D:/XR/proj/notes.md"), "обычная заметка правится");
+        assert!(super::guards_self("D:/XR/StreamXR/frontend/src-tauri/tauri.conf.json"), "сборка продукта защищена");
+        assert!(super::guards_self("D:/XR/StreamXR/figma-bridge/code.js"), "плагин продукта защищён");
+        assert!(super::guards_self("D:/XR/StreamXR/package.json"), "зависимости продукта защищены");
+        assert!(!super::guards_self("D:/XR/StreamXR/notes/idea.md"), "заметки продукта не защищены");
+        assert!(!super::guards_self("D:/XR/StreamXR/frontend/src/App.jsx"), "интерфейс продукта правится");
     }
 }
