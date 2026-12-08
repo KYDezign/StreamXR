@@ -124,6 +124,17 @@ pub fn resolve_external_actor(declared: Option<&str>) -> String {
     }
     resolved
 }
+/// Последние решения шлюза: узлы графа берутся отсюда, а не из описания.
+pub fn audit_entries(app: &AppHandle, limit: usize) -> Vec<Value> {
+    let path = match core_dir(app) { Ok(dir) => dir.join("gate-audit.jsonl"), Err(_) => return Vec::new() };
+    let text = match std::fs::read_to_string(&path) { Ok(v) => v, Err(_) => return Vec::new() };
+    let mut out: Vec<Value> = text.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok())
+        .filter(|v| v.get("capability").is_some())
+        .collect();
+    if out.len() > limit { out = out.split_off(out.len() - limit); }
+    out
+}
 #[cfg(test)]
 mod actor_tests {
     use super::resolve_actor;

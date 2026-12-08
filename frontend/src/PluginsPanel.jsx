@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import './PluginsPanel.css';
+import TrustGraph from './TrustGraph.jsx';
 
 const MARK = { figma: 'F', blender: 'B', unreal: 'U' };
 
@@ -134,6 +135,8 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
       </header>
 
       <Pulse pulse={pulse} live={live} total={plugins.length} />
+
+      <TrustGraph />
 
       {error ? <div className="sx-plug-err">{error}</div> : null}
 

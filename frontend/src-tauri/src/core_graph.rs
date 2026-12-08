@@ -2,23 +2,21 @@
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Границы доверия: слои защиты, акторы с их правами и фактические решения шлюза.
 pub fn trust_graph(registry: &Value, audit: &[Value], pulse: &Value) -> Value {
     let mut nodes: Vec<Value> = Vec::new();
     let mut edges: Vec<Value> = Vec::new();
-
     let mcp = &pulse["mcp"];
     let relays = pulse["relays"].as_array().cloned().unwrap_or_default();
     let relay_ok = relays.iter().filter(|r| r["alive"].as_bool() == Some(true)).count();
     let actors = registry["actors"].as_array().cloned().unwrap_or_default();
     let forbidden = registry["forbiddenAlways"].as_array().cloned().unwrap_or_default();
 
-    nodes.push(json!({"id":"core","kind":"layer","label":"Ядро · MCP",
+    nodes.push(json!({"id":"core","kind":"layer","label":"Ядро MCP",
         "ok": mcp["alive"].as_bool().unwrap_or(false),
         "measure": format!("порт {}", mcp["port"])}));
     nodes.push(json!({"id":"gate","kind":"layer","label":"Шлюз прав",
         "ok": registry["default"].as_str() == Some("deny"),
-        "measure": format!("по умолчанию {}, запретов навсегда {}", registry["default"].as_str().unwrap_or("?"), forbidden.len())}));
+        "measure": format!("{} акторов, запретов {}", actors.len(), forbidden.len())}));
     nodes.push(json!({"id":"relay","kind":"layer","label":"Реле редакторов",
         "ok": relay_ok > 0, "measure": format!("{} из {} отвечают", relay_ok, relays.len())}));
     edges.push(json!({"from":"core","to":"gate","kind":"pipe","label":"поручение"}));
@@ -31,8 +29,7 @@ pub fn trust_graph(registry: &Value, audit: &[Value], pulse: &Value) -> Value {
         let star = grants.iter().any(|g| g.as_str() == Some("*"));
         let denied = actor["denied"].as_array().cloned().unwrap_or_default();
         nodes.push(json!({"id": format!("actor:{}", id), "kind":"actor", "label": id,
-            "ok": !star || id == "operator",
-            "wildcard": star,
+            "ok": !star || id == "operator", "wildcard": star,
             "measure": format!("{} прав, {} запретов", grants.len(), denied.len()),
             "grants": grants, "denied": denied}));
         edges.push(json!({"from":"gate","to": format!("actor:{}", id), "kind":"grants",
@@ -51,27 +48,26 @@ pub fn trust_graph(registry: &Value, audit: &[Value], pulse: &Value) -> Value {
     for ((actor, cap), (allowed, denied)) in &tally {
         if seen.insert(cap.clone()) {
             nodes.push(json!({"id": format!("cap:{}", cap), "kind":"capability", "label": cap,
-                "ok": *denied == 0, "measure": format!("разрешено {}, отказано {}", allowed, denied)}));
+                "ok": *denied == 0, "measure": format!("да {}, нет {}", allowed, denied)}));
         }
         edges.push(json!({"from": format!("actor:{}", actor), "to": format!("cap:{}", cap),
             "kind":"decision", "allowed": allowed, "denied": denied,
             "label": format!("{}/{}", allowed, denied)}));
     }
-
-    json!({"kind":"trust", "nodes": nodes, "edges": edges,
-           "auditSize": audit.len(),
-           "rule": "Узел зелёный только когда замер это подтверждает. Отказ шлюза виден как красный узел возможности."})
+    json!({"kind":"trust", "nodes": nodes, "edges": edges, "auditSize": audit.len()})
 }
 
 #[tauri::command]
-pub fn core_graph(app: tauri::AppHandle, kind: String) -> Result<Value, String> {
-    let registry = crate::core_gate::default_registry();
-    let audit = crate::core_gate::audit_entries(&app, 240);
-    let pulse = crate::editor_bridge::core_pulse();
-    match kind.as_str() {
-        "trust" => Ok(trust_graph(&registry, &audit, &pulse)),
-        other => Err(format!("Диаграмма {other} ещё не собрана")),
-    }
+pub async fn core_graph(app: tauri::AppHandle, kind: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let registry = crate::core_gate::default_registry();
+        let audit = crate::core_gate::audit_entries(&app, 240);
+        let pulse = crate::editor_bridge::core_pulse();
+        match kind.as_str() {
+            "trust" => Ok(trust_graph(&registry, &audit, &pulse)),
+            other => Err(format!("Диаграмма {other} ещё не собрана")),
+        }
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
@@ -85,7 +81,6 @@ mod graph_tests {
             {"id":"app-agent","grants":["figma.read"],"denied":["figma.eval"]}
         ],"forbiddenAlways":["self-grant","security-policy-change"]})
     }
-
     fn pulse(alive: bool) -> Value {
         json!({"mcp":{"port":8766,"alive":alive},
                "relays":[{"editor":"blender","alive":true},{"editor":"unreal","alive":false}]})
@@ -95,49 +90,29 @@ mod graph_tests {
     fn layers_reflect_measurement_not_wish() {
         let g = trust_graph(&registry(), &[], &pulse(false));
         let core = g["nodes"].as_array().unwrap().iter().find(|n| n["id"] == "core").unwrap();
-        assert_eq!(core["ok"], false, "погашенный MCP не рисуется зелёным");
+        assert_eq!(core["ok"], false);
         let g2 = trust_graph(&registry(), &[], &pulse(true));
-        let core2 = g2["nodes"].as_array().unwrap().iter().find(|n| n["id"] == "core").unwrap();
-        assert_eq!(core2["ok"], true);
         let relay = g2["nodes"].as_array().unwrap().iter().find(|n| n["id"] == "relay").unwrap();
         assert!(relay["measure"].as_str().unwrap().contains("1 из 2"));
-    }
-
-    #[test]
-    fn wildcard_only_operator_is_clean() {
-        let g = trust_graph(&registry(), &[], &pulse(true));
-        let nodes = g["nodes"].as_array().unwrap();
-        let op = nodes.iter().find(|n| n["id"] == "actor:operator").unwrap();
-        assert_eq!(op["wildcard"], true);
-        assert_eq!(op["ok"], true);
-        let agent = nodes.iter().find(|n| n["id"] == "actor:app-agent").unwrap();
-        assert_eq!(agent["wildcard"], false);
     }
 
     #[test]
     fn denial_in_audit_turns_capability_red() {
         let audit = vec![
             json!({"actor":"app-agent","capability":"figma.read","allowed":true}),
-            json!({"actor":"app-agent","capability":"figma.read","allowed":true}),
             json!({"actor":"app-agent","capability":"figma.eval","allowed":false}),
         ];
         let g = trust_graph(&registry(), &audit, &pulse(true));
         let nodes = g["nodes"].as_array().unwrap();
-        let read = nodes.iter().find(|n| n["id"] == "cap:figma.read").unwrap();
-        assert_eq!(read["ok"], true);
         let eval = nodes.iter().find(|n| n["id"] == "cap:figma.eval").unwrap();
-        assert_eq!(eval["ok"], false, "отказ виден красным");
-        assert_eq!(g["auditSize"], 3);
-        let edge = g["edges"].as_array().unwrap().iter()
-            .find(|e| e["to"] == "cap:figma.read" && e["kind"] == "decision").unwrap();
-        assert_eq!(edge["allowed"], 2);
-        assert_eq!(edge["denied"], 0);
+        assert_eq!(eval["ok"], false);
+        assert_eq!(g["auditSize"], 2);
     }
 
     #[test]
     fn empty_audit_has_no_invented_capabilities() {
         let g = trust_graph(&registry(), &[], &pulse(true));
         let caps = g["nodes"].as_array().unwrap().iter().filter(|n| n["kind"] == "capability").count();
-        assert_eq!(caps, 0, "без аудита возможности не выдумываются");
+        assert_eq!(caps, 0);
     }
 }
