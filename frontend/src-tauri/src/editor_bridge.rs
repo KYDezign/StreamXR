@@ -598,23 +598,25 @@ fn fingerprint(path: &Path) -> String {
     }
 }
 
-fn plugin_version(editor: &str, root: &Path) -> String {
-    let read = |p: PathBuf| std::fs::read_to_string(p).unwrap_or_default();
+fn plugin_version(editor: &str, _root: &Path) -> String {
+    let read = |candidates: &[&str]| -> String {
+        resolve_plugin_file(candidates).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default()
+    };
     match editor {
         "figma" => {
-            let text = read(root.join("figma-bridge").join("code.js"));
+            let text = read(&["figma-bridge/code.js", "figma/code.js"]);
             text.lines().find_map(|l| l.strip_prefix("const BRIDGE_RELEASE = "))
                 .map(|v| v.trim().trim_matches(|c| c == '\'' || c == '"' || c == ';').to_string())
                 .unwrap_or_default()
         }
         "blender" => {
-            let text = read(root.join("blender-bridge").join("streamxr_blender.py"));
+            let text = read(&["blender-bridge/streamxr_blender.py"]);
             text.lines().find(|l| l.contains("\"version\""))
                 .map(|l| l.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ' ').collect::<String>().trim().replace(' ', "."))
                 .unwrap_or_default()
         }
         "unreal" => {
-            let text = read(root.join("unreal-bridge").join("StreamXRBridge.uplugin"));
+            let text = read(&["unreal-bridge/StreamXRBridge.uplugin"]);
             serde_json::from_str::<Value>(&text).ok()
                 .and_then(|v| v["VersionName"].as_str().map(|s| s.to_string())).unwrap_or_default()
         }
@@ -629,18 +631,12 @@ pub fn plugin_manifest() -> Value {
         let id = e["id"].as_str().unwrap_or("");
         let item = found.iter().find(|f| f.editor == id);
         let port = e["port"].as_u64().unwrap_or(0) as u16;
-        let list: Vec<&str> = match id {
-            "figma" => vec!["figma-bridge/code.js", "figma-bridge/ui.html", "figma-bridge/manifest.json"],
-            "blender" => vec!["blender-bridge/streamxr_blender.py", "blender-bridge/init_blender.py"],
-            "unreal" => vec!["unreal-bridge/streamxr_unreal.py", "unreal-bridge/init_unreal.py", "unreal-bridge/StreamXRBridge.uplugin"],
-            _ => Vec::new(),
-        };
-        let files: Vec<Value> = list.iter().map(|rel| {
-            let path = root.as_ref().map(|r| r.join(rel));
-            let exists = path.as_ref().map(|p| p.is_file()).unwrap_or(false);
+        let files: Vec<Value> = plugin_file_specs(id).iter().map(|(display, candidates)| {
+            let path = resolve_plugin_file(candidates);
             json!({
-                "path": rel,
-                "present": exists,
+                "path": display,
+                "present": path.is_some(),
+                "resolved": path.as_ref().map(|p| p.to_string_lossy().to_string()),
                 "bytes": path.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len()).unwrap_or(0),
                 "fingerprint": path.as_ref().map(|p| fingerprint(p)).unwrap_or_default(),
             })
@@ -655,7 +651,7 @@ pub fn plugin_manifest() -> Value {
             "editorVersion": item.map(|f| f.version.clone()),
             "exe": item.map(|f| f.exe.to_string_lossy().to_string()),
             "origin": item.map(|f| f.origin.clone()),
-            "pluginVersion": root.as_ref().map(|r| plugin_version(id, r)).unwrap_or_default(),
+            "pluginVersion": plugin_version(id, Path::new("")),
             "relayPort": port,
             "relayAlive": ping(port),
             "relayInfo": relay_ping(port),
@@ -679,6 +675,85 @@ pub fn plugin_refresh() -> Value {
     refresh_discovery();
     let _ = sync_registry();
     plugin_manifest()
+}
+
+/// Корни поиска: упакованные мосты редакторов, упакованные плагины и дерево репозитория.
+fn search_roots() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut push = |base: PathBuf| {
+        for sub in ["resources/editors", "resources/plugins", ""] {
+            let path = if sub.is_empty() { base.clone() } else { base.join(sub) };
+            if path.is_dir() && !out.contains(&path) { out.push(path); }
+        }
+    };
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().take(8) { push(ancestor.to_path_buf()); }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors().take(8) { push(ancestor.to_path_buf()); }
+    }
+    out
+}
+
+pub fn resolve_in(roots: &[PathBuf], candidates: &[&str]) -> Option<PathBuf> {
+    for root in roots {
+        for rel in candidates {
+            let path = root.join(rel);
+            if path.is_file() { return Some(path); }
+        }
+    }
+    None
+}
+
+fn resolve_plugin_file(candidates: &[&str]) -> Option<PathBuf> {
+    resolve_in(&search_roots(), candidates)
+}
+
+/// Файлы плагина: отображаемый путь и допустимые места в упаковке.
+fn plugin_file_specs(editor: &str) -> Vec<(&'static str, Vec<&'static str>)> {
+    match editor {
+        "figma" => vec![
+            ("figma-bridge/code.js", vec!["figma-bridge/code.js", "figma/code.js"]),
+            ("figma-bridge/ui.html", vec!["figma-bridge/ui.html", "figma/ui.html"]),
+            ("figma-bridge/manifest.json", vec!["figma-bridge/manifest.json", "figma/manifest.json"]),
+        ],
+        "blender" => vec![
+            ("blender-bridge/streamxr_blender.py", vec!["blender-bridge/streamxr_blender.py"]),
+            ("blender-bridge/init_blender.py", vec!["blender-bridge/init_blender.py"]),
+        ],
+        "unreal" => vec![
+            ("unreal-bridge/streamxr_unreal.py", vec!["unreal-bridge/streamxr_unreal.py"]),
+            ("unreal-bridge/init_unreal.py", vec!["unreal-bridge/init_unreal.py"]),
+            ("unreal-bridge/StreamXRBridge.uplugin", vec!["unreal-bridge/StreamXRBridge.uplugin"]),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+/// Пульс ядра: шлюз, MCP, реле и плагины — всё замером, не описанием.
+#[tauri::command]
+pub fn core_pulse() -> Value {
+    let registry = crate::core_gate::default_registry();
+    let manifest = plugin_manifest();
+    let rows = manifest["plugins"].as_array().cloned().unwrap_or_default();
+    let relays: Vec<Value> = rows.iter().map(|p| json!({
+        "editor": p["id"], "port": p["relayPort"], "alive": p["relayAlive"], "sessions": p["sessions"],
+    })).collect();
+    json!({
+        "mcp": {"port": 8766, "alive": ping(8766)},
+        "gate": {
+            "default": registry["default"],
+            "actors": registry["actors"].as_array().map(|a| a.len()).unwrap_or(0),
+            "forbiddenAlways": registry["forbiddenAlways"].as_array().cloned().unwrap_or_default(),
+        },
+        "relays": relays,
+        "plugins": {
+            "total": rows.len(),
+            "installed": rows.iter().filter(|p| p["installed"].as_bool() == Some(true)).count(),
+        },
+        "discoveryAgeMs": discovery_age_ms(),
+        "bridgeRoot": manifest["bridgeRoot"],
+    })
 }
 #[cfg(test)]
 mod discover_tests {
@@ -832,5 +907,18 @@ mod discover_tests {
             assert!(text.as_bytes()[1] == b':', "нет диска: {}", text);
             assert!(text.as_bytes()[2] == b'\\', "путь драйв-относительный: {}", text);
         }
+    }
+
+    #[test]
+    fn packed_plugin_layout_is_resolved() {
+        let dir = std::env::temp_dir().join(format!("sx-resolve-{}", std::process::id()));
+        let packed = dir.join("resources").join("plugins").join("figma");
+        std::fs::create_dir_all(&packed).unwrap();
+        std::fs::write(packed.join("code.js"), "const BRIDGE_RELEASE = '9.9.9';").unwrap();
+        let roots = vec![dir.join("resources").join("editors"), dir.join("resources").join("plugins")];
+        let found = super::resolve_in(&roots, &["figma-bridge/code.js", "figma/code.js"]).unwrap();
+        assert!(found.ends_with("figma/code.js"), "найден упакованный путь: {}", found.display());
+        assert!(super::resolve_in(&roots, &["figma-bridge/absent.js"]).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

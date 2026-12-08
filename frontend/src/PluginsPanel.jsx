@@ -20,8 +20,47 @@ function Flow({ relay, connected }) {
   );
 }
 
+function Pulse({ pulse, live, total }) {
+  if (!pulse) return null;
+  const gate = pulse.gate || {};
+  const mcp = pulse.mcp || {};
+  const relays = pulse.relays || [];
+  const age = pulse.discoveryAgeMs;
+  return (
+    <div className="sx-pulse-bar">
+      <div className="sx-pulse-cell">
+        <div className="sx-pulse-cap">Ядро · MCP</div>
+        <div className="sx-pulse-val"><i className={'sx-pulse-led' + (mcp.alive ? ' is-on' : '')} />{'порт ' + mcp.port}</div>
+        <div className="sx-pulse-note">{mcp.alive ? 'отвечает' : 'не отвечает'}</div>
+      </div>
+      <div className="sx-pulse-cell">
+        <div className="sx-pulse-cap">Шлюз прав</div>
+        <div className="sx-pulse-val"><i className="sx-pulse-led is-on" />{String(gate.default || 'deny')}</div>
+        <div className="sx-pulse-note">{(gate.actors || 0) + ' акторов, запретов навсегда: ' + ((gate.forbiddenAlways || []).length)}</div>
+      </div>
+      <div className="sx-pulse-cell">
+        <div className="sx-pulse-cap">Реле редакторов</div>
+        <div className="sx-pulse-val"><i className={'sx-pulse-led' + (relays.some((r) => r.alive) ? ' is-on' : '')} />{relays.filter((r) => r.alive).length + ' из ' + relays.length}</div>
+        <div className="sx-pulse-relays">
+          {relays.map((r) => (
+            <span key={r.editor} className={'sx-pulse-relay' + (r.alive ? ' is-on' : '')}>
+              <i className={'sx-plug-dot' + (r.alive ? ' is-on' : '')} />{r.editor + ' ' + r.port}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="sx-pulse-cell">
+        <div className="sx-pulse-cap">Плагины на связи</div>
+        <div className="sx-pulse-val"><i className={'sx-pulse-led' + (live ? ' is-on' : '')} />{live + ' из ' + total}</div>
+        <div className="sx-pulse-note">{age == null ? 'замер не выполнен' : 'замер ' + Math.round(age / 1000) + ' с назад'}</div>
+      </div>
+    </div>
+  );
+}
+
 export default function PluginsPanel({ figmaStatus }) {
   const [data, setData] = useState(null);
+  const [pulse, setPulse] = useState(null);
   const [busy, setBusy] = useState('');
   const [probe, setProbe] = useState({});
   const [error, setError] = useState('');
@@ -29,8 +68,10 @@ export default function PluginsPanel({ figmaStatus }) {
 
   const load = async (force) => {
     setBusy('load'); setError('');
-    try { setData(await invoke(force ? 'plugin_refresh' : 'plugin_state')); }
-    catch (e) { setError(String(e)); }
+    try {
+      setData(await invoke(force ? 'plugin_refresh' : 'plugin_state'));
+      setPulse(await invoke('core_pulse'));
+    } catch (e) { setError(String(e)); }
     setBusy('');
   };
 
@@ -82,6 +123,8 @@ export default function PluginsPanel({ figmaStatus }) {
         </button>
       </header>
 
+      <Pulse pulse={pulse} live={live} total={plugins.length} />
+
       {error ? <div className="sx-plug-err">{error}</div> : null}
 
       <div className="sx-plug-grid">
@@ -121,7 +164,7 @@ export default function PluginsPanel({ figmaStatus }) {
                 <ul className="sx-plug-files">
                   {files.map((f) => (
                     <li key={f.path} className={f.present ? '' : 'is-missing'}>
-                      <span className="sx-plug-mono">{f.path}</span>
+                      <span className="sx-plug-mono">{f.resolved || f.path}</span>
                       <span>{f.present ? f.bytes + ' Б' : 'нет'}</span>
                       <span className="sx-plug-hash">{f.fingerprint ? f.fingerprint.slice(0, 10) : '—'}</span>
                     </li>
