@@ -946,7 +946,7 @@ pub async fn editor_new_project(editor: String, directory: String, name: String)
             return Err("Имя проекта: латиница, цифры, дефис и подчёркивание, до 48 символов".into());
         }
         let base = PathBuf::from(directory.trim());
-        if !base.is_dir() { return Err(format!("Папка не найдена: {}", base.display())); }
+        std::fs::create_dir_all(&base).map_err(|e| format!("Не удалось создать папку {}: {e}", base.display()))?;
         let dir = base.join(name.trim());
         std::fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку: {e}"))?;
         let item = discover().into_iter().find(|f| f.editor == editor)
