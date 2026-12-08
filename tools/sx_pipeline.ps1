@@ -63,7 +63,7 @@ if($jid){
 Say ""
 Say "--- 3 РОТАЦИЯ СНИМКОВ (против роста 14 ГБ) ---"
 $exp=Join-Path $core 'exports'
-$arch='D:\XR\_sx_snapshots_archive' + (Get-Date -f yyyyMMdd_HHmmss)
+$arch='D:\XR\_sx_snapshots_archive'
 $snaps=@(Get-ChildItem -LiteralPath $exp -File -Filter 'before-update-*.json' -EA SilentlyContinue | Sort-Object LastWriteTime -Descending)
 $tot=0; foreach($x in $snaps){ $tot+=$x.Length }
 Say ("  снимков: " + $snaps.Count + ", " + (MB $tot) + " MB")

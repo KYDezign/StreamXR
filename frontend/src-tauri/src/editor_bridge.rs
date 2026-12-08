@@ -853,7 +853,7 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
         let sid = match sid {
             Some(v) => v,
             None => {
-                note("плагин на реле", false, "Редактор запущен, но плагин не поздоровался за 90 секунд. Проверь консоль редактора.".into());
+                note("плагин на реле", false, format!("Не поздоровался за 90 с. Журнал: {}", plugin_log_tail(&editor)));
                 return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
             }
         };
@@ -1049,6 +1049,16 @@ pub async fn editor_tool(app: tauri::AppHandle, tool: String, arguments: Option<
         }
         "plugin_state" => Ok(plugin_state()),
         other => Err(format!("Неизвестный инструмент редактора: {other}")),
+    }
+}
+
+/// Последние строки журнала плагина: без них отказ выглядел как «не подключён» без причины.
+fn plugin_log_tail(editor: &str) -> String {
+    let name = format!("streamxr-{}-plugin.log", editor);
+    let path = std::env::temp_dir().join(name);
+    match std::fs::read_to_string(&path) {
+        Ok(text) => text.lines().rev().take(12).collect::<Vec<&str>>().into_iter().rev().collect::<Vec<&str>>().join(" | "),
+        Err(_) => "Журнал плагина не создан: скрипт не запустился внутри редактора".to_string(),
     }
 }
 #[cfg(test)]
