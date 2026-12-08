@@ -286,7 +286,7 @@ pub fn launch_plan(item: &Found, bridge_root: &Path) -> Option<(PathBuf, Vec<Str
 }
 
 #[derive(Default)]
-struct Session { editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value> }
+struct Session { editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value>, tools: Vec<String> }
 
 fn sessions() -> &'static Mutex<BTreeMap<String, Session>> {
     static CELL: OnceLock<Mutex<BTreeMap<String, Session>>> = OnceLock::new();
@@ -329,7 +329,10 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
                 return json!({"error": "реле другого редактора"}).to_string();
             }
             let id = format!("{}-{}", editor, now_ms());
-            store().insert(id.clone(), Session { editor: editor.into(), last_seen: now_ms(), ..Default::default() });
+            let declared_tools: Vec<String> = payload.get("tools").and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            store().insert(id.clone(), Session { editor: editor.into(), last_seen: now_ms(), tools: declared_tools, ..Default::default() });
             json!({"session": id, "poll_interval": 1}).to_string()
         }
         ("GET", "/poll") => match store().get_mut(&sid) {
@@ -660,6 +663,14 @@ pub fn plugin_manifest() -> Value {
             })
         }).collect();
         let sessions = store().values().filter(|s| s.editor == id).count();
+        let expected: Vec<String> = e["tools"].as_array().cloned().unwrap_or_default()
+            .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
+        let reported: Vec<String> = store().values().filter(|s| s.editor == id)
+            .flat_map(|s| s.tools.clone()).collect();
+        let tools_new: Vec<String> = reported.iter().filter(|t| !expected.contains(t)).cloned().collect();
+        let tools_missing: Vec<String> = if reported.is_empty() { Vec::new() }
+            else { expected.iter().filter(|t| !reported.contains(t)).cloned().collect() };
+        let tools_ok = !reported.is_empty() && tools_missing.is_empty();
         json!({
             "id": id,
             "name": e["name"].as_str().unwrap_or(id),
@@ -676,6 +687,10 @@ pub fn plugin_manifest() -> Value {
             "sessions": sessions,
             "connected": sessions > 0,
             "tools": e["tools"],
+            "toolsReported": reported,
+            "toolsNew": tools_new,
+            "toolsMissing": tools_missing,
+            "toolsOk": tools_ok,
             "writeTools": e["write_tools"],
             "launch": e["launch"],
             "bridgeScript": e["bridge"],
@@ -860,6 +875,122 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
         }
     }).await.map_err(|e| e.to_string())?
 }
+
+const PROJECT_SKIP: [&str; 9] = ["target", "node_modules", ".git", "intermediate", "saved", "binaries", "deriveddatacache", "build", ".venv"];
+
+pub fn safe_name(name: &str) -> bool {
+    let n = name.trim();
+    !n.is_empty() && n.len() <= 48 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+pub fn scan_projects(roots: &[String]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut budget: u32 = 60000;
+    fn walk(dir: &Path, depth: u32, out: &mut Vec<Value>, budget: &mut u32) {
+        if depth == 0 || *budget == 0 { return; }
+        let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return };
+        for entry in entries.flatten() {
+            if *budget == 0 { return; }
+            *budget -= 1;
+            let path = entry.path();
+            let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if path.is_dir() {
+                if PROJECT_SKIP.contains(&name.as_str()) { continue; }
+                walk(&path, depth - 1, out, budget);
+            } else if name.ends_with(".blend") || name.ends_with(".uproject") {
+                let editor = if name.ends_with(".blend") { "blender" } else { "unreal" };
+                out.push(json!({
+                    "editor": editor,
+                    "name": path.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                    "path": path.to_string_lossy().to_string(),
+                    "bytes": std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0),
+                }));
+            }
+        }
+    }
+    for root in roots {
+        let path = PathBuf::from(root);
+        if path.is_dir() { walk(&path, 5, &mut out, &mut budget); }
+    }
+    out.sort_by(|a, b| a["name"].as_str().unwrap_or("").cmp(b["name"].as_str().unwrap_or("")));
+    out
+}
+
+#[tauri::command]
+pub async fn editor_projects(app: tauri::AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let roots = crate::files::granted_roots(&app);
+        let projects = scan_projects(&roots);
+        Ok(json!({"roots": roots.len(), "projects": projects}))
+    }).await.map_err(|e| e.to_string())?
+}
+
+const BLENDER_NEW: &str = r#"
+import bpy, sys
+path = sys.argv[-1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.unit_settings.system = 'METRIC'
+scene.unit_settings.scale_length = 1.0
+col = bpy.data.collections.new('StreamXR')
+scene.collection.children.link(col)
+bpy.ops.wm.save_as_mainfile(filepath=path)
+print('STREAMXR_SAVED', path)
+"#;
+
+/// Новый чистый проект в указанной папке. Вызывается агентом по просьбе в чате.
+#[tauri::command]
+pub async fn editor_new_project(editor: String, directory: String, name: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !safe_name(&name) {
+            return Err("Имя проекта: латиница, цифры, дефис и подчёркивание, до 48 символов".into());
+        }
+        let base = PathBuf::from(directory.trim());
+        if !base.is_dir() { return Err(format!("Папка не найдена: {}", base.display())); }
+        let dir = base.join(name.trim());
+        std::fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку: {e}"))?;
+        let item = discover().into_iter().find(|f| f.editor == editor)
+            .ok_or_else(|| format!("Редактор {editor} не найден в системе"))?;
+        if editor == "blender" {
+            let file = dir.join(format!("{}.blend", name.trim()));
+            let script = std::env::temp_dir().join(format!("sx-new-{}.py", now_ms()));
+            std::fs::write(&script, BLENDER_NEW).map_err(|e| e.to_string())?;
+            let output = Command::new(&item.exe)
+                .args(["--background", "--python", &script.to_string_lossy(), "--", &file.to_string_lossy()])
+                .output().map_err(|e| format!("Blender не запустился: {e}"))?;
+            let _ = std::fs::remove_file(&script);
+            if !file.is_file() {
+                let tail: String = String::from_utf8_lossy(&output.stderr).chars().take(400).collect();
+                return Err(format!("Blender не сохранил проект: {tail}"));
+            }
+            Ok(json!({"editor": editor, "project": file.to_string_lossy(), "directory": dir.to_string_lossy()}))
+        } else if editor == "unreal" {
+            let file = dir.join(format!("{}.uproject", name.trim()));
+            let manifest = json!({
+                "FileVersion": 3,
+                "EngineAssociation": item.version,
+                "Category": "",
+                "Description": "StreamXR",
+                "Modules": [],
+                "Plugins": [
+                    {"Name": "PythonScriptPlugin", "Enabled": true},
+                    {"Name": "EditorScriptingUtilities", "Enabled": true}
+                ]
+            });
+            std::fs::write(&file, serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(dir.join("Content")).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(dir.join("Config")).map_err(|e| e.to_string())?;
+            let crlf = std::str::from_utf8(&[13u8, 10u8]).unwrap_or(" ");
+            let engine = format!("[/Script/PythonScriptPlugin.PythonScriptPluginSettings]{c}bDeveloperMode=True{c}", c = crlf);
+            std::fs::write(dir.join("Config").join("DefaultEngine.ini"), engine).map_err(|e| e.to_string())?;
+            let game = format!("[/Script/EngineSettings.GeneralProjectSettings]{c}ProjectName={n}{c}", c = crlf, n = name.trim());
+            std::fs::write(dir.join("Config").join("DefaultGame.ini"), game).map_err(|e| e.to_string())?;
+            Ok(json!({"editor": editor, "project": file.to_string_lossy(), "directory": dir.to_string_lossy()}))
+        } else {
+            Err(format!("Создание проекта для {editor} не поддержано"))
+        }
+    }).await.map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
@@ -1026,6 +1157,28 @@ mod discover_tests {
         let found = super::resolve_in(&roots, &["figma-bridge/code.js", "figma/code.js"]).unwrap();
         assert!(found.ends_with("figma/code.js"), "найден упакованный путь: {}", found.display());
         assert!(super::resolve_in(&roots, &["figma-bridge/absent.js"]).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn project_names_are_safe() {
+        assert!(super::safe_name("DemoXR"));
+        assert!(super::safe_name("Line_01-A"));
+        assert!(!super::safe_name(""));
+        assert!(!super::safe_name("../escape"));
+        assert!(!super::safe_name(&"x".repeat(60)));
+    }
+
+    #[test]
+    fn projects_are_found_and_autosaves_skipped() {
+        let dir = std::env::temp_dir().join(format!("sx-proj-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Work")).unwrap();
+        std::fs::create_dir_all(dir.join("Saved")).unwrap();
+        std::fs::write(dir.join("Work").join("Scene.blend"), "x").unwrap();
+        std::fs::write(dir.join("Work").join("Game.uproject"), "{}").unwrap();
+        std::fs::write(dir.join("Saved").join("Auto.blend"), "x").unwrap();
+        let found = super::scan_projects(&[dir.to_string_lossy().to_string()]);
+        assert_eq!(found.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

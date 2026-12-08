@@ -64,7 +64,6 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
   const [busy, setBusy] = useState('');
   const [probe, setProbe] = useState({});
   const [conn, setConn] = useState({});
-  const [proj, setProj] = useState({});
   const [error, setError] = useState('');
   const timer = useRef(null);
 
@@ -156,6 +155,10 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
               <div className="sx-plug-chips">
                 <Chip tone={p.installed ? 'ok' : 'bad'}>{p.installed ? 'найден' : 'не найден'}</Chip>
                 <Chip tone={files.length && present === files.length ? 'ok' : 'bad'}>{present + '/' + files.length + ' файлов'}</Chip>
+                <Chip tone={p.toolsOk ? 'ok' : (p.toolsReported && p.toolsReported.length ? 'bad' : 'warn')}>
+                  {p.toolsOk ? 'инструменты в порядке' : (p.toolsReported && p.toolsReported.length ? 'инструменты разошлись' : 'инструменты не подтверждены')}
+                </Chip>
+                {(p.toolsNew || []).length ? <Chip tone="warn">{'новых: ' + p.toolsNew.length}</Chip> : null}
                 <Chip>{'версия плагина ' + (p.pluginVersion || '—')}</Chip>
               </div>
               <Flow relay={p.relayAlive} connected={connected} />
@@ -181,6 +184,12 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
                   ))}
                 </ul>
               </details>
+              {(p.toolsMissing || []).length || (p.toolsNew || []).length ? (
+                <div className="sx-plug-err">
+                  {(p.toolsMissing || []).length ? <div>{'Ядро ждёт, но плагин не объявил: ' + p.toolsMissing.join(', ')}</div> : null}
+                  {(p.toolsNew || []).length ? <div>{'Плагин объявил новое, ядро ещё не знает: ' + p.toolsNew.join(', ')}</div> : null}
+                </div>
+              ) : null}
               <details className="sx-plug-det">
                 <summary>Инструментарий</summary>
                 <div className="sx-plug-tools">
@@ -194,10 +203,6 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
                   <summary>Ответ реле</summary>
                   <pre className="sx-plug-probe">{JSON.stringify(info, null, 2)}</pre>
                 </details>
-              ) : null}
-              {p.id === 'unreal' ? (
-                <input className="sx-plug-proj" placeholder="Путь к .uproject — без проекта Unreal не выполнит Python"
-                  value={proj[p.id] || ''} onChange={(e) => setProj((prev) => Object.assign({}, prev, { [p.id]: e.target.value }))} />
               ) : null}
               <div className="sx-plug-actions">
                 <button className="sx-plug-btn is-primary" disabled={!!busy || !p.installed} onClick={() => open(p.id)}>

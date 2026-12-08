@@ -470,6 +470,10 @@ pub async fn fs_call(
     }
 }
 
+/// Разрешённые папки для поиска проектов редакторов.
+pub fn granted_roots(app: &AppHandle) -> Vec<String> {
+    load_roots(app).map(|list| list.into_iter().map(|r| r.path).collect()).unwrap_or_default()
+}
 fn t_roots(app: &AppHandle) -> Result<String, String> {
     let roots = load_roots(app)?;
     if roots.is_empty() {
