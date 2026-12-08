@@ -399,7 +399,19 @@ fn serve(editor: &'static str, port: u16) {
     }
 }
 
+
+/// Допуск лежит в данных установки: плагин читает его и при самостоятельном запуске редактора.
+fn write_token_file() {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let data = dir.join("data");
+            let _ = std::fs::create_dir_all(&data);
+            let _ = std::fs::write(data.join("relay-token"), relay_secret());
+        }
+    }
+}
 pub fn serve_editors() {
+    write_token_file();
     std::thread::spawn(|| serve("blender", BLENDER_PORT));
     std::thread::spawn(|| serve("unreal", UE_PORT));
 }

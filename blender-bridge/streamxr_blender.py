@@ -22,9 +22,32 @@ TOKEN = os.environ.get("STREAMXR_RELAY_TOKEN", "")
 STATE = {"session": None, "busy": False, "last": "", "count": 0}
 
 
+ADDON_LOG = os.path.join(os.environ.get("TEMP", "."), "streamxr-blender-addon.log")
+
+
+def addon_log(text):
+    try:
+        with open(ADDON_LOG, "a", encoding="utf-8") as handle:
+            handle.write(str(text) + "\n")
+    except Exception:
+        pass
+
+
+def read_token():
+    value = os.environ.get("STREAMXR_RELAY_TOKEN", "")
+    if value:
+        return value
+    base = os.environ.get("LOCALAPPDATA", "")
+    path = os.path.join(base, "Programs", "StreamXR", "data", "relay-token")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().strip()
+    except Exception:
+        return ""
+
 def post(path, payload):
     payload = dict(payload)
-    payload["token"] = TOKEN
+    payload["token"] = read_token()
     req = urllib.request.Request(RELAY + path, data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=8) as response:
@@ -33,7 +56,7 @@ def post(path, payload):
 
 def get(path):
     sep = "&" if "?" in path else "?"
-    path = path + sep + "token=" + TOKEN
+    path = path + sep + "token=" + read_token()
     with urllib.request.urlopen(RELAY + path, timeout=8) as response:
         return json.loads(response.read().decode("utf-8"))
 
@@ -376,9 +399,41 @@ class STREAMXR_PT_panel(bpy.types.Panel):
 CLASSES = (STREAMXR_OT_connect, STREAMXR_OT_disconnect, STREAMXR_PT_panel)
 
 
+def _autoconnect():
+    if STATE["session"]:
+        return None
+    if not read_token():
+        addon_log("NO TOKEN")
+        return 3.0
+    try:
+        info = t_session({})
+        reply = post("/hello", {"editor": EDITOR, "version": "0.1.0",
+                                "project": info.get("file", ""), "tools": sorted(TOOLS)})
+        addon_log("HELLO " + str(reply)[:220])
+        if "session" in reply:
+            STATE["session"] = reply["session"]
+            STATE["last"] = "подключено"
+            if not bpy.app.timers.is_registered(tick):
+                bpy.app.timers.register(tick, first_interval=0.5)
+            addon_log("SESSION " + str(reply["session"]))
+            return None
+        STATE["last"] = str(reply)[:80]
+    except Exception as exc:
+        addon_log("FAIL " + str(exc)[:220])
+        STATE["last"] = str(exc)[:80]
+    return 3.0
+
+
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
+    try:
+        open(ADDON_LOG, "w", encoding="utf-8").close()
+    except Exception:
+        pass
+    addon_log("REGISTER tools=" + str(len(TOOLS)))
+    if not bpy.app.timers.is_registered(_autoconnect):
+        bpy.app.timers.register(_autoconnect, first_interval=1.0)
 
 
 def unregister():
