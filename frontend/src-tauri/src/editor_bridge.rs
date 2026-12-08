@@ -773,6 +773,93 @@ pub fn core_pulse() -> Value {
         "bridgeRoot": manifest["bridgeRoot"],
     })
 }
+
+/// Полное подключение редактора с диагностикой по шагам.Каждый шаг виден в ответе.
+#[tauri::command]
+pub async fn editor_connect(editor: String, project: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut steps: Vec<Value> = Vec::new();
+        let mut note = |step: &str, ok: bool, detail: String| {
+            steps.push(json!({"step": step, "ok": ok, "detail": detail}));
+        };
+        let item = match discover().into_iter().find(|f| f.editor == editor) {
+            Some(v) => v,
+            None => {
+                note("найти редактор", false, "Редактор не найден в реестре Windows, каталогах программ и PATH".into());
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        };
+        note("найти редактор", true, format!("{} {}", item.exe.to_string_lossy(), item.version));
+        let root = match bridge_root() {
+            Some(v) => v,
+            None => {
+                note("найти мосты", false, "Каталог resources/editors не найден рядом с приложением".into());
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        };
+        note("найти мосты", true, root.to_string_lossy().to_string());
+        let cfg = match known_editors().into_iter().find(|e| e["id"].as_str() == Some(editor.as_str())) {
+            Some(v) => v,
+            None => { note("конфигурация", false, "Редактор не объявлен".into()); return Ok(json!({"connected": false, "steps": steps})); }
+        };
+        let bridge = cfg["bridge"].as_str().unwrap_or("");
+        let script = root.join(bridge);
+        if !script.is_file() {
+            note("скрипт моста", false, format!("Нет файла {}", script.to_string_lossy()));
+            return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+        }
+        note("скрипт моста", true, script.to_string_lossy().to_string());
+        let mut args: Vec<String> = cfg["launch"].as_array().cloned().unwrap_or_default().iter()
+            .map(|a| a.as_str().unwrap_or("").replace("{bridge}", &script.to_string_lossy())).collect();
+        if editor == "unreal" {
+            let path = project.clone().unwrap_or_default();
+            if path.is_empty() || !Path::new(&path).is_file() {
+                note("проект Unreal", false, "Unreal не запускает Python без проекта. Укажи путь к .uproject.".into());
+                return Ok(json!({"connected": false, "editor": editor, "needsProject": true, "steps": steps}));
+            }
+            note("проект Unreal", true, path.clone());
+            args.insert(0, path);
+        }
+        let spawned = Command::new(&item.exe).args(&args)
+            .env("STREAMXR_RELAY_TOKEN", relay_secret())
+            .spawn();
+        match spawned {
+            Ok(child) => note("запуск процесса", true, format!("pid {}", child.id())),
+            Err(error) => {
+                note("запуск процесса", false, format!("{error}"));
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        }
+        let mut sid = None;
+        for _ in 0..90 {
+            std::thread::sleep(std::time::Duration::from_millis(1000));
+            if let Some(found) = session_of(&editor) { sid = Some(found); break; }
+        }
+        let sid = match sid {
+            Some(v) => v,
+            None => {
+                note("плагин на реле", false, "Редактор запущен, но плагин не поздоровался за 90 секунд. Проверь консоль редактора.".into());
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        };
+        note("плагин на реле", true, sid.clone());
+        let tool = if editor == "blender" { "blender_session" } else { "ue_session" };
+        let id = format!("connect-{}", now_ms());
+        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
+        route(&editor, "POST", "/enqueue", &request);
+        match await_answer(&sid, &id, 60) {
+            Some(answer) => {
+                let good = answer.get("ok").and_then(|v| v.as_bool()) == Some(true);
+                note("ответ плагина", good, answer.to_string());
+                Ok(json!({"connected": good, "editor": editor, "session": sid, "data": answer.get("data"), "steps": steps}))
+            }
+            None => {
+                note("ответ плагина", false, "Плагин подключён, но не ответил за 12 секунд".into());
+                Ok(json!({"connected": false, "editor": editor, "steps": steps}))
+            }
+        }
+    }).await.map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};

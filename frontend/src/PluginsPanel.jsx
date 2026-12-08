@@ -63,6 +63,8 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
   const [pulse, setPulse] = useState(null);
   const [busy, setBusy] = useState('');
   const [probe, setProbe] = useState({});
+  const [conn, setConn] = useState({});
+  const [proj, setProj] = useState({});
   const [error, setError] = useState('');
   const timer = useRef(null);
 
@@ -84,11 +86,12 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
   const open = async (id) => {
     setBusy(id); setError('');
     try {
-      if (id === 'figma') await invoke('figma_open_desktop', {});
-      else await invoke('editor_launch', { editor: id });
+      const answer = await invoke('editor_connect', { editor: id, project: proj[id] || null });
+      setConn((prev) => Object.assign({}, prev, { [id]: answer }));
+      if (answer && answer.connected) setProbe((prev) => Object.assign({}, prev, { [id]: answer.data }));
     } catch (e) { setError(String(e)); }
     setBusy('');
-    setTimeout(() => load(false), 5000);
+    load(false);
   };
 
   const check = async (id) => {
@@ -192,11 +195,27 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
                   <pre className="sx-plug-probe">{JSON.stringify(info, null, 2)}</pre>
                 </details>
               ) : null}
+              {p.id === 'unreal' ? (
+                <input className="sx-plug-proj" placeholder="Путь к .uproject — без проекта Unreal не выполнит Python"
+                  value={proj[p.id] || ''} onChange={(e) => setProj((prev) => Object.assign({}, prev, { [p.id]: e.target.value }))} />
+              ) : null}
               <div className="sx-plug-actions">
-                <button className="sx-plug-btn is-primary" disabled={!!busy || !p.installed} onClick={() => open(p.id)}>Открыть</button>
+                <button className="sx-plug-btn is-primary" disabled={!!busy || !p.installed} onClick={() => open(p.id)}>
+                  {busy === p.id ? 'Подключаю…' : 'Подключить'}
+                </button>
                 <button className="sx-plug-btn" disabled={!!busy} onClick={() => check(p.id)}>Проверить</button>
                 {p.download ? <a className="sx-plug-btn" href={p.download} target="_blank" rel="noreferrer">Скачать</a> : null}
               </div>
+              {conn[p.id] ? (
+                <ul className="sx-plug-steps">
+                  {(conn[p.id].steps || []).map((s, i) => (
+                    <li key={i} className={s.ok ? 'is-ok' : 'is-bad'}>
+                      <span>{s.ok ? '✓' : '✕'} {s.step}</span>
+                      <span className="sx-plug-mono">{String(s.detail).slice(0, 220)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {answer ? <pre className="sx-plug-probe">{JSON.stringify(answer, null, 2)}</pre> : null}
               {p.id === 'figma' && figmaBridge ? <div className="sx-plug-legacy">{figmaBridge}</div> : null}
             </article>
