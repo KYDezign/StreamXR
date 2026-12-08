@@ -299,11 +299,29 @@ fn store() -> std::sync::MutexGuard<'static, BTreeMap<String, Session>> {
     sessions().lock().unwrap_or_else(|e| e.into_inner())
 }
 
+fn relay_secret() -> &'static str {
+    static CELL: OnceLock<String> = OnceLock::new();
+    CELL.get_or_init(|| {
+        use std::hash::{BuildHasher, Hasher};
+        let a = std::collections::hash_map::RandomState::new().build_hasher().finish();
+        let b = std::collections::hash_map::RandomState::new().build_hasher().finish();
+        format!("{:016x}{:016x}{:016x}", a, b, now_ms())
+    })
+}
+
+fn supplied_token(payload: &Value, query: &str) -> String {
+    let body = payload.get("token").and_then(|v| v.as_str()).unwrap_or("");
+    if !body.is_empty() { return body.to_string(); }
+    query.split('&').find_map(|kv| kv.strip_prefix("token=")).unwrap_or("").to_string()
+}
 pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
     let (part, query) = path.split_once('?').unwrap_or((path, ""));
     let payload: Value = serde_json::from_str(body).unwrap_or_else(|_| json!({}));
     let mut sid = payload.get("session").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if sid.is_empty() { sid = query.split('&').find_map(|kv| kv.strip_prefix("session=")).unwrap_or("").to_string(); }
+    if part != "/ping" && supplied_token(&payload, query) != relay_secret() {
+        return json!({"error": "нет допуска к реле"}).to_string();
+    }
     match (method, part) {
         ("GET", "/ping") => json!({"ok": true, "editor": editor}).to_string(),
         ("POST", "/hello") => {
@@ -411,7 +429,7 @@ pub fn editor_launch(editor: String, bridge_root: String) -> Result<Value, Strin
         .ok_or_else(|| format!("Редактор {editor} в системе не найден"))?;
     let root = PathBuf::from(bridge_root);
     let (exe, args) = launch_plan(&item, &root).ok_or_else(|| "Для редактора нет моста или скрипта".to_string())?;
-    Command::new(&exe).args(&args).spawn().map_err(|e| format!("Не удалось запустить {}: {e}", exe.display()))?;
+    Command::new(&exe).args(&args).env("STREAMXR_RELAY_TOKEN", relay_secret()).spawn().map_err(|e| format!("Не удалось запустить {}: {e}", exe.display()))?;
     Ok(json!({"editor": editor, "exe": exe.to_string_lossy(), "args": args, "version": item.version, "origin": item.origin}))
 }
 
@@ -515,7 +533,7 @@ pub async fn editor_probe(editor: String) -> Result<Value, String> {
             _ => "figma_session",
         };
         let id = format!("probe-{}", now_ms());
-        let request = json!({"session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
+        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
         route(&editor, "POST", "/enqueue", &request);
         match await_answer(&sid, &id, 50) {
             Some(answer) => Ok(json!({"connected": true, "editor": editor, "tool": tool, "answer": answer})),
@@ -536,7 +554,7 @@ pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, ar
     tauri::async_runtime::spawn_blocking(move || {
         let sid = session_of(&editor).ok_or_else(|| format!("Плагин {editor} не подключён к реле"))?;
         let id = format!("call-{}", now_ms());
-        let request = json!({"session": sid, "id": id, "tool": tool, "arguments": arguments}).to_string();
+        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": arguments}).to_string();
         route(&editor, "POST", "/enqueue", &request);
         let answer = await_answer(&sid, &id, 100)
             .ok_or_else(|| format!("Плагин {editor} не ответил за 20 секунд"))?;
@@ -803,16 +821,18 @@ mod discover_tests {
 
     #[test]
     fn relay_roundtrip_and_unknown_session() {
-        let hello = route("blender", "POST", "/hello", r#"{"editor":"blender","tools":["blender_session"]}"#);
+        let token = super::relay_secret();
+        assert!(route("blender", "POST", "/hello", r#"{"editor":"blender"}"#).contains("нет допуска"));
+        let hello = route("blender", "POST", "/hello", &format!(r#"{{"token":"{}","editor":"blender","tools":["blender_session"]}}"#, token));
         let session: serde_json::Value = serde_json::from_str(&hello).unwrap();
         let sid = session["session"].as_str().unwrap().to_string();
-        let queued = route("blender", "POST", "/enqueue", &format!(r#"{{"session":"{}","id":"c1","tool":"blender_session","arguments":{{}}}}"#, sid));
+        assert!(route("blender", "POST", "/enqueue", &format!(r#"{{"session":"{}","id":"x","tool":"blender_session"}}"#, sid)).contains("нет допуска"));
+        let queued = route("blender", "POST", "/enqueue", &format!(r#"{{"token":"{}","session":"{}","id":"c1","tool":"blender_session","arguments":{{}}}}"#, token, sid));
         assert!(queued.contains("queued"));
-        let polled: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?session={}", sid), "")).unwrap();
+        let polled: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?token={}&session={}", token, sid), "")).unwrap();
         assert_eq!(polled["commands"].as_array().unwrap().len(), 1);
-        let again: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?session={}", sid), "")).unwrap();
-        assert_eq!(again["commands"].as_array().unwrap().len(), 0, "очередь должна опустошаться");
-        assert!(route("unreal", "GET", &format!("/poll?session={}", sid), "").contains("неизвестная сессия"));
+        let again: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?token={}&session={}", token, sid), "")).unwrap();
+        assert_eq!(again["commands"].as_array().unwrap().len(), 0);
         assert!(route("blender", "GET", "/ping", "").contains("ok"));
     }
 

@@ -1,4 +1,5 @@
 """StreamXR Bridge for Unreal Engine. Опрос локального реле, исполнение в редакторе, возврат результата."""
+import os
 import json
 import time
 import urllib.request
@@ -7,6 +8,7 @@ import unreal
 
 RELAY = "http://127.0.0.1:8768"
 EDITOR = "unreal"
+TOKEN = os.environ.get("STREAMXR_RELAY_TOKEN", "")
 STATE = {"session": None, "handle": None, "count": 0, "last": ""}
 
 EAL = unreal.EditorActorSubsystem()
@@ -16,6 +18,8 @@ ARS = unreal.AssetRegistryHelpers.get_asset_registry()
 
 
 def post(path, payload):
+    payload = dict(payload)
+    payload["token"] = TOKEN
     req = urllib.request.Request(RELAY + path, data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=8) as response:
@@ -23,6 +27,8 @@ def post(path, payload):
 
 
 def get(path):
+    sep = "&" if "?" in path else "?"
+    path = path + sep + "token=" + TOKEN
     with urllib.request.urlopen(RELAY + path, timeout=8) as response:
         return json.loads(response.read().decode("utf-8"))
 
