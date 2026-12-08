@@ -991,6 +991,66 @@ pub async fn editor_new_project(editor: String, directory: String, name: String)
         }
     }).await.map_err(|e| e.to_string())?
 }
+
+/// Описания инструментов редакторов для агента. Синхронно, чтобы покрыть тестом.
+pub fn editor_tool_specs() -> Vec<Value> {
+    use crate::files::tool;
+    vec![
+        tool(
+            "editor_projects",
+            "Чтение: проекты Blender (.blend) и Unreal (.uproject) в разрешённых папках. Автосохранения в Saved пропускаются.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "editor_new_project",
+            "Создание: чистый проект редактора в указанной папке. Blender сохраняет пустую сцену .blend, Unreal получает .uproject с включённым Python. Имя латиницей до 48 символов.",
+            json!({
+                "editor": {"type": "string", "enum": ["blender", "unreal"]},
+                "directory": {"type": "string"},
+                "name": {"type": "string"}
+            }),
+            &["editor", "directory", "name"],
+        ),
+        tool(
+            "editor_connect",
+            "Подключение: запускает редактор с мостом, ждёт сессию плагина и возвращает шаги с диагнозом. Для Unreal обязателен путь к .uproject, иначе Python не выполнится.",
+            json!({
+                "editor": {"type": "string", "enum": ["blender", "unreal"]},
+                "project": {"type": "string"}
+            }),
+            &["editor"],
+        ),
+        tool(
+            "plugin_state",
+            "Чтение: состояние плагинов редакторов — версия, реле, сессии, сверка инструментов, найденные файлы моста.",
+            json!({}),
+            &[],
+        ),
+    ]
+}
+
+#[tauri::command]
+pub async fn editor_tools() -> Result<Vec<Value>, String> {
+    Ok(editor_tool_specs())
+}
+
+/// Диспетчер инструментов редакторов: та же форма вызова, что у файловых.
+#[tauri::command]
+pub async fn editor_tool(app: tauri::AppHandle, tool: String, arguments: Option<Value>) -> Result<Value, String> {
+    let a = arguments.unwrap_or_else(|| json!({}));
+    let text = |key: &str| -> String { a.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string() };
+    match tool.as_str() {
+        "editor_projects" => editor_projects(app).await,
+        "editor_new_project" => editor_new_project(text("editor"), text("directory"), text("name")).await,
+        "editor_connect" => {
+            let project = a.get("project").and_then(|v| v.as_str()).map(|s| s.to_string());
+            editor_connect(text("editor"), project).await
+        }
+        "plugin_state" => Ok(plugin_state()),
+        other => Err(format!("Неизвестный инструмент редактора: {other}")),
+    }
+}
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
@@ -1180,5 +1240,24 @@ mod discover_tests {
         let found = super::scan_projects(&[dir.to_string_lossy().to_string()]);
         assert_eq!(found.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn agent_sees_four_editor_tools_with_schemas() {
+        let specs = super::editor_tool_specs();
+        assert_eq!(specs.len(), 4);
+        let names: Vec<&str> = specs.iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"editor_projects"));
+        assert!(names.contains(&"editor_new_project"));
+        assert!(names.contains(&"editor_connect"));
+        assert!(names.contains(&"plugin_state"));
+        let create = specs.iter().find(|t| t["name"] == "editor_new_project").unwrap();
+        let required = create["inputSchema"]["required"].as_array().unwrap();
+        assert_eq!(required.len(), 3, "создание требует редактор, папку и имя");
+        assert_eq!(create["inputSchema"]["properties"]["editor"]["enum"][0], "blender");
+        for spec in &specs {
+            assert!(spec["description"].as_str().unwrap().len() > 20, "описание нужно модели");
+            assert_eq!(spec["inputSchema"]["type"], "object");
+        }
     }
 }

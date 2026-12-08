@@ -368,7 +368,7 @@ fn cut_chars(s: String, max: usize) -> String {
 
 // ---------- описание инструментов ----------
 
-fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value {
+pub fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value {
     json!({
         "name": name,
         "description": description,

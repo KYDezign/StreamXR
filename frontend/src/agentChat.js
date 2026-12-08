@@ -357,6 +357,7 @@ async function loadTools() {
   out.backlog = BACKLOG_TOOLS;
 try { out.figma_bridge = await invoke('figma_tools'); } catch { /* мост не поднят */ }
   try { out.files = await invoke('fs_tools'); } catch { /* нет файлового коннектора */ }
+  try { out.editors = await invoke('editor_tools'); } catch { /* каталог редакторов недоступен */ }
   try {
     for (const id of await invoke('mcp_status')) {
       try {
@@ -523,6 +524,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     if (call.connector === 'shell') {
       return invoke('shell_run', { command: String(call.arguments?.command || '') });
     }
+    if (call.connector === 'editors') return invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
     return call.connector === 'files'
       ? invoke('fs_call', { tool: call.tool, arguments: call.arguments })
       : invoke('mcp_call', { id: call.connector, tool: call.tool, arguments: call.arguments });
