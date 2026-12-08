@@ -746,7 +746,7 @@ pub async fn figma_call_as(app: tauri::AppHandle, tool: String, arguments: serde
         return Err("Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge.".to_string());
     }
     let gate_action = arguments.get("action").and_then(|v| v.as_str());
-    let declared_actor = crate::core_gate::resolve_actor(actor.as_deref());
+    let declared_actor = crate::core_gate::resolve_external_actor(actor.as_deref());
     crate::core_gate::authorize(&app, &declared_actor, &tool, gate_action)?;
     let id = {
         let mut g = st().lock().unwrap();

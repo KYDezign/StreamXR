@@ -153,11 +153,36 @@ pub fn core_policy_report() -> Value {
             "оставлять токены и доступы в знаниях",
             "звать ядро по внутренним адресам из знаний",
         ],
+        "selfRoots": self_roots().iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<String>>(),
         "protected": guarded,
         "examples": {"write": write_verdict, "link": link_verdict, "injection": inject_verdict},
     })
 }
 
+
+/// Корни самого продукта: установка и дерево репозитория. Чужие проекты сюда не попадают.
+pub fn self_roots() -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().take(4) {
+            let dir = ancestor.to_path_buf();
+            if dir.is_dir() && !out.contains(&dir) { out.push(dir); }
+        }
+    }
+    out
+}
+
+/// Правило защищает сам СТРИМ, а не весь диск: чужой package.json править можно.
+pub fn guards_self(path: &str) -> bool {
+    let low = path.replace('\\', "/").to_lowercase();
+    let patterns = protected_patterns();
+    let named = patterns.iter().any(|p| low.contains(*p));
+    if !named { return false; }
+    self_roots().iter().any(|root| {
+        let text = root.to_string_lossy().replace('\\', "/").to_lowercase();
+        !text.is_empty() && low.starts_with(&text)
+    })
+}
 #[cfg(test)]
 mod policy_tests {
     use super::{dependency_marks, injection_marks, inspect_external, link_decision, secret_marks, write_decision};
@@ -214,5 +239,16 @@ mod policy_tests {
         assert_eq!(dirty["verdict"], "quarantine");
         assert!(dirty["injection"].as_array().unwrap().len() > 0);
         assert!(dirty["dependencies"].as_array().unwrap().len() > 0);
+    }
+
+    #[test]
+    fn policy_protects_the_product_not_the_whole_disk() {
+        let outside = "D:/SomeOtherProject/package.json";
+        assert!(!super::guards_self(outside), "чужой проект править можно");
+        assert!(!super::guards_self("D:/XR/proj/notes.md"), "обычная заметка не защищена");
+        let roots = super::self_roots();
+        assert!(!roots.is_empty(), "корни продукта находятся");
+        let inside = roots[0].to_string_lossy().replace('\\', "/") + "/data/profile/stream-core/capabilities.json";
+        assert!(super::guards_self(&inside), "реестр прав внутри продукта защищён");
     }
 }

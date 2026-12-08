@@ -116,6 +116,14 @@ pub fn resolve_actor(declared: Option<&str>) -> String {
     d.to_string()
 }
 
+/// Имя, пришедшее извне, не даёт привилегий: оператор — это окно приложения, а не строка в аргументе.
+pub fn resolve_external_actor(declared: Option<&str>) -> String {
+    let resolved = resolve_actor(declared);
+    if matches!(resolved.as_str(), "operator" | "core" | "stream-core") {
+        return String::from("app-agent");
+    }
+    resolved
+}
 #[cfg(test)]
 mod actor_tests {
     use super::resolve_actor;
@@ -439,5 +447,31 @@ mod floor_tests {
         let safe = harden_registry(incoming);
         assert!(decide_in(&safe, "wild", "figma.read").0, "областная звезда сохранена");
         assert!(!decide_in(&safe, "wild", "shell.grant").0, "голая звезда снята");
+    }
+}
+
+#[cfg(test)]
+mod external_actor_tests {
+    use super::{decide_in, default_registry, resolve_actor, resolve_external_actor};
+
+    #[test]
+    fn declared_privilege_is_stripped_at_the_external_door() {
+        assert_eq!(resolve_external_actor(Some("operator")), "app-agent");
+        assert_eq!(resolve_external_actor(Some("core")), "app-agent");
+        assert_eq!(resolve_external_actor(Some("stream-core")), "app-agent");
+        assert_eq!(resolve_external_actor(Some("course-worker")), "course-worker");
+        assert_eq!(resolve_external_actor(Some("figma-bridge")), "figma-bridge");
+        assert_eq!(resolve_external_actor(None), "app-agent");
+        assert_eq!(resolve_actor(Some("operator")), "operator", "внутренний путь не изменён");
+    }
+
+    #[test]
+    fn impostor_loses_wildcard_but_keeps_useful_work() {
+        let reg = default_registry();
+        let actor = resolve_external_actor(Some("operator"));
+        assert!(!decide_in(&reg, &actor, "shell.grant").0, "выдача прав недоступна");
+        assert!(!decide_in(&reg, &actor, "figma.eval").0, "произвольный код недоступен");
+        assert!(decide_in(&reg, &actor, "figma.read").0, "чтение остаётся");
+        assert!(decide_in(&reg, &actor, "figma.write.scoped").0, "обычная работа в редакторе остаётся");
     }
 }
