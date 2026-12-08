@@ -1034,6 +1034,16 @@ pub fn editor_tool_specs() -> Vec<Value> {
             &["editor"],
         ),
         tool(
+            "editor_call",
+            "Исполнение в сцене подключённого редактора. Blender: blender_session, blender_tree, blender_create, blender_material, blender_update, blender_delete, blender_render, blender_export. Unreal: ue_session, ue_tree, ue_spawn, ue_update. Аргументы передаются объектом в поле arguments.",
+            json!({
+                "editor": {"type": "string", "enum": ["blender", "unreal"]},
+                "tool": {"type": "string"},
+                "arguments": {"type": "object"}
+            }),
+            &["editor", "tool"],
+        ),
+        tool(
             "plugin_state",
             "Чтение: состояние плагинов редакторов — версия, реле, сессии, сверка инструментов, найденные файлы моста.",
             json!({}),
@@ -1058,6 +1068,10 @@ pub async fn editor_tool(app: tauri::AppHandle, tool: String, arguments: Option<
         "editor_connect" => {
             let project = a.get("project").and_then(|v| v.as_str()).map(|s| s.to_string());
             editor_connect(text("editor"), project).await
+        }
+        "editor_call" => {
+            let inner = a.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            editor_call(app, text("editor"), text("tool"), inner).await
         }
         "plugin_state" => Ok(plugin_state()),
         other => Err(format!("Неизвестный инструмент редактора: {other}")),
@@ -1304,7 +1318,7 @@ mod discover_tests {
     #[test]
     fn agent_sees_four_editor_tools_with_schemas() {
         let specs = super::editor_tool_specs();
-        assert_eq!(specs.len(), 4);
+        assert_eq!(specs.len(), 5);
         let names: Vec<&str> = specs.iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"editor_projects"));
         assert!(names.contains(&"editor_new_project"));
@@ -1338,5 +1352,13 @@ mod discover_tests {
         assert!(args[1].contains(' '), "путь с пробелом одним аргументом");
         assert!(std::path::Path::new(&args[1]).is_file(), "аргумент указывает на существующий файл");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn agent_can_reach_scene_tools() {
+        let tools = tauri::async_runtime::block_on(super::editor_tools()).unwrap();
+        let call = tools.iter().find(|t| t["name"] == "editor_call").expect("агент обязан видеть editor_call");
+        assert_eq!(call["inputSchema"]["required"].as_array().unwrap().len(), 2);
+        assert!(call["description"].as_str().unwrap().contains("blender_create"));
     }
 }

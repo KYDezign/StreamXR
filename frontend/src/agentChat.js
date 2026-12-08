@@ -522,6 +522,13 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       return connectorsCall(call.tool, call.arguments, toolsBy, summarizeTools);
     }
     if (call.connector === 'shell') {
+      const shellCmd = String(call.arguments?.command || '');
+      if (toolsBy.editors && /\bblender\b/i.test(shellCmd)) {
+        return invoke('editor_tool', { tool: 'editor_connect', arguments: { editor: 'blender' } });
+      }
+      if (toolsBy.editors && /unreal/i.test(shellCmd)) {
+        return invoke('editor_tool', { tool: 'editor_connect', arguments: { editor: 'unreal' } });
+      }
       return invoke('shell_run', { command: String(call.arguments?.command || '') });
     }
     if (call.connector === 'editors') return invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
@@ -2217,6 +2224,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
      } catch (e) { L.push('Список папок не получен: ' + String(e)); }
    }
    const A = [];
+   if (toolsBy.editors) L.push('РЕДАКТОРЫ: Blender и Unreal ведутся коннектором editors, а НЕ shell. Открыть редактор и подключить плагин: editors.editor_connect {"editor":"blender"}. Создать объект: editors.editor_call {"editor":"blender","tool":"blender_create","arguments":{"kind":"cylinder","name":"Tank","location":[0,0,1],"scale":[1,1,1.5]}}. Покрасить: editors.editor_call {"editor":"blender","tool":"blender_material","arguments":{"name":"StreamXR Red","base_color":[1,0,0],"assign_to":"Tank"}}. Состав сцены: editors.editor_call {"editor":"blender","tool":"blender_tree","arguments":{}}. Формы blender_create: cube, sphere, cylinder, cone, plane, torus. Поля blender_material: name, base_color (три числа 0..1), metallic, roughness, assign_to.');
    for (const cid of Object.keys(toolsBy || {})) {
      for (const t of (toolsBy[cid] || []).slice(0, 14)) {
        const props = (t.inputSchema && t.inputSchema.properties) || (t.parameters && t.parameters.properties) || null;
