@@ -17,9 +17,32 @@ LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 ARS = unreal.AssetRegistryHelpers.get_asset_registry()
 
 
+ADDON_LOG = os.path.join(os.environ.get("TEMP", "."), "streamxr-unreal-addon.log")
+
+
+def addon_log(text):
+    try:
+        with open(ADDON_LOG, "a", encoding="utf-8") as handle:
+            handle.write(str(text) + "\n")
+    except Exception:
+        pass
+
+
+def read_token():
+    value = os.environ.get("STREAMXR_RELAY_TOKEN", "")
+    if value:
+        return value
+    base = os.environ.get("LOCALAPPDATA", "")
+    path = os.path.join(base, "Programs", "StreamXR", "data", "relay-token")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().strip()
+    except Exception:
+        return ""
+
 def post(path, payload):
     payload = dict(payload)
-    payload["token"] = TOKEN
+    payload["token"] = read_token()
     req = urllib.request.Request(RELAY + path, data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=8) as response:
@@ -28,7 +51,7 @@ def post(path, payload):
 
 def get(path):
     sep = "&" if "?" in path else "?"
-    path = path + sep + "token=" + TOKEN
+    path = path + sep + "token=" + read_token()
     with urllib.request.urlopen(RELAY + path, timeout=8) as response:
         return json.loads(response.read().decode("utf-8"))
 
@@ -358,3 +381,45 @@ def disconnect():
         STATE["handle"] = None
     STATE["session"] = None
     unreal.log("StreamXR Bridge отключён")
+
+_UE_LAST = [0.0]
+_UE_HANDLE = [None]
+
+
+def _ue_autoconnect(delta):
+    if STATE.get("session"):
+        return
+    now = time.time()
+    if now - _UE_LAST[0] < 3.0:
+        return
+    _UE_LAST[0] = now
+    if not read_token():
+        addon_log("NO TOKEN")
+        return
+    try:
+        info = t_session({})
+        reply = post("/hello", {"editor": EDITOR, "version": "0.1.0",
+                                "project": info.get("project", ""), "tools": sorted(TOOLS)})
+        addon_log("HELLO " + str(reply)[:220])
+        if "session" in reply:
+            STATE["session"] = reply["session"]
+            addon_log("SESSION " + str(reply["session"]))
+    except Exception as exc:
+        addon_log("FAIL " + str(exc)[:220])
+
+
+def start_autoconnect():
+    try:
+        open(ADDON_LOG, "w", encoding="utf-8").close()
+    except Exception:
+        pass
+    addon_log("REGISTER tools=" + str(len(TOOLS)))
+    if _UE_HANDLE[0] is None:
+        try:
+            _UE_HANDLE[0] = unreal.register_slate_post_tick_callback(_ue_autoconnect)
+            addon_log("TICK OK")
+        except Exception as exc:
+            addon_log("TICK FAIL " + str(exc)[:200])
+
+
+start_autoconnect()
