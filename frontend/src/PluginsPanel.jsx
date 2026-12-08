@@ -58,7 +58,7 @@ function Pulse({ pulse, live, total }) {
   );
 }
 
-export default function PluginsPanel({ figmaStatus }) {
+export default function PluginsPanel({ figmaStatus, figmaBridge }) {
   const [data, setData] = useState(null);
   const [pulse, setPulse] = useState(null);
   const [busy, setBusy] = useState('');
@@ -94,7 +94,9 @@ export default function PluginsPanel({ figmaStatus }) {
   const check = async (id) => {
     setBusy(id); setError('');
     try {
-      const answer = await invoke('editor_probe', { editor: id });
+      const answer = id === 'figma'
+        ? await invoke('figma_bridge_status')
+        : await invoke('editor_probe', { editor: id });
       setProbe((prev) => Object.assign({}, prev, { [id]: answer }));
     } catch (e) { setError(String(e)); }
     setBusy('');
@@ -102,8 +104,15 @@ export default function PluginsPanel({ figmaStatus }) {
   };
 
   const plugins = (data && data.plugins) || [];
+  const root = (data && data.bridgeRoot) || '';
   const isLive = (p) => (p.id === 'figma' ? !!(figmaStatus && figmaStatus.plugin) : p.connected);
   const live = plugins.filter(isLive).length;
+  const launchText = (p) => {
+    const parts = p.launch || [];
+    if (!parts.length) return 'кнопкой моста Figma';
+    const script = p.bridgeScript ? (root ? root + '\\' + p.bridgeScript.replace(/\//g, '\\') : p.bridgeScript) : '';
+    return parts.map((x) => (x === '{bridge}' ? script : x)).join(' ');
+  };
 
   return (
     <section className="sx-plug-wrap">
@@ -117,7 +126,6 @@ export default function PluginsPanel({ figmaStatus }) {
           </div>
         </div>
         <span className="sx-plug-spacer" />
-        <Chip tone={live ? 'ok' : 'warn'}>{live + ' из ' + plugins.length + ' на связи'}</Chip>
         <button className="sx-plug-btn is-primary" disabled={busy === 'load'} onClick={() => load(true)}>
           {busy === 'load' ? 'Ищу…' : 'Найти заново'}
         </button>
@@ -144,20 +152,19 @@ export default function PluginsPanel({ figmaStatus }) {
               </div>
               <div className="sx-plug-chips">
                 <Chip tone={p.installed ? 'ok' : 'bad'}>{p.installed ? 'найден' : 'не найден'}</Chip>
-                <Chip tone={p.relayAlive ? 'ok' : 'bad'}>{'реле ' + p.relayPort}</Chip>
-                <Chip tone={connected ? 'ok' : 'warn'}>{connected ? 'плагин на связи' : 'плагин не подключён'}</Chip>
                 <Chip tone={files.length && present === files.length ? 'ok' : 'bad'}>{present + '/' + files.length + ' файлов'}</Chip>
+                <Chip>{'версия плагина ' + (p.pluginVersion || '—')}</Chip>
               </div>
               <Flow relay={p.relayAlive} connected={connected} />
               <dl className="sx-plug-facts">
                 <div><dt>Вендор</dt><dd>{p.vendor || '—'}</dd></div>
                 <div><dt>Версия редактора</dt><dd>{p.editorVersion || '—'}</dd></div>
-                <div><dt>Версия плагина</dt><dd>{p.pluginVersion || '—'}</dd></div>
+                <div><dt>Реле</dt><dd>{p.relayPort}</dd></div>
                 <div><dt>Откуда найден</dt><dd>{p.origin || '—'}</dd></div>
                 <div className="sx-plug-wide"><dt>Исполняемый файл</dt><dd className="sx-plug-mono">{p.exe || '—'}</dd></div>
                 <div><dt>Инструментов</dt><dd>{tools.length + ' (запись ' + write.length + ')'}</dd></div>
                 <div><dt>Сессий</dt><dd>{p.id === 'figma' ? (connected ? 1 : 0) : p.sessions}</dd></div>
-                <div className="sx-plug-wide"><dt>Запуск</dt><dd className="sx-plug-mono">{(p.launch || []).join(' ') || 'кнопкой моста Figma'}</dd></div>
+                <div className="sx-plug-wide"><dt>Запуск</dt><dd className="sx-plug-mono">{launchText(p)}</dd></div>
               </dl>
               <details className="sx-plug-det">
                 <summary>Файлы плагина</summary>
@@ -191,11 +198,12 @@ export default function PluginsPanel({ figmaStatus }) {
                 {p.download ? <a className="sx-plug-btn" href={p.download} target="_blank" rel="noreferrer">Скачать</a> : null}
               </div>
               {answer ? <pre className="sx-plug-probe">{JSON.stringify(answer, null, 2)}</pre> : null}
+              {p.id === 'figma' && figmaBridge ? <div className="sx-plug-legacy">{figmaBridge}</div> : null}
             </article>
           );
         })}
       </div>
-      {data && data.bridgeRoot ? <div className="sx-plug-sub">Корень мостов: <span className="sx-plug-mono">{data.bridgeRoot}</span></div> : null}
+      {root ? <div className="sx-plug-sub">Корень мостов: <span className="sx-plug-mono">{root}</span></div> : null}
     </section>
   );
 }

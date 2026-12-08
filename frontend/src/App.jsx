@@ -1445,11 +1445,10 @@ function FigmaBridgeCard() {
   })[panel.state];
   return (
     <div className="conn">
-      <PluginsPanel figmaStatus={st} />
-      <div className="conn-head">
+      <PluginsPanel figmaStatus={st} figmaBridge={      <div className="conn-head">
         <span className={`dot ${st?.plugin ? 'ok' : ''}`}>Figma · нативный мост</span>
         <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>
-      </div>
+      </div>} />
       {startup?.available && <label><input type="checkbox" checked={startup.enabled} disabled={busy}
         onChange={async event => {
           setBusy(true);

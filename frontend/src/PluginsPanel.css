@@ -88,3 +88,5 @@
   border:1px solid var(--pl-line); color:var(--pl-dim); display:inline-flex; align-items:center; gap:5px; }
 .sx-pulse-relay.is-on { color:var(--pl-ok); border-color:rgba(52,211,153,.32); }
 .sx-plug-files li .sx-plug-mono { word-break:break-all; }
+.sx-plug-legacy { margin-top:13px; padding-top:11px; border-top:1px solid var(--pl-line); }
+.sx-plug-legacy .conn-head { display:none; }
