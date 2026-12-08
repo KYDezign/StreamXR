@@ -1061,6 +1061,43 @@ fn plugin_log_tail(editor: &str) -> String {
         Err(_) => "Журнал плагина не создан: скрипт не запустился внутри редактора".to_string(),
     }
 }
+
+/// Самопроверка моста: ядро запускает редактор без окна со своим допуском и читает журнал плагина.
+#[tauri::command]
+pub async fn editor_selftest(editor: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let item = discover().into_iter().find(|f| f.editor == editor)
+            .ok_or_else(|| format!("Редактор {editor} не найден"))?;
+        let root = bridge_root().ok_or_else(|| "Корень мостов не найден")?;
+        let rel = if editor == "blender" { "blender-bridge/init_blender.py" } else { "unreal-bridge/init_unreal.py" };
+        let script = root.join(rel);
+        if !script.is_file() { return Err(format!("Нет скрипта {}", script.display())); }
+        if editor != "blender" {
+            return Err("Самопроверка без окна поддержана только для Blender: Unreal требует проект".into());
+        }
+        let log = std::env::temp_dir().join("streamxr-blender-plugin.log");
+        let _ = std::fs::remove_file(&log);
+        let output = Command::new(&item.exe)
+            .arg("--background")
+            .arg("--python")
+            .arg(&script)
+            .env("STREAMXR_RELAY_TOKEN", relay_secret())
+            .output()
+            .map_err(|e| format!("Не удалось запустить {}: {e}", item.exe.display()))?;
+        let tail: String = String::from_utf8_lossy(&output.stdout).lines().rev().take(8)
+            .collect::<Vec<&str>>().into_iter().rev().collect::<Vec<&str>>().join(" | ");
+        let journal = plugin_log_tail("blender");
+        let hello_ok = journal.contains("HELLO REPLY") && journal.contains("session");
+        Ok(json!({
+            "editor": editor,
+            "exe": item.exe.to_string_lossy(),
+            "script": script.to_string_lossy(),
+            "hello_ok": hello_ok,
+            "journal": journal,
+            "stdout_tail": tail,
+        }))
+    }).await.map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
@@ -1269,5 +1306,25 @@ mod discover_tests {
             assert!(spec["description"].as_str().unwrap().len() > 20, "описание нужно модели");
             assert_eq!(spec["inputSchema"]["type"], "object");
         }
+    }
+
+    #[test]
+    fn path_with_spaces_stays_one_argument() {
+        let dir = std::env::temp_dir().join(format!("sx space {}", std::process::id()));
+        std::fs::create_dir_all(dir.join("blender-bridge")).unwrap();
+        std::fs::write(dir.join("blender-bridge").join("init_blender.py"), "# init").unwrap();
+        let item = super::Found {
+            editor: "blender".into(),
+            exe: std::path::PathBuf::from("C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe"),
+            version: "5.2".into(),
+            origin: "test".into(),
+        };
+        let (exe, args) = super::launch_plan(&item, &dir).unwrap();
+        assert!(exe.to_string_lossy().contains(' '), "exe с пробелом остаётся целым");
+        assert_eq!(args.len(), 2, "ровно два аргумента, путь не расщеплён");
+        assert_eq!(args[0], "--python");
+        assert!(args[1].contains(' '), "путь с пробелом одним аргументом");
+        assert!(std::path::Path::new(&args[1]).is_file(), "аргумент указывает на существующий файл");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
