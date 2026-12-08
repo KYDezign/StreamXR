@@ -1,0 +1,737 @@
+{
+    "duplicateFunctions":  [
+                               {
+                                   "name":  "audit",
+                                   "modules":  [
+                                                   "core_gate.rs",
+                                                   "files.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "clean",
+                                   "modules":  [
+                                                   "course_research.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "configure",
+                                   "modules":  [
+                                                   "figma_startup.rs",
+                                                   "installed_data.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "create",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "default",
+                                   "modules":  [
+                                                   "stream_core.rs",
+                                                   "work_observer.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "digest",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs",
+                                                   "workspace_history.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "drop",
+                                   "modules":  [
+                                                   "figma_menu.rs",
+                                                   "work_observer.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "hash",
+                                   "modules":  [
+                                                   "core_store.rs",
+                                                   "figma_course.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "known_skills",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "list",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "now_ms",
+                                   "modules":  [
+                                                   "editor_bridge.rs",
+                                                   "lib.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "ollama_exe",
+                                   "modules":  [
+                                                   "ollama_tools.rs",
+                                                   "sx_system.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "open",
+                                   "modules":  [
+                                                   "core_db.rs",
+                                                   "course_research.rs",
+                                                   "course_route.rs",
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "parse_page",
+                                   "modules":  [
+                                                   "course_research.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "preview",
+                                   "modules":  [
+                                                   "screen.rs",
+                                                   "work_observer.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "profile",
+                                   "modules":  [
+                                                   "core_gate.rs",
+                                                   "core_self.rs",
+                                                   "figma_course.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "read",
+                                   "modules":  [
+                                                   "study_control.rs",
+                                                   "workspace_history.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "read_json",
+                                   "modules":  [
+                                                   "core_store.rs",
+                                                   "figma_course.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "resume",
+                                   "modules":  [
+                                                   "figma_course.rs",
+                                                   "figma_startup.rs",
+                                                   "study_control.rs",
+                                                   "study_runtime.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "rows_json",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "save",
+                                   "modules":  [
+                                                   "figma_course.rs",
+                                                   "workspace_history.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "similarity",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "start",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "text",
+                                   "modules":  [
+                                                   "learning_view.rs",
+                                                   "lesson_score.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "tokens",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "update",
+                                   "modules":  [
+                                                   "study_runtime.rs",
+                                                   "workspace_access.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "verdict",
+                                   "modules":  [
+                                                   "study_brief.rs",
+                                                   "study_intake.rs"
+                                               ]
+                               },
+                               {
+                                   "name":  "walk",
+                                   "modules":  [
+                                                   "editor_bridge.rs",
+                                                   "lesson_score.rs"
+                                               ]
+                               }
+                           ],
+    "brokenInvokes":  [
+                          "agent_stats",
+                          "app_version",
+                          "check_update",
+                          "clear_credentials",
+                          "connection_status",
+                          "diagnose",
+                          "gigachat_chat",
+                          "github_accounts",
+                          "github_login",
+                          "github_logout",
+                          "installation_report",
+                          "journal_append",
+                          "journal_info",
+                          "journal_level",
+                          "journal_read",
+                          "local_bridge_request",
+                          "router_models",
+                          "router_status",
+                          "run_installer",
+                          "save_credentials",
+                          "shell_run",
+                          "sx_ollama_chat",
+                          "sx_ollama_delete",
+                          "sx_ollama_list",
+                          "sx_ollama_load",
+                          "sx_ollama_probe",
+                          "sx_ollama_pull",
+                          "sx_ollama_pull_cancel",
+                          "sx_ollama_pull_status",
+                          "sx_ollama_show",
+                          "sx_ollama_tags",
+                          "web_search",
+                          "yandex_folder"
+                      ],
+    "screens":  [
+                    {
+                        "name":  "AgentGraph.jsx",
+                        "lines":  149,
+                        "invokes":  1,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "App.jsx",
+                        "lines":  3922,
+                        "invokes":  95,
+                        "rendered":  false,
+                        "verdict":  "СИРОТА"
+                    },
+                    {
+                        "name":  "ArsenalPanel.jsx",
+                        "lines":  190,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "AskCard.jsx",
+                        "lines":  43,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "AutonomySwitch.jsx",
+                        "lines":  21,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "BacklogPanel.jsx",
+                        "lines":  53,
+                        "invokes":  0,
+                        "rendered":  false,
+                        "verdict":  "МЁРТВЫЙ"
+                    },
+                    {
+                        "name":  "BacklogView.jsx",
+                        "lines":  186,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "ChatTransfer.jsx",
+                        "lines":  30,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "ConceptPreview.jsx",
+                        "lines":  56,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "ControlTree.jsx",
+                        "lines":  138,
+                        "invokes":  3,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "Dock.jsx",
+                        "lines":  146,
+                        "invokes":  7,
+                        "rendered":  false,
+                        "verdict":  "СИРОТА"
+                    },
+                    {
+                        "name":  "ExecutionPlan.jsx",
+                        "lines":  33,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "FigmaCourseProgress.jsx",
+                        "lines":  162,
+                        "invokes":  13,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "FilesPanel.jsx",
+                        "lines":  77,
+                        "invokes":  2,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "KnowledgeLibrary.jsx",
+                        "lines":  57,
+                        "invokes":  5,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "LearningDynamics.jsx",
+                        "lines":  153,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "LearningPanel.jsx",
+                        "lines":  442,
+                        "invokes":  1,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "LessonJournal.jsx",
+                        "lines":  148,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "LiveLearningFlow.jsx",
+                        "lines":  32,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "LivePreloader.jsx",
+                        "lines":  39,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "LocalMap.jsx",
+                        "lines":  129,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "localModels.jsx",
+                        "lines":  399,
+                        "invokes":  8,
+                        "rendered":  false,
+                        "verdict":  "СИРОТА"
+                    },
+                    {
+                        "name":  "LocalSetup.jsx",
+                        "lines":  157,
+                        "invokes":  1,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "main.jsx",
+                        "lines":  14,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "MaturityOverview.jsx",
+                        "lines":  213,
+                        "invokes":  5,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "MentorPanel.jsx",
+                        "lines":  174,
+                        "invokes":  1,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "NewProjectDialog.jsx",
+                        "lines":  26,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "PluginsPanel.jsx",
+                        "lines":  209,
+                        "invokes":  6,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "ScreenPanel.jsx",
+                        "lines":  70,
+                        "invokes":  3,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "SkillExchange.jsx",
+                        "lines":  62,
+                        "invokes":  3,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "StreamCorePanel.jsx",
+                        "lines":  590,
+                        "invokes":  29,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "StreamStatus.jsx",
+                        "lines":  29,
+                        "invokes":  1,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "VoiceInput.jsx",
+                        "lines":  43,
+                        "invokes":  3,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "WebLabPanel.jsx",
+                        "lines":  107,
+                        "invokes":  2,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "WindowControls.jsx",
+                        "lines":  49,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "WorkObserver.jsx",
+                        "lines":  372,
+                        "invokes":  10,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "WorkspaceAccess.jsx",
+                        "lines":  50,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "WorkspaceBuilder.jsx",
+                        "lines":  315,
+                        "invokes":  4,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    },
+                    {
+                        "name":  "WorkspaceCsvImport.jsx",
+                        "lines":  56,
+                        "invokes":  0,
+                        "rendered":  true,
+                        "verdict":  "СТАТИЧНЫЙ"
+                    },
+                    {
+                        "name":  "WorkspaceHistory.jsx",
+                        "lines":  58,
+                        "invokes":  2,
+                        "rendered":  true,
+                        "verdict":  "живой"
+                    }
+                ],
+    "deadCommands":  [
+                         "core_gate_check",
+                         "core_gate_registry",
+                         "core_self_report",
+                         "course_research_step",
+                         "editor_call",
+                         "editor_discover",
+                         "editor_registry",
+                         "editor_sessions",
+                         "figma_course_open_source",
+                         "figma_course_pause",
+                         "figma_course_retry_review",
+                         "figma_course_show",
+                         "figma_course_start",
+                         "fs_root_remove",
+                         "learning_kickstart",
+                         "learning_promote_targets",
+                         "learning_route_passages",
+                         "lesson_accept",
+                         "lesson_review",
+                         "ollama_chat",
+                         "plugin_refresh",
+                         "plugin_state",
+                         "study_brief_create",
+                         "study_brief_place",
+                         "study_brief_start",
+                         "study_check_updates",
+                         "study_plan_create",
+                         "study_plan_start",
+                         "study_source_add",
+                         "study_subscribe",
+                         "work_observer_open",
+                         "xr_concepts_list"
+                     ],
+    "writers":  [
+                    {
+                        "target":  "registry.json",
+                        "writers":  [
+                                        "sx_connectors_prep.ps1",
+                                        "sx_pipeline.ps1",
+                                        "sx_plugins_0273.ps1",
+                                        "sx_connectors_0272.ps1",
+                                        "sx_audit_full.ps1",
+                                        "editor_bridge.rs",
+                                        "sx_connectors_0272c.ps1",
+                                        "sx_plugin_cards.ps1",
+                                        "sx_audit_fast.ps1",
+                                        "sx_editors_off_learning.ps1",
+                                        "sx_discovery_fast.ps1",
+                                        "sx_plugins_0273c.ps1",
+                                        "stream_status.py",
+                                        "sx_connectors_0272b.ps1"
+                                    ]
+                    },
+                    {
+                        "target":  "catalog.sqlite3",
+                        "writers":  [
+                                        "figma_community_course.py",
+                                        "sx_rust_view_0250.ps1",
+                                        "sx_unwrap_0206.ps1",
+                                        "sx_wire_lesson.ps1",
+                                        "sx_live_process_0222.ps1",
+                                        "sx_review_queue_0207.ps1",
+                                        "sx_route_fix_0263b.ps1",
+                                        "sx_research_rust_0240.ps1",
+                                        "sx_no_mentor_0205.ps1",
+                                        "sx_core_standards.ps1",
+                                        "sx_study_intake_0240.ps1",
+                                        "sx_source_route.ps1",
+                                        "sx_facts_roles_0254.ps1",
+                                        "sx_route_evidence_0263.ps1",
+                                        "sx_lesson_score_0204.ps1",
+                                        "sx_route_0262.ps1",
+                                        "sx_step2b_strict.ps1",
+                                        "sx_audit_full.ps1",
+                                        "figma_course_practice.py",
+                                        "sx_accept_0205.ps1",
+                                        "figma_course_progress.py",
+                                        "sx_expand_0251.ps1",
+                                        "sx_review_0207b.ps1",
+                                        "figma_course.rs",
+                                        "sx_build_0204.ps1",
+                                        "sx_brief_0250.ps1",
+                                        "sx_audit_fast.ps1",
+                                        "sx_self_wire_0242.ps1",
+                                        "sx_action_path.ps1",
+                                        "figma_course_sources.py",
+                                        "sx_route_0263c.ps1",
+                                        "sx_self_0241.ps1",
+                                        "sx_promote_0258.ps1",
+                                        "sx_step2_promote.ps1",
+                                        "sx_truth_0230.ps1",
+                                        "sx_core_shell.ps1"
+                                    ]
+                    },
+                    {
+                        "target":  "observations.json",
+                        "writers":  [
+                                        "sx_pipeline.ps1",
+                                        "sx_audit_full.ps1",
+                                        "editor_bridge.rs",
+                                        "sx_connectors_0272c.ps1",
+                                        "sx_audit_fast.ps1",
+                                        "sx_connectors_0272b.ps1"
+                                    ]
+                    },
+                    {
+                        "target":  "practice_attempts.json",
+                        "writers":  [
+                                        "sx_audit_full.ps1",
+                                        "sx_audit_fast.ps1"
+                                    ]
+                    },
+                    {
+                        "target":  "versions.json",
+                        "writers":  [
+                                        "sx_connectors_prep.ps1",
+                                        "sx_learning_off_0270.ps1",
+                                        "sx_map_audit.ps1",
+                                        "sx_core_standards.ps1",
+                                        "sx_audit_full.ps1",
+                                        "sx_audit_fast.ps1",
+                                        "stream_release.py",
+                                        "sx_bridge_core_0195.ps1",
+                                        "sx_bridge_register.ps1",
+                                        "sx_bridge_core_0195b.ps1",
+                                        "sx_core_shell.ps1"
+                                    ]
+                    },
+                    {
+                        "target":  "AI_MAP.md",
+                        "writers":  [
+                                        "sx_pipeline.ps1",
+                                        "sx_map_audit.ps1",
+                                        "sx_audit_full.ps1",
+                                        "sx_audit_fast.ps1"
+                                    ]
+                    },
+                    {
+                        "target":  "plugins.json",
+                        "writers":  [
+                                        "sx_plugins_0273.ps1",
+                                        "sx_audit_full.ps1",
+                                        "editor_bridge.rs",
+                                        "sx_audit_fast.ps1",
+                                        "sx_plugins_0273c.ps1"
+                                    ]
+                    }
+                ],
+    "duplicatesDiverged":  [
+
+                           ],
+    "stores":  [
+                   {
+                       "name":  "install/profile",
+                       "root":  "C:\\Users\\Карпович Ян\\AppData\\Local\\Programs\\StreamXR\\data\\profile\\stream-core",
+                       "files":  4579,
+                       "mb":  2203.3
+                   },
+                   {
+                       "name":  "install/data-прочее",
+                       "root":  "C:\\Users\\Карпович Ян\\AppData\\Local\\Programs\\StreamXR\\data",
+                       "files":  0,
+                       "mb":  0
+                   },
+                   {
+                       "name":  "repo/core-прочее",
+                       "root":  "D:\\XR\\StreamXR\\core",
+                       "files":  0,
+                       "mb":  0
+                   },
+                   {
+                       "name":  "repo/core-submodels",
+                       "root":  "D:\\XR\\StreamXR\\core\\submodels",
+                       "files":  15,
+                       "mb":  0.9
+                   },
+                   {
+                       "name":  "repo/knowledge",
+                       "root":  "D:\\XR\\StreamXR\\knowledge",
+                       "files":  23,
+                       "mb":  0.2
+                   },
+                   {
+                       "name":  "repo/logs",
+                       "root":  "D:\\XR\\StreamXR\\logs",
+                       "files":  460,
+                       "mb":  538.4
+                   },
+                   {
+                       "name":  "repo/work",
+                       "root":  "D:\\XR\\StreamXR\\work",
+                       "files":  2,
+                       "mb":  0.5
+                   }
+               ],
+    "navWithoutScreen":  [
+                             "checkbox",
+                             "todo",
+                             "interrupted",
+                             "title",
+                             "left",
+                             "dev",
+                             "present",
+                             "refs",
+                             "router",
+                             "chad",
+                             "yandex",
+                             "conn-router",
+                             "conn-chad",
+                             "conn-yandex"
+                         ],
+    "duplicatesIdentical":  0
+}

@@ -22,26 +22,13 @@ function Rpc($m,$p,$id){
   }catch{ Say ("  RPC: " + $_.Exception.Message); return $null }
 }
 
-Say "--- 1 РЕЕСТР РЕДАКТОРОВ В ЯДРЕ ---"
+Say "--- 1 РЕЕСТР РЕДАКТОРОВ (единственный писатель — ядро) ---"
 New-Item -ItemType Directory -Path $editors -Force | Out-Null
 $regPath=Join-Path $editors 'registry.json'
-$reg=@{
-  schema=1
-  principle='Редакторный плагин — инструмент исполнения. Знания хранятся только в ядре StreamXR.'
-  knowledgeRoot='stream-core/editors/<editor>/observations.json'
-  editors=@(
-    @{ id='figma'; name='Figma Desktop'; plugin='streamxr-bridge'
-       pluginVersion='0.11.8'; relayPort=8765; mcpPort=8766
-       source='figma-bridge/{code.js,ui.html,manifest.json}'
-       readTool='figma_study_notes'; acceptsCoreState=$true
-       capabilities=@('figma_tree','figma_design_context','figma_token_snapshot','figma_create','figma_update','figma_exam_apply','figma_exam_observe')
-       volatileStore='figma.clientStorage:streamxr.designStudies.v1' }
-  )
-}
-Wr $regPath ($reg|ConvertTo-Json -Depth 8)
-Say ("  записан: " + $regPath)
-Say ("  редакторов: " + $reg.editors.Count + " (расширяется добавлением записи)")
-
+if(Test-Path -LiteralPath $regPath){
+  try { $rj=Get-Content -LiteralPath $regPath -Raw | ConvertFrom-Json; Say ("  редакторов в реестре ядра: " + $rj.editors.Count) }
+  catch { Say "  реестр ядра не читается" }
+} else { Say "  реестр создастся при запуске приложения" }
 Say ""
 Say "--- 2 ЗАБОР ЗНАНИЙ ИЗ РЕДАКТОРА В ЯДРО ---"
 Rpc 'initialize' @{protocolVersion='2024-11-05';capabilities=@{};clientInfo=@{name='sx-pipeline';version='1.0'}} 0 | Out-Null
