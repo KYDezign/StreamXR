@@ -117,22 +117,38 @@ pub fn newer(a: &str, b: &str) -> bool {
     false
 }
 
-pub fn scan_dirs(roots: &[PathBuf], depth: u32) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    fn walk(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
-        if depth == 0 { return; }
-        let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() { walk(&path, depth - 1, out); }
-            else if matches_known(&exe_name(&path)).is_some() { out.push(path); }
+pub fn name_index() -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for editor in known_editors() {
+        let id = editor["id"].as_str().unwrap_or("").to_string();
+        for name in editor["exe_names"].as_array().cloned().unwrap_or_default() {
+            if let Some(text) = name.as_str() { map.insert(text.to_lowercase(), id.clone()); }
         }
     }
-    for root in roots { walk(root, depth, &mut out); }
+    map
+}
+
+pub fn scan_dirs(roots: &[PathBuf], depth: u32) -> Vec<PathBuf> {
+    let index = name_index();
+    let mut out = Vec::new();
+    let mut budget: u32 = 120000;
+    fn walk(dir: &Path, depth: u32, index: &BTreeMap<String, String>, out: &mut Vec<PathBuf>, budget: &mut u32) {
+        if depth == 0 || *budget == 0 { return; }
+        let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return };
+        for entry in entries.flatten() {
+            if *budget == 0 { return; }
+            *budget -= 1;
+            let path = entry.path();
+            if path.is_dir() { walk(&path, depth - 1, index, out, budget); }
+            else if index.contains_key(&exe_name(&path)) { out.push(path); }
+        }
+    }
+    for root in roots { walk(root, depth, &index, &mut out, &mut budget); }
     out
 }
 
 pub fn scan_path_env() -> Vec<PathBuf> {
+    let index = name_index();
     let mut out = Vec::new();
     let path = match std::env::var("PATH") { Ok(v) => v, Err(_) => return out };
     for dir in std::env::split_paths(&path) {
@@ -140,7 +156,7 @@ pub fn scan_path_env() -> Vec<PathBuf> {
         if let Ok(entries) = std::fs::read_dir(&dir) {
             for entry in entries.flatten() {
                 let p = entry.path();
-                if p.is_file() && matches_known(&exe_name(&p)).is_some() { out.push(p); }
+                if p.is_file() && index.contains_key(&exe_name(&p)) { out.push(p); }
             }
         }
     }
@@ -180,41 +196,81 @@ fn version_from(path: &Path, fallback: &str) -> String {
     fallback.to_string()
 }
 
-pub fn discover() -> Vec<Found> {
-    let mut found: BTreeMap<String, Found> = BTreeMap::new();
-    let mut push = |exe: PathBuf, origin: &str, version: &str| {
-        if let Some(id) = matches_known(&exe_name(&exe)) {
-            if exe.is_file() {
-                let ver = version_from(&exe, version);
-                let replace = match found.get(&id) { Some(old) => newer(&ver, &old.version), None => true };
-                if replace {
-                    found.insert(id.clone(), Found { editor: id, exe, version: ver, origin: origin.to_string() });
-                }
+fn discovery_cache() -> &'static Mutex<Option<(u64, Vec<Found>)>> {
+    static CELL: OnceLock<Mutex<Option<(u64, Vec<Found>)>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(None))
+}
+
+const DISCOVERY_TTL_MS: u64 = 120000;
+
+pub fn discovery_age_ms() -> Option<u64> {
+    discovery_cache().lock().unwrap_or_else(|e| e.into_inner())
+        .as_ref().map(|(at, _)| now_ms().saturating_sub(*at))
+}
+
+fn push_found(found: &mut BTreeMap<String, Found>, exe: PathBuf, origin: &str, version: &str) {
+    if let Some(id) = matches_known(&exe_name(&exe)) {
+        if exe.is_file() {
+            let ver = version_from(&exe, version);
+            let replace = match found.get(&id) { Some(old) => newer(&ver, &old.version), None => true };
+            if replace {
+                found.insert(id.clone(), Found { editor: id, exe, version: ver, origin: origin.to_string() });
             }
         }
-    };
+    }
+}
+
+fn all_known_found(found: &BTreeMap<String, Found>) -> bool {
+    known_editors().iter().all(|e| found.contains_key(e["id"].as_str().unwrap_or("")))
+}
+
+fn discover_uncached() -> Vec<Found> {
+    let mut found: BTreeMap<String, Found> = BTreeMap::new();
     for (_name, location, icon, version) in uninstall_entries() {
         let icon_path = PathBuf::from(icon.split(',').next().unwrap_or(""));
-        if !icon.is_empty() { push(icon_path, "uninstall", &version); }
+        if !icon.is_empty() { push_found(&mut found, icon_path, "uninstall", &version); }
         let loc = PathBuf::from(location.trim());
         if loc.is_dir() {
             for editor in known_editors() {
                 for rel in editor["exe_rel"].as_array().cloned().unwrap_or_default() {
-                    push(loc.join(rel.as_str().unwrap_or("")), "uninstall", &version);
+                    push_found(&mut found, loc.join(rel.as_str().unwrap_or("")), "uninstall", &version);
                 }
                 for n in editor["exe_names"].as_array().cloned().unwrap_or_default() {
-                    push(loc.join(n.as_str().unwrap_or("")), "uninstall", &version);
+                    push_found(&mut found, loc.join(n.as_str().unwrap_or("")), "uninstall", &version);
                 }
             }
-            for exe in scan_dirs(&[loc], 6) { push(exe, "uninstall-tree", &version); }
+            if !all_known_found(&found) {
+                for exe in scan_dirs(&[loc], 6) { push_found(&mut found, exe, "uninstall-tree", &version); }
+            }
         }
     }
-    for exe in scan_dirs(&program_roots(), 6) { push(exe, "program-dirs", ""); }
-    for exe in scan_dirs(&user_roots(), 3) { push(exe, "user-dirs", ""); }
-    for exe in scan_path_env() { push(exe, "path", ""); }
+    for exe in scan_path_env() { push_found(&mut found, exe, "path", ""); }
+    if !all_known_found(&found) {
+        for exe in scan_dirs(&program_roots(), 6) { push_found(&mut found, exe, "program-dirs", ""); }
+    }
+    if !all_known_found(&found) {
+        for exe in scan_dirs(&user_roots(), 3) { push_found(&mut found, exe, "user-dirs", ""); }
+    }
     let mut out: Vec<Found> = found.into_values().collect();
     out.sort_by(|a, b| a.editor.cmp(&b.editor));
     out
+}
+
+pub fn discover() -> Vec<Found> {
+    {
+        let guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, list)) = guard.as_ref() {
+            if now_ms().saturating_sub(*at) < DISCOVERY_TTL_MS { return list.clone(); }
+        }
+    }
+    let fresh = discover_uncached();
+    *discovery_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((now_ms(), fresh.clone()));
+    fresh
+}
+
+pub fn refresh_discovery() -> Vec<Found> {
+    *discovery_cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    discover()
 }
 
 pub fn launch_plan(item: &Found, bridge_root: &Path) -> Option<(PathBuf, Vec<String>)> {
@@ -704,5 +760,23 @@ mod discover_tests {
             assert!(p["download"].as_str().unwrap_or("").starts_with("https://"));
             assert!(p["relayPort"].as_u64().unwrap() > 0);
         }
+    }
+
+    #[test]
+    fn name_index_covers_every_editor() {
+        let index = super::name_index();
+        assert_eq!(index.get("blender.exe").map(|s| s.as_str()), Some("blender"));
+        assert_eq!(index.get("unrealeditor.exe").map(|s| s.as_str()), Some("unreal"));
+        assert_eq!(index.get("figma.exe").map(|s| s.as_str()), Some("figma"));
+    }
+
+    #[test]
+    fn discovery_result_is_cached() {
+        let first = super::discover();
+        assert!(super::discovery_age_ms().is_some(), "после обнаружения кэш заполнен");
+        let second = super::discover();
+        assert_eq!(first.len(), second.len());
+        let refreshed = super::refresh_discovery();
+        assert_eq!(first.len(), refreshed.len());
     }
 }

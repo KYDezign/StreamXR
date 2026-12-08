@@ -1927,7 +1927,7 @@ pub fn run() {
             #[cfg(windows)]
             figma_bridge::watch_installed(handle);
             editor_bridge::serve_editors();
-            if let Err(error) = editor_bridge::sync_registry() { eprintln!("Реестр редакторов: {error}"); }
+            std::thread::spawn(|| { if let Err(error) = editor_bridge::sync_registry() { eprintln!("Реестр редакторов: {error}"); } });
             if let Err(error) = figma_startup::resume() {
                 eprintln!("Автозапуск Bridge: {error}");
             }
