@@ -26,7 +26,7 @@ export async function readChatFiles(files) {
   let total = 0;
   for (const file of files) {
     if (!/\.(txt|md|csv|json|log|xml|yaml|yml|html|css|js|jsx|ts|tsx|py|rs|toml|ini|sql)$/iu.test(file.name))
-      throw new Error('Не удалось прочитать «' + file.name + '». Выберите текстовый файл, таблицу CSV или файл кода.');
+      throw new Error('Не удалось прочитать «' + file.name + 'Не удалось прочитать файл как текст. Для чертежа или картинки выбери PNG, JPG, WEBP или BMP — они уходят зрячей модели.');
     total += file.size;
     if (total > 256 * 1024) throw new Error('За одно сообщение можно приложить до 256 КБ текста.');
     const bytes = new Uint8Array(await file.arrayBuffer());

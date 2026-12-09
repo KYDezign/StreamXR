@@ -972,7 +972,7 @@ function Workspace({ mode, project, onProjectTab, onStop, messages, busy, onSend
             }}
           />
           {!!files.length && <div className="chat-files">{files.map((f,i) => <button key={i} type="button" title="Убрать вложение" onClick={() => setFiles(list => list.filter((_,k) => k !== i))}>{f.name} ×</button>)}</div>}
-          <input hidden type="file" multiple ref={fileInput} accept=".txt,.md,.csv,.json,.log,.xml,.yaml,.yml,.html,.css,.js,.jsx,.ts,.tsx,.py,.rs,.toml,.ini,.sql" onChange={async e => {
+          <input hidden type="file" multiple ref={fileInput} accept=".txt,.md,.csv,.json,.log,.xml,.yaml,.yml,.html,.css,.js,.jsx,.ts,.tsx,.py,.rs,.toml,.ini,.sql,image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,.bmp" onChange={async e => {
             const selected = [...e.target.files]; e.target.value = ''; setReadingFile(true);
             try { const extra=await readChatFiles(selected); if([...files,...extra].reduce((n,f)=>n+new Blob([f.body]).size,0)>256*1024) throw Error('Общий размер вложений превышает 256 КБ.');
               setFiles(list => [...list,...extra]); setNotice('');
