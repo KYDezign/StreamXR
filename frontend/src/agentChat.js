@@ -2353,7 +2353,8 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           if (existingAsIsTarget) requestMessages.push({ role: 'user', content: existingAsIsTarget });
           if (recentFigmaErrors.length) requestMessages.push({ role: 'user', content: 'Последние точные ошибки Figma. Исправь указанные поля или выбери независимый шаг. Тот же вызов не повторяй:\n' + recentFigmaErrors.join('\n') });
           const canDispatch = iter < MAX_ITER && !stopLoop;
-          const options = { messages: trimMessages(requestMessages, provider === 'gigachat' ? 60000 : 32000), model: routedModel, maxTokens: provider === 'gigachat' ? 4000 : undefined };
+          const turnPictures = (requestMessages || []).filter((m) => m && m.role === 'user' && Array.isArray(m.images)).flatMap((m) => m.images).slice(-4);
+          const options = { images: turnPictures, messages: trimMessages(requestMessages, provider === 'gigachat' ? 60000 : 32000), model: routedModel, maxTokens: provider === 'gigachat' ? 4000 : undefined };
           if (localTask) {
             const calls = Object.entries(toolsBy).flatMap(([connector, tools]) => (tools || [])
               .filter(tool => !readOnly || allowsReadOnlyCall({ connector, tool: tool.name }, riskOf(connector, tool.name)))

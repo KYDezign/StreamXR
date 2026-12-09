@@ -216,7 +216,7 @@ async fn run(app: &tauri::AppHandle, plan: &ControlPlan, course: &Course) -> Res
                 crate::ChatMessage { role:"user".into(), content:prompt },
             ];
             let result = tokio::time::timeout(Duration::from_secs(110),
-                crate::sx_ollama_chat(messages, plan.model.clone(), Some(220), Some(format))).await
+                crate::sx_ollama_chat(messages, plan.model.clone(), Some(220), Some(format), None)).await
                 .map_err(|_| "Локальная модель не ответила за 110 секунд.".to_owned())??;
             let response: Value = serde_json::from_str(&result.text).map_err(|_| "Контрольный ответ имеет неверный формат.".to_owned())?;
             let answers = response["answers"].as_array().filter(|rows| rows.len() == 2).ok_or("Нужны ответы на оба вопроса.")?;

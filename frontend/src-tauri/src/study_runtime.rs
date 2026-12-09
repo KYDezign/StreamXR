@@ -358,7 +358,7 @@ async fn review_topic(
         ];
         let checked = async {
             let reply = tokio::time::timeout(Duration::from_secs(150),
-                crate::sx_ollama_chat(history, model.into(), Some(1200), Some(schema.clone()))).await
+                crate::sx_ollama_chat(history, model.into(), Some(1200), Some(schema.clone()), None)).await
                 .map_err(|_| "Локальная модель не завершила проверку за 150 секунд.".to_owned())??;
             let answer: Value = serde_json::from_str(&reply.text).map_err(|error| format!("Формат проверки: {error}"))?;
             verified_note(topic, docs, evidence, &answer)

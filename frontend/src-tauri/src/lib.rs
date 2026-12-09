@@ -759,21 +759,33 @@ async fn sx_ollama_probe(model: String) -> Result<serde_json::Value, String> {
     }))
 }
 
+/// Картинки кладутся в последнее сообщение пользователя: формат Ollama требует поле images.
+pub fn attach_images(msgs: &mut [serde_json::Value], images: &[String]) {
+    if images.is_empty() { return; }
+    for item in msgs.iter_mut().rev() {
+        if item.get("role").and_then(|v| v.as_str()) == Some("user") {
+            if let Some(obj) = item.as_object_mut() {
+                obj.insert("images".to_string(), serde_json::json!(images));
+            }
+            return;
+        }
+    }
+}
 #[tauri::command]
 async fn sx_ollama_chat(
     messages: Vec<ChatMessage>,
     model: String,
     max_tokens: Option<u32>,
-    format: Option<serde_json::Value>,
-) -> Result<ChatReply, String> {
+    format: Option<serde_json::Value>, images: Option<Vec<String>>) -> Result<ChatReply, String> {
     let model = model.trim().to_string();
     if model.is_empty() {
         return Err("Не выбрана локальная модель Ollama.".into());
     }
-    let msgs: Vec<serde_json::Value> = messages
+    let mut msgs: Vec<serde_json::Value> = messages
         .iter()
         .map(|m| serde_json::json!({ "role": m.role, "content": m.content }))
         .collect();
+    if let Some(pics) = images.as_ref() { attach_images(&mut msgs, pics); }
     let mut body = serde_json::json!({
         "model": model,
         "messages": msgs,
@@ -2147,3 +2159,31 @@ mod figma_menu;
 mod installed_data;
 
 mod sx_system;
+
+
+#[cfg(test)]
+mod vision_tests {
+    use super::attach_images;
+    use serde_json::json;
+
+    #[test]
+    fn images_land_on_the_last_user_message() {
+        let mut m = vec![
+            json!({"role":"system","content":"правила"}),
+            json!({"role":"user","content":"первый"}),
+            json!({"role":"assistant","content":"ответ"}),
+            json!({"role":"user","content":"прочти чертёж"}),
+        ];
+        attach_images(&mut m, &["QUJD".to_string()]);
+        assert_eq!(m[3]["images"][0], "QUJD");
+        assert!(m[0].get("images").is_none(), "системное не трогается");
+        assert!(m[1].get("images").is_none(), "раннее не трогается");
+    }
+
+    #[test]
+    fn empty_images_change_nothing() {
+        let mut m = vec![json!({"role":"user","content":"текст"})];
+        attach_images(&mut m, &[]);
+        assert!(m[0].get("images").is_none());
+    }
+}
