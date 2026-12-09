@@ -194,6 +194,96 @@ pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
                   "declared": declared.len()}))
     }).await.map_err(|e| e.to_string())?
 }
+
+/// Навык — детерминированная цепочка, выведенная из онтологии.
+/// Модель не изобретает порядок: он задан классами Request-Plan-Step-Tool-Editor.
+pub fn skills() -> Vec<Value> {
+    vec![
+        json!({
+            "id":"drawing_to_blender",
+            "label":"Чертёж в объект Blender",
+            "intent":["чертёж","чертеж","размер","эскиз","drawing"],
+            "target":"blender",
+            "steps":[
+                {"connector":"vision","tool":"read_image","purpose":"извлечь числовые размеры с чертежа",
+                 "arguments":{"max_side":1280}},
+                {"connector":"editors","tool":"editor_connect","purpose":"поднять Blender с мостом",
+                 "arguments":{"editor":"blender"}},
+                {"connector":"editors","tool":"blender_create","purpose":"построить объект по извлечённым размерам",
+                 "arguments":{"from":"dimensions"}},
+                {"connector":"editors","tool":"blender_stats","purpose":"сверить число объектов и габариты",
+                 "arguments":{}}
+            ],
+            "criterion":"Число объектов и габариты в сцене совпадают с размерами чертежа.",
+            "rule":"Размеры читаются один раз, объект строится по ним, результат сверяется замером."
+        }),
+        json!({
+            "id":"new_project",
+            "label":"Новый проект редактора",
+            "intent":["создай проект","новый проект","заведи проект"],
+            "target":"any",
+            "steps":[
+                {"connector":"editors","tool":"editor_new_project","purpose":"создать чистый проект в папке",
+                 "arguments":{"from":"request"}},
+                {"connector":"editors","tool":"editor_connect","purpose":"подключить редактор с мостом",
+                 "arguments":{"from":"project"}}
+            ],
+            "criterion":"Проект существует на диске, плагин открыл сессию.",
+            "rule":"Папка создаётся ядром, проект открывается с допуском."
+        }),
+        json!({
+            "id":"inspect_folder",
+            "label":"Разбор папки проекта",
+            "intent":["прочитай папку","разбери папку","что в папке"],
+            "target":"files",
+            "steps":[
+                {"connector":"files","tool":"fs_list","purpose":"увидеть состав папки","arguments":{"depth":2}},
+                {"connector":"files","tool":"fs_read","purpose":"прочитать нужные файлы","arguments":{"from":"list"}}
+            ],
+            "criterion":"Состав папки и содержимое ключевых файлов известны.",
+            "rule":"Сначала состав, потом чтение — без угадывания имён."
+        }),
+    ]
+}
+
+/// Подбор навыка по тексту поручения. Пустой результат — навыка нет, модель работает свободно.
+pub fn resolve_skill(text: &str) -> Value {
+    let low = text.to_lowercase();
+    for skill in skills() {
+        let hit = skill["intent"].as_array().cloned().unwrap_or_default().iter()
+            .any(|p| p.as_str().map(|s| low.contains(s)).unwrap_or(false));
+        if hit { return skill; }
+    }
+    Value::Null
+}
+
+#[tauri::command]
+pub async fn ontology_skill(text: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let skill = resolve_skill(&text);
+        let manifest = crate::editor_bridge::plugin_manifest();
+        let mut declared: BTreeSet<String> = BTreeSet::new();
+        for p in manifest["plugins"].as_array().cloned().unwrap_or_default() {
+            for tool in p["tools"].as_array().cloned().unwrap_or_default() {
+                if let Some(n) = tool.as_str() { declared.insert(n.to_string()); }
+            }
+        }
+        for n in ["editor_connect","editor_new_project","editor_projects","plugin_state",
+                  "fs_list","fs_read","fs_stat","fs_search","fs_write","fs_edit","fs_mkdir","fs_delete"] {
+            declared.insert(n.to_string());
+        }
+        let mut missing: Vec<String> = Vec::new();
+        if let Some(steps) = skill.get("steps").and_then(|v| v.as_array()) {
+            for step in steps {
+                let tool = step["tool"].as_str().unwrap_or("");
+                if step["connector"].as_str() == Some("vision") { continue; }
+                if !declared.contains(tool) { missing.push(tool.to_string()); }
+            }
+        }
+        Ok(json!({"skill": skill, "ready": !skill.is_null() && missing.is_empty(),
+                  "missingTools": missing, "declared": declared.len()}))
+    }).await.map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod ontology_tests {
     use super::{axioms, classes, model, relations, schema_graph, validate_plan, validate_state};
@@ -272,5 +362,25 @@ mod ontology_tests {
         let v = validate_plan(&bad, &declared);
         assert_eq!(v.len(), 2);
         assert!(v.iter().all(|x| x["axiom"] == "A7"));
+    }
+
+    #[test]
+    fn drawing_request_resolves_to_deterministic_chain() {
+        let s = super::resolve_skill("прочти чертёж и построй объект в Blender по этим размерам");
+        assert!(!s.is_null(), "поручение с чертежом обязано получить навык");
+        assert_eq!(s["id"], "drawing_to_blender");
+        let steps = s["steps"].as_array().unwrap();
+        assert!(steps.len() >= 4);
+        let tools: Vec<&str> = steps.iter().map(|x| x["tool"].as_str().unwrap()).collect();
+        assert!(tools.contains(&"blender_create"), "построение задано, а не выдумывается");
+        assert!(tools.contains(&"blender_stats"), "результат сверяется замером");
+        assert!(s["criterion"].as_str().unwrap().len() > 10);
+    }
+
+    #[test]
+    fn unknown_request_gets_no_invented_skill() {
+        assert!(super::resolve_skill("расскажи про онтологии").is_null());
+        assert!(!super::resolve_skill("создай проект НПЗ в D:/XR").is_null());
+        assert_eq!(super::skills().len(), 3);
     }
 }
