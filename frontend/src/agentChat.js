@@ -16,6 +16,7 @@ function sxChatCommand(p) {
 // Обычный чат с моделью, у которой есть инструменты. Цикл: ответ модели → вызовы → результаты → ответ.
 // Чтение внутри разрешённых папок идёт сразу, доступ к новой папке и любые изменения подтверждает пользователь.
 // Каждый обмен пишется в журнал: так СТРИМ учится на запросах и их исходах.
+import { pickLocal } from './localRouting';
 import { useEffect, useRef, useState } from 'react';
 import { requestedTaskCard } from './backlogOps.js';
 import { readKnowledge } from './readKnowledge.js';
@@ -1762,7 +1763,17 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   await primeOwnRoles();
   const selfIntent = /паспорт|кто ты|о себе|что ты умеешь|состояние|статус|версия|архитектур|состав|агент|навык|модел/i.test(clean);
     const routeCls = internalOnly ? 'reason' : routeClass(clean);
-    const routedModel = model;
+    const routedModel = await (async () => {
+      const base = model;
+      try {
+        const r = await pickLocal(typeof clean === 'string' ? clean : '', base);
+        if (r && r.model && r.model !== base) {
+          try { if (typeof log === 'function' && typeof turnId !== 'undefined') await log(turnId, 'model_switch', { from: base, to: r.model, role: r.role }); } catch (e) { void e; }
+          return r.model;
+        }
+      } catch (e) { void e; }
+      return base;
+    })();
   const uxRevision = /РёСЃРїРѕР»СЊР·СѓР№\s+С€Р°Р±Р»РѕРЅ\s+СТРИМа/iu.test(clean) && localTask && toolsBy.ui && uiSubject && figmaTask && !readOnly && !figmaIntent?.researchFirst
     && /доработ|улучш|переработ|исправ/iu.test(clean)
     && /навигаци|функционал|юзабилити|удобств/iu.test(clean)

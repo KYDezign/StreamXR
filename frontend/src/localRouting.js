@@ -24,6 +24,7 @@ export function findIn(list, name) {
 export function roleFor(text) {
   const t = String(text || '');
   if (/скриншот|на картинке|изображени|\.png|\.jpg|посмотри на фото/i.test(t)) return 'vision';
+  if (/чертёж|чертеж|схем[ау]|размер|резервуар|blender|блендер|unreal|сцен[ау]|объект в сцен/i.test(t)) return 'code';
   if (/код|скрипт|функци|баг|ошибк|компил|python|rust|cargo|jsx|javascript|css|html/i.test(t)) return 'code';
   return 'chat';
 }
