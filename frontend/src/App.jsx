@@ -874,7 +874,7 @@ function Workspace({ mode, project, onProjectTab, onStop, messages, busy, onSend
     setText('');
     setFiles([]);
     setProjectView('chat');
-    onSend(value, null, RESPONSE_MODES[responseMode], reviewMode);
+    onSend(value, null, RESPONSE_MODES[responseMode], reviewMode, files.filter((f) => f.kind === 'image').map((f) => f.image));
   }
 
   if (mode.id === 'montage') {
@@ -974,7 +974,7 @@ function Workspace({ mode, project, onProjectTab, onStop, messages, busy, onSend
           {!!files.length && <div className="chat-files">{files.map((f,i) => <button key={i} type="button" title="Убрать вложение" onClick={() => setFiles(list => list.filter((_,k) => k !== i))}>{f.name} ×</button>)}</div>}
           <input hidden type="file" multiple ref={fileInput} accept=".txt,.md,.csv,.json,.log,.xml,.yaml,.yml,.html,.css,.js,.jsx,.ts,.tsx,.py,.rs,.toml,.ini,.sql,image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,.bmp" onChange={async e => {
             const selected = [...e.target.files]; e.target.value = ''; setReadingFile(true);
-            try { const extra=await readChatFiles(selected); if([...files,...extra].reduce((n,f)=>n+new Blob([f.body]).size,0)>256*1024) throw Error('Общий размер вложений превышает 256 КБ.');
+            try { const extra=await readChatFiles(selected); if([...files,...extra].filter((f)=>f.kind!=='image').reduce((n,f)=>n+new Blob([f.body]).size,0)>256*1024) throw Error('Общий размер вложений превышает 256 КБ.');
               setFiles(list => [...list,...extra]); setNotice('');
             } catch(err) { setNotice(String(err.message || err)); } finally {setReadingFile(false);}
           }} />
@@ -3524,7 +3524,7 @@ function append(key, msg) {
     }
   }
 
-  async function send(content, mcpJob = null, responseInstruction = '', reviewEnabled = false) {
+  async function send(content, mcpJob = null, responseInstruction = '', reviewEnabled = false, pictures = []) {
     if (installingUpdate.current) return;
     if (chatInFlight.current && !mcpJob) return enqueueMessage(content);
     mentorResume.current = null;
@@ -3545,8 +3545,8 @@ function append(key, msg) {
     }
     const continuationKey = 'streamxr.continue.' + key;
     save(continuationKey, null);
-    const history = [...(chats[key] || []), { role: 'user', content }];
-    append(key, { role: 'user', content });
+    const history = [...(chats[key] || []), { role: 'user', content, images: pictures }];
+    append(key, { role: 'user', content, images: pictures });
 
     if (!inTauri()) {
       append(key, { role: 'system', content: 'Связь с ИИ работает только в установленном приложении.' });
