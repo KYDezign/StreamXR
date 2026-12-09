@@ -172,6 +172,28 @@ pub async fn core_ontology() -> Result<Value, String> {
     }).await.map_err(|e| e.to_string())?
 }
 
+
+/// Проверка плана на аксиому A7: шаг обязан звать объявленный инструмент.
+#[tauri::command]
+pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let manifest = crate::editor_bridge::plugin_manifest();
+        let mut declared: BTreeSet<String> = BTreeSet::new();
+        for p in manifest["plugins"].as_array().cloned().unwrap_or_default() {
+            for tool in p["tools"].as_array().cloned().unwrap_or_default() {
+                if let Some(name) = tool.as_str() { declared.insert(name.to_string()); }
+            }
+        }
+        for name in ["editor_projects", "editor_new_project", "editor_connect", "plugin_state",
+                     "fs_roots", "fs_list", "fs_stat", "fs_read", "fs_search",
+                     "fs_edit", "fs_write", "fs_mkdir", "fs_delete"] {
+            declared.insert(name.to_string());
+        }
+        let violations = validate_plan(&plan, &declared);
+        Ok(json!({"conforms": violations.is_empty(), "violations": violations,
+                  "declared": declared.len()}))
+    }).await.map_err(|e| e.to_string())?
+}
 #[cfg(test)]
 mod ontology_tests {
     use super::{axioms, classes, model, relations, schema_graph, validate_plan, validate_state};
