@@ -368,13 +368,13 @@ def tick():
                 data["tool"] = tool
                 data["write"] = tool in WRITE_TOOLS
                 addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
-                post("/result", {"id": command["id"], "ok": True, "data": data,
+                post("/result", {"session": STATE["session"], "id": command["id"], "ok": True, "data": data,
                                  "ms": int((time.time() - started) * 1000)})
                 STATE["count"] += 1
                 STATE["last"] = tool
             except Exception as exc:
                 addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
-                post("/result", {"id": command["id"], "ok": False, "error": str(exc)[:400],
+                post("/result", {"session": STATE["session"], "id": command["id"], "ok": False, "error": str(exc)[:400],
                                  "ms": int((time.time() - started) * 1000)})
             finally:
                 STATE["busy"] = False
