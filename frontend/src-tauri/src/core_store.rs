@@ -926,7 +926,9 @@ pub fn sx_chat_sessions(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
 
 fn project_key(value: &str) -> String {
     let normalized = value.replace('\\', "/").trim_end_matches('/').to_lowercase();
-    let release = crate::RELEASE_DIR.replace('\\', "/");
+    let root_norm = crate::repo_root().to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+    if normalized == root_norm { return "streamxr".into(); }
+    let release = crate::release_dir_str().replace('\\', "/");
     let main_root = release.rsplit_once('/').map(|(root, _)| root);
     if matches!(normalized.as_str(), "project:streamxr" | "streamxr")
         || main_root.is_some_and(|root| normalized.eq_ignore_ascii_case(root)) {
@@ -946,7 +948,7 @@ fn project_path(dir: &Path, project: &str, name: &str) -> Result<PathBuf, String
 pub async fn sx_backlog_compare(app: tauri::AppHandle, project: String) -> Result<Value, String> {
     if project_key(&project) != "streamxr" {return Err("Для этой сверки требуется проект StreamXR.".into());}
     tauri::async_runtime::spawn_blocking(move || {
-        let source_path = Path::new(crate::RELEASE_DIR).parent().ok_or("Нет пути к репозиторию")?.join("backlog.json");
+        let source_path = Path::new(crate::release_dir_str()).parent().ok_or("Нет пути к репозиторию")?.join("backlog.json");
         let live_path = project_path(&root(&app)?, &project, "backlog.json")?;
         let live = read_json(&live_path, Value::Null)?;
         let source = read_json(&source_path, Value::Null)?;
@@ -1211,11 +1213,14 @@ mod tests {
     #[test]
     fn project_identity_preserves_main_and_distinguishes_independent_roots() {
         assert_eq!(project_key("project:streamxr"), "streamxr");
-        assert_eq!(project_key(r"D:\XR\StreamXR"), "streamxr");
-        let archive = project_key("D:/Archive/StreamXR");
-        assert_eq!(archive, project_key(r"d:\archive\StreamXR\"));
-        assert_ne!(archive, project_key("D:/XR/StreamXR"));
-        assert_ne!(archive, project_key("D:/Studio/StreamXR"));
+        let main = crate::repo_root();
+        let main_str = main.to_string_lossy().to_string();
+        assert_eq!(project_key(main_str.as_str()), "streamxr", "главный проект сохраняет постоянный ключ");
+        let other = main.join("independent-root");
+        let k2 = project_key(other.to_string_lossy().as_ref());
+        assert_ne!(k2, "streamxr", "независимый корень получает свой ключ");
+        assert_eq!(k2.len(), 64, "ключ независимого корня — хеш пути");
+        assert_eq!(k2, project_key(other.to_string_lossy().to_lowercase().as_str()), "регистр не меняет ключ");
     }
 
     #[test]

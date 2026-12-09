@@ -137,7 +137,8 @@ if($Build -and $Version){
     Start-Sleep 3
     Copy-Item $exe ($exe+'.bak_'+(Get-Date -f yyyyMMdd_HHmmss)) -Force -EA SilentlyContinue
     Copy-Item $new $exe -Force
-    Say ("  installed: " + (Get-Item $exe).VersionInfo.ProductVersion)
+    Say ("  installed: " + (Get-Item $exe).VersionInfo.ProductVersion)
+  $rr=Join-Path $inst "data"; New-Item -ItemType Directory -Path $rr -Force | Out-Null; [System.IO.File]::WriteAllText((Join-Path $rr "repo-root.txt"),$repo,(New-Object System.Text.UTF8Encoding($false)))
     $conf=Get-Content 'frontend\src-tauri\tauri.conf.json' -Raw -Encoding UTF8|ConvertFrom-Json
     foreach($p in $conf.bundle.resources.PSObject.Properties){
       $s=Join-Path "$repo\frontend\src-tauri" $p.Name; $d=Join-Path $inst $p.Value

@@ -1218,7 +1218,35 @@ fn journal_info(app: tauri::AppHandle) -> Result<String, String> {
 
 // --- Обновление приложения ---
 
-const RELEASE_DIR: &str = r"D:\XR\StreamXR\release";
+/// Корень данных приложения: рядом с исполняемым файлом, а не на диске разработчика.
+pub fn app_root() -> std::path::PathBuf {
+    if let Ok(v) = std::env::var("STREAMXR_HOME") {
+        if !v.trim().is_empty() { return std::path::PathBuf::from(v); }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() { return dir.to_path_buf(); }
+    }
+    std::path::PathBuf::from(".")
+}
+
+/// Корень репозитория: переменная, затем запись установки, затем данные приложения.
+pub fn repo_root() -> std::path::PathBuf {
+    if let Ok(v) = std::env::var("STREAMXR_REPO") {
+        if !v.trim().is_empty() { return std::path::PathBuf::from(v); }
+    }
+    let note = app_root().join("data").join("repo-root.txt");
+    if let Ok(v) = std::fs::read_to_string(&note) {
+        let p = v.trim().to_string();
+        if !p.is_empty() && std::path::Path::new(&p).is_dir() { return std::path::PathBuf::from(p); }
+    }
+    app_root()
+}
+
+/// Каталог релизов рядом с приложением.
+pub fn release_dir_str() -> &'static str {
+    static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| app_root().join("release").to_string_lossy().to_string()).as_str()
+}
 
 // Группа 3: уровень Модели СТРИМ по оценкам в журнале опыта.
 #[derive(Serialize)]
@@ -1424,7 +1452,7 @@ fn release_directory(current_user: bool) -> std::path::PathBuf {
             if let Some(installation) = exe.parent() { return installation.join("data").join("updates"); }
         }
     }
-    std::path::PathBuf::from(RELEASE_DIR)
+    std::path::PathBuf::from(release_dir_str())
 }
 
 fn published_update(current: &str, current_user: bool) -> Option<(PublishedRelease, std::path::PathBuf)> {
@@ -1622,7 +1650,7 @@ struct AgentStats {
 
 #[tauri::command]
 fn agent_stats() -> AgentStats {
-    let path = std::path::Path::new(r"D:\XR\StreamXR\logs\agent_log.jsonl");
+    let path = &app_root().join("logs").join("agent_log.jsonl");
     let mut steps = 0u64;
     let mut roles = std::collections::HashSet::new();
     let mut last = (String::new(), String::new(), String::new());
@@ -1644,7 +1672,7 @@ fn agent_stats() -> AgentStats {
 
 // B42: фоновый запуск релизного контура.
 fn start_release(package_built: bool) -> Result<String, String> {
-    let root = std::path::Path::new(r"D:\XR\StreamXR");
+    let root_buf = repo_root(); let root = root_buf.as_path();
     let logs = root.join("logs");
     let _ = std::fs::create_dir_all(&logs);
     let log_path = logs.join("dev_release.log");
@@ -1763,7 +1791,7 @@ fn watch_installed_release(app: &tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn installation_report(app: tauri::AppHandle) -> Result<Value, String> {
-    let repo = std::path::Path::new(RELEASE_DIR).parent().ok_or("Нет пути к репозиторию")?;
+    let repo = std::path::Path::new(release_dir_str()).parent().ok_or("Нет пути к репозиторию")?;
     let config_path = repo.join("frontend/src-tauri/tauri.conf.json");
     let config: Option<Value> = std::fs::read(&config_path).ok().and_then(|data| serde_json::from_slice(&data).ok());
     let info = stream_core::sx_core_info(app.clone())?;
@@ -1815,7 +1843,7 @@ async fn shell_run(command: String) -> Result<String, String> {
     let args: Vec<String> = it.map(|s| s.to_string()).collect();
     let mut proc = tokio::process::Command::new(&prog);
     proc.args(&args)
-        .current_dir(r"D:\XR\StreamXR")
+        .current_dir(repo_root())
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
     #[cfg(windows)]
