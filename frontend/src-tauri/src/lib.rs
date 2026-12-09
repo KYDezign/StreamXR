@@ -436,6 +436,29 @@ struct SxOllamaTags {
     error: String,
 }
 
+
+/// Кэш фактически установленных локальных моделей. Инструмент не зашивает имена моделей.
+static INSTALLED_MODELS: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> = std::sync::OnceLock::new();
+
+pub fn remember_installed_models(names: Vec<String>) {
+    let cell = INSTALLED_MODELS.get_or_init(|| std::sync::Mutex::new(Vec::new()));
+    if let Ok(mut guard) = cell.lock() { *guard = names; }
+}
+
+/// Модель по умолчанию берётся из установленных по признакам класса, а не из имени в коде.
+pub fn default_model_for(role: &str) -> Option<String> {
+    let cell = INSTALLED_MODELS.get_or_init(|| std::sync::Mutex::new(Vec::new()));
+    let guard = cell.lock().ok()?;
+    let fits = |n: &str, keys: &[&str]| keys.iter().any(|k| n.to_lowercase().contains(k));
+    let embed = ["embed", "bge", "e5", "minilm"];
+    let vision = ["-vl", "vision", "llava"];
+    let code = ["coder", "code", "devstral", "starcoder"];
+    let want: &[&str] = match role { "embed" => &embed, "vision" => &vision, "code" => &code, _ => &[] };
+    if !want.is_empty() {
+        if let Some(n) = guard.iter().find(|n| fits(n, want)) { return Some(n.clone()); }
+    }
+    guard.iter().find(|n| !fits(n, &embed) && !fits(n, &vision)).cloned()
+}
 #[tauri::command]
 async fn sx_ollama_tags() -> Result<SxOllamaTags, String> {
     let client = reqwest::Client::builder()

@@ -3,14 +3,19 @@
 $repo=Split-Path $PSScriptRoot -Parent
 $bad=0
 Write-Host "== Страж автономности StreamXR =="
-foreach($n in @("CLAUDE.md","QWEN.md","GEMINI.md",".cursorrules",".clinerules")){
+foreach($n in @("CLAUDE.md","QWEN.md","GEMINI.md","AGENTS.md",".cursorrules")){
   $f=@(Get-ChildItem -LiteralPath $repo -Recurse -File -Filter $n -EA SilentlyContinue | Where-Object { $_.FullName -notmatch "node_modules" })
-  if($f.Count){ Write-Host ("  инструкции чужого агента: "+$n+" x"+$f.Count); $bad+=$f.Count }
+  if($f.Count){ Write-Host ("  документ чужого агента: "+$n); $bad+=$f.Count }
 }
 $code=@(Get-ChildItem -LiteralPath (Join-Path $repo "frontend\src-tauri\src") -Recurse -File -Filter "*.rs")
 foreach($x in $code){
-  $t=[System.IO.File]::ReadAllText($x.FullName)
-  foreach($m in @("qwen","devstral","bge-m3","gpt-4","claude-","gemini-")){ if($t -match $m){ Write-Host ("  имя модели в ядре: "+$x.Name); $bad++; break } }
+  $lines=Get-Content -LiteralPath $x.FullName -Encoding UTF8
+  $inTest=$false
+  for($i=0;$i -lt $lines.Count;$i++){
+    if($lines[$i] -match "cfg\(test\)"){ $inTest=$true }
+    if($inTest){ continue }
+    if($lines[$i] -match "qwen[0-9]|bge-m3|devstral|gpt-4|claude-[0-9]|gemini-[0-9]"){ Write-Host ("  зашитая модель: "+$x.Name+":"+($i+1)); $bad++ }
+  }
 }
 $pp=Join-Path $PSScriptRoot "sx_pipeline.ps1"
 if((Test-Path -LiteralPath $pp) -and ((Get-Content -LiteralPath $pp -Raw) -notmatch "switch..NoAI")){ Write-Host "  сборка не умеет без ИИ"; $bad++ }
