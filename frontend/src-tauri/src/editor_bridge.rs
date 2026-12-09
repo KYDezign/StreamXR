@@ -378,10 +378,19 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
                 _ => json!({"error": "неизвестная сессия"}).to_string(),
             }
         }
-        ("POST", "/heartbeat") => match store().get_mut(&sid) {
-            Some(s) if s.editor == editor => { s.last_seen = now_ms(); json!({"alive": true}).to_string() }
-            _ => json!({"error": "неизвестная сессия"}).to_string(),
-        },
+        ("POST", "/heartbeat") => {
+            if harvest_due(&editor) {
+                let tool = if editor == "blender" { "blender_session" } else { "ue_session" };
+                let hid = format!("harvest-{}", now_ms());
+                if let Some(slot) = store().get_mut(&sid) {
+                    slot.queue.push(json!({"id": hid, "tool": tool, "arguments": {}}));
+                }
+            }
+            match store().get_mut(&sid) {
+                Some(s) if s.editor == editor => { s.last_seen = now_ms(); json!({"alive": true}).to_string() }
+                _ => json!({"error": "неизвестная сессия"}).to_string(),
+            }
+        }
         ("POST", "/enqueue") => match store().get_mut(&sid) {
             Some(s) if s.editor == editor => { s.queue.push(payload.clone()); json!({"queued": true}).to_string() }
             _ => json!({"error": "неизвестная сессия"}).to_string(),
