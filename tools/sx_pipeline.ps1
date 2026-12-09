@@ -17,8 +17,7 @@ function Rpc($m,$p,$id){
   $b=@{jsonrpc='2.0';id=$id;method=$m;params=$p}|ConvertTo-Json -Depth 12 -Compress
   try{
     $r=Invoke-WebRequest -Uri $mcp -Method Post -Body $b -ContentType 'application/json' -Headers $H -UseBasicParsing -TimeoutSec 120
-    if($r -and $r.RawContentStream){ $r=[System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json }
-    $t=$r.Content; if($t -match '(?m)^data:\s*(\{.*)$'){ $t=$Matches[1] }
+    $t=if($r.RawContentStream){[System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())}else{$r.Content}; if($t -match '(?m)^data:\s*(\{.*)$'){ $t=$Matches[1] }
     return ($t|ConvertFrom-Json)
   }catch{ Say ("  RPC: " + $_.Exception.Message); return $null }
 }
