@@ -85,8 +85,7 @@ fn settings(dir: &Path) -> Result<Settings, String> {
             .to_string(),
         model: status
             .and_then(|v| v["model"].as_str())
-            .unwrap_or("qwen3.5:9b")
-            .to_string(),
+            .map(|s| s.to_string()).or_else(|| crate::default_model_for("chat")).unwrap_or_default(),
     })
 }
 

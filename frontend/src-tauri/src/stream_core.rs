@@ -319,7 +319,7 @@ pub fn sx_models(app: tauri::AppHandle, ollama: Option<Vec<String>>) -> Result<V
         });
     }
     if !local.iter().any(|n| n.contains("bge")) {
-        out.push(SxModel { id: "bge-m3:latest".into(), provider: "ollama".into(), role: "embed".into(), ctx: 8192, note: "Нужна для поиска по опыту СТРИМ".into(), local: true, available: false });
+        out.push(SxModel { id: "embed-any".into(), provider: "ollama".into(), role: "embed".into(), ctx: 8192, note: "Нужна для поиска по опыту СТРИМ".into(), local: true, available: false });
     }
     for m in out.iter_mut() {
         if let Some(s) = saved.iter().find(|x| x.id == m.id && x.provider == m.provider) {

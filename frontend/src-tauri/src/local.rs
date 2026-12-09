@@ -100,7 +100,7 @@ pub async fn ollama_chat(
     messages: Vec<Value>,
     model: Option<String>,
 ) -> Result<String, String> {
-    let model = model.unwrap_or_else(|| "qwen3.5:9b".to_string());
+    let model = model.or_else(|| crate::default_model_for("chat")).unwrap_or_default();
     let c = client(120)?;
     let body = serde_json::json!({
         "model": model,
