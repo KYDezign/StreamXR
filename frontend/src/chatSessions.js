@@ -21,12 +21,26 @@ export function sameMessage(a, b) {
   return Boolean(a && b && a.session === b.session && a.message === b.message);
 }
 
+const IMAGE_FILE = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/iu;
+const TEXT_FILE = /\.(txt|md|csv|json|log|xml|yaml|yml|html|css|js|jsx|ts|tsx|py|rs|toml|ini|sql)$/iu;
+
 export async function readChatFiles(files) {
   const entries = [];
   let total = 0;
   for (const file of files) {
-    if (!/\.(txt|md|csv|json|log|xml|yaml|yml|html|css|js|jsx|ts|tsx|py|rs|toml|ini|sql)$/iu.test(file.name))
-      throw new Error('Не удалось прочитать «' + file.name + 'Не удалось прочитать файл как текст. Для чертежа или картинки выбери PNG, JPG, WEBP или BMP — они уходят зрячей модели.');
+    if (IMAGE_FILE.test(file.name)) {
+      total += file.size;
+      if (total > 8 * 1024 * 1024) throw new Error('Изображения до 8 МБ на сообщение.');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 8192) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+      }
+      entries.push({ name: file.name, kind: 'image', image: btoa(binary) });
+      continue;
+    }
+    if (!TEXT_FILE.test(file.name))
+      throw new Error('Файл «' + file.name + '» не поддержан. Текст: txt, md, csv, json, код. Чертежи: png, jpg, webp, bmp.');
     total += file.size;
     if (total > 256 * 1024) throw new Error('За одно сообщение можно приложить до 256 КБ текста.');
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -37,12 +51,16 @@ export async function readChatFiles(files) {
       body = new TextDecoder(encoding, { fatal: true }).decode(bytes);
     } catch { throw new Error('Проверьте кодировку файла «' + file.name + '». Поддерживаются UTF-8 и UTF-16.'); }
     if (body.includes('\0')) throw new Error('Файл «' + file.name + '» содержит двоичные данные.');
-    entries.push({ name: file.name, body });
+    entries.push({ name: file.name, kind: 'text', body });
   }
   return entries;
 }
 
 export function attachmentPrompt(text, files) {
-  return [text.trim() || 'Проанализируй приложенный материал.', ...files.map(file =>
-    'Файл «' + file.name + '»\n' + file.body)].join('\n\n');
+  const parts = [text.trim() || 'Проанализируй приложенный материал.'];
+  for (const file of files) {
+    if (file.kind === 'image') parts.push('Изображение «' + file.name + '» приложено к сообщению.');
+    else parts.push('Файл «' + file.name + '»\n' + file.body);
+  }
+  return parts.join('\n\n');
 }

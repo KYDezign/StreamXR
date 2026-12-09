@@ -34,7 +34,7 @@ Say "--- 2 ЗАБОР ЗНАНИЙ ИЗ РЕДАКТОРА В ЯДРО ---"
 Rpc 'initialize' @{protocolVersion='2024-11-05';capabilities=@{};clientInfo=@{name='sx-pipeline';version='1.0'}} 0 | Out-Null
 $figDir=Join-Path $editors 'figma'
 New-Item -ItemType Directory -Path $figDir -Force | Out-Null
-$obsPath=Join-Path $figDir 'observations.json'
+  $obsPath=(Get-ChildItem -LiteralPath $editors -Recurse -Filter "observations.json" -EA SilentlyContinue | Select-Object -First 1).FullName
 $req='Прочитай наблюдения моста Figma инструментом figma_study_notes и верни их полным JSON без сокращений. Ничего не создавай в бэклоге, задачи не ставь.'
 $sub=Rpc 'tools/call' @{name='sx_submit';arguments=@{request=$req;project='StreamXR'}} 1
 $jid=$null
