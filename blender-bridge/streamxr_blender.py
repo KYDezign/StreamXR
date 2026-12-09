@@ -99,6 +99,70 @@ def clear_template_scene():
         return None
     return t_clear({})
 
+def t_tool_add(a):
+    """Новый инструмент сцены появляется в работающем редакторе. Версия СТРИМа не меняется."""
+    name = str(a.get("name") or "")
+    code = str(a.get("code") or "")
+    if not name.startswith("blender_"):
+        raise ValueError("Имя должно начинаться с blender_")
+    if not code.strip():
+        raise ValueError("Нужен код тела функции, принимающей a")
+    low = code.lower()
+    for bad in ("import os", "subprocess", "open(", "socket", "requests", "__import__"):
+        if bad in low:
+            raise ValueError("Инструмент работает только со сценой: без файлов, сети и процессов")
+    inner = chr(10).join("    " + line for line in code.splitlines())
+    scope = {"bpy": bpy, "vec": vec, "PRIMITIVES": PRIMITIVES, "t_material": t_material, "t_assembly": t_assembly}
+    exec("def " + name + "(a):" + chr(10) + inner, scope)
+    fn = scope[name]
+    if not callable(fn):
+        raise ValueError("Не получилась функция")
+    TOOLS[name] = fn
+    if a.get("write"):
+        WRITE_TOOLS.add(name)
+    addon_log("TOOL ADDED " + name + " total=" + str(len(TOOLS)))
+    return {"added": name, "tools": len(TOOLS), "rebuild": False}
+
+def t_assembly(a):
+    """Любой объект из частей. Резервуар — частный случай."""
+    name = a.get("name") or "Assembly"
+    parts = a.get("parts") or []
+    if not parts:
+        raise ValueError("Нужен список parts")
+    made = []
+    for index, part in enumerate(parts):
+        kind = part.get("kind", "cube")
+        if kind not in PRIMITIVES:
+            raise ValueError("Неизвестная форма: " + str(kind))
+        hollow = bool(part.get("hollow"))
+        if hollow and kind == "cylinder":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=int(part.get("segments", 64)), end_fill_type='NOTHING')
+        else:
+            PRIMITIVES[kind]()
+        obj = bpy.context.active_object
+        obj.name = part.get("name") or (name + "_" + str(index + 1))
+        if "dimensions" in part:
+            obj.dimensions = vec(part["dimensions"], 3)
+        if "location" in part:
+            obj.location = vec(part["location"], 3)
+        if "rotation" in part:
+            obj.rotation_euler = vec(part["rotation"], 3)
+        if hollow:
+            mod = obj.modifiers.new("Wall", 'SOLIDIFY')
+            mod.thickness = float(part.get("thickness", 0.05))
+            mod.offset = -1.0
+        if "color" in part:
+            t_material({"name": obj.name + "_Mat", "base_color": part["color"], "assign_to": obj.name})
+        made.append(obj.name)
+    bpy.ops.object.empty_add(type='PLAIN_AXES', location=(0, 0, 0))
+    root = bpy.context.active_object
+    root.name = name
+    for item in made:
+        obj = bpy.data.objects.get(item)
+        if obj is not None:
+            obj.parent = root
+    return {"created": made, "root": name, "parts": len(made)}
+
 def t_tank(a):
     """РВСПК: стенка-труба, днище, плавающая крыша, затвор по кромке, кольцо жёсткости."""
     name = a.get("name") or "Tank"
@@ -401,6 +465,8 @@ def t_select(a):
 
 
 TOOLS = {
+    "blender_tool_add": t_tool_add,
+    "blender_assembly": t_assembly,
     "blender_tank": t_tank,
     "blender_clear": t_clear,
     "blender_session": t_session, "blender_tree": t_tree, "blender_object_info": t_object_info,
@@ -410,7 +476,7 @@ TOOLS = {
     "blender_shade": t_shade, "blender_apply": t_apply, "blender_stats": t_stats,
     "blender_select": t_select,
 }
-WRITE_TOOLS = {"blender_tank", "blender_create", "blender_update", "blender_delete", "blender_material",
+WRITE_TOOLS = {"blender_tool_add", "blender_assembly", "blender_tank", "blender_create", "blender_update", "blender_delete", "blender_material",
                "blender_modifier", "blender_animation", "blender_render", "blender_export",
                "blender_collection", "blender_shade", "blender_apply", "blender_select"}
 

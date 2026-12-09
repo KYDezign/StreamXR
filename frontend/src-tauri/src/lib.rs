@@ -819,6 +819,10 @@ async fn sx_ollama_chat(
     if let Some(schema) = format {
         body["format"] = schema;
     }
+    if images.as_ref().map(|v| !v.is_empty()).unwrap_or(false) {
+        body["options"]["temperature"] = serde_json::json!(0.0);
+        body["options"]["num_predict"] = serde_json::json!(1024);
+    }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(600))
         .build()
@@ -2056,7 +2060,7 @@ pub fn run() {
         })
         .manage(SxPulls::default())
 
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(tauri::generate_handler![core_live::sx_equip, core_live::sx_live_arsenal, 
             diagnose,
             release_note,
             agent_stats,
@@ -2204,6 +2208,7 @@ mod figma_bridge;
 mod editor_bridge;
 mod core_policy;
 mod core_graph;
+mod core_live;
 #[cfg(windows)]
 mod figma_menu;
 #[cfg(windows)]
