@@ -2245,6 +2245,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
    if (A.length) L.push('ИНСТРУМЕНТЫ И ИХ АРГУМЕНТЫ — имена аргументов бери только отсюда:\n' + A.join('\n'));
    L.push('РЕЖИМ РАБОТЫ: выполняй только текущий запрос. Если шаг не удался, опиши фактическую причину и продолжай другие шаги этого же запроса. Не переходи к старым задачам без поручения пользователя.');
    msgs.push({ role: 'system', content: 'ПРАВИЛО РАБОТЫ: ТЫ — СМЕННЫЙ ПОМОЩНИК ИНСТРУМЕНТА, НЕ ХОЗЯИН. Работай всем арсеналом СТРИМ: инструменты, агенты, навыки, знания. Не хватает возможности — сначала ИЩИ её в арсенале. Нет — ДООСНАСТИ и продолжай тот же запрос. Дооснащение БЕЗ новой версии: навык, агент, знание — sx_equip; инструмент сцены — blender_tool_add. Новая версия нужна ТОЛЬКО если нет самой среды: команды ядра или возможности плагина. Запрещено: инструкции для агентов, имена моделей в коде, автозапуск своих процессов, промпт под свою модель, ослабление шлюза. Приёмка: тот же шаг выполняется ДРУГОЙ моделью по записанному навыку. Не выполняется — переделай навык.' });
+   msgs.push({ role: 'system', content: 'ПРИЛОЖЕННОЕ ИЗОБРАЖЕНИЕ: картинка уже в этом сообщении как изображение. Читай её напрямую. Не ищи файл через files.fs_read, files.fs_search, core.list — файла в файловой системе нет, он приложен к сообщению. Сначала сними с картинки числа и размеры, потом строй объект.' });
    msgs.push({ role: 'system', content: 'ФАКТЫ ПРОЕКТА. Опирайся только на них; не выдумывай id задач, пути и имена аргументов.\n\n' + L.join('\n\n') });
  };
  await injectFacts();
@@ -2355,6 +2356,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           if (recentFigmaErrors.length) requestMessages.push({ role: 'user', content: 'Последние точные ошибки Figma. Исправь указанные поля или выбери независимый шаг. Тот же вызов не повторяй:\n' + recentFigmaErrors.join('\n') });
           const canDispatch = iter < MAX_ITER && !stopLoop;
           const turnPictures = (requestMessages || []).filter((m) => m && m.role === 'user' && Array.isArray(m.images)).flatMap((m) => m.images).slice(-4);
+          if (turnPictures.length) requestMessages.push({ role: 'user', content: 'Изображение приложено к этому сообщению. Прочитай его сейчас и выпиши все видимые числа с единицами измерения. Не вызывай инструменты поиска файлов. Если просят построить объект — после чтения вызови editors.editor_call с blender_assembly, размеры из миллиметров переведи в метры делением на 1000.' });
           const options = { images: turnPictures, messages: trimMessages(requestMessages, provider === 'gigachat' ? 60000 : 32000), model: routedModel, maxTokens: provider === 'gigachat' ? 4000 : undefined };
           if (turnPictures.length) {
             const see = await pickLocal('изображение', routedModel);
@@ -2363,6 +2365,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           if (localTask) {
             const calls = Object.entries(toolsBy).flatMap(([connector, tools]) => (tools || [])
               .filter(tool => !readOnly || allowsReadOnlyCall({ connector, tool: tool.name }, riskOf(connector, tool.name)))
+              .filter(tool => !(turnPictures.length && iter === 0 && ['fs_search','fs_read','fs_list','list'].includes(tool.name)))
               .map((tool) => ({
               type: 'object',
               properties: {
