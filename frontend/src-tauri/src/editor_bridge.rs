@@ -314,6 +314,35 @@ fn supplied_token(payload: &Value, query: &str) -> String {
     if !body.is_empty() { return body.to_string(); }
     query.split('&').find_map(|kv| kv.strip_prefix("token=")).unwrap_or("").to_string()
 }
+
+/// Наблюдение из редактора ложится в ядро: плагин остаётся инструментом, знания живут здесь.
+fn note_observation(editor: &str, data: &Value) {
+    let exe = match std::env::current_exe() { Ok(v) => v, Err(_) => return };
+    let dir = match exe.parent() { Some(v) => v, None => return };
+    let base = dir.join("data").join("profile").join("stream-core").join("editors").join(editor);
+    let _ = std::fs::create_dir_all(&base);
+    let path = base.join("observations.json");
+    let mut list: Vec<Value> = std::fs::read_to_string(&path).ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|v| v.get("observations").and_then(|a| a.as_array()).cloned())
+        .unwrap_or_default();
+    list.push(json!({"at": now_ms(), "editor": editor, "data": data}));
+    let keep = 400usize;
+    if list.len() > keep { list = list.split_off(list.len() - keep); }
+    let _ = std::fs::write(&path, serde_json::to_vec_pretty(&json!({"observations": list})).unwrap_or_default());
+}
+
+/// Ядро само спрашивает состояние сцены, если давно не спрашивало.
+fn harvest_due(editor: &str) -> bool {
+    static LAST: OnceLock<Mutex<BTreeMap<String, u64>>> = OnceLock::new();
+    let map = LAST.get_or_init(|| Mutex::new(BTreeMap::new()));
+    let mut g = match map.lock() { Ok(v) => v, Err(_) => return false };
+    let now = now_ms();
+    let prev = g.get(editor).copied().unwrap_or(0);
+    if now.saturating_sub(prev) < 45000 { return false; }
+    g.insert(editor.to_string(), now);
+    true
+}
 pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
     let (part, query) = path.split_once('?').unwrap_or((path, ""));
     let payload: Value = serde_json::from_str(body).unwrap_or_else(|_| json!({}));
@@ -341,6 +370,9 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
         },
         ("POST", "/result") => {
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if let Some(data) = payload.get("data") {
+                note_observation(&editor, data);
+            }
             match store().get_mut(&sid) {
                 Some(s) if s.editor == editor && !id.is_empty() => { s.results.insert(id, payload.clone()); s.last_seen = now_ms(); json!({"accepted": true}).to_string() }
                 _ => json!({"error": "неизвестная сессия"}).to_string(),
@@ -1386,5 +1418,12 @@ mod discover_tests {
         super::store().insert("dead".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(90000), ..Default::default() });
         assert!(super::session_of("blender").is_none(), "просроченная сессия не считается живой");
         super::store().clear();
+    }
+
+    #[test]
+    fn harvest_is_rate_limited() {
+        assert!(super::harvest_due("test-editor"), "первый сбор разрешён");
+        assert!(!super::harvest_due("test-editor"), "повторный сразу — запрещён");
+        assert!(super::harvest_due("other-editor"), "другой редактор независим");
     }
 }
