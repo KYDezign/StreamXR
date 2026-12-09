@@ -178,6 +178,37 @@ pub fn parse_uninstall(raw: &str) -> Vec<(String, String, String, String)> {
     )).collect()
 }
 
+/// PowerShell без окна, без интерактивных вопросов и с предельным временем.
+/// Закрытый stdin и -NonInteractive исключают вечное ожидание ввода.
+fn ps_hidden(script: &str) -> Result<String, String> {
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-NonInteractive", "-NoLogo", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("PowerShell не запустился: {e}"))?;
+    let started = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => {
+                if started.elapsed().as_secs() > 20 {
+                    let _ = child.kill();
+                    return Err("PowerShell не ответил за 20 с".to_string());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
 pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
     match Command::new("powershell").args(["-NoProfile", "-Command", UNINSTALL_PS]).output() {
         Ok(o) if o.status.success() => parse_uninstall(&String::from_utf8_lossy(&o.stdout)),
@@ -199,12 +230,44 @@ fn version_from(path: &Path, fallback: &str) -> String {
     fallback.to_string()
 }
 
+fn discovery_file() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join("data").join("discovery.json"))
+}
+
+fn load_disk_discovery() -> Option<Vec<Found>> {
+    let path = discovery_file()?;
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    let at = value["at"].as_u64()?;
+    if now_ms().saturating_sub(at) > 86_400_000 { return None; }
+    let rows = value["editors"].as_array()?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(Found {
+            editor: row["editor"].as_str()?.to_string(),
+            exe: PathBuf::from(row["exe"].as_str()?),
+            version: row["version"].as_str().unwrap_or("").to_string(),
+            origin: row["origin"].as_str().unwrap_or("disk").to_string(),
+        });
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+fn save_disk_discovery(list: &[Found]) {
+    let path = match discovery_file() { Some(p) => p, None => return };
+    if let Some(dir) = path.parent() { let _ = std::fs::create_dir_all(dir); }
+    let rows: Vec<Value> = list.iter().map(|f| json!({
+        "editor": f.editor, "exe": f.exe.to_string_lossy(), "version": f.version, "origin": f.origin,
+    })).collect();
+    let _ = std::fs::write(path, json!({"at": now_ms(), "editors": rows}).to_string());
+}
 fn discovery_cache() -> &'static Mutex<Option<(u64, Vec<Found>)>> {
     static CELL: OnceLock<Mutex<Option<(u64, Vec<Found>)>>> = OnceLock::new();
     CELL.get_or_init(|| Mutex::new(None))
 }
 
-const DISCOVERY_TTL_MS: u64 = 120000;
+const DISCOVERY_TTL_MS: u64 = 3600000;
 
 pub fn discovery_age_ms() -> Option<u64> {
     discovery_cache().lock().unwrap_or_else(|e| e.into_inner())
@@ -260,16 +323,25 @@ fn discover_uncached() -> Vec<Found> {
 }
 
 pub fn discover() -> Vec<Found> {
-    let mut guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((at, list)) = guard.as_ref() {
-        if now_ms().saturating_sub(*at) < DISCOVERY_TTL_MS { return list.clone(); }
+    {
+        let guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, list)) = guard.as_ref() {
+            if now_ms().saturating_sub(*at) < DISCOVERY_TTL_MS { return list.clone(); }
+        }
     }
+    if let Some(list) = load_disk_discovery() {
+        *discovery_cache().lock().unwrap_or_else(|e| e.into_inner()) = Some((now_ms(), list.clone()));
+        return list;
+    }
+    let mut guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
     let fresh = discover_uncached();
+    save_disk_discovery(&fresh);
     *guard = Some((now_ms(), fresh.clone()));
     fresh
 }
 
 pub fn refresh_discovery() -> Vec<Found> {
+    if let Some(path) = discovery_file() { let _ = std::fs::remove_file(path); }
     *discovery_cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
     discover()
 }
