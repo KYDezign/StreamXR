@@ -69,3 +69,7 @@ releases/
 *.pdb
 *.exp
 *.ilk
+*.rlib
+*.rmeta
+*.obj
+*.a
