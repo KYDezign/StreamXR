@@ -2355,6 +2355,10 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           const canDispatch = iter < MAX_ITER && !stopLoop;
           const turnPictures = (requestMessages || []).filter((m) => m && m.role === 'user' && Array.isArray(m.images)).flatMap((m) => m.images).slice(-4);
           const options = { images: turnPictures, messages: trimMessages(requestMessages, provider === 'gigachat' ? 60000 : 32000), model: routedModel, maxTokens: provider === 'gigachat' ? 4000 : undefined };
+          if (turnPictures.length) {
+            const see = await pickLocal('изображение', routedModel);
+            if (see && see.model) options.model = see.model;
+          }
           if (localTask) {
             const calls = Object.entries(toolsBy).flatMap(([connector, tools]) => (tools || [])
               .filter(tool => !readOnly || allowsReadOnlyCall({ connector, tool: tool.name }, riskOf(connector, tool.name)))
