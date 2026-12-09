@@ -354,6 +354,9 @@ def tick():
     try:
         post("/heartbeat", {"session": STATE["session"], "editor": EDITOR, "busy": STATE["busy"]})
         batch = get("/poll?session=" + STATE["session"])
+        got = len(batch.get("commands") or [])
+        if got:
+            addon_log("POLL " + str(got) + " session=" + str(STATE["session"]))
         for command in batch.get("commands") or []:
             tool = command.get("tool")
             started = time.time()
@@ -364,11 +367,13 @@ def tick():
                 data = TOOLS[tool](command.get("arguments") or {})
                 data["tool"] = tool
                 data["write"] = tool in WRITE_TOOLS
+                addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
                 post("/result", {"id": command["id"], "ok": True, "data": data,
                                  "ms": int((time.time() - started) * 1000)})
                 STATE["count"] += 1
                 STATE["last"] = tool
             except Exception as exc:
+                addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
                 post("/result", {"id": command["id"], "ok": False, "error": str(exc)[:400],
                                  "ms": int((time.time() - started) * 1000)})
             finally:
@@ -461,6 +466,10 @@ def register():
     except Exception:
         pass
     addon_log("REGISTER tools=" + str(len(TOOLS)))
+    try:
+        bpy.context.preferences.view.show_splash = False
+    except Exception:
+        pass
     if not bpy.app.timers.is_registered(_autoconnect):
         bpy.app.timers.register(_autoconnect, first_interval=1.0)
 
