@@ -507,7 +507,11 @@ pub fn sync_registry() -> Result<Value, String> {
 }
 
 fn session_of(editor: &str) -> Option<String> {
-    store().iter().find(|(_, s)| s.editor == editor).map(|(k, _)| k.clone())
+    let now = now_ms();
+    store().iter()
+        .filter(|(_, s)| s.editor == editor && now.saturating_sub(s.last_seen) < 30000)
+        .max_by_key(|(_, s)| s.last_seen)
+        .map(|(id, _)| id.clone())
 }
 
 fn await_answer(sid: &str, id: &str, ticks: u32) -> Option<Value> {
@@ -806,6 +810,10 @@ pub fn core_pulse() -> Value {
 pub async fn editor_connect(editor: String, project: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let mut steps: Vec<Value> = Vec::new();
+        if let Some(live) = session_of(&editor) {
+            steps.push(json!({"step":"плагин на реле","ok":true,"detail":format!("уже подключён: {live}")}));
+            return Ok(json!({"connected": true, "editor": editor, "session": live, "reused": true, "steps": steps}));
+        }
         let mut note = |step: &str, ok: bool, detail: String| {
             steps.push(json!({"step": step, "ok": ok, "detail": detail}));
         };
@@ -1360,5 +1368,18 @@ mod discover_tests {
         let call = tools.iter().find(|t| t["name"] == "editor_call").expect("агент обязан видеть editor_call");
         assert_eq!(call["inputSchema"]["required"].as_array().unwrap().len(), 2);
         assert!(call["description"].as_str().unwrap().contains("blender_create"));
+    }
+
+    #[test]
+    fn session_picks_freshest_alive() {
+        let now = super::now_ms();
+        super::store().clear();
+        super::store().insert("old".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(60000), ..Default::default() });
+        super::store().insert("fresh".into(), super::Session { editor: "blender".into(), last_seen: now, ..Default::default() });
+        assert_eq!(super::session_of("blender").as_deref(), Some("fresh"), "мёртвая сессия не выбирается");
+        super::store().clear();
+        super::store().insert("dead".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(90000), ..Default::default() });
+        assert!(super::session_of("blender").is_none(), "просроченная сессия не считается живой");
+        super::store().clear();
     }
 }

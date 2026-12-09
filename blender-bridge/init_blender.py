@@ -32,6 +32,9 @@ try:
     note("REGISTER OK")
     info = sb.t_session({})
     note("SESSION INFO " + str(info)[:200])
+    if sb.STATE.get("session"):
+        note("ALREADY CONNECTED " + str(sb.STATE["session"]))
+        raise SystemExit(0)
     reply = sb.post("/hello", {"editor": "blender", "version": "0.1.0",
                                "project": info.get("file", ""), "tools": sorted(sb.TOOLS)})
     note("HELLO REPLY " + str(reply)[:400])

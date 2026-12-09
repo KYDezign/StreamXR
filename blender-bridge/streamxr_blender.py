@@ -74,6 +74,31 @@ def vec(value, size=3):
     return tuple(float(v) for v in value)
 
 
+def t_clear(a):
+    keep = set(a.get("keep") or [])
+    removed = []
+    for obj in list(bpy.context.scene.objects):
+        if obj.name in keep:
+            continue
+        removed.append(obj.name)
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.cameras, bpy.data.lights):
+        for item in list(block):
+            if item.users == 0:
+                block.remove(item)
+    return {"removed": removed, "left": len(bpy.context.scene.objects)}
+
+
+def clear_template_scene():
+    """Убирает стартовый шаблон только у несохранённой сцены — работа не теряется."""
+    if bpy.data.filepath:
+        return None
+    names = {o.name for o in bpy.context.scene.objects}
+    template = {"Cube", "Camera", "Light"}
+    if not names or not names.issubset(template):
+        return None
+    return t_clear({})
+
 def t_session(a):
     scene = bpy.context.scene
     return {
@@ -310,6 +335,7 @@ def t_select(a):
 
 
 TOOLS = {
+    "blender_clear": t_clear,
     "blender_session": t_session, "blender_tree": t_tree, "blender_object_info": t_object_info,
     "blender_create": t_create, "blender_update": t_update, "blender_delete": t_delete,
     "blender_material": t_material, "blender_modifier": t_modifier, "blender_animation": t_animation,
@@ -416,6 +442,9 @@ def _autoconnect():
             if not bpy.app.timers.is_registered(tick):
                 bpy.app.timers.register(tick, first_interval=0.5)
             addon_log("SESSION " + str(reply["session"]))
+            cleared = clear_template_scene()
+            if cleared:
+                addon_log("CLEARED " + str(cleared))
             return None
         STATE["last"] = str(reply)[:80]
     except Exception as exc:
