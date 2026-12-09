@@ -10,13 +10,7 @@ const LAYERS = [
 ];
 const COLOR = {};
 LAYERS.forEach(function (l) { COLOR[l.id] = l.color; });
-
-const DEFAULTS = {
-  layout: 'layers', zoom: 1, density: 1, curve: 0.55, weight: 1.6,
-  glow: 0.6, labels: true, props: false, flow: true, tone: 'deep', query: '',
-};
-
-function layerOf(id) { return LAYERS.find(function (l) { return l.id === id; }) || LAYERS[0]; }
+const DEFAULTS = { layout: 'layers', zoom: 1, density: 1, curve: 0.55, weight: 1.6, glow: 0.6, labels: true, props: false, flow: true, query: '' };
 
 export default function OntologyModel() {
   const [model, setModel] = useState(null);
@@ -27,6 +21,9 @@ export default function OntologyModel() {
   const [off, setOff] = useState({});
   const [hidden, setHidden] = useState({});
   const [ctl, setCtl] = useState(DEFAULTS);
+  const [full, setFull] = useState(false);
+  const [rail, setRail] = useState(true);
+  const [inspect, setInspect] = useState(true);
   const svgRef = useRef(null);
   const dragRef = useRef(null);
 
@@ -37,6 +34,11 @@ export default function OntologyModel() {
     setBusy(false);
   };
   useEffect(function () { load(); }, []);
+  useEffect(function () {
+    const onKey = function (e) { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', onKey);
+    return function () { window.removeEventListener('keydown', onKey); };
+  }, []);
 
   const set = function (k, v) { setCtl(function (p) { const n = Object.assign({}, p); n[k] = v; return n; }); };
 
@@ -61,81 +63,77 @@ export default function OntologyModel() {
   }, [graph, hidden, ctl.query]);
 
   const layout = useMemo(function () {
-    const rowH = Math.round(56 * ctl.density);
-    const colW = 208;
+    const rowH = Math.round(58 * ctl.density);
+    const colW = 214;
     const pos = {};
     let w = 900; let h = 520;
     if (ctl.layout === 'layers') {
       const cols = LAYERS.map(function (l) { return visible.filter(function (n) { return n.kind === l.id; }); });
-      cols.forEach(function (list, ci) {
-        list.forEach(function (n, ri) {
-          pos[n.id] = { x: 26 + ci * colW, y: 34 + ri * rowH };
-        });
-      });
+      cols.forEach(function (list, ci) { list.forEach(function (n, ri) { pos[n.id] = { x: 26 + ci * colW, y: 36 + ri * rowH }; }); });
       w = 26 + LAYERS.length * colW;
-      h = 34 + Math.max.apply(null, cols.map(function (c) { return c.length; }).concat([1])) * rowH + 24;
+      h = 36 + Math.max.apply(null, cols.map(function (c) { return c.length; }).concat([1])) * rowH + 26;
     } else if (ctl.layout === 'radial') {
-      const cx = 430; const cy = 320;
+      const cx = 450; const cy = 340;
       LAYERS.forEach(function (l, li) {
         const list = visible.filter(function (n) { return n.kind === l.id; });
-        const r = 96 + li * 78 * ctl.density;
+        const r = 100 + li * 82 * ctl.density;
         list.forEach(function (n, i) {
           const a = (i / Math.max(list.length, 1)) * Math.PI * 2 - Math.PI / 2 + li * 0.3;
-          pos[n.id] = { x: cx + Math.cos(a) * r - 72, y: cy + Math.sin(a) * r - 22 };
+          pos[n.id] = { x: cx + Math.cos(a) * r - 76, y: cy + Math.sin(a) * r - 24 };
         });
       });
-      w = 880; h = 660;
+      w = 920; h = 700;
     } else {
       const per = 5;
-      visible.forEach(function (n, i) {
-        pos[n.id] = { x: 26 + (i % per) * colW, y: 34 + Math.floor(i / per) * rowH };
-      });
+      visible.forEach(function (n, i) { pos[n.id] = { x: 26 + (i % per) * colW, y: 36 + Math.floor(i / per) * rowH }; });
       w = 26 + per * colW;
-      h = 34 + (Math.ceil(visible.length / per) || 1) * rowH + 24;
+      h = 36 + (Math.ceil(visible.length / per) || 1) * rowH + 26;
     }
-    Object.keys(off).forEach(function (id) {
-      if (pos[id]) { pos[id] = { x: pos[id].x + off[id].dx, y: pos[id].y + off[id].dy }; }
-    });
-    return { pos: pos, w: w, h: h, rowH: rowH };
+    Object.keys(off).forEach(function (id) { if (pos[id]) { pos[id] = { x: pos[id].x + off[id].dx, y: pos[id].y + off[id].dy }; } });
+    return { pos: pos, w: w, h: h };
   }, [visible, ctl.layout, ctl.density, off]);
 
-  const edges = useMemo(function () {
-    return graph.edges.filter(function (e) { return layout.pos[e.from] && layout.pos[e.to]; });
-  }, [graph, layout]);
-
-  const nodeW = 168; const nodeH = Math.max(38, Math.round(44 * ctl.density));
+  const edges = useMemo(function () { return graph.edges.filter(function (e) { return layout.pos[e.from] && layout.pos[e.to]; }); }, [graph, layout]);
+  const nodeW = 176; const nodeH = Math.max(40, Math.round(46 * ctl.density));
 
   const neighbours = useMemo(function () {
     const key = hover || sel;
     if (!key) return null;
     const s = {}; s[key] = true;
-    graph.edges.forEach(function (e) {
-      if (e.from === key) s[e.to] = true;
-      if (e.to === key) s[e.from] = true;
-    });
+    graph.edges.forEach(function (e) { if (e.from === key) s[e.to] = true; if (e.to === key) s[e.from] = true; });
     return s;
   }, [hover, sel, graph]);
 
+  const fit = function () {
+    const el = svgRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const byW = rect.width / layout.w;
+    const byH = rect.height / layout.h;
+    set('zoom', Math.max(0.55, Math.min(2.2, Math.round(Math.min(byW, byH) * 100) / 100)));
+    setOff({});
+  };
+
   const onDown = function (e, id) {
     e.currentTarget.setPointerCapture(e.pointerId);
-    const p = layout.pos[id];
-    dragRef.current = { id: id, px: e.clientX, py: e.clientY, base: off[id] || { dx: 0, dy: 0 }, start: p };
+    dragRef.current = { id: id, px: e.clientX, py: e.clientY, base: off[id] || { dx: 0, dy: 0 } };
     setSel(id);
   };
   const onMove = function (e) {
     const d = dragRef.current;
-    if (!d) return;
+    if (!d || !svgRef.current) return;
     const rect = svgRef.current.getBoundingClientRect();
     const scale = (layout.w / ctl.zoom) / rect.width;
-    const dx = (e.clientX - d.px) * scale;
-    const dy = (e.clientY - d.py) * scale;
-    setOff(function (p) { const n = Object.assign({}, p); n[d.id] = { dx: d.base.dx + dx, dy: d.base.dy + dy }; return n; });
+    setOff(function (p) {
+      const n = Object.assign({}, p);
+      n[d.id] = { dx: d.base.dx + (e.clientX - d.px) * scale, dy: d.base.dy + (e.clientY - d.py) * scale };
+      return n;
+    });
   };
   const onUp = function () { dragRef.current = null; };
 
   const download = function (name, text, type) {
-    const blob = new Blob([text], { type: type });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([text], { type: type }));
     const a = document.createElement('a');
     a.href = url; a.download = name; a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
@@ -156,7 +154,7 @@ export default function OntologyModel() {
   };
   const randomize = function () {
     const n = {};
-    graph.nodes.forEach(function (x) { n[x.id] = { dx: (Math.random() - 0.5) * 70, dy: (Math.random() - 0.5) * 54 }; });
+    graph.nodes.forEach(function (x) { n[x.id] = { dx: (Math.random() - 0.5) * 80, dy: (Math.random() - 0.5) * 60 }; });
     setOff(n);
     set('curve', Math.round((0.25 + Math.random() * 0.7) * 100) / 100);
     set('density', Math.round((0.85 + Math.random() * 0.5) * 100) / 100);
@@ -168,30 +166,35 @@ export default function OntologyModel() {
   const inRel = graph.edges.filter(function (e) { return e.to === sel; });
   const principle = (layersMeta.find(function (l) { return l.id === (chosen && chosen.kind); }) || {}).principle || '';
   const labelOf = function (id) { const n = graph.nodes.find(function (x) { return x.id === id; }); return n ? n.label : id; };
+  const cls = 'sx-om' + (full ? ' full' : '') + (rail ? '' : ' norail') + (inspect ? '' : ' noinspect');
 
   return (
-    <section className="sx-om" data-tone={ctl.tone}>
+    <section className={cls}>
       <header className="sx-om-top">
         <div className="sx-om-mark">Ω</div>
         <div>
           <div className="sx-om-h">Онтологическая модель СТРИМа</div>
-          <div className="sx-om-sub">
-            Основание продукта: классы, связи и аксиомы. Узлы и рёбра приходят из ядра,
-            соответствие проверяется на живом состоянии. Тащи узел — модель перестраивается.
-          </div>
+          <div className="sx-om-sub">Основание продукта и вход оркестратора: классы, связи, аксиомы. Узлы и рёбра из ядра, соответствие проверяется на живом состоянии.</div>
         </div>
         <span className="sx-om-grow" />
         <div className="sx-om-stat">
           <span className="sx-om-pill"><b>{graph.nodes.length}</b> классов</span>
           <span className="sx-om-pill"><b>{graph.edges.length}</b> связей</span>
           <span className="sx-om-pill"><b>{axioms.length}</b> аксиом</span>
-          <span className={'sx-om-pill ' + (violations.length ? 'bad' : 'ok')}>
-            {violations.length ? 'нарушений: ' + violations.length : 'соответствует'}
-          </span>
+          <span className={'sx-om-pill ' + (violations.length ? 'bad' : 'ok')}>{violations.length ? 'нарушений: ' + violations.length : 'соответствует'}</span>
         </div>
+        <div className={'sx-om-btn' + (rail ? ' on' : '')} onClick={function () { setRail(!rail); }}>Панель</div>
+        <div className={'sx-om-btn' + (inspect ? ' on' : '')} onClick={function () { setInspect(!inspect); }}>Инспектор</div>
+        <div className="sx-om-btn" onClick={fit}>Вписать</div>
+        <div className="sx-om-btn primary" onClick={function () { setFull(!full); }}>{full ? 'Свернуть · Esc' : 'На весь экран'}</div>
       </header>
 
-      {error ? <div className="sx-om-err">{error}</div> : null}
+      {error ? (
+        <div className="sx-om-err">
+          {error}
+          <div className="sx-om-btn" style={{ marginTop: 8, display: 'inline-block' }} onClick={load}>Повторить</div>
+        </div>
+      ) : null}
 
       <div className="sx-om-body">
         <aside className="sx-om-rail">
@@ -225,15 +228,9 @@ export default function OntologyModel() {
           </div>
           <div>
             <div className="sx-om-grp">Отображение</div>
-            <div className={'sx-om-sw' + (ctl.labels ? ' on' : '')} onClick={function () { set('labels', !ctl.labels); }}>
-              Подписи связей <i />
-            </div>
-            <div className={'sx-om-sw' + (ctl.props ? ' on' : '')} onClick={function () { set('props', !ctl.props); }} style={{ marginTop: 6 }}>
-              Свойства в узлах <i />
-            </div>
-            <div className={'sx-om-sw' + (ctl.flow ? ' on' : '')} onClick={function () { set('flow', !ctl.flow); }} style={{ marginTop: 6 }}>
-              Ток по связям <i />
-            </div>
+            <div className={'sx-om-sw' + (ctl.labels ? ' on' : '')} onClick={function () { set('labels', !ctl.labels); }}>Подписи связей <i /></div>
+            <div className={'sx-om-sw' + (ctl.props ? ' on' : '')} onClick={function () { set('props', !ctl.props); }} style={{ marginTop: 6 }}>Свойства в узлах <i /></div>
+            <div className={'sx-om-sw' + (ctl.flow ? ' on' : '')} onClick={function () { set('flow', !ctl.flow); }} style={{ marginTop: 6 }}>Ток по связям <i /></div>
           </div>
           <div>
             <div className="sx-om-grp">Слои</div>
@@ -251,15 +248,7 @@ export default function OntologyModel() {
           </div>
           <div className="sx-om-field">
             <label>Поиск класса</label>
-            <input type="text" value={ctl.query} placeholder="Поручение, Tool, Знание…"
-              onChange={function (e) { set('query', e.target.value); }} />
-          </div>
-          <div className="sx-om-field">
-            <label>Тон</label>
-            <select value={ctl.tone} onChange={function (e) { set('tone', e.target.value); }}>
-              <option value="deep">Глубокий</option>
-              <option value="contrast">Контрастный</option>
-            </select>
+            <input type="text" value={ctl.query} placeholder="Поручение, Tool, Знание…" onChange={function (e) { set('query', e.target.value); }} />
           </div>
           <div className="sx-om-btns">
             <div className="sx-om-btn" onClick={reset}>Сброс</div>
@@ -281,22 +270,21 @@ export default function OntologyModel() {
               </filter>
             </defs>
             {ctl.layout === 'layers' ? LAYERS.map(function (l, i) {
-              return <text key={l.id} className="sx-om-grp" x={26 + i * 208} y={20} fill={l.color}>{l.label}</text>;
+              return <text key={l.id} className="sx-om-grp" x={26 + i * 214} y={22} fill={l.color}>{l.label}</text>;
             }) : null}
             {edges.map(function (e, i) {
               const a = layout.pos[e.from]; const b = layout.pos[e.to];
-              const x1 = a.x + nodeW; const y1 = a.y + nodeH / 2;
-              const x2 = b.x; const y2 = b.y + nodeH / 2;
+              const x1 = a.x + nodeW; const y1 = a.y + nodeH / 2; const x2 = b.x; const y2 = b.y + nodeH / 2;
               const bend = (x2 - x1) * ctl.curve;
-              const d = 'M' + x1 + ',' + y1 + ' C' + (x1 + bend) + ',' + y1 + ' ' + (x2 - bend) + ',' + y2 + ' ' + x2 + ',' + y2;
               const src = graph.nodes.find(function (n) { return n.id === e.from; });
               const col = COLOR[(src && src.kind) || 'action'];
               const dim = neighbours && !(neighbours[e.from] && neighbours[e.to]);
               return (
                 <g key={i} className={dim ? 'sx-om-dim' : ''}>
-                  <path className={'sx-om-edge' + (ctl.flow ? ' flow' : '')} d={d}
+                  <path className={'sx-om-edge' + (ctl.flow ? ' flow' : '')}
+                    d={'M' + x1 + ',' + y1 + ' C' + (x1 + bend) + ',' + y1 + ' ' + (x2 - bend) + ',' + y2 + ' ' + x2 + ',' + y2}
                     stroke={col} strokeWidth={ctl.weight} opacity={0.5} filter={ctl.glow > 0.2 ? 'url(#omGlow)' : null} />
-                  {ctl.labels && ctl.zoom > 0.75 ? (
+                  {ctl.labels && ctl.zoom > 0.7 ? (
                     <text className="sx-om-elabel" x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} textAnchor="middle">{e.label}</text>
                   ) : null}
                 </g>
@@ -309,22 +297,19 @@ export default function OntologyModel() {
               const bad = !!badSubjects[n.id] || !!badSubjects[n.label];
               const dim = neighbours && !neighbours[n.id];
               return (
-                <g key={n.id}
-                  className={'sx-om-node sx-om-enter' + (sel === n.id ? ' sel' : '') + (dim ? ' sx-om-dim' : '')}
+                <g key={n.id} className={'sx-om-node sx-om-enter' + (sel === n.id ? ' sel' : '') + (dim ? ' sx-om-dim' : '')}
                   style={{ animationDelay: (i * 14) + 'ms' }}
                   onPointerDown={function (e) { onDown(e, n.id); }}
                   onPointerEnter={function () { setHover(n.id); }}
                   onPointerLeave={function () { setHover(null); }}>
                   <rect className="sx-om-box" x={p.x} y={p.y} width={nodeW} height={nodeH}
-                    fill="#101c2c" stroke={bad ? '#ff5470' : col}
-                    filter={ctl.glow > 0.2 ? 'url(#omGlow)' : null} />
+                    fill="#101c2c" stroke={bad ? '#ff5470' : col} filter={ctl.glow > 0.2 ? 'url(#omGlow)' : null} />
                   <rect x={p.x} y={p.y} width={3.5} height={nodeH} fill={bad ? '#ff5470' : col} rx="2" />
-                  <circle className={bad ? 'sx-om-led' : ''} cx={p.x + nodeW - 12} cy={p.y + 12} r="3.4"
-                    fill={bad ? '#ff5470' : '#34d399'} />
-                  <text className="sx-om-nlabel" x={p.x + 13} y={p.y + 18}>{String(n.label).slice(0, 20)}</text>
-                  <text className="sx-om-nid" x={p.x + 13} y={p.y + 30}>{n.id}</text>
-                  {ctl.props && nodeH > 46 ? (
-                    <text className="sx-om-nprop" x={p.x + 13} y={p.y + 41}>{(n.props || []).slice(0, 3).join(' · ')}</text>
+                  <circle className={bad ? 'sx-om-led' : ''} cx={p.x + nodeW - 12} cy={p.y + 13} r="3.4" fill={bad ? '#ff5470' : '#34d399'} />
+                  <text className="sx-om-nlabel" x={p.x + 13} y={p.y + 19}>{String(n.label).slice(0, 21)}</text>
+                  <text className="sx-om-nid" x={p.x + 13} y={p.y + 31}>{n.id}</text>
+                  {ctl.props && nodeH > 48 ? (
+                    <text className="sx-om-nprop" x={p.x + 13} y={p.y + 43}>{(n.props || []).slice(0, 3).join(' · ')}</text>
                   ) : null}
                 </g>
               );
@@ -336,44 +321,27 @@ export default function OntologyModel() {
           {chosen ? (
             <div>
               <div className="sx-om-ih">{chosen.label}</div>
-              <span className="sx-om-itag" style={{ background: 'rgba(34,211,238,.12)', color: COLOR[chosen.kind] }}>
-                {layerOf(chosen.kind).label} · {chosen.id}
-              </span>
+              <span className="sx-om-itag" style={{ background: 'rgba(34,211,238,.12)', color: COLOR[chosen.kind] }}>{chosen.kind} · {chosen.id}</span>
               {principle ? <div className="sx-om-empty">{principle}</div> : null}
               <div className="sx-om-sec">Свойства</div>
-              <div className="sx-om-chips">
-                {(chosen.props || []).map(function (p) { return <span key={p} className="sx-om-chip">{p}</span>; })}
-              </div>
+              <div className="sx-om-chips">{(chosen.props || []).map(function (p) { return <span key={p} className="sx-om-chip">{p}</span>; })}</div>
               <div className="sx-om-sec">Исходящие связи</div>
               {outRel.length ? outRel.map(function (e, i) {
-                return (
-                  <div key={i} className="sx-om-rel" onClick={function () { setSel(e.to); }}>
-                    <b>{e.label}</b> → {labelOf(e.to)}<br /><span>{e.cardinality || 'связь'}</span>
-                  </div>
-                );
+                return <div key={i} className="sx-om-rel" onClick={function () { setSel(e.to); }}><b>{e.label}</b> → {labelOf(e.to)}</div>;
               }) : <div className="sx-om-empty">нет</div>}
               <div className="sx-om-sec">Входящие связи</div>
               {inRel.length ? inRel.map(function (e, i) {
-                return (
-                  <div key={i} className="sx-om-rel" onClick={function () { setSel(e.from); }}>
-                    {labelOf(e.from)} → <b>{e.label}</b>
-                  </div>
-                );
+                return <div key={i} className="sx-om-rel" onClick={function () { setSel(e.from); }}>{labelOf(e.from)} → <b>{e.label}</b></div>;
               }) : <div className="sx-om-empty">нет</div>}
             </div>
           ) : (
-            <div className="sx-om-empty">
-              Выбери класс — покажу свойства, входящие и исходящие связи и принцип слоя.
-              Наведи на узел, чтобы подсветить его окружение. Тащи узел мышью, чтобы перестроить схему.
-            </div>
+            <div className="sx-om-empty">Выбери класс: свойства, входящие и исходящие связи, принцип слоя. Наведи узел — подсветится окружение. Тащи узел мышью. «На весь экран» разворачивает модель, Esc возвращает.</div>
           )}
           {violations.length ? (
             <div>
               <div className="sx-om-sec">Нарушения аксиом</div>
               {violations.map(function (v, i) {
-                return <div key={i} className="sx-om-rel" style={{ borderColor: 'rgba(255,84,112,.45)' }}>
-                  <b style={{ color: '#ff5470' }}>{v.axiom}</b> · {v.subject}<br /><span>{v.detail}</span>
-                </div>;
+                return <div key={i} className="sx-om-rel" style={{ borderColor: 'rgba(255,84,112,.45)' }}><b style={{ color: '#ff5470' }}>{v.axiom}</b> · {v.subject}<br /><span>{v.detail}</span></div>;
               })}
             </div>
           ) : null}

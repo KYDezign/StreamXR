@@ -1,3 +1,4 @@
+import OntologyModel from './OntologyModel.jsx';
 import PluginsPanel from './PluginsPanel.jsx';
 import StreamCorePanel, { CORE_TABS } from './StreamCorePanel';
 import WorkObserver from './WorkObserver';
@@ -439,7 +440,7 @@ const MODES = [
 ];
 
 const PERSONAL = [
-  { id: 'stream-core', label: 'Ядро СТРИМ' },
+  { id: 'ontology', label: 'Онтология ядра' }, { id: 'stream-core', label: 'Ядро СТРИМ' },
   { id: 'work-observer', label: 'Ход работы' },
   { id: 'agent-map', label: 'Карта агентов' },
   { id: 'control', label: 'Управление' },
@@ -1753,7 +1754,7 @@ function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, j
     catch (e) { setCopied('Выдели текст и нажми Ctrl+C'); }
   }
 
-  const nav = [['connectors', 'Плагины'], ['stream-core', 'Ядро СТРИМ'], ['backlog', 'Бэклог'], ['screen', 'Экран'], ['workspace', 'Рабочая область']];
+  const nav = [['connectors', 'Плагины'], ['ontology', 'Онтология ядра'], ['stream-core', 'Ядро СТРИМ'], ['backlog', 'Бэклог'], ['screen', 'Экран'], ['workspace', 'Рабочая область']];
 
   return (
     <div className="ds-connections">
@@ -1896,7 +1897,7 @@ function HeaderActivity({ onOpen }) {
 
 function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavigate, onOrigin }) {
   return (
-    <div className={'section' + (item.id === 'stream-core' ? ' sx-flat' : '')}>
+    <div className={'section' + (item.id === 'ontology' ? <div className='sx-onto-page'><OntologyModel /></div> : id === 'stream-core' ? ' sx-flat' : '')}>
       {item.id !== 'stream-core' && <h2>{item.label}</h2>}
       {item.id === 'update' ? (
         <UpdatePanel {...update} />

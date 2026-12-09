@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import './PluginsPanel.css';
-import OntologyModel from './OntologyModel.jsx';
 import TrustGraph from './TrustGraph.jsx';
 
 const MARK = { figma: 'F', blender: 'B', unreal: 'U' };
@@ -143,7 +142,6 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
 
       <div className="sx-plug-grid">
 
-      <OntologyModel />
         {plugins.map((p) => {
           const connected = isLive(p);
           const tools = p.tools || [];
