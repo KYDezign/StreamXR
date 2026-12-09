@@ -438,6 +438,7 @@ struct SxOllamaTags {
 
 
 /// Кэш фактически установленных локальных моделей. Инструмент не зашивает имена моделей.
+static LAST_MODEL: std::sync::OnceLock<std::sync::Mutex<String>> = std::sync::OnceLock::new();
 static INSTALLED_MODELS: std::sync::OnceLock<std::sync::Mutex<Vec<String>>> = std::sync::OnceLock::new();
 
 pub fn remember_installed_models(names: Vec<String>) {
@@ -467,7 +468,7 @@ async fn sx_ollama_tags() -> Result<SxOllamaTags, String> {
         .map_err(|e| e.to_string())?;
     match client.get("http://127.0.0.1:11434/api/tags").send().await {
         Ok(r) => {
-            let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
+            let mut v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
             let models = v
                 .get("models")
                 .and_then(|x| x.as_array())
@@ -537,7 +538,7 @@ async fn sx_ollama_list() -> Result<serde_json::Value, String> {
     if !code.is_success() {
         return Err(format!("Ollama вернула {code}"));
     }
-    let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let mut v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
     let models = v.get("models").and_then(|m| m.as_array()).cloned().unwrap_or_default();
     let running = match c.get(format!("{base}/api/ps")).send().await {
         Ok(r) => r
@@ -600,7 +601,7 @@ async fn sx_pull_task(pulls: SxPulls, name: String) -> Result<(), String> {
             if s.is_empty() {
                 continue;
             }
-            let v: serde_json::Value = match serde_json::from_str(&s) {
+            let mut v: serde_json::Value = match serde_json::from_str(&s) {
                 Ok(x) => x,
                 Err(_) => continue,
             };
@@ -773,7 +774,7 @@ async fn sx_ollama_probe(model: String) -> Result<serde_json::Value, String> {
         let t = r.text().await.unwrap_or_default();
         return Err(format!("Ollama вернула {code}: {t}"));
     }
-    let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
+    let mut v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
     let text = v.pointer("/message/content").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
     Ok(serde_json::json!({
         "ms": t0.elapsed().as_millis() as u64,
@@ -821,12 +822,19 @@ async fn sx_ollama_chat(
     }
     if images.as_ref().map(|v| !v.is_empty()).unwrap_or(false) {
         body["options"]["temperature"] = serde_json::json!(0.0);
-        body["options"]["num_predict"] = serde_json::json!(1024);
+        body["options"]["num_predict"] = serde_json::json!(2048);
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(600))
         .build()
         .map_err(|e| e.to_string())?;
+    let prev = LAST_MODEL.get_or_init(|| std::sync::Mutex::new(String::new())).lock().map(|g| g.clone()).unwrap_or_default();
+    if !prev.is_empty() && prev != model {
+        let _ = client.post("http://127.0.0.1:11434/api/generate")
+            .json(&serde_json::json!({"model": prev, "keep_alive": 0}))
+            .send().await;
+    }
+    if let Ok(mut g) = LAST_MODEL.get_or_init(|| std::sync::Mutex::new(String::new())).lock() { *g = model.clone(); }
     let mut raw = String::new();
     for attempt in 0..2 {
         let resp = client
@@ -848,13 +856,25 @@ async fn sx_ollama_chat(
         }
         return Err(format!("Ollama вернула {status}: {raw}"));
     }
-    let v: serde_json::Value =
+    let mut v: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("Не разобран ответ Ollama: {e}"))?;
-    let content = v
+    let mut content = v
         .pointer("/message/content")
         .and_then(|c| c.as_str())
         .unwrap_or("")
         .to_string();
+    if content.trim().is_empty() && v.get("done_reason").and_then(|x| x.as_str()) == Some("length") {
+        let bigger = body["options"]["num_predict"].as_u64().unwrap_or(1024).saturating_mul(3).min(8192);
+        body["options"]["num_predict"] = serde_json::json!(bigger);
+        if let Ok(resp) = client.post("http://127.0.0.1:11434/api/chat").json(&body).send().await {
+            if let Ok(text) = resp.text().await {
+                if let Ok(v2) = serde_json::from_str::<serde_json::Value>(&text) {
+                    let c2 = v2.pointer("/message/content").and_then(|c| c.as_str()).unwrap_or("").to_string();
+                    if !c2.trim().is_empty() { content = c2; v = v2; }
+                }
+            }
+        }
+    }
     if content.trim().is_empty() {
         let reason = v.get("done_reason").and_then(|x| x.as_str()).unwrap_or("не указан");
         // ollama-content-only-do-not-use-thinking-as-output
