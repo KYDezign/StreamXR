@@ -62,3 +62,10 @@ frontend/src-tauri/logs/
 **/target/
 backlog_log.json
 !agents/backlog.md
+
+# крупные артефакты сборок не идут в репозиторий
+releases/
+*.lib
+*.pdb
+*.exp
+*.ilk
