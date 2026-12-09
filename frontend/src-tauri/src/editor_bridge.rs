@@ -855,9 +855,14 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
             note("проект Unreal", true, path.clone());
             args.insert(0, path);
         }
-        let spawned = Command::new(&item.exe).args(&args)
-            .env("STREAMXR_RELAY_TOKEN", relay_secret())
-            .spawn();
+        let mut cmd = Command::new(&item.exe);
+        cmd.args(&args).env("STREAMXR_RELAY_TOKEN", relay_secret());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let spawned = cmd.spawn();
         match spawned {
             Ok(child) => note("запуск процесса", true, format!("pid {}", child.id())),
             Err(error) => {

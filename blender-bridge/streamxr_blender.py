@@ -19,7 +19,7 @@ bl_info = {
 RELAY = "http://127.0.0.1:8767"
 EDITOR = "blender"
 TOKEN = os.environ.get("STREAMXR_RELAY_TOKEN", "")
-STATE = {"session": None, "busy": False, "last": "", "count": 0}
+STATE = {"session": None, "busy": False, "last": "", "count": 0, "current": "", "last_ms": 0, "error": "", "queue": 0}
 
 
 ADDON_LOG = os.path.join(os.environ.get("TEMP", "."), "streamxr-blender-addon.log")
@@ -361,17 +361,24 @@ def tick():
             tool = command.get("tool")
             started = time.time()
             STATE["busy"] = True
+            STATE["current"] = str(tool)
             try:
                 if tool not in TOOLS:
                     raise ValueError("Инструмент не объявлен: " + str(tool))
                 data = TOOLS[tool](command.get("arguments") or {})
                 data["tool"] = tool
                 data["write"] = tool in WRITE_TOOLS
+                if data["write"]:
+                    bpy.context.scene["streamxr_touched"] = time.time()
+                    addon_log("DIRTY " + str(bpy.data.is_dirty) + " after " + str(tool))
                 addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
                 post("/result", {"session": STATE["session"], "id": command["id"], "ok": True, "data": data,
                                  "ms": int((time.time() - started) * 1000)})
                 STATE["count"] += 1
                 STATE["last"] = tool
+                STATE["last_ms"] = int((time.time() - started) * 1000)
+                STATE["current"] = ""
+                STATE["error"] = ""
             except Exception as exc:
                 addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
                 post("/result", {"session": STATE["session"], "id": command["id"], "ok": False, "error": str(exc)[:400],
@@ -408,26 +415,83 @@ class STREAMXR_OT_disconnect(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class STREAMXR_OT_clear(bpy.types.Operator):
+    bl_idname = "streamxr.clear"
+    bl_label = "Очистить сцену"
+    bl_description = "Убрать все объекты, кроме перечисленных в keep"
+
+    def execute(self, context):
+        result = t_clear({})
+        self.report({"INFO"}, "Убрано: " + str(len(result["removed"])))
+        return {"FINISHED"}
+
+
 class STREAMXR_PT_panel(bpy.types.Panel):
-    bl_label = "StreamXR"
+    bl_label = "СТРИМ · мост"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "StreamXR"
+    bl_category = "СТРИМ"
 
     def draw(self, context):
-        col = self.layout.column()
+        layout = self.layout
+        layout.use_property_split = False
+        layout.use_property_decorate = False
+
+        head = layout.box()
+        row = head.row(align=True)
         if STATE["session"]:
-            col.label(text="Подключено", icon="LINKED")
-            col.label(text="Команд: " + str(STATE["count"]))
-            col.label(text=STATE["last"][:40])
-            col.operator("streamxr.disconnect")
+            row.label(text="НА СВЯЗИ", icon="LINKED")
+            row.label(text=str(STATE["session"]).split("-")[-1][-6:])
         else:
-            col.label(text="Не подключено", icon="UNLINKED")
-            col.operator("streamxr.connect")
-        col.label(text="Инструментов: " + str(len(TOOLS)))
+            row.alert = True
+            row.label(text="НЕТ СВЯЗИ", icon="UNLINKED")
+        sub = head.row()
+        sub.scale_y = 0.7
+        sub.label(text="Инструментов: " + str(len(TOOLS)) + "   Команд: " + str(STATE["count"]))
+
+        st = layout.box()
+        st.label(text="ЧТО ПРОИСХОДИТ", icon="PLAY")
+        if STATE["current"]:
+            r = st.row()
+            r.alert = True
+            r.label(text="Выполняю: " + str(STATE["current"]), icon="SORTTIME")
+        elif STATE["last"]:
+            st.label(text="Последнее: " + str(STATE["last"])[:34], icon="CHECKMARK")
+        else:
+            st.label(text="Ожидаю поручение", icon="PAUSE")
+        if STATE["last_ms"]:
+            r = st.row()
+            r.scale_y = 0.7
+            r.label(text="Ответ за " + str(STATE["last_ms"]) + " мс")
+        if STATE["error"]:
+            e = st.box()
+            e.alert = True
+            e.label(text=str(STATE["error"])[:40], icon="ERROR")
+
+        sc = layout.box()
+        sc.label(text="СЦЕНА", icon="SCENE_DATA")
+        row = sc.row(align=True)
+        row.label(text="Объектов: " + str(len(context.scene.objects)))
+        row.label(text="Материалов: " + str(len(bpy.data.materials)))
+        row = sc.row()
+        row.scale_y = 0.7
+        row.label(text=("Файл: " + (bpy.data.filepath.split("\\")[-1] if bpy.data.filepath else "не сохранён")), icon="FILE_BLEND")
+        if bpy.data.is_dirty:
+            r = sc.row()
+            r.alert = True
+            r.scale_y = 0.7
+            r.label(text="Есть несохранённые изменения", icon="INFO")
+
+        act = layout.column(align=True)
+        act.scale_y = 1.3
+        if STATE["session"]:
+            act.operator("streamxr.disconnect", icon="UNLINKED")
+        else:
+            act.operator("streamxr.connect", icon="LINKED")
+        act.operator("streamxr.clear", icon="TRASH")
 
 
-CLASSES = (STREAMXR_OT_connect, STREAMXR_OT_disconnect, STREAMXR_PT_panel)
+CLASSES = (STREAMXR_OT_connect, STREAMXR_OT_disconnect, STREAMXR_OT_clear, STREAMXR_PT_panel)
 
 
 def _autoconnect():
@@ -447,6 +511,13 @@ def _autoconnect():
             if not bpy.app.timers.is_registered(tick):
                 bpy.app.timers.register(tick, first_interval=0.5)
             addon_log("SESSION " + str(reply["session"]))
+            try:
+                for area in bpy.context.screen.areas:
+                    if area.type == "VIEW_3D":
+                        area.spaces.active.show_region_ui = True
+                        area.tag_redraw()
+            except Exception:
+                pass
             cleared = clear_template_scene()
             if cleared:
                 addon_log("CLEARED " + str(cleared))
