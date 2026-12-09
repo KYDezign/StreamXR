@@ -14,7 +14,11 @@ foreach($x in $code){
   for($i=0;$i -lt $lines.Count;$i++){
     if($lines[$i] -match "cfg\(test\)"){ $inTest=$true }
     if($inTest){ continue }
-    if($lines[$i] -match "qwen[0-9]|bge-m3|devstral|gpt-4|claude-[0-9]|gemini-[0-9]"){ Write-Host ("  зашитая модель: "+$x.Name+":"+($i+1)); $bad++ }
+    $hit=$false
+    if($lines[$i] -match "[a-z0-9][a-z0-9.\-]*:[0-9]+[bm]\b"){ $hit=$true }
+    if($lines[$i] -match ":latest"){ $hit=$true }
+    foreach($m in @("gpt-4","gpt-5","claude-3","claude-5","gemini-1","gemini-2")){ if($lines[$i] -match $m){ $hit=$true } }
+    if($hit){ Write-Host ("  зашитая модель: "+$x.Name+":"+($i+1)+"  "+$lines[$i].Trim()); $bad++ }
   }
 }
 $pp=Join-Path $PSScriptRoot "sx_pipeline.ps1"

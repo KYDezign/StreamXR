@@ -5,7 +5,7 @@ function sxHasEv(o) {
     return Boolean((o && o.arguments && String(o.arguments.evidence || '').trim()) || (o && String(o.evidence || '').trim()));
   } catch (e) { return false; }
 }
-﻿import { sxOrchestrate, sxRegistry, sxInvalidate, sxVerdict, sxLearn } from './streamOrchestrator';
+import { sxOrchestrate, sxRegistry, sxInvalidate, sxVerdict, sxLearn } from './streamOrchestrator';
 function sxChatCommand(p) {
   const v = String(p || '').toLowerCase();
   if (v === 'router') return 'router_chat';

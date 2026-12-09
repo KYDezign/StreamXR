@@ -468,7 +468,7 @@ async fn sx_ollama_tags() -> Result<SxOllamaTags, String> {
         .map_err(|e| e.to_string())?;
     match client.get("http://127.0.0.1:11434/api/tags").send().await {
         Ok(r) => {
-            let mut v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
+            let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
             let models = v
                 .get("models")
                 .and_then(|x| x.as_array())
@@ -538,7 +538,7 @@ async fn sx_ollama_list() -> Result<serde_json::Value, String> {
     if !code.is_success() {
         return Err(format!("Ollama вернула {code}"));
     }
-    let mut v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
     let models = v.get("models").and_then(|m| m.as_array()).cloned().unwrap_or_default();
     let running = match c.get(format!("{base}/api/ps")).send().await {
         Ok(r) => r
@@ -601,7 +601,7 @@ async fn sx_pull_task(pulls: SxPulls, name: String) -> Result<(), String> {
             if s.is_empty() {
                 continue;
             }
-            let mut v: serde_json::Value = match serde_json::from_str(&s) {
+            let v: serde_json::Value = match serde_json::from_str(&s) {
                 Ok(x) => x,
                 Err(_) => continue,
             };
@@ -774,7 +774,7 @@ async fn sx_ollama_probe(model: String) -> Result<serde_json::Value, String> {
         let t = r.text().await.unwrap_or_default();
         return Err(format!("Ollama вернула {code}: {t}"));
     }
-    let mut v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
+    let v: serde_json::Value = r.json().await.map_err(|e| e.to_string())?;
     let text = v.pointer("/message/content").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
     Ok(serde_json::json!({
         "ms": t0.elapsed().as_millis() as u64,
