@@ -40,7 +40,7 @@ SKIP = {".git", "node_modules", "target", "dist", "release", "logs", "build", "_
         "_to_delete", ".venv", "venv", "gen", "legacy", "__pycache__", "reports"}
 TEXT_EXT = {".rs", ".js", ".jsx", ".ts", ".tsx", ".py", ".json", ".md", ".css", ".html", ".toml", ".yml", ".yaml"}
 # файлы, которые пересоздаёт auto_builder.py: правка пропадёт при следующей сборке
-GENERATED = {"cargo.toml", "tauri.conf.json", "default.json", "handoff.md", "backlog.md"}
+GENERATED = {"handoff.md", "backlog.md"}
 
 
 class Fail(Exception):
@@ -356,34 +356,19 @@ def cmd_verify(args):
 
 # ---------- build ----------
 
-def stop_test_copy():
-    """Закрывает только тестовую копию из target\\release; установленный рабочий СТРИМ не трогает."""
-    if os.name != "nt":
-        return
-    ps = ("Get-Process -Name StreamXR -ErrorAction SilentlyContinue | "
-          "Where-Object { $_.Path -like '*\\target\\release\\*' } | Stop-Process -Force")
-    run(["powershell", "-NoProfile", "-Command", ps], 20)
-
-
 def cmd_build(args):
     dev = ROOT / "dev_release.py"
     if not dev.exists():
         raise Fail("dev_release.py не найден")
-    stop_test_copy()
     log_path = ROOT / "logs" / ("build_" + ts() + ".log")
     log_path.parent.mkdir(exist_ok=True)
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
-    flags = 0
-    if os.name == "nt":
-        flags = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
-    lf = open(log_path, "w", encoding="utf-8")
-    p = subprocess.Popen([sys.executable, str(dev)], cwd=str(ROOT), stdin=subprocess.PIPE, stdout=lf, stderr=lf,
-                         env=env, creationflags=flags, close_fds=True)
-    try:
-        p.stdin.write(("да\n" * 12).encode("utf-8"))
-        p.stdin.close()
-    except OSError:
-        pass
+    with log_path.open("w", encoding="utf-8") as log_file:
+        p = subprocess.Popen(
+            [sys.executable, str(dev)], cwd=ROOT, stdin=subprocess.DEVNULL,
+            stdout=log_file, stderr=subprocess.STDOUT, env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), close_fds=True,
+        )
     print("Сборка запущена в фоне (PID %d). Это 5-15 минут." % p.pid)
     print("Лог: " + str(log_path))
     print("Смотреть ход: python ai_harness.py log 30. Конец: строка «Релиз готов» или «СТОП».")

@@ -1,4 +1,0 @@
-collect_snapshot.py
-collect_focus.py
-setup_permissions.ps1
-setup_test_profile.py

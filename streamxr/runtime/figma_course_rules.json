@@ -1,0 +1,18 @@
+[
+  {
+    "id": "B1",
+    "pattern": "auto[ -]?layout|авто[ -]?(?:лейаут|лайаут|макет|компонов)|адаптивн\\S* сетк|layout grids?|component|компонент|variants?|вариант\\S* компонент"
+  },
+  {
+    "id": "B2",
+    "pattern": "variables?|переменн|design tokens?|токен|design systems?|дизайн[ -]?систем|алиас"
+  },
+  {
+    "id": "A3",
+    "pattern": "prototyp|прототип|navigation|навигац|user flow|сценари\\S* переход"
+  },
+  {
+    "id": "B6",
+    "pattern": "accessibility|wcag|a11y|доступност|contrast|контраст|keyboard focus|фокус клавиатур"
+  }
+]

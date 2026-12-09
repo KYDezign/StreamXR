@@ -1,10 +1,28 @@
 import { useEffect, useState } from 'react';
 import { live } from './liveStatus';
 import { cachedHardware } from './hardware';
-import { TASKS, ROLES, buildPlan, cachedLibrary, cachedCaps, loadCaps, installedNames, loadPs, gpuNow, envAdvice } from './modelAdvisor';
+import { ROLES, buildPlan, cachedLibrary, cachedCaps, loadCaps, installedNames, loadPs, gpuNow, envAdvice } from './modelAdvisor';
 import './live.css';
 
 const GB = 1024 * 1024 * 1024;
+const WORKFLOW = [['request', 'Запрос'], ['model', 'Выбранная модель'], ['core', 'Ядро'],
+  ['plan', 'Агенты и навыки'], ['editor', 'Редактор'], ['execute', 'Выполнение'], ['verify', 'Проверка']];
+const PHASE_NAMES = { ok: 'Подтверждено', run: 'Выполняется', fail: 'Остановилось', skip: 'Не требуется', pause: 'Приостановлено' };
+
+function Workflow({ state }) {
+  return <>
+    <h3>Процесс текущего поручения</h3>
+    <table className="sx-table">
+      <thead><tr><th>Этап</th><th>Состояние</th><th>Фактические данные</th></tr></thead>
+      <tbody>{WORKFLOW.map(([id, label]) => {
+        const entry = state.workflow?.[id];
+        return <tr key={id}><td>{label}</td><td className={entry?.state === 'fail' ? 'sx-bad' : entry?.state === 'ok' ? 'sx-ok' : ''}>
+          {PHASE_NAMES[entry?.state] || 'Ожидает'}</td><td>{entry?.detail || '—'}</td></tr>;
+      })}</tbody>
+    </table>
+  </>;
+}
+
 const roleLabel = (r) => (ROLES.find((x) => x.role === r) || {}).label || r;
 const pct = (v, t) => (t > 0 ? Math.min(100, Math.max(0, (v / t) * 100)) : 0);
 
@@ -39,22 +57,14 @@ export default function LocalMap() {
   const tagKey = plan ? plan.models.map((m) => m.tag).join('|') : '';
   useEffect(() => { if (tagKey) loadCaps(tagKey.split('|')).then(setCaps); }, [tagKey]);
 
-  if (!hw || !plan) return <div className="sx-note">Жду сведений о компьютере: они появятся после сканирования ниже.</div>;
+  if (!hw || !plan) return <div className="sx-setup lm"><Workflow state={lv} /></div>;
 
   const loaded = (ps || []).map((m) => ({ name: m.name, gb: (m.size_vram || 0) / GB, size: (m.size || 0) / GB, ctx: m.context_length || 0 }));
   const isLoaded = (tag) => loaded.find((l) => l.name === tag || l.name === tag + ':latest' || l.name.replace(/:latest$/, '') === tag);
   const totalGb = gpu ? gpu.totalGb : hw.vramGb;
   const ollamaGb = loaded.reduce((s, l) => s + l.gb, 0);
   const otherGb = gpu ? Math.max(0, gpu.usedGb - ollamaGb) : 0;
-  const route = lv.route;
-
-  // Схема: слева классы задач, в центре модели, справа агенты.
   const mods = plan.models;
-  const rowY = (i, n, h) => 40 + i * ((h - 60) / Math.max(n - 1, 1));
-  const H = 330;
-  const modIdx = (role) => mods.findIndex((m) => m.roles.includes(role));
-  const taskModel = (task) => { const tag = plan.assign[task.role]; return mods.findIndex((m) => m.tag === tag); };
-  const agentsNow = lv.agents.length ? lv.agents : lv.history.slice(0, 4);
   const lowCtx = loaded.find((l) => l.ctx && l.ctx < 12000);
 
   const env = envAdvice(plan);
@@ -93,7 +103,7 @@ export default function LocalMap() {
             return (
               <tr key={m.tag}>
                 <td><b>{m.tag}</b> {l && <span className="sx-ok">● в памяти</span>}{!m.installed && <span className="sx-bad"> · не установлена</span>}
-                  <div className="lm-caps">{c.filter((x) => x !== 'completion').map((x) => <span key={x} className="sx-chip">{x}</span>)}</div></td>
+                  <div className="lm-caps">{(c || []).filter((x) => x !== 'completion').map((x) => <span key={x} className="sx-chip">{x}</span>)}</div></td>
                 <td>{m.roles.map(roleLabel).join('; ')}</td>
                 <td>~{m.need} ГБ</td>
                 <td>{m.resident ? <span className="sx-ok">держится в видеопамяти</span> : <span className="sx-warn">по требованию{m.why ? ': ' + m.why : ''}</span>}</td>
@@ -104,45 +114,7 @@ export default function LocalMap() {
       </table>
       {plan.notes.map((n, i) => <div key={i} className="sx-note">{n}</div>)}
 
-      <h3>Как СТРИМ выбирает: задача → модель → агенты</h3>
-      <svg className="lm-flow" viewBox={`0 0 760 ${H}`}>
-        <text x="20" y="18" className="lm-col">Запрос определяет класс</text>
-        <text x="330" y="18" className="lm-col">Модель</text>
-        <text x="610" y="18" className="lm-col">Агенты</text>
-        {TASKS.map((t, i) => {
-          const y = rowY(i, TASKS.length, H);
-          const mi = taskModel(t);
-          const my = mi >= 0 ? rowY(mi, Math.max(mods.length, 1), H) : y;
-          const on = route && route.cls === t.cls;
-          return (
-            <g key={t.cls}>
-              {mi >= 0 && <path className={'lm-edge' + (on ? ' on' + (lv.active ? ' run' : '') : '')} d={`M170,${y} C250,${y} 250,${my} 330,${my}`} />}
-              <rect x="20" y={y - 15} width="150" height="30" rx="8" className={'lm-node' + (on ? ' on' : '')} />
-              <text x="95" y={y + 4} textAnchor="middle" className="lm-t">{t.label}</text>
-            </g>
-          );
-        })}
-        {mods.map((m, i) => {
-          const y = rowY(i, Math.max(mods.length, 1), H);
-          const l = isLoaded(m.tag);
-          const on = route && plan.assign[(TASKS.find((t) => t.cls === route.cls) || {}).role] === m.tag;
-          return (
-            <g key={m.tag}>
-              <path className={'lm-edge' + (on ? ' on' + (lv.active ? ' run' : '') : '')} d={`M510,${y} C560,${y} 560,${H / 2} 610,${H / 2}`} />
-              <rect x="330" y={y - 20} width="180" height="40" rx="10" className={'lm-node mod' + (on ? ' on' : '')} />
-              <text x="420" y={y - 2} textAnchor="middle" className="lm-t">{m.tag.length > 24 ? m.tag.slice(0, 23) + '…' : m.tag}</text>
-              <text x="420" y={y + 12} textAnchor="middle" className="lm-s">{l ? '● в памяти' : m.resident ? 'в плане: держать' : 'по требованию'}</text>
-            </g>
-          );
-        })}
-        <rect x="610" y={H / 2 - 40} width="140" height="80" rx="12" className={'lm-node ag' + (lv.active ? ' on' : '')} />
-        <text x="680" y={H / 2 - 14} textAnchor="middle" className="lm-t">Агенты</text>
-        {agentsNow.slice(0, 3).map((a, i) => <text key={a} x="680" y={H / 2 + 4 + i * 14} textAnchor="middle" className="lm-s">{a.length > 18 ? a.slice(0, 17) + '…' : a}</text>)}
-      </svg>
-      <div className="sx-note">
-        {route ? `Последний запрос: класс «${route.cls}» → ${route.model}${route.auto ? ' (выбор по вашему железу)' : ' (из настроек маршрутизации)'}.` : 'Пока не было запросов: линия подсветится на первом.'}
-        {' '}Агентов СТРИМ подбирает по тексту запроса сам; показаны реально подключённые к последней задаче.
-      </div>
+      <Workflow state={lv} />
 
       <h3>Настройка Ollama против зависаний</h3>
       <table className="sx-table">

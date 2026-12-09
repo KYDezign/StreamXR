@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import WebLabPanel from './WebLabPanel';
+import KnowledgeLibrary from './KnowledgeLibrary';
+import ArsenalPanel from './ArsenalPanel';
+import FigmaCourseProgress from './FigmaCourseProgress';
+import MaturityOverview from './MaturityOverview';
 import { invoke } from '@tauri-apps/api/core';
 import { sxInvalidate } from './streamOrchestrator';
+import { foldJournal } from './pipeline';
 
 const IN_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-const TABS = [['agents', 'Агенты'], ['models', 'Модели'], ['skills', 'Навыки'], ['tools', 'Инструменты'], ['learn', 'Обучение']];
+export const CORE_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['agents', 'Агенты'], ['models', 'Модели'], ['skills', 'Навыки'], ['tools', 'Инструменты'], ['learn', 'Обучение'], ['knowledge', 'Знания и перенос']];
 
-export default function StreamCorePanel() {
-  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.__sxCoreTab) || 'agents');
+export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
+  const [courseAbility, setCourseAbility] = useState('');
+  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.__sxCoreTab) || 'overview');
   const [info, setInfo] = useState(null);
   const [agents, setAgents] = useState([]);
   const [models, setModels] = useState([]);
@@ -17,6 +23,9 @@ export default function StreamCorePanel() {
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState(null);
   const [skillEdit, setSkillEdit] = useState(null);
+  const [controls, setControls] = useState([]);
+  const [controlId, setControlId] = useState('');
+  const [evidence, setEvidence] = useState('');
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
   const [runtime, setRuntime] = useState('all');
@@ -25,6 +34,7 @@ export default function StreamCorePanel() {
   const [view, setView] = useState('grid');
   const [selMode, setSelMode] = useState(false);
   const [sel, setSel] = useState([]);
+  const [webPanelOpen, setWebPanelOpen] = useState(false);
   const [webUrl, setWebUrl] = useState('');
   const [webHistory, setWebHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('sx-web-history') || '[]'); } catch { return []; } });
   const [webStatus, setWebStatus] = useState('');
@@ -50,8 +60,8 @@ export default function StreamCorePanel() {
         const seen = JSON.parse(localStorage.getItem('sx-core-seen') || '{"agents":[],"skills":[]}');
         const aIds = (a || []).map((x) => x.id);
         const sIds = (s || []).map((x) => x.id);
-        const na = (seen.agents || []).length ? aIds.filter((id) => !(seen.agents || []).includes(id)) : [];
-        const ns = (seen.skills || []).length ? sIds.filter((id) => !(seen.skills || []).includes(id)) : [];
+        const na = (seen.agents || []).length ? (aIds || []).filter((id) => !(seen.agents || []).includes(id)) : [];
+        const ns = (seen.skills || []).length ? (sIds || []).filter((id) => !(seen.skills || []).includes(id)) : [];
         setFresh({ agents: na, skills: ns });
         if (!na.length && !ns.length) {
           localStorage.setItem('sx-core-seen', JSON.stringify({ agents: aIds, skills: sIds }));
@@ -91,13 +101,16 @@ export default function StreamCorePanel() {
 
   useEffect(() => { loadCore(); loadModels(); loadLearn(); loadTools(); }, [loadCore, loadModels, loadLearn, loadTools]);
   useEffect(() => {
+    window.addEventListener('sx-core-reload', loadCore);
+    return () => window.removeEventListener('sx-core-reload', loadCore);
+  }, [loadCore]);
+  useEffect(() => {
     if (tab === 'models') loadModels();
     if (tab === 'tools') loadTools();
     if (tab === 'learn') loadLearn();
   }, [tab, loadModels, loadTools, loadLearn]);
 
-  const tabCount = (id) => (id === 'agents' ? agents.length : id === 'skills' ? skills.length : id === 'models' ? models.length : id === 'tools' ? (tools.groups || []).reduce((n, g) => n + (g.count || 0), 0) : (learn.total || 0));
-  const freshCount = (id) => (id === 'agents' ? fresh.agents.length : id === 'skills' ? fresh.skills.length : 0);
+  // Переходы ядра остаются доступны из карты интерфейса.
   useEffect(() => {
     try { window.__sxCoreTab = tab; } catch { /* окно недоступно */ }
     window.dispatchEvent(new CustomEvent('sx-core-state', { detail: { tab, counts: { agents: agents.length, models: models.length, skills: skills.length, tools: (tools.groups || []).reduce((n, g) => n + (g.count || 0), 0), learn: learn.total || 0 } } }));
@@ -118,15 +131,25 @@ export default function StreamCorePanel() {
   useEffect(() => { const h = (e) => { if (e.detail && e.detail.tab) setTab(e.detail.tab); }; window.addEventListener('sx-core-tab', h); return () => window.removeEventListener('sx-core-tab', h); }, []);
 
   const exportAgentMd = (a) => {
-    const txt = '# ' + (a.name || a.id) + '\n\nid: ' + a.id + '\nзона: ' + (a.zone || '') + '\nрантайм: ' + (a.prefer || 'any') + '\nконнекторы: ' + ((a.connectors || []).join(', ') || '—') + '\n\n' + (a.mission || '') + '\n\n' + (a.rules || []).map((r) => '- ' + r).join('\n') + '\n';
+    const txt = '# ' + (a.name || a.id) + '\n\nid: ' + a.id + '\nзона: ' + (a.zone || '') + '\nрантайм: ' + (a.prefer || 'any') + '\nконнекторы: ' + ((a.connectors || []).join(', ') || '—') + '\n\n' + (a.mission || '') + '\n\n' + (a.rules || []).map((r) => '- ' + r).join('\n') + '\n\n' + (a.instruction || '');
+    downloadMarkdown(a.id, txt);
+  };
+  const downloadMarkdown = (id, txt) => {
     const blob = new Blob([txt], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const el = document.createElement('a');
-    el.href = url; el.download = a.id + '.md'; el.click();
+    el.href = url; el.download = id + '.md'; el.click();
     setTimeout(() => URL.revokeObjectURL(url), 800);
-    say('Экспортирован ' + a.id + '.md');
+    say('Экспортирован ' + id + '.md');
   };
-  const toggleSel = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const exportSkillMd = async (skill) => {
+    try {
+      const body = await invoke('sx_skill_get', { id: skill.id });
+      if (!body.trim()) { say('Текст навыка пуст.', 'warn'); return; }
+      downloadMarkdown(skill.id, body);
+    } catch (e) { say(String(e), 'bad'); }
+  };
+  const toggleSel = (id) => setSel((s) => (s.includes(id) ? (s || []).filter((x) => x !== id) : [...s, id]));
   const bulkOn = async () => { for (const id of sel) await toggleAgent(id, true); say('Включено: ' + sel.length); setSel([]); };
   const bulkOff = async () => { for (const id of sel) await toggleAgent(id, false); say('Выключено: ' + sel.length); setSel([]); };
   const [pulls, setPulls] = useState({});
@@ -164,7 +187,7 @@ export default function StreamCorePanel() {
     const url = webUrl.trim(); if (!url) return;
     const target = /^https?:\/\//.test(url) ? url : 'https://' + url;
     const rec = { url: target, mode, t: Date.now() };
-    const next = [rec, ...webHistory.filter((x) => x.url !== target)].slice(0, 20);
+    const next = [rec, ...(webHistory || []).filter((x) => x.url !== target)].slice(0, 20);
     setWebHistory(next); localStorage.setItem('sx-web-history', JSON.stringify(next));
     if (mode === 'external') { window.open(target, '_blank'); setWebStatus('Открыт во внешнем браузере под твоей учёткой'); return; }
     setWebStatus('Загружаю в iframe…');
@@ -218,6 +241,14 @@ export default function StreamCorePanel() {
 
   const openSkill = async (s) => {
     const body = await invoke('sx_skill_get', { id: s.id }).catch(() => '');
+    setControlId(''); setEvidence(''); setControls([]);
+    if (['journal-candidate', 'shared-candidate'].includes(s.source)) {
+      const cases = foldJournal(await invoke('journal_read', { limit: 600 }).catch(() => []));
+      const origin = cases.find(c => ['exp-', 'mentor-'].some(prefix => prefix + String(c.id).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 100) === s.id));
+      const used = new Set((origin?.exec || []).filter(step => step.status === 'ok').map(step => step.connector + '/' + step.tool));
+      setControls(cases.filter(c => c.id !== origin?.id && c.outcome === 'ok' && c.note.trim() && c.text !== origin?.text &&
+        c.exec.some(step => step.status === 'ok' && (s.source === 'shared-candidate' || used.has(step.connector + '/' + step.tool)))));
+    }
     setSkillEdit({ ...s, body });
   };
 
@@ -227,6 +258,17 @@ export default function StreamCorePanel() {
     if (list) { setSkills(list); setSkillEdit(null); sxInvalidate(); say('Навык сохранён в ядре'); }
   };
 
+  const acceptControl = async () => {
+    const control = controls.find(c => c.id === controlId);
+    if (!control || !evidence.trim() || !['journal-candidate', 'shared-candidate'].includes(skillEdit?.source)) return;
+    const { body, ...meta } = skillEdit;
+    const record = body + '\n\nКонтрольное поручение ' + control.id + '\n' + control.text +
+      '\nФакт проверки: ' + evidence.trim() + '\nИтог поручения: ' + control.note;
+    const saved = await invoke('sx_skill_save', { skill: { ...meta, enabled: true, source: 'experience' }, body: record })
+      .catch(e => { say(String(e), 'bad'); return null; });
+    if (saved) { setSkills(saved); setSkillEdit(null); sxInvalidate(); say('Проверка сохранена. Навык доступен исполнителю.'); }
+  };
+
   const removeSkill = async (id) => {
     const list = await invoke('sx_skill_remove', { id }).catch((e) => { say(String(e), 'bad'); return null; });
     if (list) { setSkills(list); sxInvalidate(); say('Навык удалён'); }
@@ -234,20 +276,28 @@ export default function StreamCorePanel() {
 
   const learnFromJournal = async () => {
     const events = await invoke('journal_read', { limit: 600 }).catch(() => []);
-    const good = (events || []).filter((e) => e && e.type === 'outcome' && e.outcome === 'ok');
+    const good = foldJournal(events).filter((c) =>
+      c.outcome === 'ok' && c.text.trim() && c.note.trim() && c.exec.some(step => step.status === 'ok')
+    );
     let made = 0;
-    for (const e of good.slice(-12)) {
-      const title = String(e.request || e.text || 'Удачное решение').slice(0, 60);
-      const words = title.toLowerCase().split(/[^a-zа-я0-9]+/i).filter((w) => w.length > 4).slice(0, 4);
-      if (!words.length) continue;
-      const skill = { id: 'exp-' + (e.taskId || made) + '-' + made, name: title, triggers: words, enabled: true, source: 'experience', updated: 0 };
-      const body = 'Проверенное решение из опыта.\n\nЗадача: ' + title + '\n\nЧто сработало:\n' + String(e.answer || e.note || 'см. журнал опыта').slice(0, 1200);
-      const r = await invoke('sx_skill_save', { skill, body }).catch(() => null);
-      if (r) made += 1;
+    let skipped = 0;
+    const existing = new Set(skills.map((s) => s.id));
+    for (const c of good.slice(-12)) {
+      const id = 'exp-' + String(c.id).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 100);
+      if (existing.has(id)) { skipped += 1; continue; }
+      const title = c.text.replace(/\s+/g, ' ').trim().slice(0, 60);
+      const words = [...new Set(title.toLowerCase().split(/[^a-zа-яё0-9]+/iu)
+        .filter((word) => word.length > 4))].slice(0, 4);
+      if (!title || !words.length) { skipped += 1; continue; }
+      const skill = { id, name: title, triggers: words, enabled: false, source: 'journal-candidate', updated: 0 };
+      const body = 'Поручение ' + c.id + '\nЗадача: ' + c.text.slice(0, 1000) + '\n\nУрок из оценки:\n' + c.note.slice(0, 1200);
+      const result = await invoke('sx_skill_save', { skill, body }).catch(() => null);
+      if (result) { made += 1; existing.add(id); }
+      else skipped += 1;
     }
     await loadCore();
     sxInvalidate();
-    say(made ? 'Создано навыков из опыта: ' + made : 'Пока нет оценённых успехов для навыка', made ? 'ok' : 'warn');
+    say(made ? 'Подготовлено к проверке: ' + made + (skipped ? ', пропущено: ' + skipped : '') : 'Нет новых оценённых случаев с описанием урока.', made ? 'ok' : 'warn');
   };
 
   const setRole = async (m, role) => {
@@ -274,11 +324,11 @@ export default function StreamCorePanel() {
           <span className="sc-core" />
           <div>
             <h2>Ядро СТРИМ</h2>
-            <p>Единая точка входа: агенты, модели, навыки и доступы живут здесь, а не в папках проектов.</p>
+            <p>Агенты, навыки и обучение в одном месте.</p>
           </div>
         </div>
         <div className="sc-head-right">
-          {info && <span className="sc-path" title={info.path}>{info.agentsOn}/{info.agents} агентов · {info.skills} навыков · {info.decisions} решений</span>}
+          {info && <span className="sc-path" title={info.path}>{info.agentsOn}/{info.agents} агентов · {skills.length} навыков · {info.decisions} решений</span>}
             {(fresh.agents.length > 0 || fresh.skills.length > 0) && (
               <span className="sc-fresh">
                 Новое: агентов {fresh.agents.length}, навыков {fresh.skills.length}
@@ -295,28 +345,49 @@ export default function StreamCorePanel() {
         </div>
       </div>
 
-      <div className="sc-bar"><button className={'sc-btn' + (webOpen ? ' accent' : '')} onClick={() => setWebOpen((v) => !v)}>Веб и концепты</button><span className="sc-hint">исследования, поиск, обучение и библиотека концептов стрима</span></div>
-      {webOpen && <WebLabPanel />}
-      <div className="sc-tabs">
-        {TABS.map(([id, label]) => (
-          <button key={id} className={'sc-tab' + (tab === id ? ' on' : '')} onClick={() => { setTab(id); if (id === 'agents' || id === 'skills') markSeen(id); }}>
-                  {label}
-                  {tabCount(id) > 0 && <span className="sc-tab-n">{tabCount(id)}</span>}
-                  {freshCount(id) > 0 && <span className="sc-tab-new">+{freshCount(id)}</span>}
-                </button>
+      {info?.executable && tab !== 'overview' && (
+        <details className="sc-about">
+          <summary>О СТРИМе · {info.version}</summary>
+          <dl>
+            {[
+              ['Приложение', info.executable],
+              ['Локальная библиотека', info.path],
+              ['Агенты', info.agentsPath],
+              ['Навыки', info.skillsPath],
+              ['Журнал опыта', info.journalPath],
+              ['Журнал решений', info.decisionsPath],
+            ].map(([label, path]) => (
+              <div key={label}><dt>{label}</dt><dd><code>{path}</code></dd></div>
+            ))}
+          </dl>
+        </details>
+      )}
+
+      {tab !== 'overview' && <div className="sc-bar"><button className={'sc-btn' + (webPanelOpen ? ' accent' : '')} data-stream-action="click" onClick={() => setWebPanelOpen((value) => !value)}>Веб и концепты</button></div>}
+      {tab !== 'overview' && webPanelOpen && <WebLabPanel />}
+      <nav className="sc-tabs" aria-label="Разделы ядра">
+        {CORE_TABS.map(([id, label]) => (
+          <button key={id} type="button" className={'sc-tab' + (tab === id ? ' on' : '')} aria-current={tab === id}
+            data-stream-action="click" onClick={() => { setTab(id); if (id === 'agents' || id === 'skills') markSeen(id); }}>
+            {label}
+          </button>
         ))}
-      </div>
+      </nav>
+
+      {tab === 'overview' && <MaturityOverview agents={agents} models={models} skills={skills}
+        scope={scope} onNavigate={setTab} onOpenWork={onOpenWork} />}
+      {tab === 'arsenal' && <ArsenalPanel initialAbility={courseAbility} agents={agents} skills={skills} groups={tools.groups} />}
 
       {tab === 'agents' && (
         <>
           <div className="sc-bar">
-            <input className="sc-input" value={q} placeholder="Поиск агента" onChange={(e) => setQ(e.target.value)} />
+            <input className="sc-input" value={q} data-stream-action="fill" placeholder="Поиск агента" onChange={(e) => setQ(e.target.value)} />
             <button className="sc-btn ghost" onClick={resetAgents}>Восстановить штатных</button>
             <button className="sc-btn" onClick={importAgent}>Импорт .md</button>
-            <button className="sc-btn pri" onClick={() => setEdit({ id: '', name: '', zone: 'свой', mission: '', rules: [], rulesText: '', prefer: 'any', connectors: [], enabled: true, builtin: false, updated: 0 })}>Новый агент</button>
-            <div className="sx-chips">{['all','any','cloud','local'].map((r) => <button key={r} className={'sx-chip' + (runtime === r ? ' on' : '')} onClick={() => setRuntime(r)}>{r === 'all' ? 'все' : r}</button>)}</div>
-            <select className="sc-input sx-sel" value={zone} onChange={(e) => setZone(e.target.value)}><option value="all">все зоны</option>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</select>
-            <select className="sc-input sx-sel" value={sort} onChange={(e) => setSort(e.target.value)}><option value="order">по порядку</option><option value="name">по имени</option><option value="zone">по зоне</option><option value="status">по статусу</option></select>
+            <button className="sc-btn pri" data-stream-action="click" onClick={() => setEdit({ id: '', name: '', zone: 'свой', mission: '', rules: [], rulesText: '', prefer: 'any', connectors: [], enabled: true, builtin: false, updated: 0 })}>Новый агент</button>
+            <div className="sx-chips">{['all','any','cloud','local'].map((r) => <button key={r} className={'sx-chip' + (runtime === r ? ' on' : '')} data-stream-action="click" onClick={() => setRuntime(r)}>{r === 'all' ? 'все' : r}</button>)}</div>
+            <select className="sc-input sx-sel" data-stream-action="select" aria-label="Фильтр по зоне" value={zone} onChange={(e) => setZone(e.target.value)}><option value="all">все зоны</option>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</select>
+            <select className="sc-input sx-sel" data-stream-action="select" aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value)}><option value="order">по порядку</option><option value="name">по имени</option><option value="zone">по зоне</option><option value="status">по статусу</option></select>
             <button className="sc-btn ghost" onClick={() => setView((v) => (v === 'grid' ? 'list' : 'grid'))} title="Сетка / список">{view === 'grid' ? '▦' : '☰'}</button>
             <button className={'sc-btn' + (selMode ? ' accent' : '')} onClick={() => { setSelMode((v) => !v); setSel([]); }}>{selMode ? 'Готово' : 'Выбрать'}</button>
             <select className="sc-input sx-sel" value="" onChange={(e) => { if (e.target.value === '__save') saveView(); else if (e.target.value !== '') applyView(+e.target.value); e.target.value = ''; }}><option value="">Виды…</option>{savedViews.map((v, i) => <option key={i} value={i}>{v.name}</option>)}<option value="__save">＋ Сохранить вид</option></select>
@@ -344,7 +415,7 @@ export default function StreamCorePanel() {
                 <ul>{(a.rules || []).slice(0, 4).map((r, i) => <li key={i}>{r}</li>)}</ul>
                 <div className="foot">
                   <button className="sc-btn tiny" onClick={() => exportAgentMd(a)}>.md</button>
-                  <button className="sc-btn tiny" onClick={() => setEdit({ ...a, rulesText: (a.rules || []).join('\n') })}>Править</button>
+                  <button className="sc-btn tiny" data-stream-action="click" onClick={() => setEdit({ ...a, rulesText: (a.rules || []).join('\n') })}>Править</button>
                   {!a.builtin && <button className="sc-btn tiny danger" onClick={() => removeAgent(a.id)}>Удалить</button>}
                   <span className="sx-ord">#{ai + 1}</span>
                 </div>
@@ -385,26 +456,34 @@ export default function StreamCorePanel() {
       {tab === 'skills' && (
         <>
           <div className="sc-bar">
-            <button className="sc-btn accent" onClick={learnFromJournal}>Создать навыки из опыта</button>
-            <button className="sc-btn" onClick={() => setSkillEdit({ id: '', name: '', triggers: [], enabled: true, source: 'manual', updated: 0, body: '' })}>Новый навык</button>
+            <button className="sc-btn accent" onClick={learnFromJournal}>Разобрать опыт</button>
+            <button className="sc-btn" data-stream-action="click" onClick={() => setSkillEdit({ id: '', name: '', triggers: [], enabled: true, source: 'manual', updated: 0, body: '' })}>Новый навык</button>
             <span className="sc-hint">Навык подмешивается исполнителю, когда запрос содержит его триггеры.</span>
           </div>
           <div className="sc-grid">
             {skills.map((s) => (
               <div key={s.id} className="sc-card">
-                <div className="sc-card-top"><b>{s.name}</b><em className="sc-pill">{s.source}</em></div>
+                <div className="sc-card-top"><b>{s.name}</b><em className="sc-pill">{['journal-candidate','shared-candidate'].includes(s.source) ? 'Ждёт проверки' : s.source}</em></div>
                 <div className="sc-tags">{(s.triggers || []).map((t) => <em key={t}>{t}</em>)}</div>
                 <div className="sc-card-actions">
-                  <button className="sc-btn tiny" onClick={() => openSkill(s)}>Править</button>
+                  <button className="sc-btn tiny" data-stream-action="click" onClick={() => openSkill(s)}>Править</button>
+                  <button className="sc-btn tiny" onClick={() => exportSkillMd(s)}>Экспорт .md</button>
                   <button className="sc-btn tiny danger" onClick={() => removeSkill(s.id)}>Удалить</button>
                 </div>
               </div>
             ))}
-            {!skills.length && <div className="sc-empty">Навыков пока нет. Нажмите «Создать навыки из опыта» — ядро возьмёт оценённые успехи из журнала.</div>}
+            {!skills.length && <div className="sc-empty">Навыков пока нет. Нажмите «Разобрать опыт», затем проверьте приём в другом поручении.</div>}
           </div>
         </>
       )}
 
+      {tab === 'knowledge' && <>
+        <div className="sc-bar">
+          <button className="sc-btn" onClick={() => onNavigate('refs')}>Справочники</button>
+          <button className="sc-btn" onClick={() => onNavigate('concept')}>Эталон Stream DS</button>
+        </div>
+        <KnowledgeLibrary onImported={loadCore} />
+      </>}
       {tab === 'tools' && (
         <>
           <div className="sc-bar">
@@ -429,22 +508,18 @@ export default function StreamCorePanel() {
 
       {tab === 'learn' && (
         <>
+          <FigmaCourseProgress agents={agents} openAbility={id => { setCourseAbility(id); setTab('arsenal'); }} />
           <div className="sx-learn2">
             <div className="sx-panel">
-              <h4>Уровень обучения</h4>
-              <div className="sx-lvl">{Math.max(learn.level || 0, Math.min(3, Math.floor(((learn.ok || 0) + (learn.fail || 0)) / 4)))}</div>
-              <div className="sx-meter"><i style={{ width: Math.min(100, Math.round(((learn.ok + learn.fail) / 20) * 100)) + '%' }} /></div>
+              <h4>Обратная связь в журнале</h4>
               <div className="sx-stat"><span>Успешных</span><b>{learn.ok}</b></div>
               <div className="sx-stat"><span>Неудачных</span><b>{learn.fail}</b></div>
               <div className="sx-stat"><span>Оценок всего</span><b>{learn.total}</b></div>
             </div>
-            <div className="sx-panel">
-              <h4>Опыт по ролям</h4>
-              {(() => { const z = {}; (learn.decisions || []).forEach((d) => { const k = (d.agents && d.agents[0]) || 'ядро'; z[k] = (z[k] || 0) + 1; }); const ks = Object.keys(z); const mx = Math.max(1, ...ks.map((k) => z[k])); const cols = ['#14b8a6', '#22d3ee', '#3b82f6', '#a3e635', '#f59e0b', '#d946ef']; return ks.length ? <svg viewBox={'0 0 ' + (ks.length * 64 + 20) + ' 150'} width="100%" height="150">{ks.map((k, i) => { const h = Math.round(z[k] / mx * 100); return <g key={k}><rect x={i * 64 + 10} y={120 - h} width={40} height={h} rx={5} fill={cols[i % 6]} opacity="0.85" /><text x={i * 64 + 30} y={112 - h} textAnchor="middle" fontSize="11" fill="#e8eef5">{z[k]}</text><text x={i * 64 + 30} y={138} textAnchor="middle" fontSize="9" fill="#93a1b5">{k.slice(0, 9)}</text></g>; })}</svg> : <p className="muted">Пока нет решений для графика.</p>; })()}
-            </div>
+
           </div>
           <div className="sc-bar">
-            <button className="sc-btn accent" onClick={learnFromJournal}>Обучить: навыки из успехов</button>
+            <button className="sc-btn accent" onClick={learnFromJournal}>Разобрать опыт из журнала</button>
             <button className="sc-btn ghost" onClick={loadLearn}>Обновить</button>
           </div>
           <div className="sc-decisions">
@@ -465,19 +540,20 @@ export default function StreamCorePanel() {
         <div className="sc-overlay" onClick={() => setEdit(null)}>
           <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
             <h3>Агент ядра</h3>
-            <label>Идентификатор<input className="sc-input" value={edit.id} disabled={edit.builtin} onChange={(e) => setEdit({ ...edit, id: e.target.value })} /></label>
-            <label>Имя<input className="sc-input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
-            <label>Зона<input className="sc-input" value={edit.zone} onChange={(e) => setEdit({ ...edit, zone: e.target.value })} /></label>
-            <label>Миссия<textarea className="sc-input" rows={2} value={edit.mission} onChange={(e) => setEdit({ ...edit, mission: e.target.value })} /></label>
-            <label>Правила (по одному в строке)<textarea className="sc-input" rows={6} value={edit.rulesText || ''} onChange={(e) => setEdit({ ...edit, rulesText: e.target.value })} /></label>
+            <label>Идентификатор<input className="sc-input" data-stream-action="fill" value={edit.id} disabled={edit.builtin} onChange={(e) => setEdit({ ...edit, id: e.target.value })} /></label>
+            <label>Имя<input className="sc-input" data-stream-action="fill" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+            <label>Зона<input className="sc-input" data-stream-action="fill" value={edit.zone} onChange={(e) => setEdit({ ...edit, zone: e.target.value })} /></label>
+            <label>Миссия<textarea className="sc-input" rows={2} data-stream-action="fill" value={edit.mission} onChange={(e) => setEdit({ ...edit, mission: e.target.value })} /></label>
+            <label>Правила (по одному в строке)<textarea className="sc-input" rows={6} data-stream-action="fill" value={edit.rulesText || ''} onChange={(e) => setEdit({ ...edit, rulesText: e.target.value })} /></label>
+            <label>Инструкция роли<textarea className="sc-input" rows={5} data-stream-action="fill" value={edit.instruction || ''} placeholder="Инструкция из собственной библиотеки знаний" onChange={(e) => setEdit({ ...edit, instruction: e.target.value })} /></label>
             <label>Предпочтение модели
-              <select className="sc-input" value={edit.prefer} onChange={(e) => setEdit({ ...edit, prefer: e.target.value })}>
+              <select className="sc-input" data-stream-action="select" aria-label="Предпочтение модели" value={edit.prefer} onChange={(e) => setEdit({ ...edit, prefer: e.target.value })}>
                 <option value="any">любая</option><option value="local">локальная</option><option value="cloud">облачная</option>
               </select>
             </label>
             <div className="sc-modal-actions">
               <button className="sc-btn accent" onClick={() => saveAgent({ ...edit, rules: String(edit.rulesText || '').split('\n').map((s) => s.trim()).filter(Boolean) })}>Сохранить</button>
-              <button className="sc-btn ghost" onClick={() => setEdit(null)}>Отмена</button>
+              <button className="sc-btn ghost" data-stream-action="click" onClick={() => setEdit(null)}>Отмена</button>
             </div>
           </div>
         </div>
@@ -487,12 +563,22 @@ export default function StreamCorePanel() {
         <div className="sc-overlay" onClick={() => setSkillEdit(null)}>
           <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
             <h3>Навык ядра</h3>
-            <label>Название<input className="sc-input" value={skillEdit.name} onChange={(e) => setSkillEdit({ ...skillEdit, name: e.target.value })} /></label>
+            {['journal-candidate','shared-candidate'].includes(skillEdit.source) && <fieldset>
+              <legend>Проверка на другом поручении</legend>
+              {controls.length ? <label>Контрольное поручение с проверенным результатом<select className="sc-input" value={controlId}
+                onChange={e => setControlId(e.target.value)}><option value="">Выберите поручение</option>
+                {controls.map(c => <option key={c.id} value={c.id}>{c.text.slice(0, 100)}</option>)}</select></label>
+                : <p>Выполните контроль на другом объекте и оцените результат в журнале.</p>}
+              <label>Что совпало с ожидаемым результатом<input className="sc-input" value={evidence}
+                onChange={e => setEvidence(e.target.value)} /></label>
+              <button className="sc-btn" disabled={!controlId || !evidence.trim()} onClick={acceptControl}>Подтвердить и включить</button>
+            </fieldset>}
+            <label>Название<input className="sc-input" data-stream-action="fill" value={skillEdit.name} onChange={(e) => setSkillEdit({ ...skillEdit, name: e.target.value })} /></label>
             <label>Триггеры через запятую<input className="sc-input" value={(skillEdit.triggers || []).join(', ')} onChange={(e) => setSkillEdit({ ...skillEdit, triggers: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></label>
-            <label>Текст навыка<textarea className="sc-input" rows={10} value={skillEdit.body || ''} onChange={(e) => setSkillEdit({ ...skillEdit, body: e.target.value })} /></label>
+            <label>Текст навыка<textarea className="sc-input" rows={10} data-stream-action="fill" value={skillEdit.body || ''} onChange={(e) => setSkillEdit({ ...skillEdit, body: e.target.value })} /></label>
             <div className="sc-modal-actions">
               <button className="sc-btn accent" onClick={saveSkill}>Сохранить</button>
-              <button className="sc-btn ghost" onClick={() => setSkillEdit(null)}>Отмена</button>
+              <button className="sc-btn ghost" data-stream-action="click" onClick={() => setSkillEdit(null)}>Отмена</button>
             </div>
           </div>
         </div>

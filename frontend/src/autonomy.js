@@ -1,3 +1,4 @@
+// SXWIRE_FIGMA_V3
 // Режимы автономности СТРИМ: что можно без вопроса, что только с подтверждением, плюс подключение программ.
 // Принцип: ИИ не меняет молча собственные границы (ядро приложения, белый список, защиту секретов), не удаляет,
 // не делает git commit и не ставит релиз без вашего «Разрешить». Всё остальное зависит от режима.
@@ -15,10 +16,10 @@ export const MODES = [
 
 // Дублирует CONNECTOR_DEFS из App.jsx (адреса по умолчанию); пользовательские адреса берутся из настроек.
 export const CONNECTOR_DEFAULTS = [
-  { id: 'unreal', name: 'Unreal Engine', transport: 'http', target: 'http://localhost:8000/mcp', hint: 'Откройте проект в Unreal Engine: плагин ModelContextProtocol поднимает сервер.' },
-  { id: 'blender', name: 'Blender', transport: 'stdio', target: 'uvx blender-mcp', hint: 'Нужны uv и аддон BlenderMCP: в Blender включите аддон и нажмите Connect.' },
-  { id: 'figma', name: 'Figma', transport: 'http', target: 'http://127.0.0.1:3845/mcp', hint: 'Откройте Figma и включите сервер Dev Mode MCP в её настройках.' },
-  { id: 'powerpoint', name: 'PowerPoint', transport: 'stdio', target: '', hint: 'Команда запуска MCP-сервера указывается в разделе Коннекторы.' },
+
+
+  { id: 'figma', name: 'Figma', transport: 'stdio', target: 'node D:\XR\StreamXR\figma-bridge\bridge\server.js --stdio', hint: 'Мост StreamXR запускается автоматически по требованию.' },
+
 ];
 
 function readJson(key, fallback) {
@@ -171,13 +172,14 @@ export async function connectorsCall(tool, args, toolsBy, summarize) {
   if (tool === 'list_connectors') {
     let on = [];
     try { on = await invoke('mcp_status'); } catch { /* MCP не запущен */ }
-    return CONNECTOR_DEFAULTS.map((d) => {
+    const desktop = await invoke('figma_bridge_status').catch(() => null);
+    return (CONNECTOR_DEFAULTS || []).map((d) => {
       const s = connectorSettings(d.id);
       return `${d.id} (${d.name}): ${on.includes(d.id) ? `подключено, инструментов ${(toolsBy?.[d.id] || []).length}` : 'не подключено'}; адрес: ${s.target || 'не указан'}; при запуске: ${s.auto ? 'да' : 'нет'}`;
-    }).join('\n');
+    }).concat(desktop ? [`figma_bridge (StreamXR Bridge в Figma Desktop): ${desktop.plugin ? 'плагин отвечает' : 'плагин не отвечает'}. Инструменты figma_bridge работают через этот мост.`] : []).join('\n');
   }
   const { def, target } = connectorSettings(id);
-  if (!def) throw new Error(`Неизвестная программа «${id}». Доступны: ${CONNECTOR_DEFAULTS.map((d) => d.id).join(', ')}.`);
+  if (!def) throw new Error(`Неизвестная программа «${id}». Доступны: ${(CONNECTOR_DEFAULTS || []).map((d) => d.id).join(', ')}.`);
   if (tool === 'disconnect_connector') {
     await invoke('mcp_disconnect', { id });
     if (toolsBy) delete toolsBy[id];
@@ -193,13 +195,14 @@ export async function connectorsCall(tool, args, toolsBy, summarize) {
   }
   if (toolsBy) toolsBy[id] = r.tools || [];
   const sum = summarize ? summarize({ [id]: r.tools || [] }, [id]).text : '';
-  return `Подключено «${def.name}»${r.serverName ? ` (${r.serverName})` : ''}, инструментов: ${(r.tools || []).length}. Они доступны сразу.\n${sum}`;
+  const transport = id === 'figma' ? ' Это Dev Mode MCP. Состояние StreamXR Bridge проверяется отдельно.' : '';
+  return `Подключено «${def.name}»${r.serverName ? ` (${r.serverName})` : ''}, инструментов: ${(r.tools || []).length}. Они доступны сразу.${transport}\n${sum}`;
 }
 
 /** При запуске приложения подключает программы с флагом «подключать при запуске»; повторы с паузой. */
 export async function autoConnectAll() {
   const cfg = readJson(CONN_KEY, {});
-  const want = CONNECTOR_DEFAULTS.filter((d) => cfg[d.id]?.auto);
+  const want = (CONNECTOR_DEFAULTS || []).filter((d) => cfg[d.id]?.auto);
   if (!want.length) return;
   for (const def of want) {
     const delays = [0, 3000, 8000, 20000];

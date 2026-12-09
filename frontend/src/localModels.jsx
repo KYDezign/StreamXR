@@ -207,18 +207,18 @@ export default function LocalModelsPanel({ onUse, active }) {
   const list = useMemo(() => {
     let arr = [...(st.models || [])];
     const needle = q.trim().toLowerCase();
-    if (needle) arr = arr.filter((m) => String(m.name || '').toLowerCase().includes(needle));
-    if (filter === 'ram') arr = arr.filter((m) => running.includes(m.name));
-    if (filter === 'chat') arr = arr.filter((m) => !isEmbed(m));
-    if (filter === 'embed') arr = arr.filter((m) => isEmbed(m));
+    if (needle) arr = (arr || []).filter((m) => String(m.name || '').toLowerCase().includes(needle));
+    if (filter === 'ram') arr = (arr || []).filter((m) => running.includes(m.name));
+    if (filter === 'chat') arr = (arr || []).filter((m) => !isEmbed(m));
+    if (filter === 'embed') arr = (arr || []).filter((m) => isEmbed(m));
     if (sort === 'size') arr.sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
     else if (sort === 'date') arr.sort((a, b) => String(b.modified_at || '').localeCompare(String(a.modified_at || '')));
     else arr.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
     return arr;
   }, [st.models, q, filter, sort, running]);
 
-  const activePulls = pulls.filter((p) => !p.done);
-  const failedPulls = pulls.filter((p) => p.done && (p.error || p.cancelled));
+  const activePulls = (pulls || []).filter((p) => !p.done);
+  const failedPulls = (pulls || []).filter((p) => p.done && (p.error || p.cancelled));
 
   return (
     <div className="sx-wrap sx-scroll">
@@ -307,7 +307,7 @@ export default function LocalModelsPanel({ onUse, active }) {
       ))}
 
       <div className="sx-toolbar">
-        <input className="sx-input search" value={q} placeholder="Поиск по имени" onChange={(e) => setQ(e.target.value)} />
+        <input className="sx-input search" value={q} data-stream-action="fill" placeholder="Поиск по имени" onChange={(e) => setQ(e.target.value)} />
         <select className="sx-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="all">Все модели</option>
           <option value="ram">В памяти</option>
@@ -357,7 +357,7 @@ export default function LocalModelsPanel({ onUse, active }) {
                 {!emb && <button className="sx-btn tiny accent" onClick={() => use(m.name)}>Использовать</button>}
                 <button className="sx-btn tiny" disabled={busy[m.name]} onClick={() => memory(m.name, !inRam)}>{inRam ? 'Выгрузить' : 'В память'}</button>
                 {!emb && <button className="sx-btn tiny" disabled={busy[m.name]} onClick={() => probe(m.name)}>Проверить</button>}
-                <button className="sx-btn tiny ghost" disabled={busy[m.name]} onClick={() => openInfo(m.name)}>Инфо</button>
+                <button className="sx-btn tiny ghost" disabled={busy[m.name]} data-stream-action="click" onClick={() => openInfo(m.name)}>Инфо</button>
                 <button className="sx-btn tiny ghost" onClick={() => copy(m.name)}>Копировать</button>
                 {confirm === m.name ? (
                   <span className="sx-confirm">
@@ -378,7 +378,7 @@ export default function LocalModelsPanel({ onUse, active }) {
           <div className="sx-modal sx-scroll" onClick={(e) => e.stopPropagation()}>
             <div className="sx-modal-head">
               <b>{info.model}</b>
-              <button className="sx-btn tiny ghost" onClick={() => setInfo(null)}>Закрыть</button>
+              <button className="sx-btn tiny ghost" data-stream-action="click" onClick={() => setInfo(null)}>Закрыть</button>
             </div>
             <div className="sx-modal-grid">
               <span>Семейство</span><b>{info.data?.details?.family || '—'}</b>

@@ -1,0 +1,126 @@
+{
+    "workers":  [
+                    {
+                        "module":  "streamxr.runtime.figma_community_course",
+                        "runtime":  "python",
+                        "role":  "worker"
+                    },
+                    {
+                        "module":  "streamxr.runtime.figma_course_progress",
+                        "runtime":  "python",
+                        "role":  "progress"
+                    },
+                    {
+                        "module":  "streamxr.runtime.figma_course_practice",
+                        "runtime":  "python",
+                        "role":  "practice"
+                    }
+                ],
+    "openViolations":  [
+                           {
+                               "issue":  "Python воркер ходит в Figma через MCP-круг вместо смежных уровней",
+                               "clause":  "gost:5.2.1"
+                           },
+                           {
+                               "issue":  "рукопожатие версии через файл mcp/desktop.json",
+                               "clause":  "gost:6.1.9"
+                           },
+                           {
+                               "issue":  "актор зашит как app-agent, вызывающий не объявляется",
+                               "clause":  "tauri:capabilities"
+                           }
+                       ],
+    "ceilings":  [
+                     "распознавание приёмов: 4 шаблона в figma_course_intake.py, поэтому 243 источника дают 29 конспектов",
+                     "механических экзаменов 4, остальные 16 приёмов ждут вердикта человека"
+                 ],
+    "appVersion":  "0.25.1",
+    "authority":  "замерено по коду и базе, не по документам",
+    "layers":  [
+                   {
+                       "content":  "цели обучения редакторам и самоулучшения продукта",
+                       "layer":  "бизнес",
+                       "clause":  "gost:5.2.2"
+                   },
+                   {
+                       "status":  "частично Python",
+                       "content":  "контуры автономии; воркеры курса (3 Python-модуля)",
+                       "layer":  "функционал",
+                       "clause":  "gost:5.2.3"
+                   },
+                   {
+                       "module":  "core_db.rs",
+                       "content":  "catalog.sqlite3: 15 таблиц, 779 строк; читает Rust через rusqlite",
+                       "layer":  "информация",
+                       "clause":  "gost:5.2.4"
+                   },
+                   {
+                       "module":  "core_gate.rs",
+                       "content":  "единый шлюз прав deny-by-default, 5 акторов, журнал отказов",
+                       "layer":  "взаимодействие",
+                       "clause":  "gost:5.2.5"
+                   },
+                   {
+                       "content":  "relay 8765 (/ping /heartbeat /poll /result), MCP 8766 (14 sx_*), мост Figma 0.11.9",
+                       "layer":  "интеграция",
+                       "clause":  "gost:5.2.6"
+                   },
+                   {
+                       "content":  "Figma Desktop, файл обучения z9bAMml3g1czzOJMVXsZNp, локальная Ollama",
+                       "layer":  "актив",
+                       "clause":  "gost:5.2.7"
+                   }
+               ],
+    "generated":  "2026-12-07T18:05:09",
+    "rustModules":  [
+                        {
+                            "name":  "core_db.rs",
+                            "role":  "чтение и запись каталога обучения без интерпретатора"
+                        },
+                        {
+                            "name":  "core_gate.rs",
+                            "role":  "выдача прав акторам, deny-by-default, аудит"
+                        },
+                        {
+                            "name":  "lesson_score.rs",
+                            "role":  "детерминированная оценка урока сравнением измерений с заданием"
+                        },
+                        {
+                            "name":  "learning_nav.rs",
+                            "role":  "маршрут ссылки: плагин, затем Figma.exe deep-link, браузер по согласию"
+                        },
+                        {
+                            "name":  "figma_bridge.rs",
+                            "role":  "relay и очередь команд плагина"
+                        },
+                        {
+                            "name":  "figma_course.rs",
+                            "role":  "жизненный цикл курса, отчёты, приёмка"
+                        },
+                        {
+                            "name":  "study_runtime.rs",
+                            "role":  "теория по 5 темам, чтение источников с белым списком хостов"
+                        }
+                    ],
+    "schema":  1,
+    "product":  "СТРИМ",
+    "removed":  [
+                    "наставник Codex CLI — удалён из WORKERS, приёмка детерминированная"
+                ],
+    "practiceContext":  {
+                            "examKinds":  [
+                                              "auto-layout padding",
+                                              "grid resize",
+                                              "text reflow",
+                                              "shared variable"
+                                          ],
+                            "designSystemKey":  "V64z9Zu1WugTBDLAkgxilK",
+                            "fileKey":  "z9bAMml3g1czzOJMVXsZNp",
+                            "note":  "экзамены создают учебные фреймы с нуля; компоненты и токены Stream DS не используются",
+                            "fileName":  "Обучение",
+                            "page":  "Практика и экзамены",
+                            "designSystem":  "не привязана"
+                        },
+    "measuredModules":  32,
+    "measuredLines":  12424
+}

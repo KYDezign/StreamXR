@@ -18,16 +18,16 @@ DAYS = 3
 
 # контрольные суммы файлов, которые ассистент присылал последний раз (концы строк приведены к \n)
 DELIVERED = {
-    "frontend/src/App.jsx": "b4b6b0fc28c2",
-    "frontend/src/App.css": "917dd939a6a6",
-    "frontend/src/pipeline.js": "037c0b80fbff",
-    "frontend/src/agentChat.js": "036d5609eefc",
-    "frontend/src/AskCard.jsx": "07fe68e2d562",
+    "frontend/src/App.jsx": "fb73f2b7ce6d",
+    "frontend/src/App.css": "3e988a03ee6b",
+    "frontend/src/pipeline.js": "78cd55ed820a",
+    "frontend/src/agentChat.js": "10ad8c27dffa",
+    "frontend/src/AskCard.jsx": "087bb3bdb0bb",
     "frontend/src/FilesPanel.jsx": "c025d4ce33d8",
-    "frontend/src-tauri/src/lib.rs": "06e0f247d78c",
+    "frontend/src-tauri/src/lib.rs": "dc32b5231b86",
     "frontend/src-tauri/src/mcp.rs": "d594d9bb62ec",
-    "frontend/src-tauri/src/files.rs": "3efaacbc4016",
-    "auto_builder.py": "abd2f44353d5"
+    "frontend/src-tauri/src/files.rs": "92fa669ca21d",
+    "auto_builder.py": "bd045e4558fc"
 }
 
 SECRET = re.compile(r"((?:api[_-]?key|token|secret|password|passwd|пароль|ключ)\s*[:=]\s*[\"']?)([^\s\"',;]{6,})", re.I)
@@ -65,6 +65,7 @@ def run(cmd, cwd=ROOT, timeout=60):
     exe = shutil.which(cmd[0]) or cmd[0]
     try:
         p = subprocess.run([exe] + cmd[1:], cwd=str(cwd), capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                            text=True, encoding="utf-8", errors="replace")
         return p.returncode, (p.stdout or "") + (p.stderr or "")
     except FileNotFoundError:

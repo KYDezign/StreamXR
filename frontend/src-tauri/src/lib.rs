@@ -4,13 +4,31 @@ use serde_json::{json, Value};
 use std::error::Error;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
+mod work_observer;
+mod study_runtime;
+mod figma_course;
+mod core_gate;
+mod learning_nav;
+mod core_db;
+mod learning_view;
+mod course_research;
+mod course_route;
+mod core_self;
+mod core_inventory;
+mod study_intake;
+mod study_brief;
+mod lesson_score;
+mod figma_startup;
+mod study_control;
 mod ollama_tools;
 mod files;
 mod screen;
 mod local;
 mod stream_core;
+mod voice;
+mod core_store;
 mod mcp;
 
 const OAUTH_URL: &str = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
@@ -20,6 +38,10 @@ const KEYRING_SERVICE: &str = "StreamXR";
 const KEYRING_USER: &str = "gigachat";
 const ROUTER_BASE: &str = "https://routerapi.ru/api/v1";
 const KEYRING_USER_ROUTER: &str = "routerapi";
+const CHAD_BASE: &str = "https://ask.chadgpt.ru/api/v1";
+const KEYRING_USER_CHAD: &str = "chadgpt";
+const YANDEX_BASE: &str = "https://ai.api.cloud.yandex.net/v1";
+const KEYRING_USER_YANDEX: &str = "yandex-ai-studio";
 const SCOPES: [&str; 3] = ["GIGACHAT_API_PERS", "GIGACHAT_API_B2B", "GIGACHAT_API_CORP"];
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -266,6 +288,7 @@ fn gigachat_messages(messages: &[ChatMessage]) -> Vec<ChatMessage> {
 async fn gigachat_chat(
     messages: Vec<ChatMessage>,
     model: Option<String>,
+    max_tokens: Option<u32>,
     cache: State<'_, TokenCache>,
 ) -> Result<ChatReply, String> {
     let creds = load_credentials()?;
@@ -278,7 +301,8 @@ async fn gigachat_chat(
             .post(API_URL)
             .bearer_auth(&token)
             .header("Accept", "application/json")
-            .json(&json!({ "model": model, "messages": gigachat_messages(&messages) }))
+            .json(&json!({ "model": model, "messages": gigachat_messages(&messages),
+                "max_tokens": max_tokens.unwrap_or(1800).clamp(128, 4096) }))
             .send()
             .await
             .map_err(|e| describe(&e, creds.insecure))?;
@@ -309,8 +333,44 @@ async fn gigachat_chat(
 
 // ---------- RouterAPI (OpenAI-совместимый: https://routerapi.ru/api/v1) ----------
 
+fn compatible_entry(account: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(&keyring_service(), account).map_err(|e| e.to_string())
+}
+
 fn router_entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(&keyring_service(), KEYRING_USER_ROUTER).map_err(|e| e.to_string())
+    compatible_entry(KEYRING_USER_ROUTER)
+}
+
+fn chad_key() -> Result<String, String> {
+    match compatible_entry(KEYRING_USER_CHAD)?.get_password() {
+        Ok(key) if !key.trim().is_empty() => Ok(key),
+        Ok(_) | Err(keyring::Error::NoEntry) => Err(
+            "Ключ ChadGPT не задан. Откройте «Подключение» → «ChadGPT» и введите API-ключ.".into(),
+        ),
+        Err(error) => Err(format!("Не удалось прочитать ключ ChadGPT: {error}")),
+    }
+}
+
+#[tauri::command]
+fn save_chad_key(key: String) -> Result<(), String> {
+    let key = key.trim().trim_start_matches("Bearer ").trim();
+    if key.is_empty() || key.chars().any(char::is_whitespace) {
+        return Err("Введите API-ключ ChadGPT без пробелов.".into());
+    }
+    compatible_entry(KEYRING_USER_CHAD)?.set_password(key).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn chad_status() -> bool {
+    chad_key().is_ok()
+}
+
+#[tauri::command]
+fn clear_chad_key() -> Result<(), String> {
+    match compatible_entry(KEYRING_USER_CHAD)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 fn router_key() -> Result<String, String> {
@@ -699,20 +759,33 @@ async fn sx_ollama_probe(model: String) -> Result<serde_json::Value, String> {
     }))
 }
 
+/// Картинки кладутся в последнее сообщение пользователя: формат Ollama требует поле images.
+pub fn attach_images(msgs: &mut [serde_json::Value], images: &[String]) {
+    if images.is_empty() { return; }
+    for item in msgs.iter_mut().rev() {
+        if item.get("role").and_then(|v| v.as_str()) == Some("user") {
+            if let Some(obj) = item.as_object_mut() {
+                obj.insert("images".to_string(), serde_json::json!(images));
+            }
+            return;
+        }
+    }
+}
 #[tauri::command]
 async fn sx_ollama_chat(
     messages: Vec<ChatMessage>,
     model: String,
     max_tokens: Option<u32>,
-) -> Result<ChatReply, String> {
+    format: Option<serde_json::Value>, images: Option<Vec<String>>) -> Result<ChatReply, String> {
     let model = model.trim().to_string();
     if model.is_empty() {
         return Err("Не выбрана локальная модель Ollama.".into());
     }
-    let msgs: Vec<serde_json::Value> = messages
+    let mut msgs: Vec<serde_json::Value> = messages
         .iter()
         .map(|m| serde_json::json!({ "role": m.role, "content": m.content }))
         .collect();
+    if let Some(pics) = images.as_ref() { attach_images(&mut msgs, pics); }
     let mut body = serde_json::json!({
         "model": model,
         "messages": msgs,
@@ -720,6 +793,9 @@ async fn sx_ollama_chat(
         "think": false,
         "options": { "num_ctx": 16384, "num_predict": max_tokens.unwrap_or(8192).clamp(128, 8192), "temperature": 0.2 }
     });
+    if let Some(schema) = format {
+        body["format"] = schema;
+    }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(600))
         .build()
@@ -747,24 +823,15 @@ async fn sx_ollama_chat(
     }
     let v: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("Не разобран ответ Ollama: {e}"))?;
-    let mut content = v
+    let content = v
         .pointer("/message/content")
         .and_then(|c| c.as_str())
         .unwrap_or("")
         .to_string();
     if content.trim().is_empty() {
-        let thinking = v
-            .pointer("/message/thinking")
-            .and_then(|c| c.as_str())
-            .unwrap_or("");
-        if !thinking.trim().is_empty() {
-            content = thinking.to_string();
-        }
-    }
-    if content.trim().is_empty() {
         let reason = v.get("done_reason").and_then(|x| x.as_str()).unwrap_or("не указан");
-        let snippet: String = raw.chars().take(300).collect();
-        return Err(format!("Ollama вернула пустой ответ (done_reason: {reason}). Проверьте, что модель загружена, и повторите. Ответ: {snippet}"));
+        // ollama-content-only-do-not-use-thinking-as-output
+        return Err(format!("Ollama не вернула итоговое message.content (done_reason: {reason}). Вызов инструментов не сформирован."));
     }
     let pt = v.get("prompt_eval_count").and_then(|x| x.as_u64()).unwrap_or(0);
     let ct = v.get("eval_count").and_then(|x| x.as_u64()).unwrap_or(0);
@@ -821,6 +888,10 @@ async fn router_models() -> Result<Vec<String>, String> {
         return Err(router_error(status, &body));
     }
     let v: Value = serde_json::from_str(&body).map_err(|e| format!("Неверный ответ: {e}"))?;
+    compatible_model_ids(&v)
+}
+
+fn compatible_model_ids(v: &Value) -> Result<Vec<String>, String> {
     let arr = v["data"]
         .as_array()
         .or_else(|| v.as_array())
@@ -835,6 +906,162 @@ async fn router_models() -> Result<Vec<String>, String> {
         return Err("Список моделей пуст.".into());
     }
     Ok(ids)
+}
+
+async fn chad_response(response: reqwest::Response) -> Result<Value, String> {
+    let status = response.status();
+    if !status.is_success() {
+        let code = response.json::<Value>().await.ok().and_then(|body| {
+            body.pointer("/error/code").or_else(|| body.pointer("/error/type"))
+                .and_then(Value::as_str).map(str::to_owned)
+        });
+        let reason = match (status.as_u16(), code.as_deref()) {
+            (401, _) => "Ключ ChadGPT неверен или отозван.",
+            (402, _) | (429, Some("insufficient_quota")) => "Проверьте баланс API ChadGPT.",
+            (403, _) => "ChadGPT отклонил доступ. Проверьте ключ и доступ к модели.",
+            (404, _) => "Модель или адрес ChadGPT не найдены.",
+            (429, _) => "ChadGPT ограничил число запросов. Повторите позже.",
+            (500..=599, _) => "Временная ошибка ChadGPT. Повторите позже.",
+            _ => "ChadGPT отклонил запрос. Проверьте идентификатор модели.",
+        };
+        return Err(format!("{reason} (HTTP {status})"));
+    }
+    response.json().await.map_err(|e| format!("Неверный ответ ChadGPT: {e}"))
+}
+
+#[tauri::command]
+async fn chad_chat(messages: Vec<ChatMessage>, model: String, max_tokens: Option<u32>) -> Result<ChatReply, String> {
+    let model = model.trim();
+    if model.is_empty() { return Err("Не выбрана модель ChadGPT.".into()); }
+    let mut body = json!({ "model": model, "messages": messages, "stream": false });
+    if let Some(limit) = max_tokens {
+        body["max_completion_tokens"] = json!(limit);
+    }
+    let response = router_client()?.post(format!("{CHAD_BASE}/chat/completions"))
+        .bearer_auth(chad_key()?).json(&body).send().await
+        .map_err(|e| describe_net(&e, "ChadGPT"))?;
+    Ok(parse_reply(&chad_response(response).await?, model))
+}
+
+#[tauri::command]
+async fn chad_models() -> Result<Vec<String>, String> {
+    let response = router_client()?.get(format!("{CHAD_BASE}/models"))
+        .bearer_auth(chad_key()?).send().await.map_err(|e| describe_net(&e, "ChadGPT"))?;
+    compatible_model_ids(&chad_response(response).await?)
+}
+
+#[derive(Serialize, Deserialize)]
+struct YandexCredentials {
+    key: String,
+    folder: String,
+}
+
+fn yandex_credentials() -> Result<Option<YandexCredentials>, String> {
+    match compatible_entry(KEYRING_USER_YANDEX)?.get_password() {
+        Ok(stored) => serde_json::from_str(&stored).map(Some)
+            .map_err(|_| "Настройки Yandex AI Studio повреждены. Сохраните ключ заново.".into()),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(format!("Не удалось прочитать настройки Yandex AI Studio: {error}")),
+    }
+}
+
+#[tauri::command]
+fn save_yandex_key(key: String, folder: String) -> Result<(), String> {
+    let key = key.trim().trim_start_matches("Api-Key ").trim();
+    let folder = folder.trim();
+    if folder.len() != 20 || !folder.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) {
+        return Err("Укажите ID каталога Yandex Cloud из 20 строчных букв и цифр.".into());
+    }
+    if key.is_empty() || !key.bytes().all(|c| c.is_ascii_graphic()) {
+        return Err("Введите API-ключ Yandex AI Studio без пробелов.".into());
+    }
+    let stored = serde_json::to_string(&YandexCredentials { key: key.into(), folder: folder.into() })
+        .map_err(|_| "Не удалось подготовить настройки Yandex AI Studio.")?;
+    compatible_entry(KEYRING_USER_YANDEX)?.set_password(&stored).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn yandex_status() -> bool {
+    matches!(yandex_credentials(), Ok(Some(_)))
+}
+
+#[tauri::command]
+fn yandex_folder() -> Result<Option<String>, String> {
+    Ok(yandex_credentials()?.map(|settings| settings.folder))
+}
+
+#[tauri::command]
+fn clear_yandex_key() -> Result<(), String> {
+    match compatible_entry(KEYRING_USER_YANDEX)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+fn yandex_model_path<'a>(model: &'a str, folder: &str) -> Option<&'a str> {
+    let model = model.trim();
+    let path = if let Some(uri) = model.strip_prefix("gpt://") {
+        let (owner, path) = uri.split_once('/')?;
+        if owner != folder { return None; }
+        path
+    } else {
+        model
+    };
+    path.split('/').all(|part| !part.is_empty() && part != "." && part != ".."
+        && part.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-@".contains(&c)))
+        .then_some(path)
+}
+
+async fn yandex_request(
+    method: reqwest::Method,
+    endpoint: &str,
+    credentials: &YandexCredentials,
+    body: Option<Value>,
+) -> Result<Value, String> {
+    let mut auth = reqwest::header::HeaderValue::from_str(&format!("Api-Key {}", credentials.key))
+        .map_err(|_| "Неверный формат ключа Yandex AI Studio.")?;
+    auth.set_sensitive(true);
+    let request = router_client()?.request(method, format!("{YANDEX_BASE}/{endpoint}"))
+        .header(reqwest::header::AUTHORIZATION, auth)
+        .header("OpenAI-Project", &credentials.folder);
+    let request = if let Some(body) = body { request.json(&body) } else { request };
+    let response = request.send().await.map_err(|e| describe_net(&e, "Yandex AI Studio"))?;
+    let status = response.status();
+    if !status.is_success() {
+        let reason = match status.as_u16() {
+            401 => "Проверьте API-ключ Yandex AI Studio.",
+            402 => "Проверьте баланс и платёжный аккаунт Yandex Cloud.",
+            403 => "Проверьте ID каталога, область API-ключа и право ai.languageModels.user.",
+            404 => "Модель или каталог Yandex AI Studio не найдены.",
+            429 => "Yandex AI Studio ограничил запросы. Проверьте квоту и повторите позже.",
+            500..=599 => "Временная ошибка Yandex AI Studio. Повторите позже.",
+            _ => "Yandex AI Studio отклонил запрос. Проверьте модель и параметры.",
+        };
+        return Err(format!("{reason} (HTTP {status})"));
+    }
+    response.json().await.map_err(|e| format!("Неверный ответ Yandex AI Studio: {e}"))
+}
+
+#[tauri::command]
+async fn yandex_chat(messages: Vec<ChatMessage>, model: String, max_tokens: Option<u32>) -> Result<ChatReply, String> {
+    let credentials = yandex_credentials()?.ok_or("Задайте API-ключ и ID каталога в подключении Yandex AI Studio.")?;
+    let path = yandex_model_path(&model, &credentials.folder)
+        .ok_or("Укажите ID модели Yandex AI Studio или URI модели из настроенного каталога.")?;
+    let uri = format!("gpt://{}/{path}", credentials.folder);
+    let mut body = json!({ "model": uri, "messages": messages, "stream": false });
+    if let Some(limit) = max_tokens { body["max_tokens"] = json!(limit); }
+    let data = yandex_request(reqwest::Method::POST, "chat/completions", &credentials, Some(body)).await?;
+    Ok(parse_reply(&data, &model))
+}
+
+#[tauri::command]
+async fn yandex_models() -> Result<Vec<String>, String> {
+    let credentials = yandex_credentials()?.ok_or("Задайте API-ключ и ID каталога в подключении Yandex AI Studio.")?;
+    let data = yandex_request(reqwest::Method::GET, "models", &credentials, None).await?;
+    let ids: std::collections::BTreeSet<String> = compatible_model_ids(&data)?.iter()
+        .filter_map(|id| yandex_model_path(id, &credentials.folder).map(str::to_owned)).collect();
+    if ids.is_empty() { return Err("Каталог Yandex AI Studio не вернул совместимых идентификаторов моделей.".into()); }
+    Ok(ids.into_iter().collect())
 }
 
 #[derive(Serialize)]
@@ -890,6 +1117,8 @@ async fn web_search(query: String) -> Result<Vec<SearchHit>, String> {
         .send()
         .await
         .map_err(|e| format!("Поиск недоступен: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Поисковый сервис отклонил запрос: {e}"))?
         .text()
         .await
         .map_err(|e| e.to_string())?;
@@ -932,6 +1161,7 @@ async fn web_search(query: String) -> Result<Vec<SearchHit>, String> {
 // ---------- журнал процесса СТРИМ ----------
 // Одна строка JSON на событие. Пишет только это приложение (один писатель).
 // Сюда попадает только отфильтрованный текст запроса, ключи и полные промпты не пишутся.
+static JOURNAL_WRITE: Mutex<()> = Mutex::new(());
 
 fn journal_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     if let Some(d) = data_dir_override() {
@@ -949,6 +1179,7 @@ fn journal_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
 #[tauri::command]
 fn journal_append(app: tauri::AppHandle, event: Value) -> Result<(), String> {
     use std::io::Write;
+    let _writer = JOURNAL_WRITE.lock().map_err(|error| error.to_string())?;
     let path = journal_path(&app)?;
     let line = serde_json::to_string(&event).map_err(|e| e.to_string())?;
     let mut file = std::fs::OpenOptions::new()
@@ -956,7 +1187,9 @@ fn journal_append(app: tauri::AppHandle, event: Value) -> Result<(), String> {
         .append(true)
         .open(&path)
         .map_err(|e| format!("Не удалось открыть журнал: {e}"))?;
-    writeln!(file, "{line}").map_err(|e| format!("Не удалось записать в журнал: {e}"))
+    writeln!(file, "{line}").map_err(|e| format!("Не удалось записать в журнал: {e}"))?;
+    let _ = app.emit(work_observer::EVENT, event);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1001,22 +1234,42 @@ struct StreamLevel {
 fn journal_level(app: tauri::AppHandle) -> Result<StreamLevel, String> {
     let path = journal_path(&app)?;
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let (mut ok, mut fail, mut total) = (0usize, 0usize, 0usize);
+    #[derive(Default)]
+    struct Observed {
+        useful: bool,
+        error: bool,
+        started: bool,
+        end: String,
+        rating: String,
+    }
+    let mut turns = std::collections::HashMap::<String, Observed>::new();
     for line in text.lines() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        let v: Value = match serde_json::from_str(line) {
-            Ok(x) => x,
-            Err(_) => continue,
-        };
-        if v.get("type").and_then(|t| t.as_str()) == Some("outcome") {
-            total += 1;
-            match v.get("outcome").and_then(|o| o.as_str()) {
-                Some("ok") => ok += 1,
-                Some("fail") => fail += 1,
-                _ => {}
+        let Ok(value) = serde_json::from_str::<Value>(line) else { continue };
+        let Some(id) = value.get("taskId").and_then(Value::as_str) else { continue };
+        let entry = turns.entry(id.to_owned()).or_default();
+        let field = |key: &str| value.get(key).and_then(Value::as_str).unwrap_or("");
+        match field("type") {
+            "request" => entry.started = true,
+            "exec" => {
+                entry.useful |= field("status") == "ok";
+                entry.error |= field("status") == "error";
             }
+            "provider_stop" => entry.error = true,
+            "decision" if field("kind") == "reject" => entry.error = true,
+            "checkpoint" if field("status") != "waiting" => entry.end = field("status").into(),
+            "outcome" => entry.rating = field("outcome").into(),
+            _ => {}
+        }
+    }
+    let (mut ok, mut fail, mut total) = (0usize, 0usize, 0usize);
+    for entry in turns.values().filter(|entry| entry.started) {
+        total += 1;
+        if entry.rating == "ok" && entry.useful {
+            ok += 1;
+        } else if entry.rating == "fail" || entry.error || matches!(entry.end.as_str(), "blocked" | "error") {
+            fail += 1;
+        } else if entry.rating.is_empty() && entry.end == "answered" && entry.useful {
+            ok += 1;
         }
     }
     let (level, next_at) = if total >= 1000 {
@@ -1034,7 +1287,8 @@ fn journal_level(app: tauri::AppHandle) -> Result<StreamLevel, String> {
 // B42: заметка релиза и самодиагностика инструментов и связей после установки.
 #[tauri::command]
 fn release_note() -> Result<String, String> {
-    let p = std::path::Path::new(RELEASE_DIR).join("LATEST.json");
+    let user = current_user_install();
+    let p = release_directory(user).join(if user { "LATEST_USER.json" } else { "LATEST.json" });
     std::fs::read_to_string(&p).map_err(|e| format!("Заметки релиза нет: {e}"))
 }
 
@@ -1095,12 +1349,13 @@ async fn diagnose(
         detail: if conns.is_empty() { "программы не подключены".into() } else { format!("подключено: {}", conns.join(", ")) },
         hint: "«Коннекторы»: подключайте Unreal, Blender, Figma по задаче.".into(),
     });
-    let rel = std::fs::read_dir(RELEASE_DIR).is_ok();
+    let release_path = release_directory(current_user_install());
+    let rel = std::fs::read_dir(&release_path).is_ok();
     out.push(DiagItem {
         id: "release".into(),
         ok: rel,
         detail: if rel { "папка релизов доступна".into() } else { "папка релизов недоступна".into() },
-        hint: "Проверьте путь D:\\XR\\StreamXR\\release.".into(),
+        hint: format!("Папка обновлений: {}", release_path.display()),
     });
     Ok(out)
 }
@@ -1112,6 +1367,7 @@ struct UpdateInfo {
     current: String,
     available: Option<String>,
     installer: Option<String>,
+    automatic: bool,
 }
 
 fn version_key(v: &str) -> (u64, u64, u64) {
@@ -1125,76 +1381,232 @@ fn version_key(v: &str) -> (u64, u64, u64) {
     (a, b, c)
 }
 
+fn installer_version(name: &str) -> Option<&str> {
+    let version = name.strip_prefix("StreamXR_")?.strip_suffix("_x64-setup.exe")?;
+    let parts: Vec<_> = version.split('.').collect();
+    (parts.len() == 3
+        && parts.iter().all(|part| {
+            !part.is_empty()
+                && part.bytes().all(|byte| byte.is_ascii_digit())
+                && part.parse::<u64>().is_ok()
+        }))
+    .then_some(version)
+}
+
 #[tauri::command]
 fn app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
+#[derive(Deserialize)]
+struct PublishedRelease {
+    version: String,
+    tested: bool,
+    sha256: String,
+    install_scope: Option<String>,
+}
+
+fn current_user_install() -> bool {
+    if !cfg!(windows) || !profile_suffix().is_empty() || data_dir_override().is_some() {
+        return false;
+    }
+    let Some(local) = std::env::var_os("LOCALAPPDATA") else { return false };
+    let expected = std::path::PathBuf::from(local).join("Programs").join("StreamXR").join("streamxr.exe");
+    match (std::env::current_exe().and_then(std::fs::canonicalize), expected.canonicalize()) {
+        (Ok(running), Ok(installed)) => running == installed,
+        _ => false,
+    }
+}
+
+fn release_directory(current_user: bool) -> std::path::PathBuf {
+    if current_user {
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(installation) = exe.parent() { return installation.join("data").join("updates"); }
+        }
+    }
+    std::path::PathBuf::from(RELEASE_DIR)
+}
+
+fn published_update(current: &str, current_user: bool) -> Option<(PublishedRelease, std::path::PathBuf)> {
+    let dir = release_directory(current_user);
+    let manifest = if current_user { "LATEST_USER.json" } else { "LATEST.json" };
+    let release: PublishedRelease = serde_json::from_str(
+        &std::fs::read_to_string(dir.join(manifest)).ok()?,
+    ).ok()?;
+    let scope = release.install_scope.as_deref().unwrap_or("perMachine");
+    let name = format!("StreamXR_{}_x64-setup.exe", release.version);
+    if scope != (if current_user { "currentUser" } else { "perMachine" })
+        || !release.tested
+        || installer_version(&name) != Some(release.version.as_str())
+        || version_key(&release.version) <= version_key(current)
+        || release.sha256.len() != 64
+        || !release.sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return None;
+    }
+    let path = dir.join(name);
+    let metadata = std::fs::symlink_metadata(&path).ok()?;
+    (metadata.is_file() && metadata.len() > 0).then_some((release, path))
+}
+
 #[tauri::command]
 fn check_update(app: tauri::AppHandle) -> UpdateInfo {
     let current = app.package_info().version.to_string();
-    let cur = version_key(&current);
-    let mut best: Option<(String, String)> = None;
-    if let Ok(entries) = std::fs::read_dir(RELEASE_DIR) {
-        for e in entries.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            if !name.starts_with("StreamXR_") || !name.to_lowercase().ends_with(".exe") {
-                continue;
-            }
-            let ver = name
-                .trim_start_matches("StreamXR_")
-                .split('_')
-                .next()
-                .unwrap_or("")
-                .to_string();
-            if ver.is_empty() {
-                continue;
-            }
-            let key = version_key(&ver);
-            let better = key > cur
-                && best.as_ref().map(|(v, _)| key > version_key(v)).unwrap_or(true);
-            if better {
-                best = Some((ver, e.path().to_string_lossy().to_string()));
-            }
-        }
+    let automatic = current_user_install();
+    match published_update(&current, automatic) {
+        Some((release, path)) => UpdateInfo {
+            current,
+            available: Some(release.version),
+            installer: Some(path.to_string_lossy().into_owned()),
+            automatic,
+        },
+        None => UpdateInfo { current, available: None, installer: None, automatic },
     }
-    match best {
-        Some((ver, path)) => UpdateInfo { current, available: Some(ver), installer: Some(path) },
-        None => UpdateInfo { current, available: None, installer: None },
+}
+
+#[cfg(windows)]
+fn launch_update(release: PublishedRelease, path: &std::path::Path, current_user: bool, background: bool) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::OpenOptionsExt;
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: *mut std::ffi::c_void, operation: *const u16, file: *const u16,
+            parameters: *const u16, directory: *const u16, show: i32,
+        ) -> isize;
+    }
+
+    let mut installer = std::fs::OpenOptions::new().read(true).share_mode(1).open(path)
+        .map_err(|error| format!("Установщик недоступен: {error}"))?;
+    let mut sha = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let count = installer.read(&mut buffer).map_err(|error| error.to_string())?;
+        if count == 0 { break; }
+        sha.update(&buffer[..count]);
+    }
+    if !format!("{:x}", sha.finalize()).eq_ignore_ascii_case(&release.sha256) {
+        return Err("Контрольная сумма установщика не совпала. Проверьте релиз.".into());
+    }
+
+    let verb: Vec<u16> = (if current_user { "open" } else { "runas" }).encode_utf16().chain([0]).collect();
+    let file: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let flags = match (current_user, background) {
+        (true, true) => "/S /UPDATE /R /ARGS --background-update",
+        (true, false) => "/P /UPDATE /R",
+        (false, _) => "/S /UPDATE /R",
+    };
+    let args: Vec<u16> = flags.encode_utf16().chain([0]).collect();
+    let code = unsafe {
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), args.as_ptr(),
+                      std::ptr::null(), 1)
+    };
+    if code <= 32 {
+        return Err(format!("Windows не запустила обновление (код {code}). Проверьте разрешение UAC."));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn run_installer(app: tauri::AppHandle, path: String, automatic: Option<bool>, detected_at: Option<u64>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if !profile_suffix().is_empty() || data_dir_override().is_some() {
+            return Err("Установка недоступна в тестовом профиле.".into());
+        }
+        let current_user = current_user_install();
+        if automatic == Some(true) && !current_user {
+            return Err("Автоматическая установка доступна в установке для текущего пользователя.".into());
+        }
+        let current = app.package_info().version.to_string();
+        let (release, expected) = published_update(&current, current_user).ok_or("Нет опубликованного обновления.")?;
+        if std::path::Path::new(&path) != expected {
+            return Err("Обновление изменилось. Проверьте список версий ещё раз.".into());
+        }
+        let bridge_guard = figma_bridge::begin_update().map_err(|error| format!("STREAMXR_UPDATE_BUSY: {error}"))?;
+        let next = release.version.clone();
+        let source = if automatic == Some(true) { "automatic" } else { "manual" };
+        let mut event = json!({"kind":"update_install","source":source,"from":current,"to":next,"stage":"requested","t":now_ms()});
+        if let Some(detected_at) = detected_at.filter(|_| automatic == Some(true)) {
+            event["detectedAt"] = json!(detected_at);
+        }
+        journal_append(app.clone(), event.clone())?;
+        let result = tauri::async_runtime::spawn_blocking(move || launch_update(release, &expected, current_user, automatic == Some(true)))
+            .await.map_err(|error| error.to_string()).and_then(|value| value);
+        event["stage"] = json!(if result.is_ok() { "launched" } else { "failed" });
+        event["t"] = json!(now_ms());
+        if let Err(error) = &result {
+            event["error"] = json!(error);
+        }
+        if let Err(error) = journal_append(app.clone(), event) {
+            eprintln!("Не удалось сохранить результат запуска обновления: {error}");
+        }
+        result?;
+        // Tauri schedules exit; keep the bridge closed for the remaining lifetime of this process.
+        std::mem::forget(bridge_guard);
+        app.exit(0);
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, path, automatic, detected_at);
+        Err("Этот установщик доступен только на Windows.".into())
     }
 }
 
 #[tauri::command]
-fn run_installer(path: String) -> Result<(), String> {
-    let file = std::path::PathBuf::from(&path)
-        .canonicalize()
-        .map_err(|e| format!("Установщик не найден: {e}"))?;
-    let root = std::path::Path::new(RELEASE_DIR)
-        .canonicalize()
-        .map_err(|e| format!("Папка релизов недоступна: {e}"))?;
-    if !file.starts_with(&root) {
-        return Err("Установщик вне папки релизов.".into());
+async fn local_bridge_request(window: tauri::WebviewWindow, operation: String, params: Option<Value>) -> Result<Value, String> {
+    if window.label() != "main" {
+        return Err("Мост доступен из основного окна.".into());
     }
-    let is_exe = file
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.eq_ignore_ascii_case("exe"))
-        .unwrap_or(false);
-    if !is_exe {
-        return Err("Это не .exe.".into());
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(if operation == "tools/call" { 120 } else { 4 }))
+        .build().map_err(|error| error.to_string())?;
+    let request = match operation.as_str() {
+        "health" => client.get("http://127.0.0.1:8766/health"),
+        "log" => client.get("http://127.0.0.1:8766/log"),
+        "tools/list" | "tools/call" => {
+            if operation == "tools/call" && (!profile_suffix().is_empty() || data_dir_override().is_some()) {
+                return Err("Тестовый профиль может только проверить связь с рабочим мостом.".into());
+            }
+            client.post("http://127.0.0.1:8766/mcp")
+                .header("Accept", "application/json")
+                .json(&json!({"jsonrpc":"2.0","id":now_ms(),"method":operation,"params":params.unwrap_or_else(||json!({}))}))
+        }
+        _ => return Err("Неизвестная операция локального моста.".into()),
+    };
+    request.send().await.map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?
+        .json().await.map_err(|error| error.to_string())
+}
+
+#[cfg(windows)]
+fn start_installed_mcp(app: &tauri::AppHandle) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    if !current_user_install() {
+        return Ok(());
     }
-    // B42: установка per-machine (C:\Program Files) требует прав администратора: окно UAC.
-    let shown = file.to_string_lossy().trim_start_matches(r"\\?\").replace("'", "''");
-    std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-WindowStyle",
-            "Hidden",
-            "-Command",
-            &format!("Start-Process -FilePath '{shown}' -Verb RunAs"),
-        ])
+    let resources = app.path().resource_dir().map_err(|error| error.to_string())?;
+    let script = resources.join("resources").join("mcp").join("streamxr_mcp_http.cjs");
+    if !script.is_file() {
+        return Err("В пакете отсутствует служба MCP.".into());
+    }
+    let profile = app.path().app_data_dir().map_err(|error| error.to_string())?;
+    std::process::Command::new("node.exe")
+        .arg(script)
+        .env("STREAMXR_DATA_DIR", profile)
+        .env("STREAMXR_DESKTOP_PID", std::process::id().to_string())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(0x0800_0000)
         .spawn()
-        .map_err(|e| format!("Не удалось запустить установщик: {e}"))?;
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 
@@ -1231,16 +1643,18 @@ fn agent_stats() -> AgentStats {
 
 
 // B42: фоновый запуск релизного контура.
-fn start_release() -> Result<String, String> {
+fn start_release(package_built: bool) -> Result<String, String> {
     let root = std::path::Path::new(r"D:\XR\StreamXR");
     let logs = root.join("logs");
     let _ = std::fs::create_dir_all(&logs);
     let log_path = logs.join("dev_release.log");
-    let out = std::fs::File::create(&log_path).map_err(|e| format!("Не создан лог: {e}"))?;
+    let out = std::fs::OpenOptions::new().create(true).append(true).open(&log_path)
+        .map_err(|e| format!("Не открыт лог: {e}"))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
     let mut cmd = std::process::Command::new("python");
-    cmd.arg("dev_release.py")
-        .current_dir(root)
+    cmd.arg("dev_release.py");
+    if package_built { cmd.arg("--package-built"); }
+    cmd.current_dir(root)
         .env("PYTHONUTF8", "1")
         .stdin(std::process::Stdio::null())
         .stdout(out)
@@ -1257,8 +1671,9 @@ fn start_release() -> Result<String, String> {
     ))
 }
 
-const SHELL_ALLOW: [&str; 16] = [
-    "python verify_python.py", "python programs.py",
+const SHELL_ALLOW: [&str; 30] = [
+    "python verify_python.py",
+    "python programs.py",
     "python check_project.py",
     "python backlog.py",
     "python -m py_compile",
@@ -1270,11 +1685,106 @@ const SHELL_ALLOW: [&str; 16] = [
     "python repo_hygiene.py",
     "python ai_harness.py",
     "python mistakes.py",
-
     "python stream_self.py",
     "python stream_selfknowledge.py",
     "python auto_builder.py",
+    "git fetch",
+    "git rev-parse",
+    "git branch",
+    "python -m pytest",
+    "python -V",
+    "python -m pip",
+    "python stream_status.py",
+    "python repo_warden.py",
+    "cargo test",
+    "cargo build",
+    "npm run",
+    "git show",
+    "git add",
+    "git commit",
 ];
+
+fn installed_asset(root: &std::path::Path, name: &str, expected: &str) -> Value {
+    use sha2::{Digest, Sha256};
+    let path = root.join(name);
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let actual = format!("{:x}", Sha256::digest(bytes));
+            json!({"path":path,"status":if actual == expected {"verified"} else {"mismatch"},
+                "expectedSha256":expected,"actualSha256":actual})
+        }
+        Err(error) => json!({"path":path,"status":if error.kind() == std::io::ErrorKind::NotFound {"missing"} else {"unreadable"},
+            "expectedSha256":expected,"error":error.to_string()}),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn devops_checks_actual_installed_bytes() {
+    let root = tempfile::tempdir().unwrap();
+    let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "missing");
+    std::fs::write(root.path().join("asset"), b"abc").unwrap();
+    assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "verified");
+    std::fs::write(root.path().join("asset"), b"def").unwrap();
+    assert_eq!(installed_asset(root.path(), "asset", expected)["status"], "mismatch");
+}
+
+fn release_assets(resources: &std::path::Path) -> [Value; 5] {
+    [
+        installed_asset(resources, "plugins/figma/code.js", env!("STREAMXR_BRIDGE_CODE_SHA256")),
+        installed_asset(resources, "plugins/figma/ui.html", env!("STREAMXR_BRIDGE_UI_SHA256")),
+        installed_asset(resources, "plugins/figma/manifest.json", env!("STREAMXR_BRIDGE_MANIFEST_SHA256")),
+        installed_asset(resources, "brand/stream-mark.ico", env!("STREAMXR_ICON_SHA256")),
+        installed_asset(resources, "bridge/streamxr-figma-startup.exe", env!("STREAMXR_FIGMA_STARTUP_SHA256")),
+    ]
+}
+
+fn watch_installed_release(app: &tauri::AppHandle) -> Result<(), String> {
+    let custom_install = !cfg!(debug_assertions) && std::env::current_exe()
+        .is_ok_and(|exe| exe.with_file_name("uninstall.exe").is_file());
+    if !current_user_install() && !custom_install { return Ok(()); }
+    let resources = app.path().resource_dir().map_err(|error| error.to_string())?.join("resources");
+    let assets = release_assets(&resources);
+    let passed = assets.iter().all(|item| item["status"] == "verified");
+    let state = json!({"version":env!("CARGO_PKG_VERSION"),"files":assets});
+    let marker = journal_path(app)?.with_file_name("devops-release-check.json");
+    let previous = std::fs::read(&marker).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    if previous.as_ref() != Some(&state) {
+        let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+            .map_err(|error| error.to_string())?.as_millis() as u64;
+        journal_append(app.clone(), json!({"t":timestamp,"type":"exec","agent":"devops","connector":"ui",
+            "tool":"installation_report","label":"DevOps · проверка ресурсов установки",
+            "status":if passed {"ok"} else {"error"},"result":state,"changed":false}))?;
+        core_store::atomic(&marker, &serde_json::to_vec(&state).map_err(|error| error.to_string())?)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn installation_report(app: tauri::AppHandle) -> Result<Value, String> {
+    let repo = std::path::Path::new(RELEASE_DIR).parent().ok_or("Нет пути к репозиторию")?;
+    let config_path = repo.join("frontend/src-tauri/tauri.conf.json");
+    let config: Option<Value> = std::fs::read(&config_path).ok().and_then(|data| serde_json::from_slice(&data).ok());
+    let info = stream_core::sx_core_info(app.clone())?;
+    let (branch, status) = if config.is_some() {
+        (shell_run("git rev-parse --abbrev-ref HEAD".into()).await, shell_run("git status --porcelain".into()).await)
+    } else { (Ok(String::new()), Ok(String::new())) };
+    let resources = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources");
+    let artifacts = release_assets(&resources);
+    let path = resources.join("mcp/streamxr_mcp_http.cjs");
+    let recent = journal_read(app, Some(250))?;
+    let errors: Vec<_> = recent.iter().rev().filter(|e| e["type"] == "exec" && e["status"] == "error").take(8)
+        .map(|e| json!({"at":e["t"], "turn":e["taskId"], "operation":e["tool"], "connector":e["connector"]})).collect();
+    Ok(json!({"executable":info["executable"],"runningVersion":info["version"],"pid":std::process::id(),
+        "knowledge":info["path"],"journal":info["journalPath"],"mcpResource":path,"mcpResourceExists":path.is_file(),
+        "repository":repo,"sourceConfig":config_path,"sourceVersion":config.as_ref().and_then(|value| value.get("version")),
+        "branch":branch.as_deref().ok().and_then(|s| s.strip_prefix("[код 0]\n")).map(str::trim),
+        "statusRead":status.as_deref().is_ok_and(|s| s.starts_with("[код 0]\n")),
+        "dirty":status.as_deref().ok().and_then(|s| s.strip_prefix("[код 0]\n")).map(|s| !s.trim().is_empty()),
+        "releaseResourcesVerified":artifacts.iter().all(|item| item["status"] == "verified"),"releaseResources":artifacts,
+        "recentEvents":recent.len(),"failedOperations":errors}))
+}
 
 #[tauri::command]
 async fn shell_run(command: String) -> Result<String, String> {
@@ -1290,12 +1800,12 @@ async fn shell_run(command: String) -> Result<String, String> {
     let allowed = SHELL_ALLOW
         .iter()
         .any(|p| cmd == *p || cmd.starts_with(&format!("{p} ")));
-    if !allowed {
+    if !allowed && cmd != "python scripts/stream_release.py verify" {
         return Err(format!("Команда не в белом списке: {cmd}"));
     }
     // B42: релиз собирается долго, поэтому запускается отдельным процессом.
-    if cmd == "python dev_release.py" {
-        return start_release();
+    if cmd == "python dev_release.py" || cmd == "python dev_release.py --package-built" {
+        return start_release(cmd.ends_with("--package-built"));
     }
     let mut it = cmd.split_whitespace();
     let prog = match it.next() {
@@ -1306,7 +1816,10 @@ async fn shell_run(command: String) -> Result<String, String> {
     let mut proc = tokio::process::Command::new(&prog);
     proc.args(&args)
         .current_dir(r"D:\XR\StreamXR")
-        .stdin(std::process::Stdio::null());
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    proc.creation_flags(0x0800_0000);
     let out = match tokio::time::timeout(Duration::from_secs(180), proc.output()).await {
         Ok(Ok(o)) => o,
         Ok(Err(e)) => return Err(format!("Не удалось запустить «{prog}»: {e}")),
@@ -1327,11 +1840,141 @@ async fn shell_run(command: String) -> Result<String, String> {
     Ok(format!("[код {code}]\n{text}"))
 }
 
+#[tauri::command]
+async fn github_accounts() -> Result<Vec<String>, String> {
+    let output = tokio::task::spawn_blocking(|| {
+        std::process::Command::new("git")
+            .args(["credential-manager", "github", "list", "--no-ui"])
+            .output()
+    })
+    .await
+    .map_err(|_| "Не удалось проверить вход GitHub.".to_string())?
+    .map_err(|_| "Git или Git Credential Manager не найден. Установите Git for Windows с Credential Manager.".to_string())?;
+    if !output.status.success() {
+        return Err("Не удалось получить список учётных записей GitHub.".into());
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let accounts = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && line.len() <= 39 && line.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        .map(str::to_string)
+        .collect();
+    Ok(accounts)
+}
+
+#[tauri::command]
+async fn github_login() -> Result<(), String> {
+    let output = tokio::task::spawn_blocking(|| {
+        std::process::Command::new("git")
+            .args(["credential-manager", "github", "login", "--browser"])
+            .output()
+    })
+    .await
+    .map_err(|_| "Не удалось завершить вход GitHub.".to_string())?
+    .map_err(|_| "Git или Git Credential Manager не найден. Установите Git for Windows с Credential Manager.".to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err("Вход GitHub не завершён. Закончите авторизацию в браузере и повторите попытку.".into())
+    }
+}
+
+#[tauri::command]
+async fn github_logout(account: String) -> Result<(), String> {
+    let account = account.trim().to_string();
+    if account.is_empty() || account.len() > 39 || !account.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Некорректное имя учётной записи GitHub.".into());
+    }
+    let output = tokio::task::spawn_blocking(move || {
+        std::process::Command::new("git")
+            .args(["credential-manager", "github", "logout", &account, "--no-ui"])
+            .output()
+    })
+    .await
+    .map_err(|_| "Не удалось отключить учётную запись GitHub.".to_string())?
+    .map_err(|_| "Git или Git Credential Manager не найден.".to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err("Не удалось отключить выбранную учётную запись GitHub.".into())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("--screen-png")) {
+        if let Err(error) = screen::export(args.collect()) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let background = std::env::args_os().any(|arg| arg == "--started-for-figma" || arg == "--background-update");
+    #[cfg(windows)]
+    let _primary = if current_user_install() {
+        match figma_startup::primary(!background) {
+            Ok(Some(guard)) => Some(guard),
+            Ok(None) => return,
+            Err(error) => { eprintln!("Ошибка проверки запущенного СТРИМа: {error}"); return; }
+        }
+    } else { None };
+    let mut context = tauri::generate_context!();
+    #[cfg(windows)]
+    installed_data::configure(&mut context);
+    if background {
+        if let Some(window) = context.config_mut().app.windows.iter_mut().find(|w| w.label == "main") {
+            window.focus = false;
+        }
+    }
     tauri::Builder::default()
         .manage(TokenCache::default())
+        .manage(work_observer::Observer::default())
+        .manage(study_runtime::StudyRuntime::default())
+        .manage(study_control::ControlRuntime::default())
         .setup(|app| {
+            let handle = app.handle();
+            figma_bridge::attach_activity_source(handle);
+            #[cfg(windows)]
+            figma_bridge::watch_installed(handle);
+            editor_bridge::serve_editors();
+            std::thread::spawn(|| { if let Err(error) = editor_bridge::sync_registry() { eprintln!("Реестр редакторов: {error}"); } });
+            if let Err(error) = figma_startup::resume() {
+                eprintln!("Автозапуск Bridge: {error}");
+            }
+            // Сначала переносим обученный профиль, затем добавляем отсутствующие базовые записи.
+            if let Err(error) = core_store::initialize(handle) {
+                eprintln!("Не удалось открыть собственное хранилище знаний: {error}");
+            }
+            match stream_core::sx_agents(handle.clone()) {
+                Ok(agents) if agents.iter().any(|agent| agent.id == "devops" && agent.enabled) => {
+                    if let Err(error) = watch_installed_release(handle) {
+                        eprintln!("DevOps: проверка ресурсов установки недоступна: {error}");
+                    }
+                }
+                Err(error) => eprintln!("Не удалось открыть библиотеку агентов: {error}"),
+                Ok(_) => {}
+            }
+            if let Err(error) = stream_core::sx_skills(handle.clone()) {
+                eprintln!("Не удалось открыть библиотеку навыков: {error}");
+            }
+            match figma_course::selected(handle) {
+                Ok(true) => figma_course::resume(handle),
+                Ok(false) => {
+                    if let Err(error) = study_runtime::resume(handle) {
+                        eprintln!("Не удалось восстановить учебный маршрут: {error}");
+                    }
+                    if let Err(error) = study_control::resume(handle) {
+                        eprintln!("Не удалось восстановить контроль усвоения: {error}");
+                    }
+                }
+                Err(error) => eprintln!("Не удалось прочитать учебный маршрут: {error}"),
+            }
+            #[cfg(windows)]
+            if let Err(error) = start_installed_mcp(handle) {
+                eprintln!("Не удалось запустить установленный MCP: {error}");
+            }
             // В тестовом профиле окно подписано, чтобы не путать с установленным приложением.
             if !profile_suffix().is_empty() {
                 if let Some(w) = app.get_webview_window("main") {
@@ -1343,18 +1986,33 @@ pub fn run() {
         .manage(mcp::McpState::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
-                if let Some(state) = window.app_handle().try_state::<mcp::McpState>() {
-                    mcp::kill_all(&state);
+                if window.label() == work_observer::WINDOW {
+                    if let Some(state) = window.app_handle().try_state::<work_observer::Observer>() {
+                        state.clear();
+                    }
+                } else if window.label() == "main" {
+                    if let Some(source) = window.app_handle().get_webview_window(work_observer::SOURCE_WINDOW) {
+                        let _ = source.close();
+                    }
+                    if let Some(observer) = window.app_handle().get_webview_window(work_observer::WINDOW) {
+                        let _ = observer.close();
+                    }
+                    if let Some(state) = window.app_handle().try_state::<mcp::McpState>() {
+                        mcp::kill_all(&state);
+                    }
                 }
             }
         })
         .manage(SxPulls::default())
-        .manage(screen::ScreenState::default())
+
         .invoke_handler(tauri::generate_handler![
             diagnose,
             release_note,
             agent_stats,
             shell_run,
+            github_accounts,
+            github_login,
+            github_logout,
             save_credentials,
             connection_status,
             clear_credentials,
@@ -1364,7 +2022,34 @@ pub fn run() {
             clear_router_key,
             router_chat,
             router_models,
+            save_chad_key,
+            chad_status,
+            clear_chad_key,
+            chad_chat,
+            chad_models,
+            save_yandex_key,
+            yandex_status,
+            yandex_folder,
+            clear_yandex_key,
+            yandex_chat,
+            yandex_models,
             sx_ollama_chat,
+            core_store::sx_knowledge_info,
+            core_store::sx_knowledge_list,
+            core_store::sx_knowledge_read,
+            core_store::sx_knowledge_export,
+            core_store::sx_knowledge_import,
+            voice::sx_voice_cancel,
+            voice::sx_voice_dictate,
+            core_store::sx_chat_sessions,
+            core_store::sx_chat_save,
+            core_store::sx_project_bind,
+            core_store::sx_project_read,
+            core_store::sx_project_write,
+            core_store::sx_workspace_history, core_store::sx_workspace_version,
+            core_store::sx_workspace_identity, core_store::sx_workspace_set_editors,
+            core_store::sx_mcp_poll,
+            core_store::sx_mcp_finish, core_store::sx_execution_trace, core_store::sx_verify_restore, core_store::sx_backlog_compare,
             stream_core::sx_agents,
             stream_core::sx_agent_save,
             stream_core::sx_agent_toggle,
@@ -1392,13 +2077,44 @@ pub fn run() {
             web_search,
             mcp::mcp_connect,
             mcp::mcp_disconnect,
+            local_bridge_request,
             mcp::mcp_status,
             mcp::mcp_tools,
             mcp::mcp_call,
             journal_append,
             journal_level,
             journal_read,
+            work_observer::work_observer_open,
+            work_observer::work_observer_scope,
+            work_observer::work_editor_windows,
+            work_observer::work_editor_preview,
+            work_observer::work_source_open,
+            figma_course::figma_course_runtime,
+            figma_course::figma_course_start,
+            figma_course::figma_course_pause,
+            figma_course::figma_course_show, figma_course::figma_course_open_source, figma_course::figma_course_retry_review,
+            figma_course::study_sources_report, figma_course::study_source_add,
+            core_gate::core_gate_check, core_gate::core_gate_registry,
+            figma_course::lesson_report,
+            figma_course::lesson_accept,
+            figma_course::lesson_review,
+            figma_course::learning_kickstart, figma_course::learning_trace,
+            editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_connect, editor_bridge::editor_selftest, editor_bridge::editor_projects, editor_bridge::editor_tools, editor_bridge::editor_tool, editor_bridge::editor_new_project, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions, editor_bridge::plugin_state, editor_bridge::core_pulse, core_policy::core_policy_report, core_graph::core_graph, editor_bridge::plugin_refresh,
+            figma_course::learning_promote_targets, figma_course::learning_route_passages,
+            figma_course::learning_view,
+            figma_course::course_research_step,
+            core_self::core_self, core_self::core_self_facts, core_self::core_self_report,
+            figma_course::study_brief_create, figma_course::study_brief_list, figma_course::study_brief_place, figma_course::study_brief_start, figma_course::study_place_options, figma_course::study_plan_create, figma_course::study_plan_list, figma_course::study_plan_start,
+            figma_course::study_subscribe, figma_course::study_check_updates,
+            figma_course::learning_context, figma_course::core_architecture,
+            learning_nav::learning_open, learning_nav::learning_open_browser,
+            figma_startup::figma_autostart_status, figma_startup::figma_autostart_set,
+            study_runtime::study_status,
+            study_runtime::study_start,
+            study_control::study_control_status,
+            study_control::study_control_start,
             journal_info,
+            installation_report,
             local::local_status,
             local::local_embed,
             local::local_chat,
@@ -1411,10 +2127,17 @@ pub fn run() {
     screen::screen_list,
     screen::screen_capture,
     screen::screen_selfcheck,
+    screen::asis_reference,
+    screen::asis_window,
+    screen::asis_compare,
+    screen::asis_prune,
+    screen::asis_atlas_previous,screen::asis_atlas_sheet,
             app_version,
             check_update,
             run_installer,
         figma_bridge::figma_tools, figma_bridge::figma_call, figma_bridge::figma_bridge_status, figma_bridge::figma_bridge_start,
+        figma_bridge::figma_open_desktop,
+        figma_bridge::figma_activate_plugin,
         sx_system::sxl_sysinfo, sx_system::sxl_web_get, sx_system::sxl_pull, sx_system::sxl_gpu_now, sx_system::sxl_ollama,
         ollama_tools::xr_ollama_pull,
         ollama_tools::xr_view_read,
@@ -1422,10 +2145,45 @@ pub fn run() {
         ollama_tools::xr_view_latest,
         local::ollama_chat,
     ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running StreamXR");
 }
 
 mod figma_bridge;
+mod editor_bridge;
+mod core_policy;
+mod core_graph;
+#[cfg(windows)]
+mod figma_menu;
+#[cfg(windows)]
+mod installed_data;
 
 mod sx_system;
+
+
+#[cfg(test)]
+mod vision_tests {
+    use super::attach_images;
+    use serde_json::json;
+
+    #[test]
+    fn images_land_on_the_last_user_message() {
+        let mut m = vec![
+            json!({"role":"system","content":"правила"}),
+            json!({"role":"user","content":"первый"}),
+            json!({"role":"assistant","content":"ответ"}),
+            json!({"role":"user","content":"прочти чертёж"}),
+        ];
+        attach_images(&mut m, &["QUJD".to_string()]);
+        assert_eq!(m[3]["images"][0], "QUJD");
+        assert!(m[0].get("images").is_none(), "системное не трогается");
+        assert!(m[1].get("images").is_none(), "раннее не трогается");
+    }
+
+    #[test]
+    fn empty_images_change_nothing() {
+        let mut m = vec![json!({"role":"user","content":"текст"})];
+        attach_images(&mut m, &[]);
+        assert!(m[0].get("images").is_none());
+    }
+}

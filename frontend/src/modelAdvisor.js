@@ -205,9 +205,9 @@ export function buildPlan(hw, lib, installed, caps) {
     else if (!total || used + m.need <= budget) { m.resident = true; used += m.need; }
     else m.why = 'вместе с остальными не влезает (' + (used + m.need).toFixed(1) + ' из ' + budget.toFixed(1) + ' ГБ)';
   }
-  const demand = models.filter((m) => !m.resident);
+  const demand = (models || []).filter((m) => !m.resident);
   const swapSec = demand.length ? Math.round(Math.max(...demand.map((m) => m.need)) / 1.2 + 2) : 0;
-  const resident = models.filter((m) => m.resident);
+  const resident = (models || []).filter((m) => m.resident);
   if (demand.length) notes.push('Не держатся в памяти постоянно: ' + demand.map((m) => m.tag).join(', ') + '. При обращении к ним Ollama выгрузит остальные, пауза порядка ' + swapSec + ' с.');
   return { rows, assign, models, total, budget, used, swapSec, notes, resident, demand };
 }

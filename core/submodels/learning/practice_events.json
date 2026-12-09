@@ -1,0 +1,1952 @@
+{
+ "submodel": "practice_events",
+ "kind": "instance",
+ "rows": [
+  {
+   "id": 1,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T12:26:21+00:00"
+  },
+  {
+   "id": 2,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 38241b700859bcd0edc1596123b720de",
+   "created_at": "2026-12-03T12:26:27+00:00"
+  },
+  {
+   "id": 3,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:26:33+00:00"
+  },
+  {
+   "id": 4,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 5561c57e99d8baab3b21126c4d695732",
+   "created_at": "2026-12-03T12:28:33+00:00"
+  },
+  {
+   "id": 5,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:28:39+00:00"
+  },
+  {
+   "id": 6,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 6e6c5e4257734d90356ebe39b3fe7bdc",
+   "created_at": "2026-12-03T12:30:40+00:00"
+  },
+  {
+   "id": 7,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:30:46+00:00"
+  },
+  {
+   "id": 8,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · ce3060afcbe71b3631d10ae9ea03f2da",
+   "created_at": "2026-12-03T12:32:46+00:00"
+  },
+  {
+   "id": 9,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:32:52+00:00"
+  },
+  {
+   "id": 10,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · e79501a8f5be10e91b3771c2308c10ac",
+   "created_at": "2026-12-03T12:34:52+00:00"
+  },
+  {
+   "id": 11,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:34:59+00:00"
+  },
+  {
+   "id": 12,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · c7f3e99cee07fa257267876e82c456d5",
+   "created_at": "2026-12-03T12:37:03+00:00"
+  },
+  {
+   "id": 13,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:37:09+00:00"
+  },
+  {
+   "id": 14,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 2c6978fcdcd3e239f45cb47b6871392f",
+   "created_at": "2026-12-03T12:39:09+00:00"
+  },
+  {
+   "id": 15,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:39:16+00:00"
+  },
+  {
+   "id": 16,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 872112483b3a91cd1677392fda42d651",
+   "created_at": "2026-12-03T12:41:16+00:00"
+  },
+  {
+   "id": 17,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:41:22+00:00"
+  },
+  {
+   "id": 18,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 60b15f6cbec8cd90eccdc61f13301e29",
+   "created_at": "2026-12-03T12:43:22+00:00"
+  },
+  {
+   "id": 19,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:43:28+00:00"
+  },
+  {
+   "id": 20,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · eea15f6102466d48f9d0204379d48aaf",
+   "created_at": "2026-12-03T12:45:28+00:00"
+  },
+  {
+   "id": 21,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:45:34+00:00"
+  },
+  {
+   "id": 22,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · b509ff0c19385b86fccfd083163fc2ff",
+   "created_at": "2026-12-03T12:47:35+00:00"
+  },
+  {
+   "id": 23,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:47:41+00:00"
+  },
+  {
+   "id": 24,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · f80dcc4d3e8067abd1f252014a1c6635",
+   "created_at": "2026-12-03T12:49:41+00:00"
+  },
+  {
+   "id": 25,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "Установленная версия СТРИМа ещё не поддерживает учебное действие figma_exam_apply. Неизвестный инструмент интерфейса.",
+   "created_at": "2026-12-03T12:49:47+00:00"
+  },
+  {
+   "id": 26,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 18994d03d07ea07ebbf13fd2cde39c36",
+   "created_at": "2026-12-03T12:51:47+00:00"
+  },
+  {
+   "id": 27,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "\"Unable to establish connection to Figma after 10 seconds. Please check your internet connection.\"",
+   "created_at": "2026-12-03T12:51:59+00:00"
+  },
+  {
+   "id": 28,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · a6f28f2d2c39c31cc974a7392f6c353d",
+   "created_at": "2026-12-03T12:53:59+00:00"
+  },
+  {
+   "id": 29,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "\"Unable to establish connection to Figma after 10 seconds. Please check your internet connection.\"",
+   "created_at": "2026-12-03T12:54:11+00:00"
+  },
+  {
+   "id": 30,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 42e5d801d2ec5572b4eaf1c59cd6ea20",
+   "created_at": "2026-12-03T12:56:11+00:00"
+  },
+  {
+   "id": 31,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "\"Мост подключён к другому файлу. Откройте «Обучение» и запустите в нём StreamXR Bridge.\"",
+   "created_at": "2026-12-03T12:56:17+00:00"
+  },
+  {
+   "id": 32,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · d3088a3bbcb45b8098ebed8e21f29fd1",
+   "created_at": "2026-12-03T12:58:18+00:00"
+  },
+  {
+   "id": 33,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "waiting_for_bridge",
+   "detail": "\"Мост подключён к другому файлу. Откройте «Обучение» и запустите в нём StreamXR Bridge.\"",
+   "created_at": "2026-12-03T12:58:24+00:00"
+  },
+  {
+   "id": 34,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · d9955678831456cd16e395770cbec3ab",
+   "created_at": "2026-12-03T13:00:24+00:00"
+  },
+  {
+   "id": 35,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T13:00:30+00:00"
+  },
+  {
+   "id": 36,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 711298701c30f16b48e88d7d964102b4",
+   "created_at": "2026-12-03T13:00:36+00:00"
+  },
+  {
+   "id": 37,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T13:00:42+00:00"
+  },
+  {
+   "id": 38,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "needs_attention",
+   "detail": "Наставник не подтвердил чтение задания через MCP.",
+   "created_at": "2026-12-03T13:01:13+00:00"
+  },
+  {
+   "id": 39,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T13:05:31+00:00"
+  },
+  {
+   "id": 40,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "needs_attention",
+   "detail": "Наставник не подтвердил чтение задания через MCP.",
+   "created_at": "2026-12-03T13:05:49+00:00"
+  },
+  {
+   "id": 41,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T13:20:01+00:00"
+  },
+  {
+   "id": 42,
+   "attempt_id": "al-97818a26281f860fa8e2",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T13:20:40+00:00"
+  },
+  {
+   "id": 43,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T13:20:58+00:00"
+  },
+  {
+   "id": 44,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:21:04+00:00"
+  },
+  {
+   "id": 45,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:21:10+00:00"
+  },
+  {
+   "id": 46,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:22:10+00:00"
+  },
+  {
+   "id": 47,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma не забрал команду из очереди. Проверьте активный экземпляр StreamXR Bridge.",
+   "created_at": "2026-12-03T13:22:22+00:00"
+  },
+  {
+   "id": 48,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:23:22+00:00"
+  },
+  {
+   "id": 49,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:23:28+00:00"
+  },
+  {
+   "id": 50,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:24:28+00:00"
+  },
+  {
+   "id": 51,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:24:34+00:00"
+  },
+  {
+   "id": 52,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:25:35+00:00"
+  },
+  {
+   "id": 53,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:25:41+00:00"
+  },
+  {
+   "id": 54,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:26:41+00:00"
+  },
+  {
+   "id": 55,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:26:47+00:00"
+  },
+  {
+   "id": 56,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:27:47+00:00"
+  },
+  {
+   "id": 57,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:27:53+00:00"
+  },
+  {
+   "id": 58,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:28:53+00:00"
+  },
+  {
+   "id": 59,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:28:59+00:00"
+  },
+  {
+   "id": 60,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:29:59+00:00"
+  },
+  {
+   "id": 61,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:30:05+00:00"
+  },
+  {
+   "id": 62,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:31:05+00:00"
+  },
+  {
+   "id": 63,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:31:11+00:00"
+  },
+  {
+   "id": 64,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:32:12+00:00"
+  },
+  {
+   "id": 65,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:32:18+00:00"
+  },
+  {
+   "id": 66,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:33:18+00:00"
+  },
+  {
+   "id": 67,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "waiting_for_grid_adapter",
+   "detail": "Для этой темы потребуются Native Grid, изменение ширины и повторное чтение двух геометрий. Обновите StreamXR и учебный Bridge.",
+   "created_at": "2026-12-03T13:33:24+00:00"
+  },
+  {
+   "id": 68,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T13:34:24+00:00"
+  },
+  {
+   "id": 69,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "ready",
+   "detail": "Плагин подтвердил поддержку Grid и отдельного изменения ширины",
+   "created_at": "2026-12-03T13:34:30+00:00"
+  },
+  {
+   "id": 70,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 03e8ad8500ff465219b724ca1a610bde",
+   "created_at": "2026-12-03T13:34:30+00:00"
+  },
+  {
+   "id": 71,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T13:34:36+00:00"
+  },
+  {
+   "id": 72,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 10922777bc766b0e5d478406045f549d",
+   "created_at": "2026-12-03T13:34:42+00:00"
+  },
+  {
+   "id": 73,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "resize_pending",
+   "detail": "Первая ширина подтверждена. Переход к проверке второй ширины.",
+   "created_at": "2026-12-03T13:34:48+00:00"
+  },
+  {
+   "id": 74,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "resize_queued",
+   "detail": "figma_exam_resize · 4ef7254d05c95b431c915bfa3d2f8fdd",
+   "created_at": "2026-12-03T13:34:54+00:00"
+  },
+  {
+   "id": 75,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "resized_readback_pending",
+   "detail": "Вторая ширина установлена. Перечитываю те же плитки отдельной операцией.",
+   "created_at": "2026-12-03T13:35:00+00:00"
+  },
+  {
+   "id": 76,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 002cfd36f61fcdf8efdec8b9d1fda810",
+   "created_at": "2026-12-03T13:35:07+00:00"
+  },
+  {
+   "id": 77,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T13:35:13+00:00"
+  },
+  {
+   "id": 78,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T13:35:53+00:00"
+  },
+  {
+   "id": 79,
+   "attempt_id": "gr-cba9ff5b9b273c988438",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T13:36:27+00:00"
+  },
+  {
+   "id": 80,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "waiting_for_model",
+   "detail": "Объект имеет только имя",
+   "created_at": "2026-12-03T14:05:35+00:00"
+  },
+  {
+   "id": 81,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "waiting_for_model",
+   "detail": "Объект имеет только имя",
+   "created_at": "2026-12-03T14:07:38+00:00"
+  },
+  {
+   "id": 82,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T14:09:41+00:00"
+  },
+  {
+   "id": 83,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "checking_variable_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T14:09:47+00:00"
+  },
+  {
+   "id": 84,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "ready",
+   "detail": "Плагин подтвердил поддержку shared_variable",
+   "created_at": "2026-12-03T14:09:53+00:00"
+  },
+  {
+   "id": 85,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 23bf718bf1a15598654b9b5bea84f25f",
+   "created_at": "2026-12-03T14:09:53+00:00"
+  },
+  {
+   "id": 86,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T14:09:59+00:00"
+  },
+  {
+   "id": 87,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 40d5d20a0c71e43d6c7c51ba25275ac4",
+   "created_at": "2026-12-03T14:10:05+00:00"
+  },
+  {
+   "id": 88,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "update_variable_pending",
+   "detail": "Общие привязки подтверждены. Проверю применение нового значения.",
+   "created_at": "2026-12-03T14:10:11+00:00"
+  },
+  {
+   "id": 89,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "resize_queued",
+   "detail": "figma_exam_update_variable · 0c4602b5172cd51bb675d73bcf5b470d",
+   "created_at": "2026-12-03T14:10:17+00:00"
+  },
+  {
+   "id": 90,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "changed_readback_pending",
+   "detail": "Изменение выполнено. Перечитываю те же узлы отдельной операцией.",
+   "created_at": "2026-12-03T14:10:23+00:00"
+  },
+  {
+   "id": 91,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · ea24e1cb266c5c00e0a8b31878b00279",
+   "created_at": "2026-12-03T14:10:29+00:00"
+  },
+  {
+   "id": 92,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "locally_verified",
+   "detail": "Общая переменная, привязки и итоговые значения подтверждены отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T14:10:36+00:00"
+  },
+  {
+   "id": 93,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:10:46+00:00"
+  },
+  {
+   "id": 94,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:10:52+00:00"
+  },
+  {
+   "id": 95,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:11:10+00:00"
+  },
+  {
+   "id": 96,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:11:21+00:00"
+  },
+  {
+   "id": 97,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:11:27+00:00"
+  },
+  {
+   "id": 98,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:11:57+00:00"
+  },
+  {
+   "id": 99,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:12:07+00:00"
+  },
+  {
+   "id": 100,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:12:13+00:00"
+  },
+  {
+   "id": 101,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:12:32+00:00"
+  },
+  {
+   "id": 102,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:12:42+00:00"
+  },
+  {
+   "id": 103,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:12:48+00:00"
+  },
+  {
+   "id": 104,
+   "attempt_id": "vr-77503939ab5c58405306",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T14:13:07+00:00"
+  },
+  {
+   "id": 105,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "assigned",
+   "detail": "Материал выбран для самостоятельной практики",
+   "created_at": "2026-12-03T14:44:39+00:00"
+  },
+  {
+   "id": 106,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T14:45:02+00:00"
+  },
+  {
+   "id": 107,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 9d63f070892493b55cd3ed7de69a5d4f",
+   "created_at": "2026-12-03T14:45:08+00:00"
+  },
+  {
+   "id": 108,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T14:50:18+00:00"
+  },
+  {
+   "id": 109,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 69f3c32de1f16b2441c8c6eef7e33a78",
+   "created_at": "2026-12-03T14:50:24+00:00"
+  },
+  {
+   "id": 110,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T14:50:30+00:00"
+  },
+  {
+   "id": 111,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:50:47+00:00"
+  },
+  {
+   "id": 112,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "assigned",
+   "detail": "Материал выбран для самостоятельной практики",
+   "created_at": "2026-12-03T14:50:53+00:00"
+  },
+  {
+   "id": 113,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "waiting_for_model",
+   "detail": "Размещение плитки за пределами сетки",
+   "created_at": "2026-12-03T14:51:04+00:00"
+  },
+  {
+   "id": 114,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:51:10+00:00"
+  },
+  {
+   "id": 115,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:51:16+00:00"
+  },
+  {
+   "id": 116,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:51:26+00:00"
+  },
+  {
+   "id": 117,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:51:32+00:00"
+  },
+  {
+   "id": 118,
+   "attempt_id": "al-a0e5206146a688555c34",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T14:51:50+00:00"
+  },
+  {
+   "id": 119,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T14:53:18+00:00"
+  },
+  {
+   "id": 120,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T14:53:24+00:00"
+  },
+  {
+   "id": 121,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "ready",
+   "detail": "Плагин подтвердил поддержку grid_resize",
+   "created_at": "2026-12-03T14:53:30+00:00"
+  },
+  {
+   "id": 122,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 76bd98af2b31c41209507fa42d8121d3",
+   "created_at": "2026-12-03T14:53:30+00:00"
+  },
+  {
+   "id": 123,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T14:53:37+00:00"
+  },
+  {
+   "id": 124,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · c1295f5f820a4951510246e97d9883db",
+   "created_at": "2026-12-03T14:53:43+00:00"
+  },
+  {
+   "id": 125,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "resize_pending",
+   "detail": "Первая геометрия подтверждена.",
+   "created_at": "2026-12-03T14:53:49+00:00"
+  },
+  {
+   "id": 126,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "resize_queued",
+   "detail": "figma_exam_resize · e9e1cfa2082babe1b3913eb19aef4699",
+   "created_at": "2026-12-03T14:53:55+00:00"
+  },
+  {
+   "id": 127,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "changed_readback_pending",
+   "detail": "Изменение выполнено. Перечитываю те же узлы отдельной операцией.",
+   "created_at": "2026-12-03T14:54:01+00:00"
+  },
+  {
+   "id": 128,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · a11b7dcb2158323bd4e440ada50c1d76",
+   "created_at": "2026-12-03T14:54:07+00:00"
+  },
+  {
+   "id": 129,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T14:54:13+00:00"
+  },
+  {
+   "id": 130,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:54:25+00:00"
+  },
+  {
+   "id": 131,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:54:31+00:00"
+  },
+  {
+   "id": 132,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:54:49+00:00"
+  },
+  {
+   "id": 133,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:55:09+00:00"
+  },
+  {
+   "id": 134,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:55:15+00:00"
+  },
+  {
+   "id": 135,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:55:33+00:00"
+  },
+  {
+   "id": 136,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:55:47+00:00"
+  },
+  {
+   "id": 137,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:55:53+00:00"
+  },
+  {
+   "id": 138,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:56:11+00:00"
+  },
+  {
+   "id": 139,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Наставническая проверка ожидает: Unterminated string starting at: line 2 column 18 (char 19)",
+   "created_at": "2026-12-03T14:57:04+00:00"
+  },
+  {
+   "id": 140,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:57:39+00:00"
+  },
+  {
+   "id": 141,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:57:45+00:00"
+  },
+  {
+   "id": 142,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:58:03+00:00"
+  },
+  {
+   "id": 143,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:58:15+00:00"
+  },
+  {
+   "id": 144,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:58:21+00:00"
+  },
+  {
+   "id": 145,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T14:58:39+00:00"
+  },
+  {
+   "id": 146,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:58:56+00:00"
+  },
+  {
+   "id": 147,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T14:59:03+00:00"
+  },
+  {
+   "id": 148,
+   "attempt_id": "gr-c244c8d0576c9834ba5e",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T14:59:21+00:00"
+  },
+  {
+   "id": 149,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "assigned",
+   "detail": "Материал выбран для самостоятельной практики",
+   "created_at": "2026-12-03T15:40:47+00:00"
+  },
+  {
+   "id": 150,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T15:40:58+00:00"
+  },
+  {
+   "id": 151,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:41:04+00:00"
+  },
+  {
+   "id": 152,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge.",
+   "created_at": "2026-12-03T15:41:10+00:00"
+  },
+  {
+   "id": 153,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "assigned",
+   "detail": "Материал выбран для самостоятельной практики",
+   "created_at": "2026-12-03T15:41:16+00:00"
+  },
+  {
+   "id": 154,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T15:41:19+00:00"
+  },
+  {
+   "id": 155,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:41:25+00:00"
+  },
+  {
+   "id": 156,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:41:37+00:00"
+  },
+  {
+   "id": 157,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:42:13+00:00"
+  },
+  {
+   "id": 158,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:42:25+00:00"
+  },
+  {
+   "id": 159,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:42:38+00:00"
+  },
+  {
+   "id": 160,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:42:50+00:00"
+  },
+  {
+   "id": 161,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:43:26+00:00"
+  },
+  {
+   "id": 162,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:43:38+00:00"
+  },
+  {
+   "id": 163,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:43:50+00:00"
+  },
+  {
+   "id": 164,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:44:02+00:00"
+  },
+  {
+   "id": 165,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:44:38+00:00"
+  },
+  {
+   "id": 166,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:44:50+00:00"
+  },
+  {
+   "id": 167,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:45:03+00:00"
+  },
+  {
+   "id": 168,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:45:15+00:00"
+  },
+  {
+   "id": 169,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:45:51+00:00"
+  },
+  {
+   "id": 170,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:46:03+00:00"
+  },
+  {
+   "id": 171,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:46:15+00:00"
+  },
+  {
+   "id": 172,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:46:27+00:00"
+  },
+  {
+   "id": 173,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:47:03+00:00"
+  },
+  {
+   "id": 174,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:47:15+00:00"
+  },
+  {
+   "id": 175,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:47:27+00:00"
+  },
+  {
+   "id": 176,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:47:40+00:00"
+  },
+  {
+   "id": 177,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:48:16+00:00"
+  },
+  {
+   "id": 178,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:48:28+00:00"
+  },
+  {
+   "id": 179,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:48:40+00:00"
+  },
+  {
+   "id": 180,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:48:52+00:00"
+  },
+  {
+   "id": 181,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:49:29+00:00"
+  },
+  {
+   "id": 182,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:49:41+00:00"
+  },
+  {
+   "id": 183,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:49:53+00:00"
+  },
+  {
+   "id": 184,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:50:05+00:00"
+  },
+  {
+   "id": 185,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:50:41+00:00"
+  },
+  {
+   "id": 186,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:50:54+00:00"
+  },
+  {
+   "id": 187,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:51:06+00:00"
+  },
+  {
+   "id": 188,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:51:18+00:00"
+  },
+  {
+   "id": 189,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:51:54+00:00"
+  },
+  {
+   "id": 190,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:52:06+00:00"
+  },
+  {
+   "id": 191,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_grid_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:52:18+00:00"
+  },
+  {
+   "id": 192,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "waiting_for_grid_adapter",
+   "detail": "figma_session · Плагин Figma получил команду, но не вернул результат. Перед повторной записью проверьте фактическое состояние документа.",
+   "created_at": "2026-12-03T15:52:30+00:00"
+  },
+  {
+   "id": 193,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_text_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:53:08+00:00"
+  },
+  {
+   "id": 194,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "waiting_for_text_adapter",
+   "detail": "Плагин StreamXR Bridge не запущен в Figma. Откройте файл и запустите Plugins -> Development -> StreamXR Bridge.",
+   "created_at": "2026-12-03T15:53:14+00:00"
+  },
+  {
+   "id": 195,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "checking_text_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:53:32+00:00"
+  },
+  {
+   "id": 196,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "ready",
+   "detail": "Плагин подтвердил поддержку text_reflow",
+   "created_at": "2026-12-03T15:53:38+00:00"
+  },
+  {
+   "id": 197,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 1fe5fad26b60693d5cd89f2686508ca5",
+   "created_at": "2026-12-03T15:53:38+00:00"
+  },
+  {
+   "id": 198,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T15:53:44+00:00"
+  },
+  {
+   "id": 199,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 663c671125ca42599be195a83fc95f04",
+   "created_at": "2026-12-03T15:53:50+00:00"
+  },
+  {
+   "id": 200,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "resize_pending",
+   "detail": "Первая геометрия подтверждена.",
+   "created_at": "2026-12-03T15:53:56+00:00"
+  },
+  {
+   "id": 201,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "resize_queued",
+   "detail": "figma_exam_resize · 6e7e9e295c4caf6318556539367fc9a6",
+   "created_at": "2026-12-03T15:54:02+00:00"
+  },
+  {
+   "id": 202,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "changed_readback_pending",
+   "detail": "Изменение выполнено. Перечитываю те же узлы отдельной операцией.",
+   "created_at": "2026-12-03T15:54:09+00:00"
+  },
+  {
+   "id": 203,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "checking_text_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T15:54:15+00:00"
+  },
+  {
+   "id": 204,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "ready",
+   "detail": "Плагин подтвердил поддержку text_reflow",
+   "created_at": "2026-12-03T15:54:21+00:00"
+  },
+  {
+   "id": 205,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · b5ab3faa468c2d1d8e961170a35807d8",
+   "created_at": "2026-12-03T15:54:21+00:00"
+  },
+  {
+   "id": 206,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T15:54:27+00:00"
+  },
+  {
+   "id": 207,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · d2d54647302be5ef3a7a74ea788fa512",
+   "created_at": "2026-12-03T15:54:33+00:00"
+  },
+  {
+   "id": 208,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "resize_pending",
+   "detail": "Первая геометрия подтверждена.",
+   "created_at": "2026-12-03T15:54:39+00:00"
+  },
+  {
+   "id": 209,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "resize_queued",
+   "detail": "figma_exam_resize · 817e4e8b1313f90776ee4d282c030c4f",
+   "created_at": "2026-12-03T15:54:45+00:00"
+  },
+  {
+   "id": 210,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "changed_readback_pending",
+   "detail": "Изменение выполнено. Перечитываю те же узлы отдельной операцией.",
+   "created_at": "2026-12-03T15:54:51+00:00"
+  },
+  {
+   "id": 211,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 09a8b161e6d01f28830ad4901dd4b945",
+   "created_at": "2026-12-03T15:54:57+00:00"
+  },
+  {
+   "id": 212,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T15:55:03+00:00"
+  },
+  {
+   "id": 213,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:55:19+00:00"
+  },
+  {
+   "id": 214,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 4f5c58dce56cb0317b238796c84b17c5",
+   "created_at": "2026-12-03T15:55:25+00:00"
+  },
+  {
+   "id": 215,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T15:55:31+00:00"
+  },
+  {
+   "id": 216,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:55:43+00:00"
+  },
+  {
+   "id": 217,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T15:55:49+00:00"
+  },
+  {
+   "id": 218,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:55:59+00:00"
+  },
+  {
+   "id": 219,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "model_pending",
+   "detail": "Ученик исправляет пример по замечаниям",
+   "created_at": "2026-12-03T15:56:05+00:00"
+  },
+  {
+   "id": 220,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T15:56:14+00:00"
+  },
+  {
+   "id": 221,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 3f9ae48c398405c8017d9e4584566160",
+   "created_at": "2026-12-03T15:56:20+00:00"
+  },
+  {
+   "id": 222,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T15:56:26+00:00"
+  },
+  {
+   "id": 223,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:56:36+00:00"
+  },
+  {
+   "id": 224,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T15:56:42+00:00"
+  },
+  {
+   "id": 225,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 47aaef2f6639ff5a760364c136fedd1a",
+   "created_at": "2026-12-03T15:56:48+00:00"
+  },
+  {
+   "id": 226,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "resize_pending",
+   "detail": "Первая геометрия подтверждена.",
+   "created_at": "2026-12-03T15:56:54+00:00"
+  },
+  {
+   "id": 227,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T15:57:00+00:00"
+  },
+  {
+   "id": 228,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:57:11+00:00"
+  },
+  {
+   "id": 229,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "resize_queued",
+   "detail": "figma_exam_resize · beceed7cbb9af9afe4fdf179c382f889",
+   "created_at": "2026-12-03T15:57:17+00:00"
+  },
+  {
+   "id": 230,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "changed_readback_pending",
+   "detail": "Изменение выполнено. Перечитываю те же узлы отдельной операцией.",
+   "created_at": "2026-12-03T15:57:23+00:00"
+  },
+  {
+   "id": 231,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · f253294bd28eade38091e865df6f2453",
+   "created_at": "2026-12-03T15:57:29+00:00"
+  },
+  {
+   "id": 232,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T15:57:35+00:00"
+  },
+  {
+   "id": 233,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:57:46+00:00"
+  },
+  {
+   "id": 234,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T15:57:52+00:00"
+  },
+  {
+   "id": 235,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:58:05+00:00"
+  },
+  {
+   "id": 236,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T15:58:11+00:00"
+  },
+  {
+   "id": 237,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:58:23+00:00"
+  },
+  {
+   "id": 238,
+   "attempt_id": "tx-35e0ce2bd70e33a168d6",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T15:58:29+00:00"
+  },
+  {
+   "id": 239,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T15:58:35+00:00"
+  },
+  {
+   "id": 240,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "needs_attention",
+   "detail": "Наставник не подтвердил чтение задания через MCP.",
+   "created_at": "2026-12-03T15:58:53+00:00"
+  },
+  {
+   "id": 241,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:00:59+00:00"
+  },
+  {
+   "id": 242,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T16:01:23+00:00"
+  },
+  {
+   "id": 243,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:01:44+00:00"
+  },
+  {
+   "id": 244,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:01:50+00:00"
+  },
+  {
+   "id": 245,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T16:02:08+00:00"
+  },
+  {
+   "id": 246,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:02:19+00:00"
+  },
+  {
+   "id": 247,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:02:25+00:00"
+  },
+  {
+   "id": 248,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T16:02:43+00:00"
+  },
+  {
+   "id": 249,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:02:53+00:00"
+  },
+  {
+   "id": 250,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T16:02:59+00:00"
+  },
+  {
+   "id": 251,
+   "attempt_id": "tx-9601e6a7ec5c1bc78476",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T16:03:18+00:00"
+  },
+  {
+   "id": 252,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "assigned",
+   "detail": "Материал выбран для самостоятельной практики",
+   "created_at": "2026-12-03T19:59:38+00:00"
+  },
+  {
+   "id": 253,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "ready",
+   "detail": "Локальная модель подготовила проверяемые параметры",
+   "created_at": "2026-12-03T19:59:51+00:00"
+  },
+  {
+   "id": 254,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "checking_text_adapter",
+   "detail": "Проверяю предоставленные плагином учебные действия",
+   "created_at": "2026-12-03T19:59:57+00:00"
+  },
+  {
+   "id": 255,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "ready",
+   "detail": "Плагин подтвердил поддержку text_reflow",
+   "created_at": "2026-12-03T20:00:03+00:00"
+  },
+  {
+   "id": 256,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "apply_queued",
+   "detail": "figma_exam_apply · 06831eaf72740c2529abb20e4c2fbcc6",
+   "created_at": "2026-12-03T20:00:03+00:00"
+  },
+  {
+   "id": 257,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "readback_pending",
+   "detail": "Ожидаю отдельного чтения фактических узлов в Figma",
+   "created_at": "2026-12-03T20:00:09+00:00"
+  },
+  {
+   "id": 258,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · 4c729a1f0b96a9df3667c2b1b1a22455",
+   "created_at": "2026-12-03T20:00:15+00:00"
+  },
+  {
+   "id": 259,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "resize_pending",
+   "detail": "Первая геометрия подтверждена.",
+   "created_at": "2026-12-03T20:00:21+00:00"
+  },
+  {
+   "id": 260,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "resize_queued",
+   "detail": "figma_exam_resize · 1f21508b0170ae824e24d4dc553db521",
+   "created_at": "2026-12-03T20:00:27+00:00"
+  },
+  {
+   "id": 261,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "changed_readback_pending",
+   "detail": "Изменение выполнено. Перечитываю те же узлы отдельной операцией.",
+   "created_at": "2026-12-03T20:00:33+00:00"
+  },
+  {
+   "id": 262,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "observe_queued",
+   "detail": "figma_exam_observe · a40d8e86623c4bf7180a6d39de0f8e82",
+   "created_at": "2026-12-03T20:00:39+00:00"
+  },
+  {
+   "id": 263,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "locally_verified",
+   "detail": "Геометрия подтверждена отдельным чтением. Ученик готовит объяснение наставнику.",
+   "created_at": "2026-12-03T20:00:45+00:00"
+  },
+  {
+   "id": 264,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:00:57+00:00"
+  },
+  {
+   "id": 265,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:01:03+00:00"
+  },
+  {
+   "id": 266,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T20:01:15+00:00"
+  },
+  {
+   "id": 267,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:01:26+00:00"
+  },
+  {
+   "id": 268,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:01:32+00:00"
+  },
+  {
+   "id": 269,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T20:01:50+00:00"
+  },
+  {
+   "id": 270,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:02:01+00:00"
+  },
+  {
+   "id": 271,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:02:07+00:00"
+  },
+  {
+   "id": 272,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T20:02:25+00:00"
+  },
+  {
+   "id": 273,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:02:34+00:00"
+  },
+  {
+   "id": 274,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:02:40+00:00"
+  },
+  {
+   "id": 275,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "locally_verified",
+   "detail": "Наставник запросил уточнение объяснения. Фрейм и измерения сохранены.",
+   "created_at": "2026-12-03T20:02:58+00:00"
+  },
+  {
+   "id": 276,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:03:09+00:00"
+  },
+  {
+   "id": 277,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "awaiting_mentor",
+   "detail": "Наставник получил задание, объяснение ученика и измерения",
+   "created_at": "2026-12-03T20:03:15+00:00"
+  },
+  {
+   "id": 278,
+   "attempt_id": "tx-760e8c53e4fb5e81e120",
+   "state": "passed",
+   "detail": "Упражнение принято наставником по всем критериям",
+   "created_at": "2026-12-03T20:03:33+00:00"
+  }
+ ]
+}

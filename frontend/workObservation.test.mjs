@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { operationStatus, callPreview, rowTarget, runRows } from './src/workObservation.js';
+import { STREAM_INTERFACE_TOOLS, toolArgumentsError, toolChangedState } from './src/pipeline.js';
+
+test('execution history accepts the optional chat context before dispatch', () => {
+  const { inputSchema } = STREAM_INTERFACE_TOOLS.find(tool => tool.name === 'execution_trace');
+  assert.equal(toolArgumentsError(inputSchema, {}, true), '');
+  assert.equal(toolArgumentsError(inputSchema, { diagnostics: false, excludeTurn: 't-current' }, true), '');
+  assert.ok(toolArgumentsError(inputSchema, { diagnostics: 'false' }, true));
+});
+
+test('shows the affected range or layer IDs for a batch and keeps personal input out of the target', () => {
+  const target=callPreview({arguments:{workbook:'Итоги',sheet:'Сверка',range:'B2:C9',content:'private'}});
+  assert.equal(rowTarget({target}), 'Итоги / Сверка / B2:C9');
+  assert.equal(target.content,undefined);
+  assert.equal(rowTarget({target:callPreview({arguments:{node_ids:['1:2','1:3','1:4']}})}),'1:2, 1:3 · +1');
+});
+test('an acknowledged write or click becomes verified only with evidence', () => {
+  const report={ok:true,text:'{"dispatched":true}'};
+  assert.equal(operationStatus({connector:'excel',tool:'update_cells'},report),'acknowledged');
+  assert.equal(operationStatus({connector:'ui',tool:'use_widget'},report),'acknowledged');
+  assert.equal(operationStatus({connector:'ui',tool:'use_widget'},{ok:true,text:'{"valueAccepted":true}'}),'verified');
+  assert.equal(operationStatus({connector:'files',tool:'fs_edit'},{ok:false}),'error');
+  const rows=runRows(['work_call_start','work_call_finish','verification'].map((type,i)=>({
+    type,taskId:'run',callId:'write',status:['running','acknowledged','unverified'][i],result:i===2?'Слой изменился':'',t:i,
+  })),'run');
+  assert.equal(rows.length,1); assert.equal(rows[0].status,'unverified'); assert.equal(rows[0].verification,'Слой изменился');
+  const cmd={connector:'figma_bridge',tool:'figma_ds_text'};
+  assert.equal(toolChangedState(cmd,{ok:true,text:'{"rows":[{"changed":false}]}'}),false);
+  assert.equal(toolChangedState(cmd,{ok:true,text:'{"rows":[{"changed":true}]}'}),true);
+});

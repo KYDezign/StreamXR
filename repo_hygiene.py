@@ -71,7 +71,8 @@ def git(*args, stdin=None):
     """Запуск git. stdin передаётся байтами: на Windows текстовый режим добавил бы \r к путям."""
     try:
         data = stdin.encode("utf-8") if isinstance(stdin, str) else stdin
-        r = subprocess.run(["git", *args], cwd=str(ROOT), input=data, capture_output=True, timeout=60)
+        r = subprocess.run(["git", *args], cwd=str(ROOT), input=data, capture_output=True, timeout=60,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return r.returncode, r.stdout.decode("utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError):
         return 127, ""

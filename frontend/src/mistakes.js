@@ -30,7 +30,7 @@ export function matchMistake(errorText) {
 /** Правила для системного сообщения: всегда-правила и подходящие по теме запроса. */
 export function mistakesBlock(request) {
   const req = String(request || '');
-  const picked = ENTRIES.filter((e) => e.scope === 'always'
+  const picked = (ENTRIES || []).filter((e) => e.scope === 'always'
     || ((e.scope === 'chat' || e.scope === 'dev') && e.keys && test(e.keys, req) && e.scope === 'chat'));
   if (!picked.length) return '';
   const lines = [];

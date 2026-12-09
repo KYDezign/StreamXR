@@ -1,0 +1,21 @@
+{
+    "title":  "Tauri v2 capabilities",
+    "id":  "tauri-v2",
+    "rules":  [
+                  {
+                      "probe":  "one-permission-source",
+                      "rule":  "single-permission-source",
+                      "must":  true,
+                      "clause":  "capabilities",
+                      "check":  "разрешения только в capabilities ядра"
+                  },
+                  {
+                      "probe":  "no-inline-bypass",
+                      "rule":  "no-policy-bypass",
+                      "must":  true,
+                      "clause":  "shell",
+                      "check":  "нет -ExecutionPolicy Bypass с inline-кодом"
+                  }
+              ],
+    "kind":  "platform"
+}

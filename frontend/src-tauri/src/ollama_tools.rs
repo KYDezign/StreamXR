@@ -79,26 +79,26 @@ fn b64enc(d: &[u8]) -> String {
     o
 }
 
-const CONCEPTS: &str = r"D:\XR\StreamXR\concepts";
-const VIEW: &str = r"D:\XR\StreamXR\view";
+fn runtime_folder(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
+    let base = match crate::data_dir_override() {
+        Some(path) => path,
+        None => app.path().app_data_dir().map_err(|error| error.to_string())?,
+    };
+    let path = base.join(name);
+    std::fs::create_dir_all(&path).map_err(|error| error.to_string())?;
+    Ok(path)
+}
 
 fn roots(app: &tauri::AppHandle) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = Vec::new();
-    let _ = std::fs::create_dir_all(CONCEPTS);
-    let _ = std::fs::create_dir_all(VIEW);
-    if let Ok(d) = app.path().app_data_dir() {
-        if let Ok(c) = d.canonicalize() { v.push(c); }
-    }
-    for p in [CONCEPTS, VIEW] {
-        if let Ok(c) = Path::new(p).canonicalize() { v.push(c); }
-    }
-    v
+    [runtime_folder(app, "view"), runtime_folder(app, "stream-core")]
+        .into_iter().filter_map(Result::ok).filter_map(|path| path.canonicalize().ok()).collect()
 }
 
 #[tauri::command]
-pub fn xr_view_read(app: tauri::AppHandle, path: String) -> Result<serde_json::Value, String> {
+pub fn xr_view_read(app: tauri::AppHandle, path: String, project_root: Option<String>) -> Result<serde_json::Value, String> {
     let p = Path::new(&path).canonicalize().map_err(|e| e.to_string())?;
-    if !roots(&app).iter().any(|r| p.starts_with(r)) {
+    let project_png = project_root.as_deref().and_then(|r| crate::files::project_png_dir(&app, r, false).ok());
+    if !(p.extension().is_some_and(|ext| ext == "png") && project_png.as_deref().is_some_and(|dir| p.parent() == Some(dir))) && !roots(&app).iter().any(|r| p.starts_with(r)) {
         return Err("Путь вне папок просмотра (concepts, view, данные приложения).".to_string());
     }
     let meta = std::fs::metadata(&p).map_err(|e| e.to_string())?;
@@ -114,10 +114,11 @@ pub fn xr_view_read(app: tauri::AppHandle, path: String) -> Result<serde_json::V
 }
 
 #[tauri::command]
-pub fn xr_concepts_list() -> Result<Vec<String>, String> {
-    let _ = std::fs::create_dir_all(CONCEPTS);
+pub fn xr_concepts_list(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    let concepts = runtime_folder(&app, "stream-core")?.join("knowledge").join("concepts");
+    std::fs::create_dir_all(&concepts).map_err(|error| error.to_string())?;
     let mut v: Vec<String> = Vec::new();
-    for e in std::fs::read_dir(CONCEPTS).map_err(|e| e.to_string())? {
+    for e in std::fs::read_dir(&concepts).map_err(|e| e.to_string())? {
         if let Ok(e) = e {
             let n = e.file_name().to_string_lossy().to_string();
             if n.to_lowercase().ends_with(".html") { v.push(n); }
@@ -128,10 +129,13 @@ pub fn xr_concepts_list() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub fn xr_view_latest() -> Result<Option<String>, String> {
-    let _ = std::fs::create_dir_all(VIEW);
+pub fn xr_view_latest(app: tauri::AppHandle, project_root: Option<String>) -> Result<Option<String>, String> {
+    let view = if let Some(root) = project_root.as_deref() {
+        let dir = crate::files::project_png_dir(&app, root, true)?;
+        dir
+    } else { runtime_folder(&app, "view")? };
     let mut best: Option<(std::time::SystemTime, String)> = None;
-    for e in std::fs::read_dir(VIEW).map_err(|e| e.to_string())? {
+    for e in std::fs::read_dir(&view).map_err(|e| e.to_string())? {
         if let Ok(e) = e {
             let n = e.file_name().to_string_lossy().to_string();
             let l = n.to_lowercase();

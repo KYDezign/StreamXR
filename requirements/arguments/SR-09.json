@@ -1,0 +1,13 @@
+{
+    "evidence":  [
+                     "cargo test ps_file_tests::powershell_runs_from_file"
+                 ],
+    "method":  "испытание",
+    "statement":  "Работа без обхода политики исполнения",
+    "version":  "0.20.3",
+    "requirement":  "SR-09",
+    "at":  "2026-12-07T10:52:02",
+    "clause":  "hull:7.3",
+    "argument":  "Все вызовы PowerShell выполняются из файла сценария с RemoteSigned; работоспособность подтверждена прямым вызовом функции ps.",
+    "result":  "passed"
+}

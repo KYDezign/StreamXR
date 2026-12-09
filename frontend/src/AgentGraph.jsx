@@ -80,7 +80,7 @@ export default function AgentGraph() {
   return (
     <div className="ag-wrap">
       <div className="ag-bar">
-        <input className="ag-search" placeholder="Найти агента или зону" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="ag-search" data-stream-action="fill" placeholder="Найти агента или зону" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="ghost" onClick={() => zoom(0.8)}>+</button>
         <button className="ghost" onClick={() => zoom(1.25)}>−</button>
         <button className="ghost" onClick={() => setVb({ x: 0, y: 0, w: W, h: H })}>Сброс</button>

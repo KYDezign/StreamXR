@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 export const ROLES = [
   { role: 'chat', label: 'Диалог и рассуждения', model: 'qwen3.5:9b' },
-  { role: 'code', label: 'Код и скрипты', model: 'devstral-small-2:24b' },
+  { role: 'code', label: 'Код и скрипты', model: 'qwen2.5-coder:14b' },
   { role: 'vision', label: 'Картинки и скриншоты', model: 'qwen3-vl:8b' },
   { role: 'embed', label: 'Поиск опыта (эмбеддинги)', model: 'bge-m3:latest' },
 ];
@@ -24,6 +24,7 @@ export function findIn(list, name) {
 export function roleFor(text) {
   const t = String(text || '');
   if (/скриншот|на картинке|изображени|\.png|\.jpg|посмотри на фото/i.test(t)) return 'vision';
+  if (/чертёж|чертеж|схем[ау]|размер|резервуар|blender|блендер|unreal|сцен[ау]|объект в сцен/i.test(t)) return 'code';
   if (/код|скрипт|функци|баг|ошибк|компил|python|rust|cargo|jsx|javascript|css|html/i.test(t)) return 'code';
   return 'chat';
 }

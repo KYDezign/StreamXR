@@ -64,7 +64,7 @@ export default function LocalSetup() {
   const rows = plan ? plan.rows : [];
   const capKey = installed.join('|');
   useEffect(() => { if (installed.length) refreshCaps(installed); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [capKey]);
-  const missing = rows.filter((r) => !r.installed && r.mode !== 'no');
+  const missing = (rows || []).filter((r) => !r.installed && r.mode !== 'no');
 
   function pull(tag) {
     setProg((s) => ({ ...s, [tag]: { line: 'старт…' } }));

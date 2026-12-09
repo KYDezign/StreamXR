@@ -1,6 +1,8 @@
 // Оркестратор СТРИМ: единая точка входа. Ядро раздаёт правила, доступы и роли рабочим моделям.
 import { invoke } from '@tauri-apps/api/core';
 
+// Инструкции загружаются из собственного профиля СТРИМа.
+
 const TTL = 60000;
 let cache = null;
 let at = 0;
@@ -40,9 +42,10 @@ export function sxTargets(text) {
   const t = String(text || '').toLowerCase();
   const out = [];
   const add = (x) => { if (!out.includes(x)) out.push(x); };
+  if (/б[эе]клог|backlog|зависимост[ьи].*задач|приоритет[а-яё]*\s+задач/i.test(t)) add('backlog');
   if (/unreal|ue5|актор|blueprint|\.umap|\.uasset|\b(?:ue|ue5)\b/.test(t)) add('unreal');
   if (/blender|блендер|меш|скульпт/.test(t)) add('blender');
-  if (/figma|фигм|макет|дизайн-систем/.test(t)) add('figma');
+  if (/figma|фигм|макет|дизайн-систем|ux\/ui|юзабил|пользовательск.*интерфейс|редизайн/.test(t)) add('figma');
   if (/powerpoint|презентац|слайд|word|excel|документ/.test(t)) add('office');
   if (/файл|папк|диск|репозитори|код|проект|скрипт|\.js|\.rs|\.py|\.jsx/.test(t)) add('files');
   if (/собер|сборк|тест|запусти|команд|терминал|cargo|npm/.test(t)) add('shell');
@@ -59,9 +62,15 @@ function pickAgents(reg, intent, targets) {
     if (a && !picked.includes(a)) picked.push(a);
   };
   if (targets.includes('figma')) {
+    take('roy-figma');
     take('ux-ui');
     take('figma');
+    if (intent === 'поиск' || intent === 'обучение') take('researcher');
+    if (intent === 'обучение') take('stream-model');
+    take('reviewer');
     take('verifier');
+    if (targets.includes('backlog')) take('backlog');
+    return core ? [core, ...picked] : picked;
   }
   targets.forEach((t) => take(t === 'files' ? 'analyst' : t === 'shell' ? 'builder' : t === 'web' ? 'researcher' : t));
   if (intent === 'разработка') { take('architect'); take('coder'); take('verifier'); }
@@ -71,22 +80,44 @@ function pickAgents(reg, intent, targets) {
   if (intent === 'презентация') take('office');
   if (intent === 'монтаж') take('montage');
   if (!picked.length) take('analyst');
-  const limit = picked.slice(0, 3);
+  const limit = targets.includes('figma') ? picked : picked.slice(0, 3);
   return core ? [core, ...limit] : limit;
 }
 
-function pickSkills(reg, text) {
+function pickSkills(reg, text, targets) {
   const t = String(text || '').toLowerCase();
-  return (reg.skills || [])
-    .filter((s) => s.enabled && (s.triggers || []).some((k) => k && t.includes(String(k).toLowerCase())))
-    .slice(0, 3);
+  const skills = (reg.skills || []).filter((s) => s.enabled);
+  const figma = targets.includes('figma') ? ['figma-spektr', 'figma-verified-action'].flatMap(id => skills.filter(s => s.id === id)) : [];
+  const matches = skills.filter((s) => !figma.includes(s) && s.id !== 'figma-verified-action'
+    && (!s.id.startsWith('blender-') || targets.includes('blender'))
+    && (s.triggers || []).some((k) => k && t.includes(String(k).toLowerCase())))
+    .sort((left, right) => Number(right.source === 'learned') - Number(left.source === 'learned')
+      || (right.updated || 0) - (left.updated || 0));
+  return [...figma, ...matches];
+}
+
+function isDeliveryRequest(text) {
+  const topic = String(text || '').toLowerCase();
+  return /\bdevops\b|девопс|\bnsis\b|сборк.{0,24}(?:tauri|rust)|(?:tauri|rust).{0,24}сборк/iu.test(topic) ||
+    /(?:проверь|провер|аудит|собер|подготов|выпуст|контрол|единый|свер).{0,50}(?:релиз|сборк|установщик|пайплайн)|(?:релиз|пайплайн|поставка).{0,40}(?:стрим|streamxr|tauri|фигм|figma)/iu.test(topic);
 }
 
 export function sxPlan(text, reg, toolsBy, ctx) {
   const intent = sxIntent(text);
-  const targets = sxTargets(text);
-  const agents = pickAgents(reg, intent, targets);
-  const skills = pickSkills(reg, text);
+  const targets = ctx?.internalOnly ? ['backlog'] : sxTargets(text);
+  const verified = (rows, ids, cap) => [...new Set(ids || [])].flatMap((id) => {
+    const match = (rows || []).find((row) => row.id === id && row.enabled);
+    return match ? [match] : [];
+  }).slice(0, cap);
+  const pipelineReview = !ctx?.internalOnly && isDeliveryRequest(text);
+  const chosen = verified(reg.agents, ctx?.selection?.agents, 7);
+  const assigned = chosen.length ? chosen : pickAgents(reg, intent, targets);
+  const agents = [...new Set([...verified(reg.agents, ['stream'], 1),
+    ...(pipelineReview ? verified(reg.agents, ['devops'], 1) : []), ...assigned])];
+  const topicSkills = pickSkills(reg, text, targets);
+  const proposedSkills = verified(reg.skills, ctx?.selection?.skills, 5)
+    .filter(({ id }) => !id.startsWith('blender-') || targets.includes('blender'));
+  const skills = ctx?.internalOnly ? [] : [...new Set([...topicSkills, ...proposedSkills])].slice(0, 5);
   const local = ctx && ctx.provider === 'ollama';
   const privacy = /приватн|секрет|не отправляй|локально только|без облака/i.test(String(text || ''));
   const worker = {
@@ -113,7 +144,10 @@ export function sxWorkerContext(plan, skillBodies) {
   plan.agents.forEach((a) => {
     L.push('- ' + a.name + ' [' + a.id + ']: ' + (a.mission || ''));
     (a.rules || []).slice(0, 6).forEach((r) => L.push('    * ' + r));
+    const body = String(a.instruction || '').trim();
+    if (body) L.push('    Инструкция роли:\n' + body.slice(0, ['devops', 'figma', 'ux-ui', 'roy', 'roy-figma'].includes(a.id) ? 1200 : 500));
   });
+  // Контекст инструмента добавляется после инструкций назначенных ролей.
   const keys = Object.keys(plan.names || {});
   if (keys.length) {
     L.push('Доступные инструменты (вызывать только их, имена копировать точно):');
@@ -123,12 +157,10 @@ export function sxWorkerContext(plan, skillBodies) {
     L.push('Разрешённые папки: ' + plan.roots.map((r) => (typeof r === 'string' ? r : r.path)).filter(Boolean).join('; '));
   }
   L.push('Запись и удаление — только с подтверждения пользователя. Вне разрешённых папок доступ запрашивается приложением.');
-  if (skillBodies && skillBodies.length) {
-    L.push('Навыки ядра по этой задаче:');
-    skillBodies.forEach((s) => L.push('### ' + s.name + '\n' + String(s.body || '').slice(0, 900)));
-  }
   L.push('Дай итог по факту: что сделано, что проверено, что осталось. Не выдумывай результаты и не суди по названиям папок.');
-  return L.join('\n').slice(0, 4200);
+  const learned = (skillBodies || []).map((s) => '### ' + s.name + '\n' + String(s.body || '').slice(0, 900));
+  return L.join('\n').slice(0, 6500)
+    + (learned.length ? '\nНавыки ядра по этой задаче:\n' + learned.join('\n') : '');
 }
 
 export function sxPlanLine(plan) {
@@ -137,18 +169,19 @@ export function sxPlanLine(plan) {
   return 'СТРИМ: задача «' + plan.intent + '» · агенты: ' + agents + ' · исполнитель: ' + plan.worker.provider + ' ' + (plan.worker.model || '') + skills + '. ' + plan.worker.reason;
 }
 
-export async function sxOrchestrate({ text, provider, model, toolsBy, roots, append }) {
-  const reg = await sxRegistry(false);
-  const plan = sxPlan(text, reg, toolsBy, { provider, model, roots });
+export async function sxOrchestrate({ text, provider, model, internalOnly = false, toolsBy, roots, append, registry, selection }) {
+  const reg = registry || await sxRegistry(false);
+  const plan = sxPlan(text, reg, toolsBy, { provider, model, roots, internalOnly, selection });
   const bodies = [];
   for (const s of plan.skills) {
     try {
       const body = await invoke('sx_skill_get', { id: s.id });
-      bodies.push({ name: s.name, body });
+      if (body) bodies.push({ id: s.id, name: s.name, body });
     } catch (e) { void e; }
   }
   if (typeof append === 'function') append({ role: 'system', content: sxPlanLine(plan) });
-  return { plan, context: sxWorkerContext(plan, bodies) };
+  const figmaSkill = bodies.find((s) => s.id === 'figma-spektr');
+  return { plan, context: sxWorkerContext(plan, (bodies || []).filter((s) => s !== figmaSkill)), figmaSkill };
 }
 
 export function sxVerdict({ plan, text, changed, error }) {

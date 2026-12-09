@@ -11,6 +11,7 @@ pub struct SxAgent {
     pub zone: String,
     pub mission: String,
     pub rules: Vec<String>,
+    pub instruction: String,
     pub prefer: String,
     pub connectors: Vec<String>,
     pub enabled: bool,
@@ -26,6 +27,7 @@ impl Default for SxAgent {
             zone: String::new(),
             mission: String::new(),
             rules: Vec::new(),
+            instruction: String::new(),
             prefer: "any".into(),
             connectors: Vec::new(),
             enabled: true,
@@ -93,7 +95,10 @@ fn sx_now() -> u64 {
 }
 
 fn sx_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    let base = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let base = match crate::data_dir_override() {
+        Some(dir) => dir,
+        None => app.path().app_data_dir().map_err(|e| e.to_string())?,
+    };
     let dir = base.join("stream-core");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
@@ -127,6 +132,7 @@ const SEED: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
     ("unreal", "Unreal Engine", "редактор", "Работает со сценой и ассетами через MCP.", "Остановить PIE перед записью.|Записи по одной.|Копия карты перед удалением.", "cloud", "unreal"),
     ("blender", "Blender", "редактор", "Работает со сценой Blender через MCP.", "Проверить загрузку аддона.|Записи по одной с проверкой результата.", "any", "blender"),
     ("figma", "Figma", "дизайн", "Читает макеты, переменные и компоненты.", "Чтение свободно, запись с разрешения.|Не выдумывать имена компонентов.", "any", "figma"),
+    ("roy", "РОЙ", "подготовка", "Готовит контекст, проверенные решения и инструкции для UX, Figma и проверки.", "Роль — инструкция модели, не отдельный процесс.|Сначала факты из проекта и UI Kit.|Для СТРИМа не смешивать СПЕКТР.|Передать проверяющим критерии сценария и состояния.", "local", "figma"),
     ("office", "Документы", "офис", "Готовит документы и презентации.", "PowerPoint подключается последним.|Двоичные форматы через профильный инструмент.", "any", "office"),
     ("backlog", "Бэклог", "план", "Ведёт задачи, приоритеты и точку продолжения.", "Одна группа задач за раз.|Не начинать новое до подтверждения.", "local", "files"),
     ("repo-hygiene", "Чистота", "гигиена", "Убирает мусор в карантин, ничего не удаляет навсегда.", "Сомнительное не трогать.|Всегда оставлять манифест.", "local", "files,shell"),
@@ -136,9 +142,31 @@ const SEED: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
     ("montage", "Монтаж", "медиа", "Собирает проморолики и раскадровки.", "Сначала сценарий, потом сборка.", "any", "files"),
 ];
 
-fn sx_seed(dir: &std::path::Path) -> Result<(), String> {
+pub(crate) fn sx_seed(dir: &std::path::Path) -> Result<(), String> {
     let marker = dir.join(".seeded");
     if marker.exists() {
+        let mut existing: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+        if !existing.iter().any(|agent| agent.id == "roy") {
+            existing.push(SxAgent {
+                id: "roy".into(),
+                name: "РОЙ".into(),
+                zone: "подготовка".into(),
+                mission: "Готовит контекст, проверенные решения и инструкции для UX, Figma и проверки.".into(),
+                rules: vec![
+                    "Роль — инструкция модели, не отдельный процесс.".into(),
+                    "Сначала факты из проекта и UI Kit.".into(),
+                    "Для СТРИМа не смешивать СПЕКТР.".into(),
+                    "Передать проверяющим критерии сценария и состояния.".into(),
+                ],
+                prefer: "local".into(),
+                instruction: String::new(),
+                connectors: vec!["figma".into()],
+                enabled: true,
+                builtin: true,
+                updated: sx_now(),
+            });
+            sx_write(&dir.join("agents.json"), &existing)?;
+        }
         return Ok(());
     }
     let mut list: Vec<SxAgent> = Vec::new();
@@ -149,6 +177,7 @@ fn sx_seed(dir: &std::path::Path) -> Result<(), String> {
             zone: (*zone).into(),
             mission: (*mission).into(),
             rules: rules.split('|').map(|s| s.to_string()).collect(),
+            instruction: String::new(),
             prefer: (*prefer).into(),
             connectors: conns.split(',').filter(|s| !s.is_empty()).map(|s| s.to_string()).collect(),
             enabled: true,
@@ -252,6 +281,7 @@ pub fn sx_agent_import(app: tauri::AppHandle, id: String, name: String, text: St
         zone: "импорт".into(),
         mission,
         rules,
+        instruction: text,
         prefer: "any".into(),
         connectors: Vec::new(),
         enabled: true,
@@ -316,44 +346,94 @@ pub fn sx_model_save(app: tauri::AppHandle, model: SxModel) -> Result<(), String
 
 #[tauri::command]
 pub fn sx_skills(app: tauri::AppHandle) -> Result<Vec<SxSkill>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
-    Ok(sx_read(&dir.join("skills.json")))
+    let index = dir.join("skills.json");
+    let mut skills: Vec<SxSkill> = if index.exists() {
+        let json = std::fs::read_to_string(&index).map_err(|e| e.to_string())?;
+        serde_json::from_str(&json).map_err(|e| e.to_string())?
+    } else {
+        Vec::new()
+    };
+    let marker = dir.join(".seeded-figma-skill");
+    if !marker.exists() {
+        if !skills.iter().any(|s| s.id == "figma-spektr") {
+            let folder = dir.join("skills");
+            std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+            let body = folder.join("figma-spektr.md");
+            if !body.exists() {
+                std::fs::write(body, include_str!("../../../skills/figma-spektr/SKILL.md"))
+                    .map_err(|e| e.to_string())?;
+            }
+            skills.push(SxSkill {
+                id: "figma-spektr".into(),
+                name: "Figma и UX/UI".into(),
+                triggers: ["figma", "фигм", "макет", "ux/ui", "редизайн"].map(str::to_owned).to_vec(),
+                source: "встроенный".into(),
+                ..SxSkill::default()
+            });
+            sx_write(&index, &skills)?;
+        }
+        std::fs::write(marker, b"1").map_err(|e| e.to_string())?;
+    }
+    Ok(skills)
 }
 
 #[tauri::command]
 pub fn sx_skill_get(app: tauri::AppHandle, id: String) -> Result<String, String> {
     let dir = sx_root(&app)?;
-    let p = dir.join("skills").join(format!("{id}.md"));
+    let p = skill_path(&dir, &id)?;
     Ok(std::fs::read_to_string(p).unwrap_or_default())
 }
 
+fn skill_path(dir: &std::path::Path, id: &str) -> Result<std::path::PathBuf, String> {
+    if id.is_empty() || id.len() > 120 || id.starts_with('.')
+        || id.contains("..") || !id.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err("Некорректный идентификатор навыка.".into());
+    }
+    Ok(dir.join("skills").join(format!("{id}.md")))
+}
+
 #[tauri::command]
-pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String) -> Result<Vec<SxSkill>, String> {
+pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String, create_only: Option<bool>) -> Result<Vec<SxSkill>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
-    let mut list: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
+    let index = dir.join("skills.json");
+    let mut list: Vec<SxSkill> = if index.exists() {
+        serde_json::from_slice(&std::fs::read(&index).map_err(|e| e.to_string())?).map_err(|e| format!("Не удалось прочитать реестр навыков: {e}"))?
+    } else { Vec::new() };
+    if create_only == Some(true) && list.iter().any(|existing| existing.id == skill.id) {
+        return Err("Этот навык уже сохранён. Существующая версия доступна в ядре.".into());
+    }
     let mut s = skill;
     if s.id.trim().is_empty() {
         s.id = format!("skill-{}", sx_now());
     }
     s.id = s.id.trim().to_string();
     s.updated = sx_now();
+    let path = skill_path(&dir, &s.id)?;
     let sd = dir.join("skills");
     std::fs::create_dir_all(&sd).map_err(|e| e.to_string())?;
-    std::fs::write(sd.join(format!("{}.md", s.id)), body).map_err(|e| e.to_string())?;
+    crate::core_store::atomic(&path, body.as_bytes())?;
     match list.iter_mut().find(|x| x.id == s.id) {
         Some(x) => *x = s,
         None => list.push(s),
     }
-    sx_write(&dir.join("skills.json"), &list)?;
+    crate::core_store::atomic(&index, &serde_json::to_vec_pretty(&list).map_err(|e| e.to_string())?)?;
     Ok(list)
 }
 
 #[tauri::command]
 pub fn sx_skill_remove(app: tauri::AppHandle, id: String) -> Result<Vec<SxSkill>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
+    let path = skill_path(&dir, &id)?;
     let mut list: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
     list.retain(|x| x.id != id);
-    let _ = std::fs::remove_file(dir.join("skills").join(format!("{id}.md")));
+    if path.exists() {
+        std::fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
     sx_write(&dir.join("skills.json"), &list)?;
     Ok(list)
 }
@@ -388,8 +468,15 @@ pub fn sx_core_info(app: tauri::AppHandle) -> Result<serde_json::Value, String> 
     let agents: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
     let skills: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
     let decisions = std::fs::read_to_string(dir.join("decisions.jsonl")).unwrap_or_default();
+    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     Ok(serde_json::json!({
         "path": dir.to_string_lossy(),
+        "version": app.package_info().version.to_string(),
+        "executable": executable.to_string_lossy(),
+        "agentsPath": dir.join("agents.json").to_string_lossy(),
+        "skillsPath": dir.join("skills").to_string_lossy(),
+        "journalPath": crate::journal_path(&app)?.to_string_lossy(),
+        "decisionsPath": dir.join("decisions.jsonl").to_string_lossy(),
         "agents": agents.len(),
         "agentsOn": agents.iter().filter(|a| a.enabled).count(),
         "skills": skills.len(),

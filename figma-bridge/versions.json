@@ -1,0 +1,52 @@
+{
+  "0.11.3": {
+    "code.js": "f274d26e8c8719b8c0b68fb3d4c2d0e8eb6606bc5b9f1a9c7b7773ed40e11137",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "5da59047907d133af33230d0c44691af9c825c9f571e1619b7ca2ec8e6722a34"
+  },
+  "0.11.4": {
+    "code.js": "e110640fa441ce0eabf285b4a949e9e16fa6330de222ba1e58f936e5b0874e96",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "987f5f4fc4a582077f4c82ea35885f2baedd772059e0877033e873fe9ba13fae"
+  },
+  "0.11.5": {
+    "code.js": "6b3bf1f15f29cfa266e4be106adcb8579d6151a27672cbcd4e981d61cf84dfef",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "ce0c9a9bb0ba9097f563cb2a301abc7ce23bb32846c755becfabb7eff1ad71bf"
+  },
+  "0.11.6": {
+    "code.js": "d4eb158ab9307d36803bfc38cb979e174f8235be0fd3b0c0a49ee78464c3bb3b",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "4683461a7630629680eec3e4d9194c3764ee28b328cca99b47e99071e02ea5c9"
+  },
+  "0.11.7": {
+    "code.js": "d7f7492fb244ecda0fa492e54b30682b84da3a2a6421a311b58c8008df06b0da",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "e0c14a6057fbabc38c58830cedfda25d42269107930bca63e1aef38a2ae73d2f"
+  },
+  "0.11.8": {
+    "code.js": "de55462f2c215bba7d37ff4bc45aab9062337974fc1ed2d75155e8c47f9a9143",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "95fe740b68d9097b24a078220359d6b6ec0484da2e6e0c3db1cdfe6a4b3a82b5"
+  },
+  "0.11.9": {
+    "code.js": "4843694862e617ae723eba5f2d0b7c283bf7d999da4ed7061378d82220eca957",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "a033d18852074039c63dbc7a3ff79ea4769a1dc71e573dcb09c4375f34c0ee03"
+  },
+  "0.12.0": {
+    "code.js": "e1a4e2c27fb10aa99a1c95164ea950f7dbc4053a8ea810b10760483ab58c2454",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "ae8a2d9b5c4db4ab08eec040eddd4c025d82e51a6adf124aa4011a027be80b8a"
+  },
+  "0.13.0": {
+    "code.js": "7cbe7bb2a4fe11655dbfb8e6be572d791c9214f44f69b7b12b34c976c6203a01",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "9a5f59174a9db87904ceb4f48dbe5d5d53b5cd3fc36a6591cc7a6360dac657ed"
+  },
+  "0.14.0": {
+    "code.js": "cf1f5168eb11147b5141c23f8292991898e901df33ad8a07e039c752191a878a",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "1c6297fc73fce99a409d8bbc634738849aff37f1b5ef2cfc6679bf41f1befc2e"
+  }
+}

@@ -1,0 +1,63 @@
+{
+    "title":  "RAMI 4.0",
+    "id":  "gost-r-59799-2021",
+    "rules":  [
+                  {
+                      "probe":  "no-http-roundtrip",
+                      "rule":  "adjacent-layers-only",
+                      "must":  true,
+                      "clause":  "5.2.1",
+                      "check":  "нет вызова через два и более уровня"
+                  },
+                  {
+                      "probe":  "offline-capable",
+                      "rule":  "encapsulation",
+                      "must":  true,
+                      "clause":  "6.1.9",
+                      "check":  "ядро работает без внешней сети и без внешнего ИИ"
+                  },
+                  {
+                      "probe":  "single-id",
+                      "rule":  "unique-asset-id",
+                      "must":  true,
+                      "clause":  "6.1.3",
+                      "check":  "один ID связывает актив и оболочку"
+                  },
+                  {
+                      "probe":  "state-readable",
+                      "rule":  "state-model",
+                      "must":  true,
+                      "clause":  "6.1.10",
+                      "check":  "состояние читается по единой модели"
+                  },
+                  {
+                      "probe":  "one-manifest",
+                      "rule":  "single-admin-shell",
+                      "must":  true,
+                      "clause":  "6.2.7",
+                      "check":  "один манифест и один диспетчер"
+                  },
+                  {
+                      "probe":  "no-eval",
+                      "rule":  "security-by-design",
+                      "must":  true,
+                      "clause":  "6.1.6",
+                      "check":  "нет произвольного исполнения кода"
+                  },
+                  {
+                      "probe":  "submodels-present",
+                      "rule":  "submodels",
+                      "must":  true,
+                      "clause":  "6.2.4",
+                      "check":  "знания в частных моделях с заголовком и телом"
+                  },
+                  {
+                      "probe":  "single-gateway",
+                      "rule":  "least-privilege",
+                      "must":  true,
+                      "clause":  "6.1.5",
+                      "check":  "права выдаёт ядро, deny-by-default"
+                  }
+              ],
+    "kind":  "reference-architecture"
+}

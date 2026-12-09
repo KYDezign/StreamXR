@@ -1,0 +1,84 @@
+{
+    "forbiddenAlways":  [
+                            "self-grant",
+                            "prod-code-merge-without-review",
+                            "security-policy-change",
+                            "data-access-outside-policy"
+                        ],
+    "audit":  "каждый запрос и каждый отказ журналируется в core/gate-audit.jsonl",
+    "schema":  2,
+    "issuer":  "stream-core",
+    "actors":  [
+                   {
+                       "denied":  [
+
+                                  ],
+                       "id":  "operator",
+                       "grants":  [
+                                      "*"
+                                  ],
+                       "kind":  "human"
+                   },
+                   {
+                       "denied":  [
+                                      "figma.eval",
+                                      "shell.grant"
+                                  ],
+                       "id":  "app-agent",
+                       "grants":  [
+                                      "figma.read",
+                                      "figma.write.scoped",
+                                      "figma.exam.apply",
+                                      "figma.exam.observe"
+                                  ],
+                       "kind":  "internal-ui"
+                   },
+                   {
+                       "denied":  [
+                                      "figma.eval",
+                                      "shell.grant"
+                                  ],
+                       "id":  "figma-bridge",
+                       "grants":  [
+                                      "figma.read",
+                                      "figma.exam.apply",
+                                      "figma.exam.observe",
+                                      "figma.write.scoped"
+                                  ],
+                       "kind":  "editor-plugin"
+                   },
+                   {
+                       "denied":  [
+                                      "core.write",
+                                      "shell.grant",
+                                      "figma.eval"
+                                  ],
+                       "id":  "local-model",
+                       "grants":  [
+                                      "core.read",
+                                      "core.propose"
+                                  ],
+                       "kind":  "llm"
+                   },
+                   {
+                       "denied":  [
+                                      "shell.grant",
+                                      "figma.eval",
+                                      "figma.write.scoped",
+                                      "net.external"
+                                  ],
+                       "id":  "course-worker",
+                       "grants":  [
+                                      "core.read",
+                                      "core.write.learning",
+                                      "figma.read",
+                                      "figma.exam.apply",
+                                      "figma.exam.observe"
+                                  ],
+                       "kind":  "internal"
+                   }
+               ],
+    "clause":  "gost:6.1.5 + tauri:capabilities",
+    "default":  "deny",
+    "fallback":  "встроенный реестр в бинарнике, если файл недоступен (gost:6.1.9)"
+}

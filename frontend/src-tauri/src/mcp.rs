@@ -427,6 +427,22 @@ pub async fn mcp_call(
         )
         .await?;
 
+    mcp_result_text(&result)
+}
+
+#[cfg(test)]
+mod mcp_result_tests {
+    use super::*;
+    #[test]
+    fn structured_receipts_survive_when_the_tool_omits_legacy_text() {
+        let data = json!({"object_id":"item7","remaining":2});
+        assert_eq!(mcp_result_text(&json!({"structuredContent":data})).unwrap(), data.to_string());
+        assert!(mcp_result_text(&json!({"isError":true,"structuredContent":data})).is_err());
+        assert_eq!(mcp_result_text(&json!({"structuredContent":data,"content":[{"type":"text","text":"known format"}]})).unwrap(), "known format");
+    }
+}
+
+fn mcp_result_text(result: &Value) -> Result<String, String> {
     let text = result
         .get("content")
         .and_then(|c| c.as_array())
@@ -438,6 +454,10 @@ pub async fn mcp_call(
                 .join("\n")
         })
         .unwrap_or_default();
+
+    let text = if text.trim().is_empty() {
+        result.get("structuredContent").filter(|v| !v.is_null()).map(Value::to_string).unwrap_or(text)
+    } else { text };
 
     if result
         .get("isError")

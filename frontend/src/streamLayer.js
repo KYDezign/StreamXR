@@ -90,7 +90,7 @@ async function semanticSimilar(text, cases, model, { good = 3, bad = 2, min = 0.
     .sort((a, b) => b.t - a.t)
     .slice(0, maxCases);
   if (pool.length === 0) return { good: [], bad: [], pool: 0 };
-  const need = pool.filter((c) => !vecs.has(keyOf(model, c)));
+  const need = (pool || []).filter((c) => !vecs.has(keyOf(model, c)));
   const texts = [text, ...need.map((c) => String(c.text).slice(0, 1000))];
   const out = await withTimeout(invoke('local_embed', { model, texts }), 45000);
   if (!Array.isArray(out) || out.length !== texts.length) throw new Error('неверный ответ эмбеддингов');
@@ -101,8 +101,8 @@ async function semanticSimilar(text, cases, model, { good = 3, bad = 2, min = 0.
     .filter((x) => x.s >= min)
     .sort((a, b) => b.s - a.s);
   return {
-    good: scored.filter(({ c }) => isGood(c) && !isBad(c)).slice(0, good).map((x) => x.c),
-    bad: scored.filter(({ c }) => isBad(c)).slice(0, bad).map((x) => x.c),
+    good: (scored || []).filter(({ c }) => isGood(c) && !isBad(c)).slice(0, good).map((x) => x.c),
+    bad: (scored || []).filter(({ c }) => isBad(c)).slice(0, bad).map((x) => x.c),
     pool: pool.length,
   };
 }

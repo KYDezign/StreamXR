@@ -31,7 +31,7 @@ export default function ControlTree() {
     try { setEvents(await invoke('journal_read', { limit: 3000 })); } catch (e) { void e; }
     try { setKnown(await invoke('sx_agents').catch(() => [])); } catch (e) { void e; }
     try {
-      const raw = strip(await invoke('fs_call', { tool: 'fs_read', arguments: { path: 'D:/XR/StreamXR/backlog.json', max_lines: 4000 } }));
+      const raw = await invoke('sx_project_read', { projectRoot: 'project:streamxr', name: 'backlog.json' });
       const tasks = (JSON.parse(raw).tasks || []).filter((t) => t.status === 'doing' || t.status === 'todo');
       setQueue(tasks);
     } catch (e) { setQueue([]); }
@@ -80,7 +80,7 @@ export default function ControlTree() {
             </span>
           )}
           {acts[id] && (
-            <button className="ghost" style={{ fontSize: 10.5, padding: '1px 8px' }} onClick={() => setOpen((o) => ({ ...o, [id]: !o[id] }))}>
+            <button className="ghost" style={{ fontSize: 10.5, padding: '1px 8px' }} data-stream-action="click" onClick={() => setOpen((o) => ({ ...o, [id]: !o[id] }))}>
               {open[id] ? 'скрыть' : 'что делал'}
             </button>
           )}
@@ -114,7 +114,7 @@ export default function ControlTree() {
         </span>
       </div>
       {PHASES.map(([phase, ids]) => {
-        const present = ids.filter((id) => knownIds.has(id) || stats[id] || queuedZones[id] || active.has(id));
+        const present = (ids || []).filter((id) => knownIds.has(id) || stats[id] || queuedZones[id] || active.has(id));
         return (
           <div key={phase} style={{ marginTop: 12 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: '#22d3ee', marginLeft: 12 }}>└─ {phase}</div>

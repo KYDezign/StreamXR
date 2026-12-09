@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SKIP = {'node_modules', 'target', '.venv', 'venv', 'legacy', 'dist', '__pycache__', 'gen', 'release', '.git'}
+SKIP = {'work', '.stream_backup', '.warden_backups', 'logs', '.quarantine', 'audit', 'diag', 'sessions', 'patches', 'build', 'node_modules', 'target', '.venv', 'venv', 'legacy', 'dist', '__pycache__', 'gen', 'release', '.git'}
 SELF = {'verify_python.py', 'check_project.py'}
 FENCE = '`' * 3
 ARTIFACTS = ('Sorry:', 'Traceback (most recent call last)', '[Результаты инструментов',
@@ -212,7 +212,10 @@ RULES = [
 
 
 def project_files():
-    return sorted(p for p in ROOT.rglob('*.py') if not any(x in SKIP for x in p.parts))
+    # Test profiles in work/ can contain historical source snapshots from the app.
+    return sorted(p for p in ROOT.rglob('*.py')
+                  if p.relative_to(ROOT).parts[0] != 'work'
+                  and not any(x in SKIP for x in p.relative_to(ROOT).parts[:-1]))
 
 
 def check(path):

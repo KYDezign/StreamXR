@@ -37,12 +37,12 @@ export default function ScreenPanel() {
   return (
     <div>
       <p>
-        Шаг 1 — «глаза»: снимки экранов. Управление мышью появится на шаге 2.
+        Выберите дисплей Windows для снимка. Локальный помощник может получить PNG через streamxr.exe --screen-png «путь к новому файлу» [ID дисплея].
       </p>
       <div className="row">
         <button onClick={list} disabled={!!busy}>{busy === 'list' ? 'Обновляю…' : 'Обновить список'}</button>
         <button className="ghost" onClick={selfcheck} disabled={!!busy}>
-          {busy === 'self' ? 'Снимаю…' : 'Снимок StreamXR (самодиагностика)'}
+          {busy === 'self' ? 'Снимаю…' : 'Снять основной дисплей'}
         </button>
       </div>
       {err && <div className="note">{err}</div>}

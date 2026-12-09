@@ -27,21 +27,16 @@ export default function WebLabPanel() {
     let alive = true;
     (async () => {
       try {
-        const list = await invoke('fs_call', { tool: 'fs_list', arguments: { path: 'D:/XR/StreamXR', depth: 1 } });
-        const htmls = (list || []).filter((f) => String(f.name || f.path || '').endsWith('.html'));
+        const list = await invoke('sx_knowledge_list', { query: '.html' });
         const add = [];
-        for (const f of htmls.slice(0, 12)) {
-          const p = f.path || ('D:/XR/StreamXR/' + f.name);
-          try {
-            const raw = await invoke('fs_call', { tool: 'fs_read', arguments: { path: p, max_lines: 4000 } });
-            const body = String(raw).replace(/^\s*\d+:\s?/gm, '');
-            if (body.indexOf('<html') >= 0 || body.indexOf('<!DOCTYPE') >= 0) add.push({ id: 'auto-' + f.name, name: f.name, html: body, src: 'auto', t: Date.now() });
-          } catch (e) {}
+        for (const f of list.slice(0, 12)) {
+          const doc = await invoke('sx_knowledge_read', { path: f.path, maxLines: 1000 });
+          if (doc.encoding === 'text') add.push({ id: 'auto-' + f.path, name: f.path, html: doc.content, src: 'core', t: Date.now() });
         }
         if (alive && add.length) {
           setConcepts((cur) => {
             const have = new Set(cur.map((c) => c.name));
-            const next = cur.concat(add.filter((a) => !have.has(a.name)));
+            const next = cur.concat((add || []).filter((a) => !have.has(a.name)));
             localStorage.setItem('sx-concepts', JSON.stringify(next));
             return next;
           });
@@ -52,7 +47,7 @@ export default function WebLabPanel() {
   }, []);
 
   const openConcept = (c) => { setSrcDoc(c.html); setSrc(''); setNote('Концепт: ' + c.name); };
-  const delConcept = (id) => save(concepts.filter((c) => c.id !== id));
+  const delConcept = (id) => save((concepts || []).filter((c) => c.id !== id));
   const exportConcept = (c) => {
     const b = new Blob([c.html], { type: 'text/html;charset=utf-8' });
     const u = URL.createObjectURL(b); const a = document.createElement('a');

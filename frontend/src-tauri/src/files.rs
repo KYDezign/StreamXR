@@ -227,6 +227,38 @@ pub async fn fs_root_set_write(
 
 // ---------- проверка пути ----------
 
+pub(crate) fn project_png_dir(app: &AppHandle, project: &str, create: bool) -> Result<PathBuf, String> {
+    if !std::path::Path::new(project).is_absolute() { return Err("У проекта нет выбранной рабочей папки.".into()); }
+    let access = resolve(app, project, true)?;
+    if !access.path.is_dir() || (create && !access.write) { return Err("Для PNG нужна доступная рабочая папка проекта.".into()); }
+    png_export_dir(access.path, create)
+}
+
+pub(crate) fn reference_png_dir(app: &AppHandle, project: &str, create: bool) -> Result<PathBuf, String> {
+    if !project.is_empty() {
+        return project_png_dir(app, project, create);
+    }
+    let profile = data_dir(app)?.canonicalize().map_err(|e| e.to_string())?;
+    png_export_dir(profile, create)
+}
+
+fn png_export_dir(mut dir: PathBuf, create: bool) -> Result<PathBuf, String> {
+    for part in ["artifacts", "streamxr", "figma"] {
+        let next = dir.join(part);
+        if create {
+            match fs::create_dir(&next) {
+                Ok(()) => (),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        let canonical = fs::canonicalize(&next).map_err(|e| e.to_string())?;
+        if canonical != next || !canonical.is_dir() { return Err("Каталог артефактов выходит за пределы папки проекта.".into()); }
+        dir = canonical;
+    }
+    Ok(dir)
+}
+
 struct Resolved {
     path: PathBuf,
     root_path: PathBuf,
@@ -336,7 +368,7 @@ fn cut_chars(s: String, max: usize) -> String {
 
 // ---------- описание инструментов ----------
 
-fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value {
+pub fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value {
     json!({
         "name": name,
         "description": description,
@@ -413,6 +445,17 @@ pub async fn fs_call(
     arguments: Option<Value>,
 ) -> Result<String, String> {
     let a = arguments.unwrap_or_else(|| json!({}));
+    // Автономность продукта: файловые инструменты не меняют ядро, права, сборку и плагины самого СТРИМа.
+    if matches!(tool.as_str(), "fs_edit" | "fs_write" | "fs_delete" | "fs_mkdir") {
+        if let Some(path) = a.get("path").and_then(|v| v.as_str()) {
+            if crate::core_policy::guards_self(path) {
+                audit(&app, &format!("policy_deny {} {}", tool, path));
+                return Err(format!(
+                    "Файл защищён политикой автономности: {path}. Ядро, права и сборку меняет только оператор через релизный процесс."
+                ));
+            }
+        }
+    }
     match tool.as_str() {
         "fs_roots" => t_roots(&app),
         "fs_list" => t_list(&app, &a),
@@ -427,6 +470,10 @@ pub async fn fs_call(
     }
 }
 
+/// Разрешённые папки для поиска проектов редакторов.
+pub fn granted_roots(app: &AppHandle) -> Vec<String> {
+    load_roots(app).map(|list| list.into_iter().map(|r| r.path).collect()).unwrap_or_default()
+}
 fn t_roots(app: &AppHandle) -> Result<String, String> {
     let roots = load_roots(app)?;
     if roots.is_empty() {
@@ -680,21 +727,44 @@ fn backup(app: &AppHandle, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| "Некорректный путь.".to_string())?;
-    let name = path
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let tmp = parent.join(format!(".{}.streamxr.tmp", name));
-    fs::write(&tmp, content).map_err(|e| format!("Не удалось записать файл: {e}"))?;
-    if let Err(e) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(format!("Не удалось заменить файл: {e}"));
+fn write_atomic(path: &Path, content: &str, replace: bool) -> Result<(), String> {
+    let parent = path.parent().ok_or("Некорректный путь.")?;
+    let mut pending = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+    pending.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+    pending.as_file().sync_all().map_err(|e| e.to_string())?;
+    if replace { pending.persist(path) } else { pending.persist_noclobber(path) }
+        .map_err(|e| format!("Не удалось сохранить файл: {e}"))?;
+    verify_file_content(path, content.as_bytes()).map_err(|e| format!("Файл записан, нужна сверка текущего содержимого: {e}"))
+}
+
+fn verify_file_content(path: &Path, expected: &[u8]) -> std::io::Result<()> {
+    let mut file = fs::File::open(path)?;
+    let mut buffer = [0u8; 32 * 1024];
+    let mismatch = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Содержимое файла изменилось");
+    for chunk in expected.chunks(buffer.len()) {
+        file.read_exact(&mut buffer[..chunk.len()])?;
+        if &buffer[..chunk.len()] != chunk { return Err(mismatch()); }
     }
+    if file.read(&mut buffer[..1])? != 0 { return Err(mismatch()); }
     Ok(())
+}
+
+#[cfg(test)]
+mod verified_file_tests {
+    use super::*;
+    #[test]
+    fn readback_matches_disk_and_concurrent_create_preserves_first_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("result.txt");
+        let data = "й".repeat(40000);
+        write_atomic(&path, &data, false).unwrap();
+        assert!(write_atomic(&path, "other", false).is_err());
+        verify_file_content(&path, data.as_bytes()).unwrap();
+        assert!(verify_file_content(&path, &data.as_bytes()[..32]).is_err());
+        assert!(verify_file_content(&path, b"other").is_err());
+        write_atomic(&path, "", true).unwrap();
+        verify_file_content(&path, b"").unwrap();
+    }
 }
 
 fn t_edit(app: &AppHandle, a: &Value) -> Result<String, String> {
@@ -725,7 +795,7 @@ fn t_edit(app: &AppHandle, a: &Value) -> Result<String, String> {
         ));
     }
     backup(app, &r.path)?;
-    write_atomic(&r.path, &text.replacen(old.as_str(), new.as_str(), 1))?;
+    write_atomic(&r.path, &text.replacen(old.as_str(), new.as_str(), 1), true)?;
     audit(app, &format!("edit {}", shown(&r.path)));
     Ok(format!("Изменён {}. Копия сохранена.", shown(&r.path)))
 }
@@ -753,7 +823,7 @@ fn t_write(app: &AppHandle, a: &Value) -> Result<String, String> {
         }
         backup(app, &r.path)?;
     }
-    write_atomic(&r.path, &content)?;
+    write_atomic(&r.path, &content, exists)?;
     audit(app, &format!("write {} exists={}", shown(&r.path), exists));
     Ok(format!(
         "{} {} ({}).",

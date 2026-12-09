@@ -1,0 +1,1438 @@
+//! Обнаружение редакторов в Windows и локальные реле их мостов.
+//! Пути установок не хранятся: они читаются из реестра uninstall, каталогов
+//! программ на всех дисках и PATH. В конфигурации остаются только имена файлов
+//! и схема запуска, поэтому находится любой редактор, а подключается тот, у кого есть мост.
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub const BLENDER_PORT: u16 = 8767;
+pub const UE_PORT: u16 = 8768;
+const HEADER_END: [u8; 4] = [13, 10, 13, 10];
+
+const UNINSTALL_PS: &str = r#"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); =@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'); Get-ItemProperty  -ErrorAction SilentlyContinue | Where-Object { .InstallLocation -or .DisplayIcon } | Select-Object DisplayName,InstallLocation,DisplayIcon,DisplayVersion | ConvertTo-Json -Compress"#;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    pub editor: String,
+    pub exe: PathBuf,
+    pub version: String,
+    pub origin: String,
+}
+
+/// Конфигурация мостов: имена файлов и схема запуска. Путей установки здесь нет.
+pub fn known_editors() -> Vec<Value> {
+    let mut list: Vec<Value> = serde_json::from_str(r#"[
+      {"id":"figma","name":"Figma Desktop","exe_names":["Figma.exe"],"exe_rel":[],"launch":[],"bridge":"","port":8765,
+       "download":"https://www.figma.com/downloads/","vendor":"Figma",
+       "tools":["figma_session","figma_tree","figma_capabilities","figma_design_context","figma_token_snapshot","figma_create","figma_update"],
+       "write_tools":["figma_create","figma_update"]},
+      {"id":"blender","name":"Blender","exe_names":["blender.exe"],"exe_rel":[],"launch":["--python","{bridge}"],"bridge":"blender-bridge/init_blender.py","port":8767,
+       "download":"https://www.blender.org/download/","vendor":"Blender Foundation",
+       "tools":["blender_session","blender_tree","blender_object_info","blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_stats","blender_select"],
+       "write_tools":["blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_select"]},
+      {"id":"unreal","name":"Unreal Engine","exe_names":["UnrealEditor.exe"],"exe_rel":["Engine/Binaries/Win64/UnrealEditor.exe"],"launch":["-ExecutePythonScript={bridge}"],"bridge":"unreal-bridge/init_unreal.py","port":8768,
+       "download":"https://www.unrealengine.com/download","vendor":"Epic Games",
+       "tools":["ue_session","ue_tree","ue_actor_info","ue_spawn","ue_update","ue_delete","ue_asset_list","ue_asset_import","ue_material","ue_mesh_info","ue_level","ue_sequence","ue_render","ue_lighting","ue_telemetry","ue_pie","ue_select"],
+       "write_tools":["ue_spawn","ue_update","ue_delete","ue_asset_import","ue_material","ue_level","ue_sequence","ue_render","ue_lighting","ue_pie","ue_select"]}
+    ]"#).expect("конфигурация плагинов повреждена");
+    if let Some(path) = registry_file() {
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            if let Ok(Value::Array(extra)) = serde_json::from_str::<Value>(&raw) {
+                for item in extra {
+                    let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    if id.is_empty() { continue; }
+                    match list.iter_mut().find(|e| e["id"].as_str() == Some(id.as_str())) {
+                        Some(existing) => {
+                            if let (Some(base), Some(add)) = (existing.as_object_mut(), item.as_object()) {
+                                for (k, v) in add { base.insert(k.clone(), v.clone()); }
+                            }
+                        }
+                        None => list.push(item),
+                    }
+                }
+            }
+        }
+    }
+    list
+}
+
+fn registry_file() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join("data").join("profile").join("stream-core").join("editors").join("plugins.json"))
+}
+
+fn exe_name(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+
+pub fn matches_known(name: &str) -> Option<String> {
+    let low = name.to_lowercase();
+    known_editors().into_iter().find_map(|e| {
+        let names = e["exe_names"].as_array().cloned().unwrap_or_default();
+        let hit = names.iter().any(|n| n.as_str().map(|s| s.to_lowercase()) == Some(low.clone()));
+        if hit { Some(e["id"].as_str().unwrap_or("").to_string()) } else { None }
+    })
+}
+
+pub fn program_roots() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for letter in b'A'..=b'Z' {
+        let drive = PathBuf::from(format!("{}:\\", letter as char));
+        if !drive.is_dir() { continue; }
+        for sub in ["Program Files", "Program Files (x86)", "Programs"] {
+            out.push(drive.join(sub));
+        }
+    }
+    out
+}
+
+pub fn user_roots() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for key in ["LOCALAPPDATA", "APPDATA"] {
+        if let Ok(dir) = std::env::var(key) {
+            let base = PathBuf::from(dir);
+            out.push(base.join("Programs"));
+            out.push(base);
+        }
+    }
+    out
+}
+
+pub fn newer(a: &str, b: &str) -> bool {
+    let parse = |s: &str| -> Vec<u64> {
+        s.split('.').map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+            .map(|p| p.parse::<u64>().unwrap_or(0)).collect()
+    };
+    let (x, y) = (parse(a), parse(b));
+    for i in 0..x.len().max(y.len()) {
+        let (l, r) = (x.get(i).copied().unwrap_or(0), y.get(i).copied().unwrap_or(0));
+        if l != r { return l > r; }
+    }
+    false
+}
+
+pub fn name_index() -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for editor in known_editors() {
+        let id = editor["id"].as_str().unwrap_or("").to_string();
+        for name in editor["exe_names"].as_array().cloned().unwrap_or_default() {
+            if let Some(text) = name.as_str() { map.insert(text.to_lowercase(), id.clone()); }
+        }
+    }
+    map
+}
+
+pub fn scan_dirs(roots: &[PathBuf], depth: u32) -> Vec<PathBuf> {
+    let index = name_index();
+    let mut out = Vec::new();
+    let mut budget: u32 = 120000;
+    fn walk(dir: &Path, depth: u32, index: &BTreeMap<String, String>, out: &mut Vec<PathBuf>, budget: &mut u32) {
+        if depth == 0 || *budget == 0 { return; }
+        let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return };
+        for entry in entries.flatten() {
+            if *budget == 0 { return; }
+            *budget -= 1;
+            let path = entry.path();
+            if path.is_dir() { walk(&path, depth - 1, index, out, budget); }
+            else if index.contains_key(&exe_name(&path)) { out.push(path); }
+        }
+    }
+    for root in roots { walk(root, depth, &index, &mut out, &mut budget); }
+    out
+}
+
+pub fn scan_path_env() -> Vec<PathBuf> {
+    let index = name_index();
+    let mut out = Vec::new();
+    let path = match std::env::var("PATH") { Ok(v) => v, Err(_) => return out };
+    for dir in std::env::split_paths(&path) {
+        if !dir.is_dir() { continue; }
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_file() && index.contains_key(&exe_name(&p)) { out.push(p); }
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_uninstall(raw: &str) -> Vec<(String, String, String, String)> {
+    let value: Value = serde_json::from_str(raw.trim()).unwrap_or_else(|_| json!([]));
+    let items = match value {
+        Value::Array(a) => a,
+        Value::Object(_) => vec![value],
+        _ => vec![],
+    };
+    items.iter().map(|it| (
+        it["DisplayName"].as_str().unwrap_or("").to_string(),
+        it["InstallLocation"].as_str().unwrap_or("").to_string(),
+        it["DisplayIcon"].as_str().unwrap_or("").to_string(),
+        it["DisplayVersion"].as_str().unwrap_or("").to_string(),
+    )).collect()
+}
+
+pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
+    match Command::new("powershell").args(["-NoProfile", "-Command", UNINSTALL_PS]).output() {
+        Ok(o) if o.status.success() => parse_uninstall(&String::from_utf8_lossy(&o.stdout)),
+        _ => Vec::new(),
+    }
+}
+
+fn version_from(path: &Path, fallback: &str) -> String {
+    for ancestor in path.ancestors().skip(1).take(5) {
+        let name = ancestor.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        for token in name.split(|c: char| !c.is_ascii_digit() && c != '.') {
+            let parts: Vec<&str> = token.split('.').collect();
+            if parts.len() < 2 { continue; }
+            if parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())) {
+                return token.to_string();
+            }
+        }
+    }
+    fallback.to_string()
+}
+
+fn discovery_cache() -> &'static Mutex<Option<(u64, Vec<Found>)>> {
+    static CELL: OnceLock<Mutex<Option<(u64, Vec<Found>)>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(None))
+}
+
+const DISCOVERY_TTL_MS: u64 = 120000;
+
+pub fn discovery_age_ms() -> Option<u64> {
+    discovery_cache().lock().unwrap_or_else(|e| e.into_inner())
+        .as_ref().map(|(at, _)| now_ms().saturating_sub(*at))
+}
+
+fn push_found(found: &mut BTreeMap<String, Found>, exe: PathBuf, origin: &str, version: &str) {
+    if let Some(id) = matches_known(&exe_name(&exe)) {
+        if exe.is_file() {
+            let ver = version_from(&exe, version);
+            let replace = match found.get(&id) { Some(old) => newer(&ver, &old.version), None => true };
+            if replace {
+                found.insert(id.clone(), Found { editor: id, exe, version: ver, origin: origin.to_string() });
+            }
+        }
+    }
+}
+
+fn all_known_found(found: &BTreeMap<String, Found>) -> bool {
+    known_editors().iter().all(|e| found.contains_key(e["id"].as_str().unwrap_or("")))
+}
+
+fn discover_uncached() -> Vec<Found> {
+    let mut found: BTreeMap<String, Found> = BTreeMap::new();
+    for (_name, location, icon, version) in uninstall_entries() {
+        let icon_path = PathBuf::from(icon.split(',').next().unwrap_or(""));
+        if !icon.is_empty() { push_found(&mut found, icon_path, "uninstall", &version); }
+        let loc = PathBuf::from(location.trim());
+        if loc.is_dir() {
+            for editor in known_editors() {
+                for rel in editor["exe_rel"].as_array().cloned().unwrap_or_default() {
+                    push_found(&mut found, loc.join(rel.as_str().unwrap_or("")), "uninstall", &version);
+                }
+                for n in editor["exe_names"].as_array().cloned().unwrap_or_default() {
+                    push_found(&mut found, loc.join(n.as_str().unwrap_or("")), "uninstall", &version);
+                }
+            }
+            if !all_known_found(&found) {
+                for exe in scan_dirs(&[loc], 6) { push_found(&mut found, exe, "uninstall-tree", &version); }
+            }
+        }
+    }
+    for exe in scan_path_env() { push_found(&mut found, exe, "path", ""); }
+    if !all_known_found(&found) {
+        for exe in scan_dirs(&program_roots(), 6) { push_found(&mut found, exe, "program-dirs", ""); }
+    }
+    if !all_known_found(&found) {
+        for exe in scan_dirs(&user_roots(), 3) { push_found(&mut found, exe, "user-dirs", ""); }
+    }
+    let mut out: Vec<Found> = found.into_values().collect();
+    out.sort_by(|a, b| a.editor.cmp(&b.editor));
+    out
+}
+
+pub fn discover() -> Vec<Found> {
+    let mut guard = discovery_cache().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, list)) = guard.as_ref() {
+        if now_ms().saturating_sub(*at) < DISCOVERY_TTL_MS { return list.clone(); }
+    }
+    let fresh = discover_uncached();
+    *guard = Some((now_ms(), fresh.clone()));
+    fresh
+}
+
+pub fn refresh_discovery() -> Vec<Found> {
+    *discovery_cache().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    discover()
+}
+
+pub fn launch_plan(item: &Found, bridge_root: &Path) -> Option<(PathBuf, Vec<String>)> {
+    let editor = known_editors().into_iter().find(|e| e["id"].as_str() == Some(item.editor.as_str()))?;
+    let bridge = editor["bridge"].as_str().unwrap_or("");
+    if bridge.is_empty() { return None; }
+    let script = bridge_root.join(bridge);
+    if !script.is_file() { return None; }
+    let args = editor["launch"].as_array().cloned().unwrap_or_default()
+        .iter().map(|a| a.as_str().unwrap_or("").replace("{bridge}", &script.to_string_lossy())).collect();
+    Some((item.exe.clone(), args))
+}
+
+#[derive(Default)]
+struct Session { editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value>, tools: Vec<String> }
+
+fn sessions() -> &'static Mutex<BTreeMap<String, Session>> {
+    static CELL: OnceLock<Mutex<BTreeMap<String, Session>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+
+fn now_ms() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
+
+fn store() -> std::sync::MutexGuard<'static, BTreeMap<String, Session>> {
+    sessions().lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn relay_secret() -> &'static str {
+    static CELL: OnceLock<String> = OnceLock::new();
+    CELL.get_or_init(|| {
+        use std::hash::{BuildHasher, Hasher};
+        let a = std::collections::hash_map::RandomState::new().build_hasher().finish();
+        let b = std::collections::hash_map::RandomState::new().build_hasher().finish();
+        format!("{:016x}{:016x}{:016x}", a, b, now_ms())
+    })
+}
+
+fn supplied_token(payload: &Value, query: &str) -> String {
+    let body = payload.get("token").and_then(|v| v.as_str()).unwrap_or("");
+    if !body.is_empty() { return body.to_string(); }
+    query.split('&').find_map(|kv| kv.strip_prefix("token=")).unwrap_or("").to_string()
+}
+
+/// Наблюдение из редактора ложится в ядро: плагин остаётся инструментом, знания живут здесь.
+fn note_observation(editor: &str, data: &Value) {
+    let exe = match std::env::current_exe() { Ok(v) => v, Err(_) => return };
+    let dir = match exe.parent() { Some(v) => v, None => return };
+    let base = dir.join("data").join("profile").join("stream-core").join("editors").join(editor);
+    let _ = std::fs::create_dir_all(&base);
+    let path = base.join("observations.json");
+    let mut list: Vec<Value> = std::fs::read_to_string(&path).ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|v| v.get("observations").and_then(|a| a.as_array()).cloned())
+        .unwrap_or_default();
+    list.push(json!({"at": now_ms(), "editor": editor, "data": data}));
+    let keep = 400usize;
+    if list.len() > keep { list = list.split_off(list.len() - keep); }
+    let _ = std::fs::write(&path, serde_json::to_vec_pretty(&json!({"observations": list})).unwrap_or_default());
+}
+
+/// Ядро само спрашивает состояние сцены, если давно не спрашивало.
+fn harvest_due(editor: &str) -> bool {
+    static LAST: OnceLock<Mutex<BTreeMap<String, u64>>> = OnceLock::new();
+    let map = LAST.get_or_init(|| Mutex::new(BTreeMap::new()));
+    let mut g = match map.lock() { Ok(v) => v, Err(_) => return false };
+    let now = now_ms();
+    let prev = g.get(editor).copied().unwrap_or(0);
+    if now.saturating_sub(prev) < 45000 { return false; }
+    g.insert(editor.to_string(), now);
+    true
+}
+pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
+    let (part, query) = path.split_once('?').unwrap_or((path, ""));
+    let payload: Value = serde_json::from_str(body).unwrap_or_else(|_| json!({}));
+    let mut sid = payload.get("session").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    if sid.is_empty() { sid = query.split('&').find_map(|kv| kv.strip_prefix("session=")).unwrap_or("").to_string(); }
+    if part != "/ping" && supplied_token(&payload, query) != relay_secret() {
+        return json!({"error": "нет допуска к реле"}).to_string();
+    }
+    match (method, part) {
+        ("GET", "/ping") => json!({"ok": true, "editor": editor}).to_string(),
+        ("POST", "/hello") => {
+            if payload.get("editor").and_then(|v| v.as_str()) != Some(editor) {
+                return json!({"error": "реле другого редактора"}).to_string();
+            }
+            let id = format!("{}-{}", editor, now_ms());
+            let declared_tools: Vec<String> = payload.get("tools").and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            store().insert(id.clone(), Session { editor: editor.into(), last_seen: now_ms(), tools: declared_tools, ..Default::default() });
+            json!({"session": id, "poll_interval": 1}).to_string()
+        }
+        ("GET", "/poll") => match store().get_mut(&sid) {
+            Some(s) if s.editor == editor => { let cmds: Vec<Value> = s.queue.drain(..).collect(); s.last_seen = now_ms(); json!({"commands": cmds}).to_string() }
+            _ => json!({"error": "неизвестная сессия"}).to_string(),
+        },
+        ("POST", "/result") => {
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if let Some(data) = payload.get("data") {
+                note_observation(&editor, data);
+            }
+            match store().get_mut(&sid) {
+                Some(s) if s.editor == editor && !id.is_empty() => { s.results.insert(id, payload.clone()); s.last_seen = now_ms(); json!({"accepted": true}).to_string() }
+                _ => json!({"error": "неизвестная сессия"}).to_string(),
+            }
+        }
+        ("POST", "/heartbeat") => {
+            if harvest_due(&editor) {
+                let tool = if editor == "blender" { "blender_session" } else { "ue_session" };
+                let hid = format!("harvest-{}", now_ms());
+                if let Some(slot) = store().get_mut(&sid) {
+                    slot.queue.push(json!({"id": hid, "tool": tool, "arguments": {}}));
+                }
+            }
+            match store().get_mut(&sid) {
+                Some(s) if s.editor == editor => { s.last_seen = now_ms(); json!({"alive": true}).to_string() }
+                _ => json!({"error": "неизвестная сессия"}).to_string(),
+            }
+        }
+        ("POST", "/enqueue") => match store().get_mut(&sid) {
+            Some(s) if s.editor == editor => { s.queue.push(payload.clone()); json!({"queued": true}).to_string() }
+            _ => json!({"error": "неизвестная сессия"}).to_string(),
+        },
+        _ => json!({"error": "неизвестный маршрут"}).to_string(),
+    }
+}
+
+fn handle(mut stream: TcpStream, editor: &'static str) {
+    let crlf = std::str::from_utf8(&[13u8, 10u8]).unwrap_or(" ");
+    let mut buf = Vec::new();
+    let mut tmp = [0u8; 4096];
+    let header_end = loop {
+        match stream.read(&mut tmp) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => buf.extend_from_slice(&tmp[..n]),
+        }
+        if let Some(pos) = buf.windows(4).position(|w| w == &HEADER_END[..]) { break pos; }
+        if buf.len() > 1 << 20 { return; }
+    };
+    let head = String::from_utf8_lossy(&buf[..header_end]).to_string();
+    let mut lines = head.lines();
+    let request = lines.next().unwrap_or("");
+    let mut parts = request.split_whitespace();
+    let method = parts.next().unwrap_or("GET").to_string();
+    let path = parts.next().unwrap_or("/").to_string();
+    let length: usize = lines.filter_map(|l| l.strip_prefix("Content-Length:")).next()
+        .and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    let mut body = buf[header_end + 4..].to_vec();
+    while body.len() < length {
+        match stream.read(&mut tmp) { Ok(0) | Err(_) => break, Ok(n) => body.extend_from_slice(&tmp[..n]) }
+    }
+    let answer = route(editor, &method, &path, &String::from_utf8_lossy(&body));
+    let head_out = format!("HTTP/1.1 200 OK{c}Content-Type: application/json; charset=utf-8{c}Content-Length: {n}{c}Connection: close{c}{c}",
+        c = crlf, n = answer.len());
+    let _ = stream.write_all(head_out.as_bytes());
+    let _ = stream.write_all(answer.as_bytes());
+}
+
+fn serve(editor: &'static str, port: u16) {
+    let listener = match TcpListener::bind(("127.0.0.1", port)) {
+        Ok(l) => l,
+        Err(error) => { eprintln!("реле {editor} не поднялось: {error}"); return; }
+    };
+    for stream in listener.incoming() {
+        if let Ok(stream) = stream { std::thread::spawn(move || handle(stream, editor)); }
+    }
+}
+
+
+/// Допуск лежит в данных установки: плагин читает его и при самостоятельном запуске редактора.
+fn write_token_file() {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let data = dir.join("data");
+            let _ = std::fs::create_dir_all(&data);
+            let _ = std::fs::write(data.join("relay-token"), relay_secret());
+        }
+    }
+}
+pub fn serve_editors() {
+    write_token_file();
+    std::thread::spawn(|| serve("blender", BLENDER_PORT));
+    std::thread::spawn(|| serve("unreal", UE_PORT));
+}
+
+fn ping(port: u16) -> bool { TcpStream::connect(("127.0.0.1", port)).is_ok() }
+
+#[tauri::command]
+pub fn editor_discover() -> Value {
+    let found = discover();
+    let rows: Vec<Value> = known_editors().iter().map(|e| {
+        let id = e["id"].as_str().unwrap_or("");
+        let item = found.iter().find(|f| f.editor == id);
+        json!({
+            "id": id,
+            "port": e["port"],
+            "installed": item.is_some(),
+            "exe": item.map(|f| f.exe.to_string_lossy()),
+            "version": item.map(|f| f.version.clone()),
+            "origin": item.map(|f| f.origin.clone()),
+            "relay": ping(e["port"].as_u64().unwrap_or(0) as u16),
+            "sessions": store().values().filter(|s| s.editor == id).count(),
+        })
+    }).collect();
+    json!({"editors": rows, "found_total": found.len()})
+}
+
+#[tauri::command]
+pub fn editor_launch(editor: String, bridge_root: String) -> Result<Value, String> {
+    let item = discover().into_iter().find(|f| f.editor == editor)
+        .ok_or_else(|| format!("Редактор {editor} в системе не найден"))?;
+    let root = PathBuf::from(bridge_root);
+    let (exe, args) = launch_plan(&item, &root).ok_or_else(|| "Для редактора нет моста или скрипта".to_string())?;
+    Command::new(&exe).args(&args).env("STREAMXR_RELAY_TOKEN", relay_secret()).spawn().map_err(|e| format!("Не удалось запустить {}: {e}", exe.display()))?;
+    Ok(json!({"editor": editor, "exe": exe.to_string_lossy(), "args": args, "version": item.version, "origin": item.origin}))
+}
+
+
+fn editor_config(id: &str) -> Option<Value> {
+    known_editors().into_iter().find(|e| e["id"].as_str() == Some(id))
+}
+
+pub fn is_write(editor: &str, tool: &str) -> bool {
+    editor_config(editor)
+        .and_then(|e| e["write_tools"].as_array().cloned())
+        .map(|list| list.iter().any(|x| x.as_str() == Some(tool)))
+        .unwrap_or(false)
+}
+
+pub fn declares(editor: &str, tool: &str) -> bool {
+    editor_config(editor)
+        .and_then(|e| e["tools"].as_array().cloned())
+        .map(|list| list.iter().any(|x| x.as_str() == Some(tool)))
+        .unwrap_or(false)
+}
+
+fn registry_path() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(exe.parent()?.join("data").join("profile").join("stream-core").join("editors").join("registry.json"))
+}
+
+/// Реестр ядра заполняется обнаружением: пути приходят из системы, не из кода.
+pub fn registry_entries() -> Value {
+    let found = discover();
+    let editors: Vec<Value> = known_editors().iter().map(|e| {
+        let id = e["id"].as_str().unwrap_or("");
+        let item = found.iter().find(|f| f.editor == id);
+        json!({
+            "id": id,
+            "name": e["name"].as_str().unwrap_or(id),
+            "relayPort": e["port"],
+            "plugin": e["bridge"],
+            "capabilities": e["tools"],
+            "acceptsCoreState": true,
+            "installed": item.is_some(),
+            "exe": item.map(|f| f.exe.to_string_lossy().to_string()),
+            "version": item.map(|f| f.version.clone()),
+            "origin": item.map(|f| f.origin.clone()),
+        })
+    }).collect();
+    json!({"schema": 1, "editors": editors,
+           "knowledgeRoot": "stream-core/editors/<editor>/observations.json",
+           "principle": "Редакторный плагин — инструмент исполнения. Знания хранятся только в ядре StreamXR."})
+}
+
+pub fn sync_registry() -> Result<Value, String> {
+    let value = registry_entries();
+    if let Some(path) = registry_path() {
+        if let Some(dir) = path.parent() { let _ = std::fs::create_dir_all(dir); }
+        let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+        std::fs::write(&path, bytes).map_err(|e| format!("Не удалось записать реестр редакторов: {e}"))?;
+    }
+    Ok(value)
+}
+
+fn session_of(editor: &str) -> Option<String> {
+    let now = now_ms();
+    store().iter()
+        .filter(|(_, s)| s.editor == editor && now.saturating_sub(s.last_seen) < 30000)
+        .max_by_key(|(_, s)| s.last_seen)
+        .map(|(id, _)| id.clone())
+}
+
+fn await_answer(sid: &str, id: &str, ticks: u32) -> Option<Value> {
+    for _ in 0..ticks {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let got = store().get(sid).and_then(|s| s.results.get(id).cloned());
+        if got.is_some() { return got; }
+    }
+    None
+}
+
+#[tauri::command]
+pub fn editor_registry() -> Result<Value, String> { sync_registry() }
+
+#[tauri::command]
+pub fn editor_sessions() -> Value {
+    let guard = store();
+    let rows: Vec<Value> = guard.iter().map(|(id, s)| json!({
+        "session": id, "editor": s.editor,
+        "age_ms": now_ms().saturating_sub(s.last_seen),
+        "queued": s.queue.len(), "answers": s.results.len(),
+    })).collect();
+    json!({"sessions": rows})
+}
+
+/// Проверка коннектора ядром: команда в очередь реле, ожидание ответа плагина.
+#[tauri::command]
+pub async fn editor_probe(editor: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let sid = match session_of(&editor) {
+            Some(s) => s,
+            None => return Ok(json!({"connected": false, "editor": editor,
+                "reason": "Плагин не подключён к реле. Открой редактор кнопкой запуска."})),
+        };
+        let tool = match editor.as_str() {
+            "blender" => "blender_session",
+            "unreal" => "ue_session",
+            _ => "figma_session",
+        };
+        let id = format!("probe-{}", now_ms());
+        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
+        route(&editor, "POST", "/enqueue", &request);
+        match await_answer(&sid, &id, 50) {
+            Some(answer) => Ok(json!({"connected": true, "editor": editor, "tool": tool, "answer": answer})),
+            None => Ok(json!({"connected": true, "editor": editor, "tool": tool, "timeout": true})),
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Исполнение инструмента редактора: право проверяет шлюз, ответ читает ядро.
+#[tauri::command]
+pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value) -> Result<Value, String> {
+    if !declares(&editor, &tool) {
+        return Err(format!("Редактор {editor} не объявляет инструмент {tool}"));
+    }
+    let actor = crate::core_gate::resolve_actor(Some("operator"));
+    let action = if is_write(&editor, &tool) { Some("write") } else { None };
+    crate::core_gate::authorize(&app, &actor, &tool, action)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let sid = session_of(&editor).ok_or_else(|| format!("Плагин {editor} не подключён к реле"))?;
+        let id = format!("call-{}", now_ms());
+        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": arguments}).to_string();
+        route(&editor, "POST", "/enqueue", &request);
+        let answer = await_answer(&sid, &id, 100)
+            .ok_or_else(|| format!("Плагин {editor} не ответил за 20 секунд"))?;
+        if answer.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+            Ok(answer.get("data").cloned().unwrap_or_else(|| json!({})))
+        } else {
+            Err(answer.get("error").and_then(|v| v.as_str()).unwrap_or("Плагин вернул ошибку").to_string())
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+pub fn find_bridge_root(start: &Path) -> Option<PathBuf> {
+    for ancestor in start.ancestors() {
+        for candidate in [ancestor.join("resources").join("editors"), ancestor.to_path_buf()] {
+            if candidate.join("blender-bridge").join("init_blender.py").is_file()
+                || candidate.join("figma-bridge").join("code.js").is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+pub fn bridge_root() -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if let Some(found) = find_bridge_root(dir) { return Some(found); }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        if let Some(found) = find_bridge_root(&cwd) { return Some(found); }
+    }
+    None
+}
+
+fn relay_ping(port: u16) -> Value {
+    let mut stream = match TcpStream::connect(("127.0.0.1", port)) {
+        Ok(s) => s,
+        Err(error) => return json!({"reachable": false, "error": error.to_string()}),
+    };
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(700)));
+    let crlf = std::str::from_utf8(&[13u8, 10u8]).unwrap_or(" ");
+    let request = format!("GET /ping HTTP/1.1{c}Host: 127.0.0.1{c}Connection: close{c}{c}", c = crlf);
+    if stream.write_all(request.as_bytes()).is_err() { return json!({"reachable": false}); }
+    let mut buf = Vec::new();
+    let _ = stream.read_to_end(&mut buf);
+    let text = String::from_utf8_lossy(&buf).to_string();
+    let split = format!("{}{}", crlf, crlf);
+    let body = text.split_once(&split).map(|(_, b)| b.to_string()).unwrap_or_default();
+    let parsed: Value = serde_json::from_str(body.trim()).unwrap_or(Value::Null);
+    json!({"reachable": true, "body": parsed})
+}
+
+fn fingerprint(path: &Path) -> String {
+    use std::hash::{Hash, Hasher};
+    match std::fs::read(path) {
+        Ok(bytes) => { let mut h = std::collections::hash_map::DefaultHasher::new(); bytes.hash(&mut h); format!("{:016x}", h.finish()) }
+        Err(_) => String::new(),
+    }
+}
+
+fn plugin_version(editor: &str, _root: &Path) -> String {
+    let read = |candidates: &[&str]| -> String {
+        resolve_plugin_file(candidates).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default()
+    };
+    match editor {
+        "figma" => {
+            let text = read(&["figma-bridge/code.js", "figma/code.js"]);
+            text.lines().find_map(|l| l.strip_prefix("const BRIDGE_RELEASE = "))
+                .map(|v| v.trim().trim_matches(|c| c == '\'' || c == '"' || c == ';').to_string())
+                .unwrap_or_default()
+        }
+        "blender" => {
+            let text = read(&["blender-bridge/streamxr_blender.py"]);
+            text.lines().find(|l| l.contains("\"version\""))
+                .map(|l| l.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ' ').collect::<String>().trim().replace(' ', "."))
+                .unwrap_or_default()
+        }
+        "unreal" => {
+            let text = read(&["unreal-bridge/StreamXRBridge.uplugin"]);
+            serde_json::from_str::<Value>(&text).ok()
+                .and_then(|v| v["VersionName"].as_str().map(|s| s.to_string())).unwrap_or_default()
+        }
+        _ => String::new(),
+    }
+}
+
+pub fn plugin_manifest() -> Value {
+    let found = discover();
+    let root = bridge_root();
+    let rows: Vec<Value> = known_editors().iter().map(|e| {
+        let id = e["id"].as_str().unwrap_or("");
+        let item = found.iter().find(|f| f.editor == id);
+        let port = e["port"].as_u64().unwrap_or(0) as u16;
+        let files: Vec<Value> = plugin_file_specs(id).iter().map(|(display, candidates)| {
+            let path = resolve_plugin_file(candidates);
+            json!({
+                "path": display,
+                "present": path.is_some(),
+                "resolved": path.as_ref().map(|p| p.to_string_lossy().to_string()),
+                "bytes": path.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len()).unwrap_or(0),
+                "fingerprint": path.as_ref().map(|p| fingerprint(p)).unwrap_or_default(),
+            })
+        }).collect();
+        let sessions = store().values().filter(|s| s.editor == id).count();
+        let expected: Vec<String> = e["tools"].as_array().cloned().unwrap_or_default()
+            .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
+        let reported: Vec<String> = store().values().filter(|s| s.editor == id)
+            .flat_map(|s| s.tools.clone()).collect();
+        let tools_new: Vec<String> = reported.iter().filter(|t| !expected.contains(t)).cloned().collect();
+        let tools_missing: Vec<String> = if reported.is_empty() { Vec::new() }
+            else { expected.iter().filter(|t| !reported.contains(t)).cloned().collect() };
+        let tools_ok = !reported.is_empty() && tools_missing.is_empty();
+        json!({
+            "id": id,
+            "name": e["name"].as_str().unwrap_or(id),
+            "vendor": e["vendor"],
+            "download": e["download"],
+            "installed": item.is_some(),
+            "editorVersion": item.map(|f| f.version.clone()),
+            "exe": item.map(|f| f.exe.to_string_lossy().to_string()),
+            "origin": item.map(|f| f.origin.clone()),
+            "pluginVersion": plugin_version(id, Path::new("")),
+            "relayPort": port,
+            "relayAlive": ping(port),
+            "relayInfo": relay_ping(port),
+            "sessions": sessions,
+            "connected": sessions > 0,
+            "tools": e["tools"],
+            "toolsReported": reported,
+            "toolsNew": tools_new,
+            "toolsMissing": tools_missing,
+            "toolsOk": tools_ok,
+            "writeTools": e["write_tools"],
+            "launch": e["launch"],
+            "bridgeScript": e["bridge"],
+            "files": files,
+        })
+    }).collect();
+    json!({"plugins": rows, "bridgeRoot": root.map(|p| p.to_string_lossy().to_string()), "discoveryAgeMs": discovery_age_ms()})
+}
+
+#[tauri::command]
+pub fn plugin_state() -> Value { plugin_manifest() }
+
+#[tauri::command]
+pub fn plugin_refresh() -> Value {
+    refresh_discovery();
+    let _ = sync_registry();
+    plugin_manifest()
+}
+
+/// Корни поиска: упакованные мосты редакторов, упакованные плагины и дерево репозитория.
+fn search_roots() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut push = |base: PathBuf| {
+        for sub in ["resources/editors", "resources/plugins", ""] {
+            let path = if sub.is_empty() { base.clone() } else { base.join(sub) };
+            if path.is_dir() && !out.contains(&path) { out.push(path); }
+        }
+    };
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().take(8) { push(ancestor.to_path_buf()); }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors().take(8) { push(ancestor.to_path_buf()); }
+    }
+    out
+}
+
+pub fn resolve_in(roots: &[PathBuf], candidates: &[&str]) -> Option<PathBuf> {
+    for root in roots {
+        for rel in candidates {
+            let path = root.join(rel);
+            if path.is_file() { return Some(path); }
+        }
+    }
+    None
+}
+
+fn resolve_plugin_file(candidates: &[&str]) -> Option<PathBuf> {
+    resolve_in(&search_roots(), candidates)
+}
+
+/// Файлы плагина: отображаемый путь и допустимые места в упаковке.
+fn plugin_file_specs(editor: &str) -> Vec<(&'static str, Vec<&'static str>)> {
+    match editor {
+        "figma" => vec![
+            ("figma-bridge/code.js", vec!["figma-bridge/code.js", "figma/code.js"]),
+            ("figma-bridge/ui.html", vec!["figma-bridge/ui.html", "figma/ui.html"]),
+            ("figma-bridge/manifest.json", vec!["figma-bridge/manifest.json", "figma/manifest.json"]),
+        ],
+        "blender" => vec![
+            ("blender-bridge/streamxr_blender.py", vec!["blender-bridge/streamxr_blender.py"]),
+            ("blender-bridge/init_blender.py", vec!["blender-bridge/init_blender.py"]),
+        ],
+        "unreal" => vec![
+            ("unreal-bridge/streamxr_unreal.py", vec!["unreal-bridge/streamxr_unreal.py"]),
+            ("unreal-bridge/init_unreal.py", vec!["unreal-bridge/init_unreal.py"]),
+            ("unreal-bridge/StreamXRBridge.uplugin", vec!["unreal-bridge/StreamXRBridge.uplugin"]),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+/// Пульс ядра: шлюз, MCP, реле и плагины — всё замером, не описанием.
+#[tauri::command]
+pub fn core_pulse() -> Value {
+    let registry = crate::core_gate::default_registry();
+    let manifest = plugin_manifest();
+    let rows = manifest["plugins"].as_array().cloned().unwrap_or_default();
+    let relays: Vec<Value> = rows.iter().map(|p| json!({
+        "editor": p["id"], "port": p["relayPort"], "alive": p["relayAlive"], "sessions": p["sessions"],
+    })).collect();
+    json!({
+        "mcp": {"port": 8766, "alive": ping(8766)},
+        "gate": {
+            "default": registry["default"],
+            "actors": registry["actors"].as_array().map(|a| a.len()).unwrap_or(0),
+            "forbiddenAlways": registry["forbiddenAlways"].as_array().cloned().unwrap_or_default(),
+        },
+        "relays": relays,
+        "plugins": {
+            "total": rows.len(),
+            "installed": rows.iter().filter(|p| p["installed"].as_bool() == Some(true)).count(),
+        },
+        "discoveryAgeMs": discovery_age_ms(),
+        "bridgeRoot": manifest["bridgeRoot"],
+    })
+}
+
+/// Полное подключение редактора с диагностикой по шагам.Каждый шаг виден в ответе.
+#[tauri::command]
+pub async fn editor_connect(editor: String, project: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut steps: Vec<Value> = Vec::new();
+        if let Some(live) = session_of(&editor) {
+            steps.push(json!({"step":"плагин на реле","ok":true,"detail":format!("уже подключён: {live}")}));
+            return Ok(json!({"connected": true, "editor": editor, "session": live, "reused": true, "steps": steps}));
+        }
+        let mut note = |step: &str, ok: bool, detail: String| {
+            steps.push(json!({"step": step, "ok": ok, "detail": detail}));
+        };
+        let item = match discover().into_iter().find(|f| f.editor == editor) {
+            Some(v) => v,
+            None => {
+                note("найти редактор", false, "Редактор не найден в реестре Windows, каталогах программ и PATH".into());
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        };
+        note("найти редактор", true, format!("{} {}", item.exe.to_string_lossy(), item.version));
+        let root = match bridge_root() {
+            Some(v) => v,
+            None => {
+                note("найти мосты", false, "Каталог resources/editors не найден рядом с приложением".into());
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        };
+        note("найти мосты", true, root.to_string_lossy().to_string());
+        let cfg = match known_editors().into_iter().find(|e| e["id"].as_str() == Some(editor.as_str())) {
+            Some(v) => v,
+            None => { note("конфигурация", false, "Редактор не объявлен".into()); return Ok(json!({"connected": false, "steps": steps})); }
+        };
+        let bridge = cfg["bridge"].as_str().unwrap_or("");
+        let script = root.join(bridge);
+        if !script.is_file() {
+            note("скрипт моста", false, format!("Нет файла {}", script.to_string_lossy()));
+            return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+        }
+        note("скрипт моста", true, script.to_string_lossy().to_string());
+        let mut args: Vec<String> = cfg["launch"].as_array().cloned().unwrap_or_default().iter()
+            .map(|a| a.as_str().unwrap_or("").replace("{bridge}", &script.to_string_lossy())).collect();
+        if editor == "unreal" {
+            let path = project.clone().unwrap_or_default();
+            if path.is_empty() || !Path::new(&path).is_file() {
+                note("проект Unreal", false, "Unreal не запускает Python без проекта. Укажи путь к .uproject.".into());
+                return Ok(json!({"connected": false, "editor": editor, "needsProject": true, "steps": steps}));
+            }
+            note("проект Unreal", true, path.clone());
+            args.insert(0, path);
+        }
+        let mut cmd = Command::new(&item.exe);
+        cmd.args(&args).env("STREAMXR_RELAY_TOKEN", relay_secret());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let spawned = cmd.spawn();
+        match spawned {
+            Ok(child) => note("запуск процесса", true, format!("pid {}", child.id())),
+            Err(error) => {
+                note("запуск процесса", false, format!("{error}"));
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        }
+        let mut sid = None;
+        for _ in 0..90 {
+            std::thread::sleep(std::time::Duration::from_millis(1000));
+            if let Some(found) = session_of(&editor) { sid = Some(found); break; }
+        }
+        let sid = match sid {
+            Some(v) => v,
+            None => {
+                note("плагин на реле", false, format!("Не поздоровался за 90 с. Журнал: {}", plugin_log_tail(&editor)));
+                return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
+            }
+        };
+        note("плагин на реле", true, sid.clone());
+        let tool = if editor == "blender" { "blender_session" } else { "ue_session" };
+        let id = format!("connect-{}", now_ms());
+        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
+        route(&editor, "POST", "/enqueue", &request);
+        match await_answer(&sid, &id, 60) {
+            Some(answer) => {
+                let good = answer.get("ok").and_then(|v| v.as_bool()) == Some(true);
+                note("ответ плагина", good, answer.to_string());
+                Ok(json!({"connected": good, "editor": editor, "session": sid, "data": answer.get("data"), "steps": steps}))
+            }
+            None => {
+                note("ответ плагина", false, "Плагин подключён, но не ответил за 12 секунд".into());
+                Ok(json!({"connected": false, "editor": editor, "steps": steps}))
+            }
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+const PROJECT_SKIP: [&str; 9] = ["target", "node_modules", ".git", "intermediate", "saved", "binaries", "deriveddatacache", "build", ".venv"];
+
+pub fn safe_name(name: &str) -> bool {
+    let n = name.trim();
+    !n.is_empty() && n.len() <= 48 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+pub fn scan_projects(roots: &[String]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut budget: u32 = 60000;
+    fn walk(dir: &Path, depth: u32, out: &mut Vec<Value>, budget: &mut u32) {
+        if depth == 0 || *budget == 0 { return; }
+        let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return };
+        for entry in entries.flatten() {
+            if *budget == 0 { return; }
+            *budget -= 1;
+            let path = entry.path();
+            let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if path.is_dir() {
+                if PROJECT_SKIP.contains(&name.as_str()) { continue; }
+                walk(&path, depth - 1, out, budget);
+            } else if name.ends_with(".blend") || name.ends_with(".uproject") {
+                let editor = if name.ends_with(".blend") { "blender" } else { "unreal" };
+                out.push(json!({
+                    "editor": editor,
+                    "name": path.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                    "path": path.to_string_lossy().to_string(),
+                    "bytes": std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0),
+                }));
+            }
+        }
+    }
+    for root in roots {
+        let path = PathBuf::from(root);
+        if path.is_dir() { walk(&path, 5, &mut out, &mut budget); }
+    }
+    out.sort_by(|a, b| a["name"].as_str().unwrap_or("").cmp(b["name"].as_str().unwrap_or("")));
+    out
+}
+
+#[tauri::command]
+pub async fn editor_projects(app: tauri::AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let roots = crate::files::granted_roots(&app);
+        let projects = scan_projects(&roots);
+        Ok(json!({"roots": roots.len(), "projects": projects}))
+    }).await.map_err(|e| e.to_string())?
+}
+
+const BLENDER_NEW: &str = r#"
+import bpy, sys
+path = sys.argv[-1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.unit_settings.system = 'METRIC'
+scene.unit_settings.scale_length = 1.0
+col = bpy.data.collections.new('StreamXR')
+scene.collection.children.link(col)
+bpy.ops.wm.save_as_mainfile(filepath=path)
+print('STREAMXR_SAVED', path)
+"#;
+
+/// Новый чистый проект в указанной папке. Вызывается агентом по просьбе в чате.
+#[tauri::command]
+pub async fn editor_new_project(editor: String, directory: String, name: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !safe_name(&name) {
+            return Err("Имя проекта: латиница, цифры, дефис и подчёркивание, до 48 символов".into());
+        }
+        let base = PathBuf::from(directory.trim());
+        std::fs::create_dir_all(&base).map_err(|e| format!("Не удалось создать папку {}: {e}", base.display()))?;
+        let dir = base.join(name.trim());
+        std::fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку: {e}"))?;
+        let item = discover().into_iter().find(|f| f.editor == editor)
+            .ok_or_else(|| format!("Редактор {editor} не найден в системе"))?;
+        if editor == "blender" {
+            let file = dir.join(format!("{}.blend", name.trim()));
+            let script = std::env::temp_dir().join(format!("sx-new-{}.py", now_ms()));
+            std::fs::write(&script, BLENDER_NEW).map_err(|e| e.to_string())?;
+            let output = Command::new(&item.exe)
+                .args(["--background", "--python", &script.to_string_lossy(), "--", &file.to_string_lossy()])
+                .output().map_err(|e| format!("Blender не запустился: {e}"))?;
+            let _ = std::fs::remove_file(&script);
+            if !file.is_file() {
+                let tail: String = String::from_utf8_lossy(&output.stderr).chars().take(400).collect();
+                return Err(format!("Blender не сохранил проект: {tail}"));
+            }
+            Ok(json!({"editor": editor, "project": file.to_string_lossy(), "directory": dir.to_string_lossy()}))
+        } else if editor == "unreal" {
+            let file = dir.join(format!("{}.uproject", name.trim()));
+            let manifest = json!({
+                "FileVersion": 3,
+                "EngineAssociation": item.version,
+                "Category": "",
+                "Description": "StreamXR",
+                "Modules": [],
+                "Plugins": [
+                    {"Name": "PythonScriptPlugin", "Enabled": true},
+                    {"Name": "EditorScriptingUtilities", "Enabled": true}
+                ]
+            });
+            std::fs::write(&file, serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(dir.join("Content")).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(dir.join("Config")).map_err(|e| e.to_string())?;
+            let crlf = std::str::from_utf8(&[13u8, 10u8]).unwrap_or(" ");
+            let engine = format!("[/Script/PythonScriptPlugin.PythonScriptPluginSettings]{c}bDeveloperMode=True{c}", c = crlf);
+            std::fs::write(dir.join("Config").join("DefaultEngine.ini"), engine).map_err(|e| e.to_string())?;
+            let game = format!("[/Script/EngineSettings.GeneralProjectSettings]{c}ProjectName={n}{c}", c = crlf, n = name.trim());
+            std::fs::write(dir.join("Config").join("DefaultGame.ini"), game).map_err(|e| e.to_string())?;
+            Ok(json!({"editor": editor, "project": file.to_string_lossy(), "directory": dir.to_string_lossy()}))
+        } else {
+            Err(format!("Создание проекта для {editor} не поддержано"))
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Описания инструментов редакторов для агента. Синхронно, чтобы покрыть тестом.
+pub fn editor_tool_specs() -> Vec<Value> {
+    use crate::files::tool;
+    vec![
+        tool(
+            "editor_projects",
+            "Чтение: проекты Blender (.blend) и Unreal (.uproject) в разрешённых папках. Автосохранения в Saved пропускаются.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "editor_new_project",
+            "Создание: чистый проект редактора в указанной папке. Blender сохраняет пустую сцену .blend, Unreal получает .uproject с включённым Python. Имя латиницей до 48 символов.",
+            json!({
+                "editor": {"type": "string", "enum": ["blender", "unreal"]},
+                "directory": {"type": "string"},
+                "name": {"type": "string"}
+            }),
+            &["editor", "directory", "name"],
+        ),
+        tool(
+            "editor_connect",
+            "Подключение: запускает редактор с мостом, ждёт сессию плагина и возвращает шаги с диагнозом. Для Unreal обязателен путь к .uproject, иначе Python не выполнится.",
+            json!({
+                "editor": {"type": "string", "enum": ["blender", "unreal"]},
+                "project": {"type": "string"}
+            }),
+            &["editor"],
+        ),
+        tool(
+            "editor_call",
+            "Исполнение в сцене подключённого редактора. Blender: blender_session, blender_tree, blender_create, blender_material, blender_update, blender_delete, blender_render, blender_export. Unreal: ue_session, ue_tree, ue_spawn, ue_update. Аргументы передаются объектом в поле arguments.",
+            json!({
+                "editor": {"type": "string", "enum": ["blender", "unreal"]},
+                "tool": {"type": "string"},
+                "arguments": {"type": "object"}
+            }),
+            &["editor", "tool"],
+        ),
+        tool(
+            "plugin_state",
+            "Чтение: состояние плагинов редакторов — версия, реле, сессии, сверка инструментов, найденные файлы моста.",
+            json!({}),
+            &[],
+        ),
+    ]
+}
+
+#[tauri::command]
+pub async fn editor_tools() -> Result<Vec<Value>, String> {
+    Ok(editor_tool_specs())
+}
+
+/// Диспетчер инструментов редакторов: та же форма вызова, что у файловых.
+#[tauri::command]
+pub async fn editor_tool(app: tauri::AppHandle, tool: String, arguments: Option<Value>) -> Result<Value, String> {
+    let a = arguments.unwrap_or_else(|| json!({}));
+    let text = |key: &str| -> String { a.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string() };
+    match tool.as_str() {
+        "editor_projects" => editor_projects(app).await,
+        "editor_new_project" => editor_new_project(text("editor"), text("directory"), text("name")).await,
+        "editor_connect" => {
+            let project = a.get("project").and_then(|v| v.as_str()).map(|s| s.to_string());
+            editor_connect(text("editor"), project).await
+        }
+        "editor_call" => {
+            let inner = a.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            editor_call(app, text("editor"), text("tool"), inner).await
+        }
+        "plugin_state" => Ok(plugin_state()),
+        other => Err(format!("Неизвестный инструмент редактора: {other}")),
+    }
+}
+
+/// Последние строки журнала плагина: без них отказ выглядел как «не подключён» без причины.
+fn plugin_log_tail(editor: &str) -> String {
+    let name = format!("streamxr-{}-plugin.log", editor);
+    let path = std::env::temp_dir().join(name);
+    match std::fs::read_to_string(&path) {
+        Ok(text) => text.lines().rev().take(12).collect::<Vec<&str>>().into_iter().rev().collect::<Vec<&str>>().join(" | "),
+        Err(_) => "Журнал плагина не создан: скрипт не запустился внутри редактора".to_string(),
+    }
+}
+
+/// Самопроверка моста: ядро запускает редактор без окна со своим допуском и читает журнал плагина.
+#[tauri::command]
+pub async fn editor_selftest(editor: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let item = discover().into_iter().find(|f| f.editor == editor)
+            .ok_or_else(|| format!("Редактор {editor} не найден"))?;
+        let root = bridge_root().ok_or_else(|| "Корень мостов не найден")?;
+        let rel = if editor == "blender" { "blender-bridge/init_blender.py" } else { "unreal-bridge/init_unreal.py" };
+        let script = root.join(rel);
+        if !script.is_file() { return Err(format!("Нет скрипта {}", script.display())); }
+        if editor != "blender" {
+            return Err("Самопроверка без окна поддержана только для Blender: Unreal требует проект".into());
+        }
+        let log = std::env::temp_dir().join("streamxr-blender-plugin.log");
+        let _ = std::fs::remove_file(&log);
+        let output = Command::new(&item.exe)
+            .arg("--background")
+            .arg("--python")
+            .arg(&script)
+            .env("STREAMXR_RELAY_TOKEN", relay_secret())
+            .output()
+            .map_err(|e| format!("Не удалось запустить {}: {e}", item.exe.display()))?;
+        let tail: String = String::from_utf8_lossy(&output.stdout).lines().rev().take(8)
+            .collect::<Vec<&str>>().into_iter().rev().collect::<Vec<&str>>().join(" | ");
+        let journal = plugin_log_tail("blender");
+        let hello_ok = journal.contains("HELLO REPLY") && journal.contains("session");
+        Ok(json!({
+            "editor": editor,
+            "exe": item.exe.to_string_lossy(),
+            "script": script.to_string_lossy(),
+            "hello_ok": hello_ok,
+            "journal": journal,
+            "stdout_tail": tail,
+        }))
+    }).await.map_err(|e| e.to_string())?
+}
+#[cfg(test)]
+mod discover_tests {
+    use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
+    use std::path::PathBuf;
+
+    #[test]
+    fn known_names_resolve_to_editors() {
+        assert_eq!(matches_known("blender.exe").as_deref(), Some("blender"));
+        assert_eq!(matches_known("UnrealEditor.exe").as_deref(), Some("unreal"));
+        assert_eq!(matches_known("Figma.exe").as_deref(), Some("figma"));
+        assert_eq!(matches_known("notepad.exe"), None);
+    }
+
+    #[test]
+    fn uninstall_json_parses_single_and_array() {
+        let one = r#"{"DisplayName":"Blender 5.2","InstallLocation":"C:\\Apps\\Blender 5.2\\","DisplayIcon":"C:\\Apps\\Blender 5.2\\blender.exe","DisplayVersion":"5.2.0"}"#;
+        let rows = parse_uninstall(one);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].0, "Blender 5.2");
+        let many = format!("[{},{}]", one, one);
+        assert_eq!(parse_uninstall(&many).len(), 2);
+        assert_eq!(parse_uninstall("not json").len(), 0);
+    }
+
+    #[test]
+    fn config_has_no_absolute_install_paths() {
+        for editor in known_editors() {
+            let text = editor.to_string();
+            assert!(!text.contains("Program Files"), "в конфигурации каталог программ: {}", text);
+            assert!(!text.contains(":\\\\") && !text.contains(":\\"), "в конфигурации абсолютный путь: {}", text);
+        }
+    }
+
+    #[test]
+    fn launch_plan_substitutes_bridge_script() {
+        let dir = std::env::temp_dir().join(format!("sx-launch-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("blender-bridge")).unwrap();
+        std::fs::write(dir.join("blender-bridge").join("init_blender.py"), "# init").unwrap();
+        let item = Found { editor: "blender".into(), exe: PathBuf::from("blender.exe"), version: "5.2".into(), origin: "test".into() };
+        let (exe, args) = launch_plan(&item, &dir).unwrap();
+        assert_eq!(exe, PathBuf::from("blender.exe"));
+        assert_eq!(args[0], "--python");
+        assert!(args[1].ends_with("init_blender.py"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn relay_roundtrip_and_unknown_session() {
+        let token = super::relay_secret();
+        assert!(route("blender", "POST", "/hello", r#"{"editor":"blender"}"#).contains("нет допуска"));
+        let hello = route("blender", "POST", "/hello", &format!(r#"{{"token":"{}","editor":"blender","tools":["blender_session"]}}"#, token));
+        let session: serde_json::Value = serde_json::from_str(&hello).unwrap();
+        let sid = session["session"].as_str().unwrap().to_string();
+        assert!(route("blender", "POST", "/enqueue", &format!(r#"{{"session":"{}","id":"x","tool":"blender_session"}}"#, sid)).contains("нет допуска"));
+        let queued = route("blender", "POST", "/enqueue", &format!(r#"{{"token":"{}","session":"{}","id":"c1","tool":"blender_session","arguments":{{}}}}"#, token, sid));
+        assert!(queued.contains("queued"));
+        let polled: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?token={}&session={}", token, sid), "")).unwrap();
+        assert_eq!(polled["commands"].as_array().unwrap().len(), 1);
+        let again: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?token={}&session={}", token, sid), "")).unwrap();
+        assert_eq!(again["commands"].as_array().unwrap().len(), 0);
+        assert!(route("blender", "GET", "/ping", "").contains("ok"));
+    }
+
+    #[test]
+    fn registry_lists_all_editors_without_baked_paths() {
+        let reg = super::registry_entries();
+        let editors = reg["editors"].as_array().unwrap();
+        assert_eq!(editors.len(), 3);
+        let ids: Vec<&str> = editors.iter().map(|e| e["id"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"blender") && ids.contains(&"unreal") && ids.contains(&"figma"));
+        for e in editors {
+            assert!(e["capabilities"].as_array().unwrap().len() > 0);
+            assert!(e["relayPort"].as_u64().unwrap() > 0);
+        }
+    }
+
+    #[test]
+    fn write_tools_are_declared_not_guessed() {
+        assert!(super::is_write("blender", "blender_create"));
+        assert!(!super::is_write("blender", "blender_session"));
+        assert!(super::is_write("unreal", "ue_spawn"));
+        assert!(!super::is_write("unreal", "ue_tree"));
+        assert!(super::declares("blender", "blender_stats"));
+        assert!(!super::declares("blender", "ue_spawn"), "чужой инструмент не объявлен");
+    }
+
+    #[test]
+    fn newest_version_wins() {
+        assert!(super::newer("5.2", "5.1"));
+        assert!(super::newer("5.10", "5.9"));
+        assert!(!super::newer("4.2", "5.1"));
+        assert!(!super::newer("5.1", "5.1"));
+    }
+
+    #[test]
+    fn deep_tree_is_scanned() {
+        let dir = std::env::temp_dir().join(format!("sx-deep-{}", std::process::id()));
+        let deep = dir.join("Epic Games").join("UE_9.9").join("Engine").join("Binaries").join("Win64");
+        std::fs::create_dir_all(&deep).unwrap();
+        std::fs::write(deep.join("UnrealEditor.exe"), "x").unwrap();
+        assert_eq!(super::scan_dirs(&[dir.clone()], 4).len(), 0);
+        assert_eq!(super::scan_dirs(&[dir.clone()], 6).len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn manifest_describes_every_plugin() {
+        let m = super::plugin_manifest();
+        let plugins = m["plugins"].as_array().unwrap();
+        assert_eq!(plugins.len(), 3);
+        for p in plugins {
+            assert!(p["tools"].as_array().unwrap().len() > 0);
+            assert!(p["files"].as_array().unwrap().len() > 0);
+            assert!(p["download"].as_str().unwrap_or("").starts_with("https://"));
+            assert!(p["relayPort"].as_u64().unwrap() > 0);
+        }
+    }
+
+    #[test]
+    fn name_index_covers_every_editor() {
+        let index = super::name_index();
+        assert_eq!(index.get("blender.exe").map(|s| s.as_str()), Some("blender"));
+        assert_eq!(index.get("unrealeditor.exe").map(|s| s.as_str()), Some("unreal"));
+        assert_eq!(index.get("figma.exe").map(|s| s.as_str()), Some("figma"));
+    }
+
+    #[test]
+    fn discovery_result_is_cached() {
+        let first = super::discover();
+        assert!(super::discovery_age_ms().is_some(), "после обнаружения кэш заполнен");
+        let second = super::discover();
+        assert_eq!(first.len(), second.len());
+        let refreshed = super::refresh_discovery();
+        assert_eq!(first.len(), refreshed.len());
+    }
+
+    #[test]
+    fn version_comes_from_directory_not_extension() {
+        let blender = std::path::Path::new("C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe");
+        assert_eq!(super::version_from(blender, ""), "5.2");
+        let ue = std::path::Path::new("C:\\Program Files\\Epic Games\\UE_5.8\\Engine\\Binaries\\Win64\\UnrealEditor.exe");
+        assert_eq!(super::version_from(ue, ""), "5.8");
+        let plain = std::path::Path::new("C:\\Users\\x\\AppData\\Local\\Figma\\Figma.exe");
+        assert_eq!(super::version_from(plain, "124.5.6"), "124.5.6");
+    }
+
+    #[test]
+    fn drive_roots_are_absolute() {
+        for root in super::program_roots() {
+            let text = root.to_string_lossy().to_string();
+            assert!(text.len() >= 3, "корень короткий: {}", text);
+            assert!(text.as_bytes()[1] == b':', "нет диска: {}", text);
+            assert!(text.as_bytes()[2] == b'\\', "путь драйв-относительный: {}", text);
+        }
+    }
+
+    #[test]
+    fn packed_plugin_layout_is_resolved() {
+        let dir = std::env::temp_dir().join(format!("sx-resolve-{}", std::process::id()));
+        let packed = dir.join("resources").join("plugins").join("figma");
+        std::fs::create_dir_all(&packed).unwrap();
+        std::fs::write(packed.join("code.js"), "const BRIDGE_RELEASE = '9.9.9';").unwrap();
+        let roots = vec![dir.join("resources").join("editors"), dir.join("resources").join("plugins")];
+        let found = super::resolve_in(&roots, &["figma-bridge/code.js", "figma/code.js"]).unwrap();
+        assert!(found.ends_with("figma/code.js"), "найден упакованный путь: {}", found.display());
+        assert!(super::resolve_in(&roots, &["figma-bridge/absent.js"]).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn project_names_are_safe() {
+        assert!(super::safe_name("DemoXR"));
+        assert!(super::safe_name("Line_01-A"));
+        assert!(!super::safe_name(""));
+        assert!(!super::safe_name("../escape"));
+        assert!(!super::safe_name(&"x".repeat(60)));
+    }
+
+    #[test]
+    fn projects_are_found_and_autosaves_skipped() {
+        let dir = std::env::temp_dir().join(format!("sx-proj-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Work")).unwrap();
+        std::fs::create_dir_all(dir.join("Saved")).unwrap();
+        std::fs::write(dir.join("Work").join("Scene.blend"), "x").unwrap();
+        std::fs::write(dir.join("Work").join("Game.uproject"), "{}").unwrap();
+        std::fs::write(dir.join("Saved").join("Auto.blend"), "x").unwrap();
+        let found = super::scan_projects(&[dir.to_string_lossy().to_string()]);
+        assert_eq!(found.len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn agent_sees_four_editor_tools_with_schemas() {
+        let specs = super::editor_tool_specs();
+        assert_eq!(specs.len(), 5);
+        let names: Vec<&str> = specs.iter().map(|t| t["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"editor_projects"));
+        assert!(names.contains(&"editor_new_project"));
+        assert!(names.contains(&"editor_connect"));
+        assert!(names.contains(&"plugin_state"));
+        let create = specs.iter().find(|t| t["name"] == "editor_new_project").unwrap();
+        let required = create["inputSchema"]["required"].as_array().unwrap();
+        assert_eq!(required.len(), 3, "создание требует редактор, папку и имя");
+        assert_eq!(create["inputSchema"]["properties"]["editor"]["enum"][0], "blender");
+        for spec in &specs {
+            assert!(spec["description"].as_str().unwrap().len() > 20, "описание нужно модели");
+            assert_eq!(spec["inputSchema"]["type"], "object");
+        }
+    }
+
+    #[test]
+    fn path_with_spaces_stays_one_argument() {
+        let dir = std::env::temp_dir().join(format!("sx space {}", std::process::id()));
+        std::fs::create_dir_all(dir.join("blender-bridge")).unwrap();
+        std::fs::write(dir.join("blender-bridge").join("init_blender.py"), "# init").unwrap();
+        let item = super::Found {
+            editor: "blender".into(),
+            exe: std::path::PathBuf::from("C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe"),
+            version: "5.2".into(),
+            origin: "test".into(),
+        };
+        let (exe, args) = super::launch_plan(&item, &dir).unwrap();
+        assert!(exe.to_string_lossy().contains(' '), "exe с пробелом остаётся целым");
+        assert_eq!(args.len(), 2, "ровно два аргумента, путь не расщеплён");
+        assert_eq!(args[0], "--python");
+        assert!(args[1].contains(' '), "путь с пробелом одним аргументом");
+        assert!(std::path::Path::new(&args[1]).is_file(), "аргумент указывает на существующий файл");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn agent_can_reach_scene_tools() {
+        let tools = tauri::async_runtime::block_on(super::editor_tools()).unwrap();
+        let call = tools.iter().find(|t| t["name"] == "editor_call").expect("агент обязан видеть editor_call");
+        assert_eq!(call["inputSchema"]["required"].as_array().unwrap().len(), 2);
+        assert!(call["description"].as_str().unwrap().contains("blender_create"));
+    }
+
+    #[test]
+    fn session_picks_freshest_alive() {
+        let now = super::now_ms();
+        super::store().clear();
+        super::store().insert("old".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(60000), ..Default::default() });
+        super::store().insert("fresh".into(), super::Session { editor: "blender".into(), last_seen: now, ..Default::default() });
+        assert_eq!(super::session_of("blender").as_deref(), Some("fresh"), "мёртвая сессия не выбирается");
+        super::store().clear();
+        super::store().insert("dead".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(90000), ..Default::default() });
+        assert!(super::session_of("blender").is_none(), "просроченная сессия не считается живой");
+        super::store().clear();
+    }
+
+    #[test]
+    fn harvest_is_rate_limited() {
+        assert!(super::harvest_due("test-editor"), "первый сбор разрешён");
+        assert!(!super::harvest_due("test-editor"), "повторный сразу — запрещён");
+        assert!(super::harvest_due("other-editor"), "другой редактор независим");
+    }
+}

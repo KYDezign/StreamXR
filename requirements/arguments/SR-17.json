@@ -1,0 +1,13 @@
+{
+    "version":  "0.25.3",
+    "result":  "implemented",
+    "method":  "испытание",
+    "statement":  "Ответ о составе системы даётся без модельных вызовов",
+    "clause":  "hull:7.3",
+    "requirement":  "SR-17",
+    "evidence":  [
+                     "cargo test core_self::report_tests",
+                     "запись core.self_report в журнале вместо analysis/plan"
+                 ],
+    "argument":  "core_self_report собирает отчёт из замера в Rust; для узких вопросов о составе агент отдаёт его сразу, минуя анализ и планирование. Три модельных вызова (163 с) заменяются одним вызовом ядра (~0.2 с)."
+}
