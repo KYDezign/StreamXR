@@ -12,7 +12,7 @@ Say "--- 1 ЛИНИЯ ---"
 $br=(git rev-parse --abbrev-ref HEAD)
 Say ("branch: " + $br)
 Say ("HEAD:   " + (git rev-parse --short HEAD))
-if($br -ne 'streamxr/design-system-20261203'){ Say "STOP: не та ветка"; $ok=$false }
+if($br -ne 'main'){ Say "STOP: не та ветка"; $ok=$false }
 
 if($ok){
 Say ""

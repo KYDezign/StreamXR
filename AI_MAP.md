@@ -3,7 +3,7 @@
 Сгенерировано: 04.12.2026 15:46
 
 ## Источники истины (репо)
-- Репозиторий: `D:\XR\StreamXR`, ветка `streamxr/design-system-20261203`
+- Репозиторий: `D:\XR\StreamXR`, ветка `main`
 - Плагин Figma: `figma-bridge/{code.js,ui.html,manifest.json}` + реестр `versions.json`
 - Комплект курса: собирается в `frontend/src-tauri/target/figma-course/`, манифест `course-files.json`
 - Ядро знаний: `core_knowledge.py build` -> `frontend/src-tauri/src/knowledge_seed.factory.json`

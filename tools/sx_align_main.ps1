@@ -7,7 +7,7 @@ function Say($s){ $t=[string]$s; Write-Host $t; Add-Content -Path $log -Value $t
 function WrPs($p,$t){ [System.IO.File]::WriteAllText($p,$t,(New-Object System.Text.UTF8Encoding($true))) }
 Set-Content -Path $log -Value ("=== SX ALIGN MAIN " + (Get-Date -f 'dd.MM HH:mm:ss') + " ===") -Encoding UTF8
 $ok=$true
-$old='streamxr/design-system-20261203'
+$old='main'
 
 Say "--- 1 ФАКТИЧЕСКОЕ СОСТОЯНИЕ ---"
 $work=(git rev-parse --abbrev-ref HEAD)
