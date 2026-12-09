@@ -24,6 +24,8 @@ export default function OntologyModel() {
   const [full, setFull] = useState(false);
   const [rail, setRail] = useState(true);
   const [inspect, setInspect] = useState(true);
+  const [planText, setPlanText] = useState('');
+  const [planView, setPlanView] = useState(null);
   const svgRef = useRef(null);
   const dragRef = useRef(null);
 
@@ -159,6 +161,13 @@ export default function OntologyModel() {
     set('curve', Math.round((0.25 + Math.random() * 0.7) * 100) / 100);
     set('density', Math.round((0.85 + Math.random() * 0.5) * 100) / 100);
   };
+  const checkPlan = async function () {
+    try {
+      const parsed = JSON.parse(planText || '{"steps":[]}');
+      setPlanView(await invoke('ontology_check_plan', { plan: parsed }));
+    } catch (e) { setPlanView({ error: String(e) }); }
+  };
+
   const reset = function () { setCtl(DEFAULTS); setOff({}); setHidden({}); setSel(null); };
 
   const chosen = graph.nodes.find(function (n) { return n.id === sel; });
@@ -337,6 +346,24 @@ export default function OntologyModel() {
           ) : (
             <div className="sx-om-empty">Выбери класс: свойства, входящие и исходящие связи, принцип слоя. Наведи узел — подсветится окружение. Тащи узел мышью. «На весь экран» разворачивает модель, Esc возвращает.</div>
           )}
+          <div className="sx-om-sec">Проверка плана · аксиома A7</div>
+          <textarea className="sx-om-plan" value={planText}
+            onChange={function (e) { setPlanText(e.target.value); }}
+            placeholder={'{"steps":[{"tool":"blender_create"},{"tool":"fs_write"}]}'} />
+          <div className="sx-om-btn wide" onClick={checkPlan}>Проверить план</div>
+          {planView ? (
+            planView.error ? <div className="sx-om-empty">{planView.error}</div> : (
+              <div className="sx-om-empty">
+                {planView.conforms ? 'План соответствует онтологии · объявлено ' + planView.declared + ' инструментов'
+                  : 'Нарушений A7: ' + planView.violations.length}
+                {(planView.violations || []).map(function (v, i) {
+                  return <div key={i} className="sx-om-rel" style={{ borderColor: 'rgba(255,84,112,.45)', marginTop: 5 }}>
+                    <b style={{ color: '#ff5470' }}>{v.subject}</b><br /><span>{v.detail}</span>
+                  </div>;
+                })}
+              </div>
+            )
+          ) : null}
           {violations.length ? (
             <div>
               <div className="sx-om-sec">Нарушения аксиом</div>

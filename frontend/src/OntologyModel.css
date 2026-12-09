@@ -134,3 +134,10 @@
   .sx-om-rail { border-right:none; border-bottom:1px solid var(--om-line); max-height:none; }
   .sx-om-svg { height:56vh; }
 }
+.sx-om-plan { width:100%; min-height:76px; box-sizing:border-box; padding:8px 9px; border-radius:9px;
+  background:var(--om-surface); border:1px solid var(--om-line); color:var(--om-ink);
+  font-family:ui-monospace,Consolas,monospace; font-size:10.5px; resize:vertical; outline:none; }
+.sx-om-plan:focus { border-color:var(--om-cyan); }
+.sx-om-plan::-webkit-scrollbar { width:9px; }
+.sx-om-plan::-webkit-scrollbar-track { background:var(--om-void); border-radius:9px; }
+.sx-om-plan::-webkit-scrollbar-thumb { background:linear-gradient(180deg,var(--om-cyan),var(--om-violet)); border-radius:9px; border:2px solid var(--om-void); }

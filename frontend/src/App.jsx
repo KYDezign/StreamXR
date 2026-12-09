@@ -1897,14 +1897,14 @@ function HeaderActivity({ onOpen }) {
 
 function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavigate, onOrigin }) {
   return (
-    <div className={'section' + (item.id === 'ontology' ? <div className='sx-onto-page'><OntologyModel /></div> : id === 'stream-core' ? ' sx-flat' : '')}>
-      {item.id !== 'stream-core' && <h2>{item.label}</h2>}
+    <div className={'section' + ((item.id === 'stream-core' || item.id === 'ontology') ? ' sx-flat' : '')}>
+      {item.id !== 'stream-core' && item.id !== 'ontology' && <h2>{item.label}</h2>}
       {item.id === 'update' ? (
         <UpdatePanel {...update} />
       ) : item.id === 'backlog' ? (
         <BacklogView key={project?.id || 'default'} projectRoot={project?.path || (project && 'project:' + project.name)} onOrigin={onOrigin} />
-      ) : (item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
-        (item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
+      ) : (item.id === 'ontology' || item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
+        (item.id === 'ontology' ? <OntologyModel /> : item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
       ) : item.id === 'preview' ? (
         <ViewTab />
       ) : item.id === 'local-routing' ? (
@@ -3759,6 +3759,8 @@ chatInFlight.current = true;
             <div className="cat-head">Управление</div>
             <button type="button" className={'item' + (sectionId === 'stream-core' ? ' active' : '')}
               onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
+              <button type="button" className={'item' + (sectionId === 'ontology' ? ' active' : '')}
+                onClick={() => setSectionId('ontology')}><NavIcon name="book" /> Онтология ядра</button>
             {[
               ['Подключения', 'link', ['connectors', 'mcp', 'accounts', 'mentors']],
               ['Процессы', 'folder', ['workspace-builder', 'backlog', 'agent-map', 'control', 'screen', 'preview']],
