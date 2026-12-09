@@ -1,3 +1,4 @@
+import { invoke as sxInvoke } from '@tauri-apps/api/core';
 // SXWIRE_FIGMA_V3
 function sxHasEv(o) {
   try {
@@ -2356,6 +2357,16 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           if (recentFigmaErrors.length) requestMessages.push({ role: 'user', content: 'Последние точные ошибки Figma. Исправь указанные поля или выбери независимый шаг. Тот же вызов не повторяй:\n' + recentFigmaErrors.join('\n') });
           const canDispatch = iter < MAX_ITER && !stopLoop;
           const turnPictures = (requestMessages || []).filter((m) => m && m.role === 'user' && Array.isArray(m.images)).flatMap((m) => m.images).slice(-4);
+          if (turnPictures.length && iter === 0) {
+            live.phase('Читаю изображение', routedModel);
+            const seePick = await pickLocal('изображение', routedModel);
+            const seeModel = (seePick && seePick.model) || routedModel;
+            try {
+              const rd = await sxInvoke('sx_ollama_chat', { messages: [{ role: 'user', content: 'Прочитай приложенное изображение. Выпиши все видимые числа с единицами измерения, размеры и подписи. Только факты, без рассуждений.' }], model: seeModel, maxTokens: 2048, format: null, images: turnPictures });
+              const rdText = String((rd && rd.text) || '').trim();
+              if (rdText) requestMessages.push({ role: 'user', content: 'Прочитано с приложенного изображения, используй эти факты:\n' + rdText });
+            } catch (readError) { }
+          }
           if (turnPictures.length) requestMessages.push({ role: 'user', content: 'Изображение приложено к этому сообщению. Прочитай его сейчас и выпиши все видимые числа с единицами измерения. Не вызывай инструменты поиска файлов. Если просят построить объект — после чтения вызови editors.editor_call с blender_assembly, размеры из миллиметров переведи в метры делением на 1000.' });
           const options = { images: turnPictures, messages: trimMessages(requestMessages, provider === 'gigachat' ? 60000 : 32000), model: routedModel, maxTokens: provider === 'gigachat' ? 4000 : undefined };
           if (turnPictures.length) {
