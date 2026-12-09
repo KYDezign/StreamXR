@@ -28,10 +28,18 @@ export function roleFor(text) {
   if (/код|скрипт|функци|баг|ошибк|компил|python|rust|cargo|jsx|javascript|css|html/i.test(t)) return 'code';
   return 'chat';
 }
+// Класс определяется по признакам имени: инструмент не зависит от конкретной модели.
+export function byClass(list, role) {
+  const pick = (re) => list.find((n) => re.test(String(n || ''))) || null;
+  if (role === 'vision') return pick(/(^|[-:.])(vl|vision|llava|bakllava)([-:.]|$)/i);
+  if (role === 'embed') return pick(/(embed|bge|e5|minilm)/i);
+  if (role === 'code') return pick(/(coder|code|devstral|starcoder)/i);
+  return list.find((n) => !/(embed|bge|e5|minilm|[-:.]vl[-:.])/i.test(String(n || ''))) || null;
+}
 export async function pickLocal(text, current) {
   if (!autoOn()) return { model: current, role: '' };
   const list = await installedModels();
   const role = roleFor(text);
   const found = findIn(list, getRouting()[role] || '');
-  return found ? { model: found, role } : { model: current, role: '' };
+  if (found) return { model: found, role };   const alt = byClass(list, role);   return alt ? { model: alt, role } : { model: current, role: "" };
 }

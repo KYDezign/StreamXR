@@ -1,4 +1,6 @@
-﻿param([string]$Version='', [switch]$Build, [int]$KeepSnapshots=3)
+﻿param([string]$Version='', [switch]$Build, [int]$KeepSnapshots=3,
+  [switch]$NoAI
+)
 $ErrorActionPreference='Continue'
 [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
 $env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'
@@ -36,7 +38,7 @@ $figDir=Join-Path $editors 'figma'
 New-Item -ItemType Directory -Path $figDir -Force | Out-Null
   $obsPath=(Get-ChildItem -LiteralPath $editors -Recurse -Filter "observations.json" -EA SilentlyContinue | Select-Object -First 1).FullName
 $req='Прочитай наблюдения моста Figma инструментом figma_study_notes и верни их полным JSON без сокращений. Ничего не создавай в бэклоге, задачи не ставь.'
-$sub=Rpc 'tools/call' @{name='sx_submit';arguments=@{request=$req;project='StreamXR'}} 1
+$sub=if($NoAI){ Say "  ИИ пропущен: сборка автономна"; $null } else { Rpc 'tools/call' @{name='sx_submit';arguments=@{request=$req;project='StreamXR'}} 1 }
 $jid=$null
 if($sub -and $sub.result){
   $txt=($sub.result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
