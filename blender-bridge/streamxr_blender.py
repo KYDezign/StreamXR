@@ -99,6 +99,72 @@ def clear_template_scene():
         return None
     return t_clear({})
 
+def t_tank(a):
+    """РВСПК: стенка-труба, днище, плавающая крыша, затвор по кромке, кольцо жёсткости."""
+    name = a.get("name") or "Tank"
+    d = float(a.get("diameter", 20.0))
+    h = float(a.get("height", 12.0))
+    wall = float(a.get("wall", 0.06))
+    roof_z = float(a.get("roof_height", h * 0.55))
+    r = d / 2.0
+    gap = wall * 4.0 + 0.05
+    rr = max(r - gap, r * 0.5)
+    made = []
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=r, depth=h,
+                                        end_fill_type='NOTHING', location=(0, 0, h / 2.0))
+    shell = bpy.context.active_object
+    shell.name = name + "_Shell"
+    mod = shell.modifiers.new("Wall", 'SOLIDIFY')
+    mod.thickness = wall
+    mod.offset = -1.0
+    made.append(shell.name)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=r, depth=wall,
+                                        location=(0, 0, wall / 2.0))
+    bottom = bpy.context.active_object
+    bottom.name = name + "_Bottom"
+    made.append(bottom.name)
+
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=rr, depth=wall * 1.5,
+                                        location=(0, 0, roof_z))
+    roof = bpy.context.active_object
+    roof.name = name + "_FloatingRoof"
+    made.append(roof.name)
+
+    bpy.ops.mesh.primitive_torus_add(major_radius=rr, minor_radius=gap / 2.0,
+                                     major_segments=96, minor_segments=12,
+                                     location=(0, 0, roof_z))
+    seal = bpy.context.active_object
+    seal.name = name + "_RimSeal"
+    made.append(seal.name)
+
+    bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=wall * 1.6,
+                                     major_segments=96, minor_segments=12,
+                                     location=(0, 0, h))
+    girder = bpy.context.active_object
+    girder.name = name + "_WindGirder"
+    made.append(girder.name)
+
+    bpy.ops.object.empty_add(type='PLAIN_AXES', location=(0, 0, 0))
+    root = bpy.context.active_object
+    root.name = name
+    for item in made:
+        obj = bpy.data.objects.get(item)
+        if obj is not None:
+            obj.parent = root
+
+    if "color" in a:
+        t_material({"name": name + "_Paint", "base_color": a["color"],
+                    "metallic": float(a.get("metallic", 0.4)),
+                    "roughness": float(a.get("roughness", 0.5)),
+                    "assign_to": shell.name})
+        t_material({"name": name + "_Paint", "assign_to": roof.name})
+
+    return {"created": made, "root": name,
+            "diameter": d, "height": h, "roof_height": roof_z,
+            "kind": "РВСПК", "parts": len(made)}
+
 def t_session(a):
     scene = bpy.context.scene
     return {
@@ -335,6 +401,7 @@ def t_select(a):
 
 
 TOOLS = {
+    "blender_tank": t_tank,
     "blender_clear": t_clear,
     "blender_session": t_session, "blender_tree": t_tree, "blender_object_info": t_object_info,
     "blender_create": t_create, "blender_update": t_update, "blender_delete": t_delete,
@@ -343,7 +410,7 @@ TOOLS = {
     "blender_shade": t_shade, "blender_apply": t_apply, "blender_stats": t_stats,
     "blender_select": t_select,
 }
-WRITE_TOOLS = {"blender_create", "blender_update", "blender_delete", "blender_material",
+WRITE_TOOLS = {"blender_tank", "blender_create", "blender_update", "blender_delete", "blender_material",
                "blender_modifier", "blender_animation", "blender_render", "blender_export",
                "blender_collection", "blender_shade", "blender_apply", "blender_select"}
 
@@ -515,6 +582,13 @@ def _autoconnect():
                 for area in bpy.context.screen.areas:
                     if area.type == "VIEW_3D":
                         area.spaces.active.show_region_ui = True
+                        for region in area.regions:
+                            if region.type == "UI":
+                                try:
+                                    region.active_panel_category = "СТРИМ"
+                                except Exception:
+                                    pass
+                                region.tag_redraw()
                         area.tag_redraw()
             except Exception:
                 pass
