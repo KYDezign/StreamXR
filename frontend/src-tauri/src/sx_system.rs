@@ -25,6 +25,11 @@ fn ps(script: &str, envs: &[(&str, &str)]) -> Result<String, String> {
     bytes.extend_from_slice(script.as_bytes());
     std::fs::write(&path, &bytes).map_err(|e| format!("запись сценария: {}", e))?;
     let mut c = Command::new("powershell");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
     c.stdin(std::process::Stdio::null());
     c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File"]);
     c.arg(&path);

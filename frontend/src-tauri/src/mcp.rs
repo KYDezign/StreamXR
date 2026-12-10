@@ -239,6 +239,7 @@ impl Server {
 
 fn spawn_stdio(command_line: &str) -> Result<(Transport, Option<u32>), String> {
     let mut cmd = Command::new("cmd");
+    cmd.stdin(std::process::Stdio::null());
     cmd.arg("/C")
         .arg(command_line)
         .stdin(Stdio::piped())

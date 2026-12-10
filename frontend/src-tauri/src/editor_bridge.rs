@@ -15,7 +15,7 @@ pub const BLENDER_PORT: u16 = 8767;
 pub const UE_PORT: u16 = 8768;
 const HEADER_END: [u8; 4] = [13, 10, 13, 10];
 
-const UNINSTALL_PS: &str = r#"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName | Select-Object DisplayName,DisplayVersion,InstallLocation,DisplayIcon | ConvertTo-Json -Compress -Depth 3"#;
+const UNINSTALL_PS: &str = r#"try { [Console]::OutputEncoding=[Text.UTF8Encoding]::new() } catch {}; Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName | Select-Object DisplayName,DisplayVersion,InstallLocation,DisplayIcon | ConvertTo-Json -Compress -Depth 3"#;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub editor: String,
@@ -188,8 +188,13 @@ pub fn parse_uninstall(text: &str) -> Vec<(String, String, String, String)> {
 /// PowerShell без окна, без интерактивных вопросов и с предельным временем.
 /// Закрытый stdin и -NonInteractive исключают вечное ожидание ввода.
 fn ps_hidden(script: &str) -> Result<String, String> {
+    let path = std::env::temp_dir().join(format!("sx-ps-{}.ps1", now_ms()));
+    let mut bytes: Vec<u8> = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend_from_slice(script.as_bytes());
+    std::fs::write(&path, bytes).map_err(|e| format!("Не удалось записать скрипт: {e}"))?;
     let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-NonInteractive", "-NoLogo", "-ExecutionPolicy", "Bypass", "-Command", script])
+    cmd.args(["-NoProfile", "-NonInteractive", "-NoLogo", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(&path)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
@@ -204,16 +209,18 @@ fn ps_hidden(script: &str) -> Result<String, String> {
         match child.try_wait() {
             Ok(Some(_)) => break,
             Ok(None) => {
-                if started.elapsed().as_secs() > 20 {
+                if started.elapsed().as_secs() > 25 {
                     let _ = child.kill();
-                    return Err("PowerShell не ответил за 20 с".to_string());
+                    let _ = std::fs::remove_file(&path);
+                    return Err("PowerShell не ответил за 25 с".to_string());
                 }
                 std::thread::sleep(std::time::Duration::from_millis(40));
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => { let _ = std::fs::remove_file(&path); return Err(e.to_string()); }
         }
     }
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&path);
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
