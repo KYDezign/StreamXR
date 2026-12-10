@@ -112,6 +112,7 @@ def inputs():
     files.update((DS / "previews").glob("*.png"))
     check(resources.get("target/figma-course/") == "resources/figma-course/", "Учебная служба отсутствует в составе установщика")
     files.add(ROOT / "figma-bridge/versions.json")
+    files.add(ROOT / "blender-bridge/drawing_job.py")
     files.update(verify_runtime())
     files.update([WATCH / "Cargo.toml", WATCH / "Cargo.lock", *(WATCH / "src").glob("*.rs")])
     files.update((Path(__file__).resolve(), ROOT / "scripts/stream_ds.py", ROOT / "core_knowledge.py"))

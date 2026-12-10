@@ -60,7 +60,7 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn shown(p: &Path) -> String {
+pub(crate) fn shown(p: &Path) -> String {
     let s = p.to_string_lossy().to_string();
     if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
         return format!(r"\\{}", rest);
@@ -875,4 +875,13 @@ fn t_delete(app: &AppHandle, a: &Value) -> Result<String, String> {
         shown(&r.path),
         shown(&dir)
     ))
+}
+pub(crate) fn drawing_directory(app: &AppHandle, project: &str) -> Result<PathBuf, String> {
+    if !Path::new(project).is_absolute() { return Err("Выберите папку проекта.".into()); }
+    let dir = resolve(app, project, true)?;
+    need_write(&dir)?;
+    if !dir.path.is_dir() || crate::core_policy::guards_self(project) {
+        return Err("Укажите доступную рабочую папку проекта.".into());
+    }
+    Ok(dir.path)
 }

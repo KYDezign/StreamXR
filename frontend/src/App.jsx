@@ -28,6 +28,7 @@ import FilesPanel from './FilesPanel';
 import StreamStatus from './StreamStatus';
 import ConceptPreview from './ConceptPreview';
 import ControlTree from './ControlTree';
+import { DrawingCard } from './DrawingCard';
 import { useAgent } from './agentChat';
 import { callDisposition, parseToolCalls, extractPath, interfaceRevision, isComparisonRequest, isFigmaWorkRequest, isTaskContinuation, isTaskReportRequest, STREAM_INTERFACE_TOOLS, toolArgumentsError } from './pipeline';
 import './StreamDesign.css';
@@ -790,7 +791,7 @@ function ProjectOverview({ project, onOpen }) {
   </section>;
 }
 
-function Workspace({ mode, project, onProjectTab, onStop, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
+function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
   const [text, setText] = useState('');
   const [queuing, setQueuing] = useState(false);
   const [files, setFiles] = useState([]);
@@ -920,7 +921,7 @@ function Workspace({ mode, project, onProjectTab, onStop, messages, busy, onSend
           if (m.role === 'tool') return <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg tool ${m.failed ? 'failed' : ''}`}>{m.content}</div>;
           return (
             <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
-              {m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
+              {m.drawing ? <DrawingCard log={agent.logDrawing} card={m.drawing} project={project?.path} image={messages.find(row => row.id === m.drawing.source)?.images?.[0]} update={patch => updateDrawing(m.id, patch)} /> : m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
               {(m.role === 'assistant' || m.role === 'user') && <div className="ds-message-actions" role="group" aria-label="Действия сообщения">
                 <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>
                 <details onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
@@ -2390,7 +2391,7 @@ function StreamApp({ archive }) {
   const [chats, setChats] = useState(archive.initial);
   const [historyError, setHistoryError] = useState('');
   const [saveAttempt, setSaveAttempt] = useState(0);
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useState(() => projects.find(p => p.id === load('streamxr.currentProject', null))?.id ?? null);
   useEffect(() => save('streamxr.currentProject', projectId), [projectId]);
   const [sectionId, setSectionId] = useState(null);
   const [workConsoleOpen, setWorkConsoleOpen] = useState(false);
@@ -3547,7 +3548,20 @@ function append(key, msg) {
     const continuationKey = 'streamxr.continue.' + key;
     save(continuationKey, null);
     const history = [...(chats[key] || []), { role: 'user', content, images: pictures }];
-    append(key, { role: 'user', content, images: pictures });
+    const source = append(key, { role: 'user', content, images: pictures });
+    const drawingRequest = content.split('\n')[0];
+    if (inTauri() && !mcpJob && pictures.length === 1 && /blender|блендер/i.test(drawingRequest)
+        && /постро|созда|сдела/i.test(drawingRequest) && /прямоугольн|параллелепипед/i.test(drawingRequest)) {
+      if (!project?.path) {
+        append(key, { role: 'system', content: 'Выберите проект с рабочей папкой и отправьте чертёж в его чат.' });
+        return;
+      }
+      const ticket = crypto.randomUUID();
+      await agent.logDrawing(ticket, 'request', { text: drawingRequest, projectId: project.id, project: project.name, projectPath: project.path });
+      await agent.logDrawing(ticket, 'checkpoint', { status: 'waiting', summary: 'Ожидает чтения чертежа' });
+      append(key, { role: 'assistant', turnId: ticket, content: 'Прямоугольный блок · Blender', drawing: { source, ticket } });
+      return;
+    }
 
     if (!inTauri()) {
       append(key, { role: 'system', content: 'Связь с ИИ работает только в установленном приложении.' });
@@ -3598,6 +3612,8 @@ chatInFlight.current = true;
       const payload = history
         .filter((m) => m.role === 'user' || m.role === 'assistant')
         .map((m) => ({ role: m.role, content: m.content }));
+
+      if (pictures.length && ['local', 'ollama'].includes(provider)) payload[payload.length - 1].images = pictures;
 
       const presearch = !mcpJob && !localReport && searchOn && !extractPath(content)
         && !/локально|без облака|без интернета/iu.test(content) && !isComparisonRequest(content)
@@ -3885,7 +3901,8 @@ chatInFlight.current = true;
         <div className="ds-workplace">
           {workConsoleOpen && <WorkLogPanel events={agent.events} projectName={project?.name || ''} />}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <Workspace key={chatKey} onStop={requestStop} onProjectTab={tab => {
+            <Workspace updateDrawing={(id, patch) => setChats(all => ({ ...all, [chatKey]: (all[chatKey] || []).map(m =>
+              m.id === id ? { ...m, drawing: { ...m.drawing, ...patch } } : m) }))} key={chatKey} onStop={requestStop} onProjectTab={tab => {
               if (tab === 'backlog') { setSectionId('backlog'); return; }
               setProjectTab(tab); setPanelOn(true); setSideTab('project');
             }} onSaveLesson={saveMentorLesson} activeWork={runningSession.current === chatKey} sessions={sessionRows(chats,scopeKey)} sessionKey={chatKey} onSession={chooseSession} onNewSession={newSession}

@@ -61,9 +61,12 @@ pub fn known_editors() -> Vec<Value> {
     list
 }
 
+fn editor_profile() -> Option<PathBuf> {
+    crate::data_dir_override().or_else(|| Some(std::env::current_exe().ok()?.parent()?.join("data/profile")))
+}
+
 fn registry_file() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    Some(exe.parent()?.join("data").join("profile").join("stream-core").join("editors").join("plugins.json"))
+    Some(editor_profile()?.join("stream-core/editors/plugins.json"))
 }
 
 fn exe_name(p: &Path) -> String {
@@ -253,6 +256,7 @@ fn version_from(path: &Path, fallback: &str) -> String {
 }
 
 fn discovery_file() -> Option<PathBuf> {
+    if let Some(dir) = crate::data_dir_override() { return Some(dir.join("discovery.json")); }
     let exe = std::env::current_exe().ok()?;
     Some(exe.parent()?.join("data").join("discovery.json"))
 }
@@ -389,7 +393,7 @@ pub fn launch_plan(item: &Found, bridge_root: &Path) -> Option<(PathBuf, Vec<Str
 }
 
 #[derive(Default)]
-struct Session { editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value>, tools: Vec<String> }
+struct Session { dedicated: bool, editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value>, tools: Vec<String> }
 
 fn sessions() -> &'static Mutex<BTreeMap<String, Session>> {
     static CELL: OnceLock<Mutex<BTreeMap<String, Session>>> = OnceLock::new();
@@ -420,9 +424,8 @@ fn supplied_token(payload: &Value, query: &str) -> String {
 
 /// Наблюдение из редактора ложится в ядро: плагин остаётся инструментом, знания живут здесь.
 fn note_observation(editor: &str, data: &Value) {
-    let exe = match std::env::current_exe() { Ok(v) => v, Err(_) => return };
-    let dir = match exe.parent() { Some(v) => v, None => return };
-    let base = dir.join("data").join("profile").join("stream-core").join("editors").join(editor);
+    let Some(profile) = editor_profile() else { return; };
+    let base = profile.join("stream-core").join("editors").join(editor);
     let _ = std::fs::create_dir_all(&base);
     let path = base.join("observations.json");
     let mut list: Vec<Value> = std::fs::read_to_string(&path).ok()
@@ -460,11 +463,11 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
             if payload.get("editor").and_then(|v| v.as_str()) != Some(editor) {
                 return json!({"error": "реле другого редактора"}).to_string();
             }
-            let id = format!("{}-{}", editor, now_ms());
+            let id = format!("{}-{}", editor, uuid::Uuid::new_v4());
             let declared_tools: Vec<String> = payload.get("tools").and_then(|v| v.as_array())
                 .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
                 .unwrap_or_default();
-            store().insert(id.clone(), Session { editor: editor.into(), last_seen: now_ms(), tools: declared_tools, ..Default::default() });
+            store().insert(id.clone(), Session { dedicated: payload["dedicated"] == true, editor: editor.into(), last_seen: now_ms(), tools: declared_tools, ..Default::default() });
             json!({"session": id, "poll_interval": 1}).to_string()
         }
         ("GET", "/poll") => match store().get_mut(&sid) {
@@ -473,8 +476,10 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
         },
         ("POST", "/result") => {
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            if let Some(data) = payload.get("data") {
-                note_observation(&editor, data);
+            let dedicated = store().get(&sid).filter(|s|s.editor==editor).map(|s|s.dedicated);
+            if let (Some(scoped),Some(data)) = (dedicated,payload.get("data")) {
+                if scoped { note_observation(editor,&json!({"tool":payload["tool"],"ok":payload["ok"],"ms":payload["ms"]})); }
+                else { note_observation(editor,data); }
             }
             match store().get_mut(&sid) {
                 Some(s) if s.editor == editor && !id.is_empty() => { s.results.insert(id, payload.clone()); s.last_seen = now_ms(); json!({"accepted": true}).to_string() }
@@ -555,10 +560,46 @@ fn write_token_file() {
     }
 }
 pub fn serve_editors() {
-    write_token_file();
+    if crate::data_dir_override().is_none() && crate::profile_suffix().is_empty() { write_token_file(); }
     std::thread::spawn(|| serve("blender", BLENDER_PORT));
     std::thread::spawn(|| serve("unreal", UE_PORT));
 }
+
+/// Та же очередь и обработчик HTTP, но у изолированного теста свой временный порт.
+pub(crate) fn blender_job_port() -> Result<u16, String> {
+    if crate::data_dir_override().is_none() && crate::profile_suffix().is_empty() { return Ok(BLENDER_PORT); }
+    static PORT: OnceLock<Result<u16,String>> = OnceLock::new();
+    PORT.get_or_init(|| {
+        let listener=TcpListener::bind(("127.0.0.1",0)).map_err(|e|e.to_string())?;
+        let port=listener.local_addr().map_err(|e|e.to_string())?.port();
+        std::thread::spawn(move || for stream in listener.incoming().flatten() { handle(stream,"blender"); });
+        Ok(port)
+    }).clone()
+}
+
+pub(crate) struct BlenderJob { pub sid:String, id:String, pub port:u16 }
+impl BlenderJob {
+    pub fn enqueue(app:&tauri::AppHandle,tool:&str,args:Value)->Result<Self,String>{
+        if !declares("blender",tool) { return Err(format!("Инструмент не объявлен: {tool}")); }
+        crate::core_gate::authorize(app,"operator",tool,if is_write("blender",tool){Some("write")}else{None})?;
+        let port=blender_job_port()?;
+        let hello=route("blender","POST","/hello",&json!({"token":relay_secret(),"editor":"blender","tools":[tool],"dedicated":true}).to_string());
+        let hello:Value=serde_json::from_str(&hello).map_err(|e|e.to_string())?;
+        let sid=hello["session"].as_str().ok_or("Нет сессии Blender")?.to_owned();
+        let job=Self{sid,id:uuid::Uuid::new_v4().to_string(),port};
+        let response=route("blender","POST","/enqueue",&json!({"token":relay_secret(),"session":job.sid,"id":job.id,"tool":tool,"arguments":args}).to_string());
+        let ack:Value=serde_json::from_str(&response).map_err(|e|e.to_string())?;
+        if ack["queued"] != true { return Err("Шаг Blender не попал в очередь.".into()); }
+        Ok(job)
+    }
+    pub fn token(&self)->&str { relay_secret() }
+    pub fn result(&self)->Result<Value,String>{
+        let answer=store().get(&self.sid).and_then(|s|s.results.get(&self.id).cloned()).ok_or("Нет квитанции от плагина Blender.")?;
+        if answer["ok"] != true {return Err(answer["error"].as_str().unwrap_or("Ошибка инструмента Blender").into());}
+        Ok(answer["data"].clone())
+    }
+}
+impl Drop for BlenderJob {fn drop(&mut self){store().remove(&self.sid);}}
 
 fn ping(port: u16) -> bool { TcpStream::connect(("127.0.0.1", port)).is_ok() }
 
@@ -612,8 +653,7 @@ pub fn declares(editor: &str, tool: &str) -> bool {
 }
 
 fn registry_path() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    Some(exe.parent()?.join("data").join("profile").join("stream-core").join("editors").join("registry.json"))
+    Some(editor_profile()?.join("stream-core/editors/registry.json"))
 }
 
 /// Реестр ядра заполняется обнаружением: пути приходят из системы, не из кода.
@@ -653,7 +693,7 @@ pub fn sync_registry() -> Result<Value, String> {
 fn session_of(editor: &str) -> Option<String> {
     let now = now_ms();
     store().iter()
-        .filter(|(_, s)| s.editor == editor && now.saturating_sub(s.last_seen) < 30000)
+        .filter(|(_, s)| !s.dedicated && s.editor == editor && now.saturating_sub(s.last_seen) < 30000)
         .max_by_key(|(_, s)| s.last_seen)
         .map(|(id, _)| id.clone())
 }
@@ -1412,9 +1452,10 @@ mod discover_tests {
         let first = super::discover();
         assert!(super::discovery_age_ms().is_some(), "после обнаружения кэш заполнен");
         let second = super::discover();
-        assert_eq!(first.len(), second.len());
+        assert_eq!(first, second);
         let refreshed = super::refresh_discovery();
-        assert_eq!(first.len(), refreshed.len());
+        // Повторное сканирование может увидеть другой набор установок.
+        assert_eq!(refreshed, super::discover());
     }
 
     #[test]

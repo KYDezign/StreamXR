@@ -2183,7 +2183,7 @@ pub fn run() {
             figma_course::lesson_accept,
             figma_course::lesson_review,
             figma_course::learning_kickstart, figma_course::learning_trace,
-            editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_connect, editor_bridge::editor_selftest, editor_bridge::editor_projects, editor_bridge::editor_tools, editor_bridge::editor_tool, editor_bridge::editor_new_project, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions, editor_bridge::plugin_state, editor_bridge::core_pulse, core_policy::core_policy_report, core_ontology::core_ontology, cloud_connectors::cloud_list, cloud_connectors::cloud_save, cloud_connectors::cloud_remove, cloud_connectors::cloud_probe, cloud_connectors::cloud_chat, cloud_connectors::cloud_presets, cloud_connectors::cloud_detect_local, model_trace::model_trace_record, model_trace::model_trace_read, model_trace::model_learn, core_ontology::ontology_skill, core_ontology::ontology_check_plan, core_graph::core_graph, editor_bridge::plugin_refresh,
+            editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_connect, editor_bridge::editor_selftest, editor_bridge::editor_projects, editor_bridge::editor_tools, editor_bridge::editor_tool, editor_bridge::editor_new_project, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions, editor_bridge::plugin_state, editor_bridge::core_pulse, core_policy::core_policy_report, core_ontology::core_ontology, cloud_connectors::cloud_list, cloud_connectors::cloud_save, cloud_connectors::cloud_remove, cloud_connectors::cloud_probe, cloud_connectors::cloud_chat, cloud_connectors::cloud_presets, cloud_connectors::cloud_detect_local, model_trace::model_trace_record, model_trace::model_trace_read, model_trace::model_learn, drawing::drawing_read, drawing::drawing_build, drawing::drawing_open, core_ontology::ontology_skill, core_ontology::ontology_check_plan, core_graph::core_graph, editor_bridge::plugin_refresh,
             figma_course::learning_promote_targets, figma_course::learning_route_passages,
             figma_course::learning_view,
             figma_course::course_research_step,
@@ -2238,6 +2238,7 @@ mod editor_bridge;
 mod core_policy;
 mod core_ontology;
 mod cloud_connectors;
+mod drawing;
 mod model_trace;
 mod core_graph;
 mod core_live;

@@ -1,0 +1,242 @@
+use serde_json::{json, Value};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+use tauri::AppHandle;
+
+fn ext_error(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+#[tauri::command]
+pub async fn drawing_read(image: String, model: String, ticket: String) -> Result<Value, String> {
+    uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
+    let started = Instant::now();
+    let result = read_dimensions(image, &model).await;
+    let trace = json!({"taskId":ticket,"phase":"vision","skill":"drawing_to_blender","verdict":if result.is_ok() {"ok"} else {"error"},"ms":started.elapsed().as_millis(),"tools":[]});
+    let logged = crate::model_trace::model_trace_record(model, trace).await;
+    let mut read = result?;
+    if let Err(error) = logged {
+        read["traceError"] = json!(error);
+    }
+    Ok(read)
+}
+
+async fn read_dimensions(image: String, model: &str) -> Result<Value, String> {
+    if image.is_empty() || image.len() > 12_000_000 {
+        return Err("Недопустимый размер изображения.".into());
+    }
+    let start = Instant::now();
+    let body = json!({"model":model, "stream":false, "think":false,
+        "format":{"type":"object","properties":{"mm":{"anyOf":[{"type":"null"},{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}}]}},"required":["mm"]},
+        "options":{"temperature":0,"num_predict":512},
+        "messages":[{"role":"user","images":[image],"content":"Read this technical drawing. Only support one solid plain rectangular block. Return JSON with mm: [X,Y,Z] in millimeters if all three dimensions and units are explicit and no additional features are present. Otherwise return mm: null. Do not guess or infer missing dimensions."}]});
+    let response = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(120))
+        .build()
+        .map_err(ext_error)?
+        .post("http://127.0.0.1:11434/api/chat")
+        .json(&body)
+        .send()
+        .await
+        .map_err(ext_error)?
+        .error_for_status()
+        .map_err(ext_error)?
+        .json::<Value>()
+        .await
+        .map_err(ext_error)?;
+    let answer: Value = serde_json::from_str(response["message"]["content"].as_str().unwrap_or(""))
+        .map_err(|_| "Модель не вернула размеры. Проверьте читаемость чертежа или выберите другую модель зрения.")?;
+    let mm: [f64; 3] = serde_json::from_value(answer["mm"].clone()).map_err(|_| {
+        "Не удалось прочитать три размера прямоугольного блока с единицами.".to_string()
+    })?;
+    validate(mm)?;
+    Ok(json!({"mm":mm,"readMs":start.elapsed().as_millis(),"model":model}))
+}
+
+fn validate(mm: [f64; 3]) -> Result<(), String> {
+    if mm
+        .iter()
+        .any(|n| !n.is_finite() || *n < 0.001 || *n > 1_000_000.)
+    {
+        return Err("Размеры должны быть от 0,001 до 1 000 000 мм.".into());
+    }
+    Ok(())
+}
+
+async fn blender(
+    exe: &Path,
+    args: &[&str],
+    job: &crate::editor_bridge::BlenderJob,
+) -> Result<(), String> {
+    let mut command = tokio::process::Command::new(exe);
+    command
+        .env("STREAMXR_JOB_SESSION", &job.sid)
+        .env("STREAMXR_RELAY_TOKEN", job.token())
+        .env("STREAMXR_JOB_PORT", job.port.to_string());
+    command
+        .args([
+            "--background",
+            "--factory-startup",
+            "--disable-autoexec",
+            "--python-exit-code",
+            "1",
+        ])
+        .args(args)
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    let out = tokio::time::timeout(Duration::from_secs(90), command.output())
+        .await
+        .map_err(|_| "Blender не завершил шаг за 90 секунд.")?
+        .map_err(ext_error)?;
+    let log = String::from_utf8_lossy(&out.stdout);
+    if !out.status.success() {
+        return Err(format!(
+            "Blender: {} {}",
+            log.lines().rev().take(4).collect::<Vec<_>>().join(" "),
+            String::from_utf8_lossy(&out.stderr)
+                .chars()
+                .take(300)
+                .collect::<String>()
+        ));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn drawing_build(
+    app: AppHandle,
+    project: String,
+    ticket: String,
+    mm: [f64; 3],
+) -> Result<Value, String> {
+    validate(mm)?;
+    let id = uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
+    let dir = crate::files::drawing_directory(&app, &project)?;
+
+    let dest = dir.join(format!("Block-{id}.blend"));
+    let locating = Instant::now();
+    let exe = tauri::async_runtime::spawn_blocking(|| {
+        crate::editor_bridge::discover()
+            .into_iter()
+            .find(|e| e.editor == "blender")
+            .map(|e| e.exe)
+    })
+    .await
+    .map_err(ext_error)?
+    .ok_or("Blender не найден.")?;
+    let locate_ms = locating.elapsed().as_millis();
+    let staging = tempfile::tempdir_in(&dir).map_err(ext_error)?;
+    let scene = staging.path().join("Block.blend");
+    // Адаптер и каталог инструментов входят в тот же бинарник, что и ядро.
+    let runtime = tempfile::tempdir().map_err(ext_error)?;
+    let addon = runtime.path().join("streamxr_blender.py");
+    let adapter = runtime.path().join("drawing_job.py");
+    std::fs::write(
+        &addon,
+        include_bytes!("../../../blender-bridge/streamxr_blender.py"),
+    )
+    .map_err(ext_error)?;
+    std::fs::write(
+        &adapter,
+        include_bytes!("../../../blender-bridge/drawing_job.py"),
+    )
+    .map_err(ext_error)?;
+    let addon = addon.to_str().ok_or("Некорректный путь")?;
+    let adapter = adapter.to_str().ok_or("Некорректный путь")?;
+    let started = Instant::now();
+    let exists = dest.try_exists().map_err(ext_error)?;
+    if !exists {
+        let job = crate::editor_bridge::BlenderJob::enqueue(
+            &app,
+            "blender_create",
+            json!({"kind":"cube","name":"Block","scale":mm.map(|n|n/2000.)}),
+        )?;
+        blender(
+            &exe,
+            &[
+                "--python",
+                adapter,
+                "--",
+                addon,
+                scene.to_str().ok_or("Некорректный путь")?,
+                "blender_create",
+            ],
+            &job,
+        )
+        .await?;
+        let created = job.result()?;
+        if created["created"][0]["name"] != "Block" {
+            return Err("Плагин не подтвердил создание Block.".into());
+        }
+    }
+    let save_ms = started.elapsed().as_millis();
+    let measured = Instant::now();
+    let source = if exists { &dest } else { &scene };
+    if std::fs::canonicalize(source).map_err(ext_error)? != *source {
+        return Err("Недопустимая ссылка на сцену.".into());
+    }
+    let job = crate::editor_bridge::BlenderJob::enqueue(
+        &app,
+        "blender_object_info",
+        json!({"name":"Block"}),
+    )?;
+    let file = source.to_str().ok_or("Некорректный путь")?;
+    blender(
+        &exe,
+        &[
+            file,
+            "--python",
+            adapter,
+            "--",
+            addon,
+            file,
+            "blender_object_info",
+        ],
+        &job,
+    )
+    .await?;
+    let actual: [f64; 3] =
+        serde_json::from_value(job.result()?["mm"].clone()).map_err(ext_error)?;
+    if actual
+        .iter()
+        .zip(mm)
+        .any(|(a, b)| !a.is_finite() || (a - b).abs() > 0.00001_f64.max(b * 1e-6))
+    {
+        return Err(format!(
+            "Размеры в сцене расходятся с заданием: {actual:?} мм."
+        ));
+    }
+    if !exists {
+        std::fs::hard_link(&scene, &dest).map_err(ext_error)?;
+    }
+    Ok(
+        json!({"path":crate::files::shown(&dest),"locateMs":locate_ms,"actual":actual,"expected":mm,"saveMs":save_ms,"verifyMs":measured.elapsed().as_millis()}),
+    )
+}
+#[tauri::command]
+pub async fn drawing_open(app: AppHandle, project: String, ticket: String) -> Result<(), String> {
+    let id = uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
+    let file = crate::files::drawing_directory(&app, &project)?.join(format!("Block-{id}.blend"));
+    if std::fs::canonicalize(&file).map_err(ext_error)? != file {
+        return Err("Недопустимый путь сцены.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let exe = crate::editor_bridge::discover()
+            .into_iter()
+            .find(|e| e.editor == "blender")
+            .ok_or("Blender не найден.")?
+            .exe;
+        std::process::Command::new(exe)
+            .arg("--disable-autoexec")
+            .arg(file)
+            .spawn()
+            .map_err(ext_error)?;
+        Ok(())
+    })
+    .await
+    .map_err(ext_error)?
+}

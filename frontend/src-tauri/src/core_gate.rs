@@ -83,6 +83,8 @@ pub(crate) fn core_gate_registry(app: AppHandle) -> Result<Value, String> {
 }
 
 pub fn capability_of(tool: &str, action: Option<&str>) -> String {
+    if tool == "blender_object_info" { return String::from("blender.read"); }
+    if tool == "blender_create" { return String::from("blender.write.scoped"); }
     if tool == "figma_eval" { return String::from("figma.eval"); }
     if matches!(tool, "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable") {
         return String::from("figma.exam.apply");

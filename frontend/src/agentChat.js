@@ -1512,6 +1512,10 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     }
     const prepareExternalEditor = async () => {
       if (editor === 'none' || editor === 'figma') return true;
+      if (['blender', 'unreal'].includes(editor) && toolsBy.editors?.some(t => t.name === 'editor_connect')) {
+        live.workflow('editor', 'ok', editor + ' · доступен встроенный коннектор');
+        return true;
+      }
       if (!toolsBy[editor]?.length) {
         const call = { connector: 'connectors', tool: 'connect_connector', arguments: { id: editor } };
         const result = toolsBy.connectors ? await runCall(call, toolsBy, append, turnId, false) : { ok: false, text: 'Каталог коннекторов недоступен.' };
@@ -2356,7 +2360,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           if (existingAsIsTarget) requestMessages.push({ role: 'user', content: existingAsIsTarget });
           if (recentFigmaErrors.length) requestMessages.push({ role: 'user', content: 'Последние точные ошибки Figma. Исправь указанные поля или выбери независимый шаг. Тот же вызов не повторяй:\n' + recentFigmaErrors.join('\n') });
           const canDispatch = iter < MAX_ITER && !stopLoop;
-          const turnPictures = (requestMessages || []).filter((m) => m && m.role === 'user' && Array.isArray(m.images)).flatMap((m) => m.images).slice(-4);
+          const turnPictures = localTask ? (payload.findLast(m => m.role === 'user')?.images || []).slice(-4) : [];
           if (turnPictures.length && iter === 0) {
             live.phase('Читаю изображение', routedModel);
             const seePick = await pickLocal('изображение', routedModel);
@@ -3299,5 +3303,5 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     withTools: cases.filter((c) => c.steps.length > 0).length,
   };
 
-  return { asks, answer, run, observeExchange, rate, stats, journalPath, events };
+  return { asks, answer, run, observeExchange, logDrawing: log, rate, stats, journalPath, events };
 }

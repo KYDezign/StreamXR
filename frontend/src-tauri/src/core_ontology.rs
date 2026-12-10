@@ -211,8 +211,8 @@ pub fn skills() -> Vec<Value> {
                  "arguments":{"editor":"blender"}},
                 {"connector":"editors","tool":"blender_create","purpose":"построить объект по извлечённым размерам",
                  "arguments":{"from":"dimensions"}},
-                {"connector":"editors","tool":"blender_stats","purpose":"сверить число объектов и габариты",
-                 "arguments":{}}
+                {"connector":"editors","tool":"blender_object_info","purpose":"измерить созданный объект по имени из результата построения",
+                 "arguments":{"name":"<имя созданного объекта>"}}
             ],
             "criterion":"Число объектов и габариты в сцене совпадают с размерами чертежа.",
             "rule":"Размеры читаются один раз, объект строится по ним, результат сверяется замером."
@@ -373,7 +373,7 @@ mod ontology_tests {
         assert!(steps.len() >= 4);
         let tools: Vec<&str> = steps.iter().map(|x| x["tool"].as_str().unwrap()).collect();
         assert!(tools.contains(&"blender_create"), "построение задано, а не выдумывается");
-        assert!(tools.contains(&"blender_stats"), "результат сверяется замером");
+        assert!(tools.contains(&"blender_object_info"), "результат сверяется замером");
         assert!(s["criterion"].as_str().unwrap().len() > 10);
     }
 

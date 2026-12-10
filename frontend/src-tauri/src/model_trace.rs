@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 fn trace_root() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let dir = exe.parent().ok_or("Нет каталога приложения")?
-        .join("data").join("profile").join("stream-core").join("models");
+    let profile = crate::data_dir_override().unwrap_or_else(|| exe.parent().unwrap_or(std::path::Path::new(".")).join("data").join("profile"));
+    let dir = profile.join("stream-core").join("models");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }
