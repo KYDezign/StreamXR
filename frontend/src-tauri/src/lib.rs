@@ -822,6 +822,9 @@ async fn sx_ollama_chat(
     }
     if images.as_ref().map(|v| !v.is_empty()).unwrap_or(false) {
         body["options"]["temperature"] = serde_json::json!(0.0);
+        body["keep_alive"] = serde_json::json!("30m");
+        let thinks = body["model"].as_str().unwrap_or("").to_lowercase();
+        if thinks.contains("qwen3") || thinks.contains("vl") || thinks.contains("deepseek-r1") { body["think"] = serde_json::json!(false); }
         body["options"]["num_predict"] = serde_json::json!(2048);
     }
     let client = reqwest::Client::builder()

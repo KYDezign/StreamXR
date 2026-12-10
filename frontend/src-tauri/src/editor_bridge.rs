@@ -15,8 +15,7 @@ pub const BLENDER_PORT: u16 = 8767;
 pub const UE_PORT: u16 = 8768;
 const HEADER_END: [u8; 4] = [13, 10, 13, 10];
 
-const UNINSTALL_PS: &str = r#"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); =@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'); Get-ItemProperty  -ErrorAction SilentlyContinue | Where-Object { .InstallLocation -or .DisplayIcon } | Select-Object DisplayName,InstallLocation,DisplayIcon,DisplayVersion | ConvertTo-Json -Compress"#;
-
+const UNINSTALL_PS: &str = r#"[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName | Select-Object DisplayName,DisplayVersion,InstallLocation,DisplayIcon | ConvertTo-Json -Compress -Depth 3"#;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     pub editor: String,
@@ -210,9 +209,9 @@ fn ps_hidden(script: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
-    match Command::new("powershell").args(["-NoProfile", "-Command", UNINSTALL_PS]).output() {
-        Ok(o) if o.status.success() => parse_uninstall(&String::from_utf8_lossy(&o.stdout)),
-        _ => Vec::new(),
+    match ps_hidden(UNINSTALL_PS) {
+        Ok(text) => parse_uninstall(&text),
+        Err(_) => Vec::new(),
     }
 }
 
@@ -1506,5 +1505,15 @@ mod discover_tests {
         assert!(super::harvest_due("test-editor"), "первый сбор разрешён");
         assert!(!super::harvest_due("test-editor"), "повторный сразу — запрещён");
         assert!(super::harvest_due("other-editor"), "другой редактор независим");
+    }
+
+    #[test]
+    fn uninstall_script_is_valid_powershell() {
+        let script = super::UNINSTALL_PS;
+        assert!(script.contains("Get-ItemProperty -Path"), "без -Path PowerShell спросит параметр интерактивно");
+        assert!(!script.contains("=@("), "имя переменной съедено интерполяцией");
+        assert!(!script.contains('$'), "в скрипте не должно быть подставляемых переменных");
+        assert!(script.contains("ConvertTo-Json"));
+        assert!(script.contains("-ErrorAction SilentlyContinue"));
     }
 }
