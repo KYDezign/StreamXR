@@ -47,7 +47,7 @@ import { backlogCall, createProjectBacklog, enqueueBacklogTask, readCurrentAppro
 import { findTasks, mapOf, requestedTaskCard, setStatus, stateOf, summary } from './backlogOps';
 import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
-import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, startMentorCascade } from './mentorFlow';
+import { advanceMentorCascade, closeUnboundMentorTrial, mentorCandidate, mentorHistory, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, startMentorCascade } from './mentorFlow';
 import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
 import { live } from './liveStatus';
 import { checkFigmaAction, atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
@@ -3642,9 +3642,14 @@ chatInFlight.current = true;
   mentorResumeTick.current = async () => {
     const scope = mentorResume.current;
     const pick = mentorCandidate();
-    if (!scope || !pick || scope.key !== chatKey || scope.turnId !== pick.turnId
+    if (!pick || installingUpdate.current || chatInFlight.current || mcpPolling.current) return;
+    if (!scope || scope.turnId !== pick.turnId) {
+      await closeUnboundMentorTrial(pick, scope?.turnId);
+      return;
+    }
+    if (scope.key !== chatKey
         || scope.model !== model || (provider !== 'ollama' && provider !== 'local')
-        || !configured || installingUpdate.current || chatInFlight.current || mcpPolling.current || scope.lastTried === pick.id) return;
+        || !configured || scope.lastTried === pick.id) return;
     const origin = mentorTrialOrigin(pick, { ...workScope, model, session: chatKey });
     if (!origin) return;
     scope.lastTried = pick.id;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceMentorCascade, autoMentorAction, mentorCandidate, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, saveMentor, startMentorCascade } from './src/mentorFlow.js';
+import { advanceMentorCascade, autoMentorAction, closeUnboundMentorTrial, mentorCandidate, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, saveMentor, startMentorCascade } from './src/mentorFlow.js';
 
 test('mentor work stays with its originating project, folder, session and message', async () => {
   const store = new Map();
@@ -55,4 +55,14 @@ test('mentor work stays with its originating project, folder, session and messag
   assert.equal(mentorState().cascade.status,'interrupted');
   assert.deepEqual([decision.policyRevision, decision.checkedPolicyRevision], ['issued','changed']);
   assert.equal(Object.hasOwn(decision,'verified'), false);
+  saveMentor(accepted);
+  await closeUnboundMentorTrial(candidate, candidate.turnId);
+  assert.equal(mentorState().cascade.status, 'candidate');
+  await closeUnboundMentorTrial(candidate, null);
+  assert.equal(mentorState().cascade.status, 'interrupted');
+  assert.equal(mentorState().cascade.attempts.at(-1).reply, candidate.reply);
+  assert.deepEqual([decision.turnId, decision.attemptId, decision.evidenceTurnId], ['turn-1','attempt-1',null]);
+  assert.ok(startMentorCascade({turnId:'new', reason:'tool_format'}, 'local-model', source));
+  await closeUnboundMentorTrial(candidate, null);
+  assert.equal(mentorState().cascade.status, 'waiting');
 });

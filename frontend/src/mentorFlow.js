@@ -103,6 +103,14 @@ export function mentorCandidate() {
   return { ...s.cascade.attempts.at(-1), turnId: s.cascade.id, source: s.cascade.source };
 }
 
+export async function closeUnboundMentorTrial(pick, activeTurnId) {
+  if (!pick || pick.turnId === activeTurnId) return;
+  await recordMentorTrial(pick.turnId, pick.id, {
+    status: 'interrupted',
+    summary: 'Совет сохранён. Нет активного поручения с исходным согласованным планом для проверки.',
+  });
+}
+
 export function mentorTrialOrigin(pick, current) {
   const source = pick?.source;
   if (!source?.origin?.message || !pick.id || !pick.turnId || source.origin.session !== current.session
