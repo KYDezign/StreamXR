@@ -1,6 +1,6 @@
 [package]
 name = "streamxr"
-version = "0.54.17"
+version = "0.54.18"
 edition = "2021"
 
 [lib]

@@ -4,12 +4,13 @@ import base64
 import json
 import tempfile
 import time
+from uuid import uuid4
 from pathlib import Path
 
 from check_core_chat_package import WebView, wait
 
 
-def check(program, drawing, output, vision_model, blender_access=False, compare_runs=False):
+def check(program, drawing, output, vision_model, blender_access=False, compare_runs=False, revoke=False):
     run = Path(tempfile.mkdtemp(prefix="drawing-", dir=output))
     project = run / "project"
     project.mkdir()
@@ -138,6 +139,46 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
             wait("artifact in journal", lambda: ui.js("document.querySelector('.ldash-event[open]')?.innerText.includes("
                  + json.dumps(scenes[0].name) + ")"))
             record("dashboard_receipt", {"file": scenes[0].name, "repliesToday": replies})
+        if revoke:
+            for revoke_actor in (True, False):
+                audit = policy.parent / "gate-audit.jsonl"
+                offset = audit.stat().st_size
+                ticket = str(uuid4())
+                args = dict(project=str(project), ticket=ticket, mm=[80, 40, 20])
+                ui.js("window.revocationResult=null; window.__TAURI_INTERNALS__.invoke('drawing_build'," +
+                      json.dumps(args) + ").then(x=>window.revocationResult={ok:true},e=>window.revocationResult={error:String(e)});true")
+                def readback_started():
+                    with audit.open("rb") as log:
+                        log.seek(offset)
+                        events = [json.loads(line) for line in log if line.endswith(b'\n')]
+                    tools = [e.get("tool") for e in events if e.get("allowed")]
+                    return "blender_create" in tools and "blender_object_info" in tools[tools.index("blender_create")+1:]
+                wait("live readback authorization after creation", readback_started, 140)
+                original = policy.read_bytes()
+                try:
+                    if revoke_actor:
+                        changed = json.loads(original)
+                        owner = next(a for a in changed["actors"] if a["id"] == "app-agent")
+                        owner.setdefault("denied", []).append("blender.write.scoped")
+                        staged.write_text(json.dumps(changed), encoding="utf8")
+                        staged.replace(policy)
+                    else:
+                        ui.native("fs_root_set_write", path=str(project), write=False)
+                    outcome = wait("refusal at publication", lambda: ui.js("window.revocationResult"), 90)
+                    assert ("Ядро не разрешило" if revoke_actor else "только для чтения") in outcome.get("error",""), outcome
+                    assert not (project / ("Block-" + ticket + ".blend")).exists()
+                    assert not any(e.get("type") == "practice_verified" and e.get("taskId") == ticket
+                                   for e in ui.native("journal_read", limit=1000))
+                    record("revoked_during_readback", outcome)
+                finally:
+                    if revoke_actor:
+                        staged.write_bytes(original)
+                        staged.replace(policy)
+                    else:
+                        ui.native("fs_root_set_write", path=str(project), write=True)
+                restored = ui.native("drawing_build", **args)
+                assert all(abs(a-b) < 0.0001 for a,b in zip(restored["actual"], args["mm"], strict=True))
+                record("resumed_after_grant", restored["actual"])
         print(run)
     except Exception as error:
         record("error", str(error))
@@ -153,5 +194,8 @@ if __name__ == "__main__":
     parser.add_argument("--vision-model")
     parser.add_argument("--blender-access", action="store_true", help="Grant the test actor scoped Blender access in the new disposable profile")
     parser.add_argument("--compare-runs", action="store_true", help="Repeat with a fresh chat in the same app, project and profile")
+    parser.add_argument("--revoke-during-readback", action="store_true", help="Revoke the test actor's write grant during live Blender readback")
     args = parser.parse_args()
-    check(args.program.resolve(), args.drawing.resolve(), args.output.resolve(), args.vision_model, args.blender_access, args.compare_runs)
+    if args.revoke_during_readback and not args.blender_access:
+        parser.error("--revoke-during-readback requires the isolated --blender-access profile")
+    check(args.program.resolve(), args.drawing.resolve(), args.output.resolve(), args.vision_model, args.blender_access, args.compare_runs, args.revoke_during_readback)

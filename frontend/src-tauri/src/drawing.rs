@@ -211,7 +211,13 @@ pub async fn drawing_build(
             "Размеры в сцене расходятся с заданием: {actual:?} мм."
         ));
     }
+    // Rendering and readback run in separate processes. Recheck the current profile at publication.
+    if crate::files::drawing_directory(&app, &project)? != dir {
+        return Err("Рабочая папка изменилась во время проверки сцены.".into());
+    }
+    crate::core_gate::authorize(&app, "app-agent", "blender_object_info", None)?;
     if !exists {
+        crate::core_gate::authorize(&app, "app-agent", "blender_create", Some("write"))?;
         std::fs::hard_link(&scene, &dest).map_err(ext_error)?;
     }
     let label = format!("Blender · проверено повторным открытием: {:.2} × {:.2} × {:.2} мм", actual[0], actual[1], actual[2]);
