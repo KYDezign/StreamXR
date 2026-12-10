@@ -224,10 +224,18 @@ fn ps_hidden(script: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
-    match ps_hidden(UNINSTALL_PS) {
-        Ok(text) => parse_uninstall(&text),
-        Err(_) => Vec::new(),
+    let outcome = ps_hidden(UNINSTALL_PS);
+    let rows = match &outcome { Ok(text) => parse_uninstall(text), Err(_) => Vec::new() };
+    if let Some(path) = discovery_file() {
+        if let Some(dir) = path.parent() {
+            let note = match &outcome {
+                Ok(text) => format!("ok символов={} записей={}", text.len(), rows.len()),
+                Err(e) => format!("ОШИБКА {e}"),
+            };
+            let _ = std::fs::write(dir.join("uninstall-log.txt"), format!("{} {}", now_ms(), note));
+        }
     }
+    rows
 }
 
 fn version_from(path: &Path, fallback: &str) -> String {
@@ -274,7 +282,16 @@ fn save_disk_discovery(list: &[Found]) {
     let rows: Vec<Value> = list.iter().map(|f| json!({
         "editor": f.editor, "exe": f.exe.to_string_lossy(), "version": f.version, "origin": f.origin,
     })).collect();
-    let _ = std::fs::write(path, json!({"at": now_ms(), "editors": rows}).to_string());
+    let payload = json!({"at": now_ms(), "editors": rows}).to_string();
+    let outcome = std::fs::write(&path, payload);
+    let note = match &outcome {
+        Ok(()) => format!("ok {} байт", std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0)),
+        Err(e) => format!("ОШИБКА {e}"),
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::write(dir.join("discovery-log.txt"),
+            format!("{} путь={} записей={} итог={}", now_ms(), path.to_string_lossy(), list.len(), note));
+    }
 }
 fn discovery_cache() -> &'static Mutex<Option<(u64, Vec<Found>)>> {
     static CELL: OnceLock<Mutex<Option<(u64, Vec<Found>)>>> = OnceLock::new();
