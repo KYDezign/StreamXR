@@ -145,7 +145,10 @@ pub fn validate_state(registry: &Value, manifest: &Value) -> Vec<Value> {
 /// Проверка плана: шаг обязан звать объявленный инструмент.
 pub fn validate_plan(plan: &Value, declared: &BTreeSet<String>) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
-    for (i, step) in plan["steps"].as_array().cloned().unwrap_or_default().iter().enumerate() {
+    let Some(steps) = plan.get("steps").and_then(Value::as_array).filter(|steps| !steps.is_empty()) else {
+        return vec![json!({"axiom":"A7","subject":"план","detail":"Нужен непустой массив steps."})];
+    };
+    for (i, step) in steps.iter().enumerate() {
         let tool = step["tool"].as_str().unwrap_or("");
         if tool.is_empty() {
             out.push(json!({"axiom":"A7","subject":format!("шаг {}", i + 1),"detail":"инструмент не указан"}));
@@ -157,13 +160,14 @@ pub fn validate_plan(plan: &Value, declared: &BTreeSet<String>) -> Vec<Value> {
 }
 
 #[tauri::command]
-pub async fn core_ontology() -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let registry = crate::core_gate::default_registry();
+pub async fn core_ontology(app: tauri::AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (registry, registry_warning) = crate::core_gate::effective_registry(&app);
         let manifest = crate::editor_bridge::plugin_manifest();
         let violations = validate_state(&registry, &manifest);
         let mut model_value = model();
         if let Some(obj) = model_value.as_object_mut() {
+            obj.insert("registryWarning".to_string(), json!(registry_warning));
             obj.insert("graph".to_string(), schema_graph());
             obj.insert("violations".to_string(), json!(violations));
             obj.insert("conforms".to_string(), json!(violations.is_empty()));
@@ -350,6 +354,14 @@ mod ontology_tests {
         let bad = json!({"plugins":[{"id":"x","relayPort":0,"tools":[],"writeTools":[],"toolsReported":[]}]});
         let v = validate_state(&registry(), &bad);
         assert_eq!(v.iter().filter(|x| x["axiom"] == "A5").count(), 2);
+    }
+
+    #[test]
+    fn executable_plan_requires_steps() {
+        for plan in [Value::Null, json!([]), json!({}), json!({"steps":null}),
+                     json!({"steps":{}}), json!({"steps":"blender_create"}), json!({"steps":[]})] {
+            assert_eq!(validate_plan(&plan, &BTreeSet::new())[0]["axiom"], "A7");
+        }
     }
 
     #[test]

@@ -190,7 +190,9 @@ export default function OntologyModel() {
           <span className="sx-om-pill"><b>{graph.nodes.length}</b> классов</span>
           <span className="sx-om-pill"><b>{graph.edges.length}</b> связей</span>
           <span className="sx-om-pill"><b>{axioms.length}</b> аксиом</span>
-          <span className={'sx-om-pill ' + (violations.length ? 'bad' : 'ok')}>{violations.length ? 'нарушений: ' + violations.length : 'соответствует'}</span>
+          {model && !error && <span className={'sx-om-pill ' + (violations.length || model.registryWarning ? 'bad' : 'ok')}>
+            {violations.length ? 'нарушений: ' + violations.length : model.registryWarning ? 'Профиль прав недоступен' : 'соответствует'}
+          </span>}
         </div>
         <div className={'sx-om-btn' + (rail ? ' on' : '')} onClick={function () { setRail(!rail); }}>Панель</div>
         <div className={'sx-om-btn' + (inspect ? ' on' : '')} onClick={function () { setInspect(!inspect); }}>Инспектор</div>
@@ -198,6 +200,7 @@ export default function OntologyModel() {
         <div className="sx-om-btn primary" onClick={function () { setFull(!full); }}>{full ? 'Свернуть · Esc' : 'На весь экран'}</div>
       </header>
 
+      {model?.registryWarning && !error && <p role="status">Шлюз использует заводские права. {model.registryWarning}</p>}
       {error ? (
         <div className="sx-om-err">
           {error}

@@ -70,7 +70,7 @@ fn audit(app: &AppHandle, entry: &Value) {
 
 #[tauri::command]
 pub(crate) fn core_gate_check(app: AppHandle, actor: String, capability: String) -> Result<Value, String> {
-    let registry = load_registry(&app)?;
+    let registry = harden_registry(load_registry(&app)?);
     let (allowed, reason) = decide_in(&registry, &actor, &capability);
     let entry = json!({"at": stamp(), "actor": actor, "capability": capability, "allowed": allowed, "reason": reason});
     audit(&app, &entry);
@@ -338,12 +338,15 @@ fn harden_registry(mut incoming: Value) -> Value {
     }
     incoming
 }
-fn registry_or_default(app: &AppHandle) -> Value {
-    harden_registry(load_registry(app).unwrap_or_else(|_| default_registry()))
+pub(crate) fn effective_registry(app: &AppHandle) -> (Value, Option<String>) {
+    match load_registry(app) {
+        Ok(profile) => (harden_registry(profile), None),
+        Err(error) => (harden_registry(default_registry()), Some(error)),
+    }
 }
 
 pub fn authorize(app: &AppHandle, actor: &str, tool: &str, action: Option<&str>) -> Result<(), String> {
-    let registry = registry_or_default(app);
+    let (registry, _) = effective_registry(app);
     let capability = capability_of(tool, action);
     let (allowed, reason) = decide_in(&registry, actor, &capability);
     let entry = json!({"at": stamp(), "actor": actor, "tool": tool, "capability": capability, "allowed": allowed, "reason": reason});
