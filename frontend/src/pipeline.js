@@ -733,21 +733,24 @@ export const tryJsonLoose = tryJson;
 function normalizeCalls(o) {
   const list = o && Array.isArray(o.calls) ? o.calls : null;
   if (!list) return null;
-  const calls = list
-    .filter((c) => c && typeof c === 'object' && typeof c.tool === 'string' && c.tool)
-    .slice(0, 5)
-    .map((c) => ({
+  const calls = list.map(c => {
+    if (!c || (c.connector != null && typeof c.connector !== 'string') || typeof c.tool !== 'string' || (c.arguments !== undefined &&
+        (!c.arguments || typeof c.arguments !== 'object' || Array.isArray(c.arguments)))) {
+      return { connector: '', tool: '', arguments: {} };
+    }
+    return {
       connector: typeof c.connector === 'string' && c.connector ? c.connector : (c.tool.startsWith('fs_') ? 'files' : ''),
       tool: c.tool,
-      arguments: c.arguments && typeof c.arguments === 'object' && !Array.isArray(c.arguments) ? c.arguments : {},
-    }));
-  return calls.length ? calls : null;
+      arguments: c.arguments || {},
+    };
+  });
+  return calls;
 }
 
 // ---------- запасные форматы вызовов (v2) ----------
 // Часть моделей (GigaChat и др.) оформляет вызов XML-тегами или JSON без поля calls вместо блока tool.
 const FENCE = '\u0060\u0060\u0060';
-const XML_MARK = /<\s*(?:[\w-]+:)?(?:tool_calls|tool_call|invoke|function_calls|function_call)\b/i;
+const XML_MARK = /<\s*(?:[\w-]+:)?(?:tool_calls|tool_call|tool_invoke|invoke|function_calls|function_call)\b/i;
 export const TOOL_MARKUP = /<\s*\/?\s*(?:[\w-]+:)?(?:tool_calls?|tool_use|tool_code|invoke|function_calls?|parameter)\b/i;
 export const hasToolMarkup = (t) => TOOL_MARKUP.test(String(t || ''));
 
@@ -801,7 +804,7 @@ function callFromObject(o) {
   let a = argsOf(fn);
   if (a === undefined) return null;
   if (typeof a === 'string') a = tryJson(a);
-  if (!a || typeof a !== 'object' || Array.isArray(a)) a = {};
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
   const call = { ...splitToolName(name), arguments: a };
   if (typeof o.connector === 'string' && o.connector) call.connector = o.connector;
   return call;
@@ -817,7 +820,8 @@ function callsFromJson(v) {
     else list = [v];
   }
   if (!list) return null;
-  return normalizeCalls({ calls: (list || []).map(callFromObject).filter(Boolean) });
+  const calls = list.map(callFromObject);
+  return calls.some(Boolean) ? normalizeCalls({ calls }) : null;
 }
 
 function xmlArgs(inner) {
@@ -829,27 +833,38 @@ function xmlArgs(inner) {
 }
 
 function parseXmlCalls(t) {
+  t = t.replace(/<([/]?)tooltool/gi, '<$1tool');
   const first = t.search(XML_MARK);
   if (first < 0) return null;
   const list = [];
-  let m;
-  const invokeRe = /<(?:[\w-]+:)?invoke\s+name\s*=\s*["']([^"']+)["']\s*>([\s\S]*?)<\/(?:[\w-]+:)?invoke>/gi;
-  while ((m = invokeRe.exec(t)) !== null) list.push({ ...splitToolName(m[1]), arguments: xmlArgs(m[2]) });
-  const jsonRe = /<(?:[\w-]+:)?(?:tool_call|function_call)>\s*([\s\S]*?)\s*<\/(?:[\w-]+:)?(?:tool_call|function_call)>/gi;
-  while ((m = jsonRe.exec(t)) !== null) {
-    const found = callsFromJson(tryJson(m[1]));
-    if (found) list.push(...found);
-  }
-  const tagRe = /<(?:[\w-]+:)?(?:tool_call|function_call)\s+name\s*=\s*["']([^"']+)["']\s*>([\s\S]*?)<\/(?:[\w-]+:)?(?:tool_call|function_call)>/gi;
-  while ((m = tagRe.exec(t)) !== null) {
-    const args = xmlArgs(m[2]);
-    const childRe = /<([A-Za-z_][\w-]*)>([\s\S]*?)<\/\1>/g;
-    let c;
-    while ((c = childRe.exec(m[2])) !== null) {
-      if (c[1] !== 'parameter' && !(c[1] in args)) args[c[1]] = unescapeXml(c[2]);
+  const open = /<(?:[\w-]+:)?(?:tool_invoke|invoke|tool_call|function_call)\b/gi;
+  const tags = /<((?:[\w-]+:)?(?:tool_invoke|invoke|tool_call|function_call))\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+  for (const [, tag, attrs, inner] of t.matchAll(tags)) {
+    const name = /(?:^|\s)(?:name|tool)\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+    if (!name) {
+      const found = /invoke$/i.test(tag) ? null : callsFromJson(tryJson(inner));
+      list.push(...(found || [null]));
+      continue;
     }
-    list.push({ ...splitToolName(m[1]), arguments: args });
+    const body = inner.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '');
+    let args = {};
+    if (body.startsWith('<')) {
+      args = xmlArgs(body);
+      for (const [, key, value] of body.matchAll(/<([A-Za-z_][\w-]*)>([\s\S]*?)<\/\1>/g)) {
+        if (key !== 'parameter' && !Object.hasOwn(args, key)) args[key] = unescapeXml(value);
+      }
+      if (!Object.keys(args).length) { list.push(null); continue; }
+    } else if (body) {
+      args = tryJson(body);
+      if (!args || typeof args !== 'object' || Array.isArray(args)) { list.push(null); continue; }
+    }
+    for (const [, key, value] of attrs.matchAll(/([\w-]+)\s*=\s*["']([^"']*)["']/g)) {
+      if (!['name', 'tool', '__proto__'].includes(key) && !Object.hasOwn(args, key)) args[key] = value;
+    }
+    list.push({ ...splitToolName(name), arguments: args });
   }
+  if ([...t.matchAll(open)].length !== [...t.matchAll(tags)].length) list.push(null);
+  if (!list.length && !/<(?:[\w-]+:)?(?:tool_calls|function_calls)\b/i.test(t)) return null;
   const calls = normalizeCalls({ calls: list });
   return calls ? { calls, before: t.slice(0, first).trim() } : null;
 }
@@ -875,7 +890,8 @@ function parseFallback(t) {
 
 /** Строковые значения приводятся к типу из схемы инструмента. Без схемы остаются строками. */
 function coerceArgs(call, toolsBy) {
-  const tool = ((toolsBy || {})[call.connector] || []).find((x) => x.name === call.tool);
+  const entries = toolsBy && Object.hasOwn(toolsBy, call.connector) ? toolsBy[call.connector] : [];
+  const tool = Array.isArray(entries) && entries.find(x => x.name === call.tool);
   const props = (tool && tool.inputSchema && tool.inputSchema.properties) || {};
   const args = { ...call.arguments };
   for (const [k, v] of Object.entries(args)) {
@@ -892,14 +908,27 @@ function coerceArgs(call, toolsBy) {
   return { ...call, arguments: args };
 }
 
-/** Если программа не указана или её нет среди подключённых, ищет по имени инструмента. */
+/** Пропущенный разъём восстанавливается только при единственном владельце инструмента. */
 export function resolveConnector(call, toolsBy) {
   let c = call;
-  if (!c.connector || !(toolsBy && toolsBy[c.connector])) {
-    const hit = Object.keys(toolsBy || {}).find((id) => (toolsBy[id] || []).some((x) => x.name === c.tool));
-    if (hit) c = { ...c, connector: hit };
+  if (!c.connector) {
+    const owners = Object.keys(toolsBy || {}).filter(id => toolsBy[id]?.some(x => x.name === c.tool));
+    if (owners.length === 1) c = { ...c, connector: owners[0] };
   }
   return coerceArgs(c, toolsBy);
+}
+
+export function batchIssue(calls, catalog) {
+  if (!calls.length) return 'План не содержит вызовов.';
+  if (calls.length > 8) return 'В одном шаге допускается до восьми вызовов.';
+  for (const [index, call] of calls.entries()) {
+    const entries = Object.hasOwn(catalog, call.connector) ? catalog[call.connector] : null;
+    const tool = Array.isArray(entries) && entries.find(entry => entry.name === call.tool);
+    const issue = !tool ? 'Инструмент отсутствует в каталоге: ' + (call.connector || '?') + '.' + (call.tool || '?')
+      : toolArgumentsError(tool.inputSchema || tool.parameters, call.arguments, ['core', 'backlog', 'shell', 'learning', 'connectors'].includes(call.connector));
+    if (issue) return 'Шаг ' + (index + 1) + '. ' + issue;
+  }
+  return '';
 }
 
 /** Ищет в ответе блок с вызовами. Возвращает { calls, before } или null, если это обычный ответ. */

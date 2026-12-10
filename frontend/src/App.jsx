@@ -2338,8 +2338,10 @@ function DiagBanner({ items, onOpen, onHide, compact }) {
       <ul>
         {bad.map((x) => (
           <li key={x.id}>
-            {x.id}: {x.detail}. {x.hint}{' '}
-            <button className="link" onClick={() => onOpen(x.id)}>Открыть настройку</button>
+            {x.id === 'release' ? (
+              <>Папка обновлений недоступна. {x.hint}. Здесь СТРИМ ищет манифест и установщик новой версии. </>
+            ) : <>{x.detail}. {x.hint}{' '}</>}
+            <button className="link" onClick={() => onOpen(x.id)}>{x.id === 'release' ? 'Открыть обновления' : 'Открыть настройку'}</button>
           </li>
         ))}
       </ul>
@@ -3866,7 +3868,7 @@ chatInFlight.current = true;
               !['gigachat', 'router', 'ollama'].includes(item.id) || item.id === (provider === 'local' ? 'ollama' : provider) || item.id === connectionProvider)}
             compact={true}
             onHide={() => setDiagOff(true)}
-            onOpen={(id) => setSectionId(id === 'gigachat' || COMPATIBLE_CONNECTIONS[id] ? `conn-${id}` : 'connectors')}
+            onOpen={(id) => setSectionId(id === 'release' ? 'update' : id === 'gigachat' || COMPATIBLE_CONNECTIONS[id] ? `conn-${id}` : 'connectors')}
           />
         )}
 

@@ -92,24 +92,39 @@ pub fn habits(entries: &[Value]) -> Value {
 pub async fn model_trace_record(model: String, entry: Value) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let path = trace_file(&model)?;
-        let mut row = entry.clone();
-        if let Some(obj) = row.as_object_mut() {
-            obj.insert("at".into(), json!(std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)));
-            obj.insert("model".into(), json!(model));
-        }
+        let mut row = entry;
+        let obj = row.as_object_mut().ok_or("Запись журнала должна быть объектом")?;
+        obj.insert("at".into(), json!(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)));
+        obj.insert("model".into(), json!(model));
         use std::io::Write;
         let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| e.to_string())?;
-        writeln!(file, "{}", row).map_err(|e| e.to_string())?;
+        file.write_all(format!("{row}\n").as_bytes()).map_err(|e| e.to_string())?;
         Ok(json!({"recorded": true, "model": model}))
     }).await.map_err(|e| e.to_string())?
 }
 
 fn read_entries(model: &str, limit: usize) -> Result<Vec<Value>, String> {
     let path = trace_file(model)?;
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut out: Vec<Value> = text.lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok()).collect();
+    read_trace_path(&path, limit)
+}
+
+fn read_trace_path(path: &std::path::Path, limit: usize) -> Result<Vec<Value>, String> {
+    use std::io::{BufRead, BufReader, ErrorKind};
+    let file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("Журнал модели не открыт: {error}")),
+    };
+    let mut out = Vec::new();
+    for (index, line) in BufReader::new(file).lines().enumerate() {
+        let line = line.map_err(|error| format!("Ошибка чтения журнала, строка {}: {error}", index + 1))?;
+        if line.trim().is_empty() { continue; }
+        let row: Value = serde_json::from_str(&line)
+            .map_err(|error| format!("Повреждена строка {} журнала: {error}", index + 1))?;
+        if !row.is_object() { return Err(format!("Ожидалась запись журнала в строке {}", index + 1)); }
+        out.push(row);
+    }
     if out.len() > limit { out = out.split_off(out.len() - limit); }
     Ok(out)
 }
@@ -162,6 +177,19 @@ mod trace_tests {
     fn turn(verdict: &str, tools: &[(&str, &str, bool)]) -> serde_json::Value {
         json!({"verdict": verdict, "ms": 1200, "searched": ["размер бака"],
             "tools": tools.iter().map(|(c, t, ok)| json!({"connector": c, "tool": t, "ok": ok})).collect::<Vec<_>>()})
+    }
+
+    #[test]
+    fn missing_and_damaged_journals_are_distinct() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("model.jsonl");
+        assert!(super::read_trace_path(&path, 2).unwrap().is_empty());
+        std::fs::write(&path, "{\"ms\":1}\n{\"ms\":2}\n").unwrap();
+        assert_eq!(super::read_trace_path(&path, 1).unwrap(), vec![json!({"ms":2})]);
+        for bad in ["broken", "[]"] {
+            std::fs::write(&path, format!("{{}}\n{bad}\n")).unwrap();
+            assert!(super::read_trace_path(&path, 10).unwrap_err().contains('2'));
+        }
     }
 
     #[test]

@@ -48,7 +48,7 @@ import {
   FILE_INTENT, REFUSAL, TOOL_REMINDER, refusalNudge, trimMessages,
   resolveConnector, hasToolMarkup, claimsAction, formatNudge, markupFailText,
   redactSecrets, newEvidence, addEvidence, batchFailed, nextNudge,
-  tryJsonLoose, announceNudge, primeOwnRoles, toolArgumentsError, usesInternalToolsOnly, orderedBacklog, toolChangedState,
+  tryJsonLoose, announceNudge, primeOwnRoles, batchIssue, toolArgumentsError, usesInternalToolsOnly, orderedBacklog, toolChangedState,
   isComparisonRequest, isContextualRevision, isTaskContinuation, isTaskReportRequest, isTaskStatusRequest, needsWorkPlan, needsSourceResearch, sourcePageRole, explicitlyReadOnly, workRestrictions, extractFigmaOutputPages,
 } from './pipeline';
 import { prepareWithStream } from './streamLayer';
@@ -144,31 +144,15 @@ function jsonAt(t, start) {
   return null;
 }
 // PATCH2_NORMALIZE_ARGS: модели присылают синонимы имён аргументов.
-function sxAutoArgs(call, src) {
-  try {
-    const a = Object.assign({}, (call && call.arguments) || {});
-    const s = src || {};
-    const txt = [s.title, s.criterion, s.detail, s.text, s.goal, s.description, s.name, s.comment]
-      .filter(Boolean).join(' ') + ' ' + JSON.stringify(s);
-    const need = (k) => a[k] === undefined || a[k] === null || String(a[k]).trim() === '';
-    const grab = (re) => { const m = txt.match(re); return m ? m[1] : ''; };
-    if (need('path')) { const syn = a.file || a.filename || a.target; if (syn) a.path = syn; }
-    if (need('command')) { const syn = a.cmd || a.command_line; if (syn) a.command = syn; }
-    const tool = String((call && call.tool) || '');
-    if (/^fs_(read|stat|list|search)$/.test(tool) && need('path')) {
-      let p = grab(/([A-Za-z]:[\\/][^\s"'<>|]+?\.(?:md|json|jsonl|toml|txt|log|rs|js|jsx|py))/i)
-        || grab(/\b((?:SESSION|BACKLOG|CHANGELOG|README)\.md)/i)
-        || grab(/\b(tauri\.conf\.json|package\.json|Cargo\.toml)/i);
-      if (!p && /SESSION|сесси/i.test(txt)) p = 'SESSION.md';
-      if (!p && /BACKLOG|бэклог/i.test(txt)) p = 'BACKLOG.md';
-      if (!p && /tauri|верси/i.test(txt)) p = 'frontend/src-tauri/tauri.conf.json';
-      if (p) { if (!/^[A-Za-z]:/.test(p)) p = 'D:/XR/StreamXR/' + p; a.path = p.replace(/\\/g, '/'); }
-    }
-    if (tool === 'shell_run' && need('command')) {
-      const c2 = grab(/["']([^"']{3,})["']/); if (c2) a.command = c2.trim();
-    }
-    return a;
-  } catch (e) { return (call && call.arguments) || {}; }
+function normalizeArgumentAliases(args) {
+  const output = { ...args };
+  if (!output.path && (output.file || output.filename || output.target)) {
+    output.path = output.file || output.filename || output.target;
+  }
+  if (!output.command && (output.cmd || output.command_line)) {
+    output.command = output.cmd || output.command_line;
+  }
+  return output;
 }
 function normalizeCallArgs(call) {
   if (!call || typeof call !== 'object') return call;
@@ -220,17 +204,23 @@ let sxLoopHits = 0;
 function mkCalls(arr, before) {
   const calls = [];
   for (const c of Array.isArray(arr) ? arr : []) {
-    if (!c || typeof c !== 'object') continue;
-    let tool = String(c.tool || c.name || '').trim();
-    if (!tool) continue;
+    if (!c || typeof c !== 'object' || (!c.tool && !c.name)) {
+      calls.push({ connector: '', tool: '', arguments: {} });
+      continue;
+    }
+    let tool = String(c.tool || c.name).trim();
     let connector = String(c.connector || '').trim();
-    const args = c.arguments ?? c.args ?? c.parameters ?? {};
+    const args = c.arguments !== undefined ? c.arguments : c.args ?? c.parameters ?? {};
+    if (!args || typeof args !== 'object' || Array.isArray(args)) {
+      calls.push({ connector: '', tool: '', arguments: {} });
+      continue;
+    }
     if (!connector && tool.includes('.')) {
       const dot = tool.indexOf('.');
       connector = tool.slice(0, dot);
       tool = tool.slice(dot + 1);
     }
-    calls.push(normalizeCallArgs({ connector, tool, arguments: sxAutoArgs({ connector, tool, arguments: args }, c) }));
+    calls.push(normalizeCallArgs({ connector, tool, arguments: normalizeArgumentAliases(args) }));
   }
     // SXWIRE_LOOP: три одинаковых вызова подряд — прекращаем повторы.
   try {
@@ -263,43 +253,15 @@ function parseLoose(text) {
     let args = {};
     if (j >= 0 && j < 200) {
       const box = jsonAt(rest, j);
-      if (box) {
-        try { args = (tryJsonLoose(rest.slice(j, box.end)) || {}); } catch (e) { void e; }
-      }
+      args = box ? tryJsonLoose(rest.slice(j, box.end)) : null;
     }
     arr.push({ name: m[1], arguments: args });
   }
   return arr.length ? mkCalls(arr, t.slice(0, first)) : null;
 }
-// SXFIX_XML_CALLS: разбор XML-вызовов GigaChat, включая удвоенный префикс tooltool.
-function sxXmlCalls(text) {
-  const t = String(text || '').replace(/<\/?tooltool/g, (m) => m.replace('tooltool', 'tool'));
-  const re = /<(?:[\w-]+:)?(?:tool_)?invoke\b([^>]*)>([\s\S]*?)<\/(?:[\w-]+:)?(?:tool_)?invoke>/gi;
-  const calls = [];
-  let m;
-  while ((m = re.exec(t)) !== null) {
-    const name = /name\s*=\s*["\']([^"\']+)["\']/i.exec(m[1] || "")?.[1]
-      || /tool\s*=\s*["\']([^"\']+)["\']/i.exec(m[1] || "")?.[1];
-    if (!name) continue;
-    let args = {};
-    const body = String(m[2] || "").trim();
-    if (body) {
-      const boxed = body.replace(/```[a-z]*|```/gi, "").trim();
-      try { args = JSON.parse(boxed); } catch { args = tryJsonLoose(boxed) || {}; }
-    }
-    const params = [...String(m[1] || "").matchAll(/([\w-]+)\s*=\s*["\']([^"\']*)["\']/g)]
-      .filter(([, k]) => k !== "name" && k !== "tool");
-    for (const [, k, v] of params) if (args[k] === undefined) args[k] = v;
-    calls.push({ name: name.trim(), arguments: args && typeof args === "object" ? args : {} });
-  }
-  if (!calls.length) return null;
-  const first = t.search(/<(?:[\w-]+:)?(?:tool|invoke)/i);
-  return mkCalls(calls, first > 0 ? t.slice(0, first) : "");
-}
-
 function parseAny(text) {
   const strict = parseToolCalls(text);
-  return strict || parseLoose(text) || sxXmlCalls(text);
+  return strict || parseLoose(text);
 }
 
 let toolsCache = null;
@@ -1396,9 +1358,12 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       try {
         const relevant = (items) => items.filter(({ enabled }) => enabled)
           .map(({ id, name, zone, triggers }) => ({ id, name, zone, triggers: triggers?.slice(0, 5) }));
+        const method = await invoke('ontology_skill', { text: clean }).catch(() => null);
+        if (method?.ready) await log(turnId, 'skill_candidate', { skill: method.skill.id });
         const reply = await askSelectedModel({ model, maxTokens: 700, messages: [
           { role: 'system', content: 'Ты планировщик СТРИМа. Верни JSON {"summary":"цель и порядок шагов","agents":["id"],"skills":["id"],"tools":["connector.tool"],"editor":"id из editors или none","requiresEditorRead":false,"research":[{"connector":"id","tool":"название","arguments":{}}]}. research содержит до трёх необходимых для плана операций чтения. Поставь requiresEditorRead=true только если без чтения указанного редактора нельзя составить план. Выбирай только записи из ядра и доступного каталога. Учитывай необходимые исследования перед записью. Сейчас ничего не меняй.' },
           { role: 'user', content: clean + '\nКаталог ядра:\n' + JSON.stringify({
+            method: method?.ready ? method.skill : undefined,
             project: projectName, provider, model, editors: availableEditors, agents: relevant(registry.agents),
             skills: relevant(registry.skills), tools: catalog, ui: initialUi?.viewLabel, backlog: backlogSummary,
             researchTools: planRequired ? Object.fromEntries(Object.entries(toolsBy).filter(([id]) => !['figma_bridge', 'learning', 'shell'].includes(id)).map(([id, entries]) => [id, entries.filter(({ name }) => allowsReadOnlyCall({ connector: id, tool: name }, riskOf(id, name))).slice(0, 12).map(({ name, inputSchema }) => ({ name, inputSchema }))])) : undefined,
@@ -2697,20 +2662,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         return;
       }
 
-      parsed.calls = (parsed.calls || []).map((c) => {
-        const r = resolveConnector(c, toolsBy);
-        // PATCH6_AUTO_CONNECTOR: однозначное имя инструмента восстанавливает разъём.
-        if (r && !r.connector && r.tool) {
-          const owners = Object.keys(toolsBy).filter((id) => (toolsBy[id] || []).some(({ name }) => name === r.tool));
-          if (owners.length === 1) r.connector = owners[0];
-        }
-        return normalizeCallArgs(r);
-      });
-      if (parsed.calls.length > 8) {
-        parsed.calls = parsed.calls.slice(0, 8);
-        msgs.push({ role: 'system', content: 'Используй не больше 8 последовательных вызовов за шаг. Остальные запланируй снова по реальным результатам.' });
-      }
-            // PATCH_FIGMA_ROUTE: вызовы Figma MCP направляются во встроенный мост.
+      parsed.calls = parsed.calls.map(call => normalizeCallArgs(resolveConnector(call, toolsBy)));
       for (const call of parsed.calls) {
         if (call.connector !== 'figma_bridge' && /^figma(?:[_-]?mcp)?$/i.test(String(call.connector || ''))) {
           call.connector = 'figma_bridge';
@@ -2719,23 +2671,25 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
       if (parsed.calls.some((call) => call.connector === 'figma_bridge') && !toolsBy.figma_bridge) {
         try { toolsBy.figma_bridge = await invoke('figma_tools'); } catch { /* мост недоступен */ }
       }
-      const unavailable = parsed.calls.filter(({ connector }) => !toolsBy[connector]);
-      if (unavailable.length) {
-        parsed.calls = parsed.calls.filter(({ connector }) => toolsBy[connector]);
-        const omitted = [...new Set((unavailable || []).map(({ connector }) => connector || '(пусто)'))];
-        const missingConnector = unavailable.some((c) => !c.connector);
-        msgs.push({ role: 'system', content: (missingConnector ? 'Один из вызовов не имеет connector. Формат: {"connector":"core","tool":"read","arguments":{"path":"..."}}. Исправь и повтори.' : 'Недоступные разъёмы пропущены: ' + omitted.join(', ')) /* PATCH5B_MARKER */ + '. Используй текущий каталог и продолжай независимые шаги.' });
-        if (!parsed.calls.length) {
-          const unavailableMessage = 'Для запрошенного шага инструмент недоступен: ' + omitted.join(', ') + '.';
-          if (approvedReceipt && iter < MAX_ITER && !stopLoop) {
-            factsFail.push(unavailableMessage);
-            stopLoop = factsFail.filter((message) => message === unavailableMessage).length > 2;
-            continue;
+      let issue = batchIssue(parsed.calls, toolsBy);
+      if (!issue) {
+        const editorCalls = parsed.calls.flatMap(call =>
+          call.connector === 'editors' && call.tool === 'editor_call'
+            ? [{ editor: call.arguments.editor, tool: call.arguments.tool }] : []);
+        if (editorCalls.length) {
+          try {
+            const result = await invoke('ontology_check_plan', { plan: { steps: editorCalls } });
+            if (!result.conforms) issue = result.violations.map(v => v.detail).join(' ');
+          } catch (error) {
+            issue = 'Не удалось проверить инструменты редактора. ' + String(error);
           }
-          factsReport();
-          append({ role: 'assistant', turnStatus: 'blocked', content: figmaBlocked || unavailableMessage, meta: providerLabel, turnId });
-          return;
         }
+      }
+      if (issue) {
+        const reason = 'Проверка плана: ' + issue + ' Ни один вызов этого пакета не отправлен.';
+        await log(turnId, 'checkpoint', { status: 'blocked', summary: reason });
+        append({ role: 'assistant', turnStatus: 'blocked', content: reason, meta: providerLabel, turnId });
+        return;
       }
       formatRetryCount = 0;
       const uniqueCalls = new Set();

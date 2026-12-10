@@ -177,13 +177,27 @@ pub async fn core_ontology(app: tauri::AppHandle) -> Result<Value, String> {
 }
 
 
+fn editor_violations(plan: &Value, editors: &[Value]) -> Vec<Value> {
+    let mut violations = Vec::new();
+    for (index, step) in plan["steps"].as_array().into_iter().flatten().enumerate() {
+        let Some(owner) = step.get("editor") else { continue };
+        let declared = editors.iter().find(|editor| editor["id"] == *owner)
+            .and_then(|editor| editor["tools"].as_array());
+        if !declared.is_some_and(|tools| tools.contains(&step["tool"])) {
+            violations.push(json!({"axiom":"A7","subject":format!("шаг {}", index + 1),
+                "detail":format!("Редактор {} не объявил инструмент {}.", owner, step["tool"])}));
+        }
+    }
+    violations
+}
+
 /// Проверка плана на аксиому A7: шаг обязан звать объявленный инструмент.
 #[tauri::command]
 pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let manifest = crate::editor_bridge::plugin_manifest();
+        let editors = crate::editor_bridge::known_editors();
         let mut declared: BTreeSet<String> = BTreeSet::new();
-        for p in manifest["plugins"].as_array().cloned().unwrap_or_default() {
+        for p in &editors {
             for tool in p["tools"].as_array().cloned().unwrap_or_default() {
                 if let Some(name) = tool.as_str() { declared.insert(name.to_string()); }
             }
@@ -193,7 +207,8 @@ pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
                      "fs_edit", "fs_write", "fs_mkdir", "fs_delete"] {
             declared.insert(name.to_string());
         }
-        let violations = validate_plan(&plan, &declared);
+        let mut violations = validate_plan(&plan, &declared);
+        violations.extend(editor_violations(&plan, &editors));
         Ok(json!({"conforms": violations.is_empty(), "violations": violations,
                   "declared": declared.len()}))
     }).await.map_err(|e| e.to_string())?
@@ -203,6 +218,19 @@ pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
 /// Модель не изобретает порядок: он задан классами Request-Plan-Step-Tool-Editor.
 pub fn skills() -> Vec<Value> {
     vec![
+        json!({
+            "id":"ue-qa",
+            "label":"Проверка существующего проекта Unreal",
+            "intent":["проверь карту unreal","проверить карту unreal","проверь виджеты unreal",
+                      "проверить виджеты unreal","приёмка umg","приемка umg"],
+            "target":"unreal",
+            "steps":[
+                {"connector":"editors","tool":"ue_session","purpose":"сверить проект и открытую сессию"},
+                {"connector":"editors","tool":"ue_tree","purpose":"прочитать фактическую сцену и выбрать существующий объект"}
+            ],
+            "criterion":"Для выбранного объекта есть исходное состояние и наблюдаемый результат. Видимость карточки проверена отдельно от выбора объекта.",
+            "rule":"Сначала сверь проект и сессию. Инструменты плагина вызывай через editors.editor_call. Остальную проверку веди по навыку ue-qa с доступными средствами. При отсутствии объекта остановись до действия."
+        }),
         json!({
             "id":"drawing_to_blender",
             "label":"Чертёж в объект Blender",
@@ -265,9 +293,9 @@ pub fn resolve_skill(text: &str) -> Value {
 pub async fn ontology_skill(text: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let skill = resolve_skill(&text);
-        let manifest = crate::editor_bridge::plugin_manifest();
+        let editors = crate::editor_bridge::known_editors();
         let mut declared: BTreeSet<String> = BTreeSet::new();
-        for p in manifest["plugins"].as_array().cloned().unwrap_or_default() {
+        for p in &editors {
             for tool in p["tools"].as_array().cloned().unwrap_or_default() {
                 if let Some(n) = tool.as_str() { declared.insert(n.to_string()); }
             }
@@ -365,6 +393,16 @@ mod ontology_tests {
     }
 
     #[test]
+    fn nested_call_checks_the_declared_owner() {
+        let editors = vec![json!({"id":"unreal","tools":["ue_session"]})];
+        let plan = json!({"steps":[{"editor":"unreal","tool":"ue_session"},
+            {"editor":"blender","tool":"ue_session"},{"tool":"fs_list"}]});
+        let failures = super::editor_violations(&plan, &editors);
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0]["subject"], "шаг 2");
+    }
+
+    #[test]
     fn plan_step_must_call_declared_tool() {
         let mut declared = BTreeSet::new();
         declared.insert("blender_create".to_string());
@@ -393,6 +431,6 @@ mod ontology_tests {
     fn unknown_request_gets_no_invented_skill() {
         assert!(super::resolve_skill("расскажи про онтологии").is_null());
         assert!(!super::resolve_skill("создай проект НПЗ в D:/XR").is_null());
-        assert_eq!(super::skills().len(), 3);
+        assert_eq!(super::resolve_skill("проверь виджеты Unreal и размеры карточки")["id"], "ue-qa");
     }
 }
