@@ -167,14 +167,14 @@ def check_layout(ui, output, wait):
     report['keyboard']={'first':'Копировать','tab':'Ещё действия с сообщением','activated':'Enter','nextAction':focused,'escape':'closed and focus returned'}
     assert not ui.js('Boolean(document.querySelector("#sx-dock-host"))')
     for group, label, selector in [('Процессы','Просмотр','select[aria-label="Концепт"]'),
-                                   ('Модели и провайдеры','Локальные модели','input[aria-label="Название модели"]')]:
+                                   ('Модели и провайдеры','Выбор локальной модели','input[aria-label="Название модели"]')]:
         ui.click('.ds-nav-toggle')
         menu='[...document.querySelectorAll(".ds-nav-group")].find(el=>el.querySelector("summary").textContent==='+json.dumps(group)+')'
         if not ui.js(menu+'.open'):
             ui.js(menu+'.querySelector("summary").click()')
         button=menu+'.querySelectorAll("button")'
         target='[...'+button+'].find(el=>el.textContent.trim()==='+json.dumps(label)+')'
-        assert ui.js(target+'.getBoundingClientRect().width>0'), label
+        assert ui.js('Boolean('+target+'?.getBoundingClientRect().width)'), (group,label)
         ui.js(target+'.focus()')
         keyboard(ui,'Enter','Enter',13)
         wait(label,lambda:ui.js('Boolean(document.querySelector('+json.dumps('.ds-tool-page '+selector)+')?.getBoundingClientRect().width)'))
