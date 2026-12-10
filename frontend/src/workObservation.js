@@ -125,7 +125,10 @@ export function runRows(events, turn, active = true) {
   for (const event of list) {
     if (event.type === 'work_call_start') started.set(event.callId, event);
     if (event.type === 'work_call_finish') finished.set(event.callId, event);
-    if (event.type === 'verification' && event.callId) checks.set(event.callId, event);
+    if (event.type === 'verification') {
+      const callId = event.callId || event.observationId;
+      if (callId) checks.set(callId, event);
+    }
   }
   const last = list.filter((event) => event.type === 'checkpoint').at(-1);
   const closed = !active || (last && last.status !== 'waiting');
@@ -133,13 +136,13 @@ export function runRows(events, turn, active = true) {
     if (event.type === 'work_call_start') {
       const result = finished.get(event.callId);
       const check = checks.get(event.callId);
-      return [{ ...event, ...result, t: event.t, key: event.callId, verification: check?.result,
+      return [{ ...event, ...result, t: event.t, key: event.callId, verification: check?.result ?? check?.label,
         status: check ? (check.status === 'ok' ? 'verified' : check.status) : result?.status || (closed ? 'interrupted' : 'running') }];
     }
     if (event.type === 'work_call_finish') {
       return started.has(event.callId) ? [] : [{ ...event, key: event.callId }];
     }
-    if (event.type === 'verification' && started.has(event.callId)) return [];
+    if (event.type === 'verification' && started.has(event.callId || event.observationId)) return [];
     if (event.type === 'exec') {
       if (event.callId && started.has(event.callId)) return [];
       return [{ ...event, key: 'event-' + index }];

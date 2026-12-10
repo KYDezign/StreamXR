@@ -517,10 +517,10 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   /** Выполняет один вызов с нужными разрешениями. Возвращает { ok, text }. */
   let currentTurnRoles = [];
 
-  async function observeCall(turnId, call, dispatch, unwrap = (result) => result) {
+  async function observeCall(turnId, call, dispatch, unwrap = (result) => result, stepContext) {
     const callId = crypto.randomUUID();
     const started = Date.now();
-    const operation = { callId, connector: call.connector, editorConnector: call.editorConnector,
+    const operation = { ...stepContext, callId, connector: call.connector, editorConnector: call.editorConnector,
       ...(plannedEditorSessions.has(call) ? { actor: 'app-agent', ...plannedEditorSessions.get(call) } : {}),
       tool: call.tool, roles: currentTurnRoles, criterion: call.criterion || undefined };
     await log(turnId, 'work_call_start', { ...operation, target: callPreview(call), status: 'running' });
@@ -540,9 +540,9 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     }
   }
 
-  async function runCall(call, toolsBy, append, turnId, readOnly) {
+  async function runCall(call, toolsBy, append, turnId, readOnly, stepContext) {
     const { result, callId } = await observeCall(turnId, call,
-      () => executeCall(call, toolsBy, append, turnId, readOnly));
+      () => executeCall(call, toolsBy, append, turnId, readOnly), undefined, stepContext);
     return { ...result, observationId: callId };
   }
 
@@ -2758,6 +2758,9 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           ? tasks.filter(({ id }) => !pausedFigmaSteps.has(id)) : tasks;
         const step = effectiveTask(eligibleTasks, closing ? publicArgs.id : requestedTask);
         const taskId = step?.id;
+        const stepContext = taskId && approvedReceipt?.key ? {
+          projectId, project: projectName || '', projectPath: projectPath || '', planId: approvedReceipt.key, workTask: taskId,
+        } : undefined;
         if (step) call.criterion = workText(stepCriterion(approvedReceipt, step).split('Проверка:').at(-1).split('\n')[0].trim() || step.note || step.title, 400);
         let figmaGuard = '';
         let completionGuard = '';
@@ -2949,7 +2952,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         const taskRead = call.connector === 'backlog' && call.tool === 'get_task';
         const cacheKey = stableFigmaRead || fileRead || taskRead || (call.connector === 'core' && ['read', 'list'].includes(call.tool))
           ? JSON.stringify([call.connector, call.tool, Object.entries(call.arguments || {}).sort(([a], [b]) => a.localeCompare(b))]) : '';
-        const cached = cacheKey ? cache.get(cacheKey) : undefined;
+        const cached = !blocked && cacheKey ? cache.get(cacheKey) : undefined;
         if (cached && fileRead && !cached.ok) {
           live.stepEnd(sid, false, 0);
           results.push({ ...cached, text: 'Этот путь уже проверен. Выбери файл по списку каталога. ' + cached.text });
@@ -2961,7 +2964,8 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           results.push({ ...cached, text: (readOnly ? 'Это чтение уже выполнено. Ответь по его результату.\n' : 'Это чтение уже выполнено. Используй его результат для текущего шага.\n') + cached.text });
           continue;
         }
-        if (blocked && (figmaWriting || closing)) await log(turnId, 'preflight_reject', {
+        if (blocked) await log(turnId, 'preflight_reject', {
+          ...stepContext,
           connector: call.connector, tool: call.tool, workTask: taskId, page: destination, status: 'error', result: blocked,
           args: redactSecrets(JSON.stringify(publicArgs || {})).text.slice(0, 600),
           criterion: stepCriterion(approvedReceipt, step).slice(0, 700),
@@ -2976,13 +2980,13 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           callAttempts.set(signature, 'pending');
         }
         const r = blocked ? { label: callLabel(call), ok: false, text: blocked }
-          : await runCall(call, toolsBy, append, turnId, readOnly);
+          : await runCall(call, toolsBy, append, turnId, readOnly, stepContext);
         if (writeContext && !blocked) {
           let checked;
           if (r.ok) {
             try { checked = await verifyFigmaWrite(call.tool, publicArgs, r.text, writeContext, readFigma, {
               readText: async args => {
-                const result = await runCall(figmaReadCall('figma_read_text', args), toolsBy, append, turnId, true);
+                const result = await runCall(figmaReadCall('figma_read_text', args), toolsBy, append, turnId, true, stepContext);
                 await log(turnId, 'exec', {connector: 'figma_bridge', tool: 'figma_read_text', label: 'Сверка текста в Figma',
                   status: result.ok ? 'ok' : 'error', changed: false});
                 if (!result.ok) throw new Error(result.text || 'Сверка текста недоступна.');
@@ -2991,7 +2995,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             }); }
             catch (error) { checked = { ok: false, detail: String(error.message || error), confirmed: [] }; }
             const status = checked.ok ? 'ok' : 'unverified';
-            await log(turnId, 'verification', { signature, callId: r.observationId, workTask: taskId, connector: 'figma_bridge', tool: call.tool, status, result: checked.detail, ids: checked.confirmed });
+            await log(turnId, 'verification', { ...stepContext, signature, callId: r.observationId, workTask: taskId, connector: 'figma_bridge', tool: call.tool, status, result: checked.detail, ids: checked.confirmed });
             callAttempts.set(signature, status);
             if (checked.ok) taskProofs.set(taskId, [...(taskProofs.get(taskId) || []), { kind: 'figma', tool: call.tool, confirmed: true, reference: checked.detail }]);
             r.changed = call.tool === 'figma_ds_text' ? toolChangedState(call, r, risk) : undefined;
@@ -3022,7 +3026,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
                 if (saved?.status !== 'done' || saved.verification?.observationId !== r.observationId)
                   throw new Error('Не удалось подтвердить сохранение шага ' + taskId);
                 const label = taskId + ' выполнен · Unreal · ' + proof.level + ' · акторов ' + proof.actors;
-                await log(turnId, 'verification', { label, actor: 'app-agent', workTask: taskId, status: 'verified',
+                await log(turnId, 'verification', { ...stepContext, label, result: evidence, actor: 'app-agent', callId: r.observationId, workTask: taskId, status: 'verified',
                   session: proof.session, editorProject: proof.project, level: proof.level, observationId: r.observationId }, true);
                 append({ role: 'tool', content: label, turnId });
                 r.text += '\n' + label;
@@ -3041,7 +3045,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         if (!blocked && fileRead && !r.ok && /os error 2\b/i.test(r.text)) {
           const parent = String(call.arguments?.path || '').replace(/[\\/][^\\/]+$/, '');
           if (parent && parent !== call.arguments?.path) {
-            const listing = await runCall({ connector: 'files', tool: 'fs_list', arguments: { path: parent, depth: 1 } }, toolsBy, append, turnId, true);
+            const listing = await runCall({ connector: 'files', tool: 'fs_list', arguments: { path: parent, depth: 1 } }, toolsBy, append, turnId, true, stepContext);
             r.text += '\nПроверка родительской папки: ' + listing.text.slice(0, 1200);
             cache.set(cacheKey, r);
           }
@@ -3144,10 +3148,10 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         try { const n = sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, r.label, r.text, call.connector); if (n) await log(turnId, 'facts', { connector: call.connector, tool: call.tool, label: String(r.label || '').slice(0,200), status: 'ok', chars: n, changed: false }); } catch { /* msgs вне области */ }
         append({ role: 'tool', content: `${r.label} — ${r.unverified ? 'результат требует проверки' : !r.ok ? 'ошибка' : risk !== 'read' && !didChange ? 'без изменений' : 'готово'}`, failed: !r.ok, toolKey: call.connector + "." + call.tool,
           targetLabel: workText(rowTarget({ target: callPreview(call) }), 500), ms: r.ms });
-        await log(turnId, 'exec', {
+        if (!blocked) await log(turnId, 'exec', {
           connector: call.connector, tool: call.tool, risk, label: String(r.label || '').slice(0, 350),
           status: r.unverified ? 'unverified' : r.ok ? 'ok' : 'error', ms: r.ms || 0, roles: currentTurnRoles, changed: didChange,
-          callId: r.observationId, workTask: taskId, page: figmaWriting ? destination : undefined, excluded: Boolean(blocked && (figmaWriting || closing)),
+          ...stepContext, callId: r.observationId, workTask: taskId, page: figmaWriting ? destination : undefined,
           input: ['core', 'backlog'].includes(call.connector) ? redactSecrets(JSON.stringify(call.arguments || {})).text.slice(0, 2000) : undefined,
           result: ['core', 'backlog', 'figma_bridge'].includes(call.connector) ? String(r.text || '').slice(0, 2500) : undefined,
         });

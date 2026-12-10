@@ -30,3 +30,21 @@ test('an acknowledged write or click becomes verified only with evidence', () =>
   assert.equal(toolChangedState(cmd,{ok:true,text:'{"rows":[{"changed":false}]}'}),false);
   assert.equal(toolChangedState(cmd,{ok:true,text:'{"rows":[{"changed":true}]}'}),true);
 });
+test('a rejected step has no call and repeated attempts retain distinct evidence after reload', () => {
+  const step = { taskId: 'turn', projectId: 'project', planId: 'approved-plan', workTask: 'B01' };
+  const events = [
+    { ...step, workTask: 'B02', type: 'preflight_reject', status: 'error' },
+    { ...step, type: 'work_call_start', callId: 'first' },
+    { ...step, type: 'work_call_finish', callId: 'first', status: 'error' },
+    { ...step, type: 'work_call_start', callId: 'second' },
+    { ...step, type: 'work_call_finish', callId: 'second', status: 'ok' },
+    { ...step, type: 'verification', observationId: 'second', status: 'verified', label: 'Unreal confirmed' },
+    { taskId: 'turn', type: 'exec', status: 'ok' },
+  ];
+  const rows = runRows(JSON.parse(JSON.stringify(events)), 'turn', false);
+  assert.deepEqual(rows.map(row => row.callId), [undefined, 'first', 'second', undefined]);
+  assert.deepEqual(rows.slice(0, 3).map(row => [row.planId, row.workTask, row.status]),
+    [['approved-plan', 'B02', 'error'], ['approved-plan', 'B01', 'error'], ['approved-plan', 'B01', 'verified']]);
+  assert.equal(rows[2].verification, 'Unreal confirmed');
+  assert.equal(rows[3].workTask, undefined);
+});

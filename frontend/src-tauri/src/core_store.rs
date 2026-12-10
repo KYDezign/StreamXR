@@ -911,13 +911,18 @@ mod execution_trace_tests {
         let events = vec![
             json!({"type":"request","taskId":"a","project":"Test","projectId":"p1","text":"Inspect"}),
             json!({"type":"work_call_finish","taskId":"a","tool":"read","status":"ok","callId":"op"}),
-            json!({"type":"exec","taskId":"a","tool":"read","status":"ok","callId":"op"}),
+            json!({"type":"exec","taskId":"a","tool":"read","status":"ok","callId":"op","workTask":"B01","planId":"plan"}),
+            json!({"type":"preflight_reject","taskId":"a","tool":"write","status":"error","workTask":"B02","planId":"plan"}),
             json!({"type":"checkpoint","taskId":"a","status":"answered"}),
             json!({"type":"request","taskId":"b","project":"Test","projectId":"p2","text":"Other project"}),
             json!({"type":"request","taskId":"c","project":"Test","projectId":"p1","text":"Current inquiry"})];
         let rows = recent_trace(&events,"Test",Some("p1"),None,Some("c"));
         assert_eq!(rows.len(),1);
-        assert_eq!(rows[0]["steps"].as_array().unwrap().len(),1);
+        assert_eq!(rows[0]["steps"].as_array().unwrap().len(),2);
+        assert_eq!(rows[0]["steps"][0]["callId"],"op");
+        assert_eq!(rows[0]["steps"][0]["planId"],"plan");
+        assert_eq!(rows[0]["steps"][1]["workTask"],"B02");
+        assert!(rows[0]["steps"][1]["callId"].is_null());
         assert_eq!(rows[0]["result"],"answered");
         assert!(rows[0]["job"].is_null());
     }
@@ -939,9 +944,10 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
         if Some(turn) == exclude || !seen.insert(turn) { continue; }
         let events: Vec<_> = journal.iter().filter(|e| e["taskId"] == turn).collect();
         let rich: BTreeSet<_> = events.iter().filter(|e| e["type"] == "exec").filter_map(|e| e["callId"].as_str()).collect();
-        let mut steps: Vec<_> = events.iter().rev().filter(|e| e["type"] == "exec" ||
+        let mut steps: Vec<_> = events.iter().rev().filter(|e| e["type"] == "exec" || e["type"] == "preflight_reject" ||
             (e["type"] == "work_call_finish" && !e["callId"].as_str().is_some_and(|id| rich.contains(id))))
-            .take(48).map(|e| json!({"connector":e["connector"],"tool":e["tool"],"status":e["status"]})).collect();
+            .take(48).map(|e| json!({"type":e["type"],"connector":e["connector"],"tool":e["tool"],"status":e["status"],
+                "planId":e["planId"],"workTask":e["workTask"],"callId":e["callId"]})).collect();
         steps.reverse();
         let checkpoint = events.iter().rev().find(|e| e["type"] == "checkpoint").and_then(|e| e["status"].as_str());
         runs.push(json!({"turn":turn,"job":null,"task":request["text"].as_str().unwrap_or("").lines().next(),
