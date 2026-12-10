@@ -1,0 +1,109 @@
+"""Check a planned read across an actual Unreal plugin reconnect in a disposable project."""
+import argparse
+import json
+import socket
+import tempfile
+import time
+from pathlib import Path
+
+from check_core_chat_package import WebView, wait
+
+
+# This script runs in the disposable UE project's Python startup, on the editor thread.
+STARTUP = """
+from pathlib import Path
+import unreal
+
+folder = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
+
+def check_signal(delta):
+    if (folder / "finish").exists():
+        unreal.unregister_slate_post_tick_callback(tick_handle)
+        unreal.SystemLibrary.quit_editor()
+    elif (folder / "rotate").exists():
+        import streamxr_unreal as bridge
+        (folder / "rotate").unlink()
+        bridge.disconnect()
+        bridge.connect()
+
+tick_handle = unreal.register_slate_post_tick_callback(check_signal)
+"""
+
+
+def check(program, output):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 8768))
+    run = Path(tempfile.mkdtemp(prefix="ue-session-", dir=output))
+    project = run / "SessionCheck.uproject"
+    project.write_text(json.dumps({"FileVersion": 3, "Plugins": [
+        {"Name": "PythonScriptPlugin", "Enabled": True},
+        {"Name": "EditorScriptingUtilities", "Enabled": True}]}), encoding="utf8")
+    startup = run / "Content/Python/init_unreal.py"
+    startup.parent.mkdir(parents=True)
+    startup.write_text(STARTUP, encoding="utf8")
+    policy = run / "data/stream-core/core/capabilities.json"
+    policy.parent.mkdir(parents=True)
+    source = Path(__file__).resolve().parents[1] / "core/capabilities.json"
+    registry = json.loads(source.read_bytes())
+    agent = next(a for a in registry["actors"] if a["id"] == "app-agent")
+    if "unreal.read" not in agent["grants"]:
+        agent["grants"].append("unreal.read")
+    policy.write_text(json.dumps(registry), encoding="utf8")
+    started = time.monotonic()
+    def note(stage, value):
+        row = dict(seconds=round(time.monotonic()-started, 2), stage=stage, value=value)
+        with (run / "check.jsonl").open("a", encoding="utf8") as f:
+            print(json.dumps(row, ensure_ascii=False), file=f)
+        print(stage, value, flush=True)
+
+    ui = WebView(str(program), run)
+    args = {"editor": "unreal", "tool": "ue_session"}
+    try:
+        wait("Tauri", lambda: ui.js("!!window.__TAURI_INTERNALS__?.invoke"))
+        note("version", ui.native("app_version"))
+        request = json.dumps(dict(editor="unreal", project=str(project)))
+        ui.js("window.checkConnection=null;window.__TAURI_INTERNALS__.invoke('editor_connect',"
+              + request + ").then(v=>window.checkConnection=v,e=>window.checkConnection={error:String(e)});true")
+        connected = wait("Unreal plugin connection", lambda: ui.js("window.checkConnection"), 325)
+        if not connected.get("connected"):
+            raise RuntimeError(connected)
+        def plan():
+            return ui.native("editor_plan_sessions", steps=[args])["unreal"]
+        def read(session):
+            return ui.native("editor_call_planned", **args, arguments={}, session=session)
+        old = plan()
+        assert old == connected["session"]
+        assert Path(read(old)["project"]).samefile(project)
+        note("planned_read", old)
+        (run / "rotate").touch()
+        def changed():
+            try:
+                current = plan()
+            except RuntimeError as e:
+                if "Нет активной сессии" in str(e):
+                    return False
+                raise
+            return current if current != old else False
+        new = wait("new Unreal editor session", changed, 40)
+        try:
+            read(old)
+        except RuntimeError as e:
+            if "изменилась после проверки плана" not in str(e):
+                raise
+        else:
+            raise AssertionError("Obsolete session accepted")
+        note("old_plan_refused", old)
+        assert Path(read(new)["project"]).samefile(project)
+        note("replanned_read", new)
+    finally:
+        (run / "finish").touch()
+        ui.close()
+        print(run, flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("program", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    check(args.program.resolve(strict=True), args.output.resolve(strict=True))
