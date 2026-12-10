@@ -13,15 +13,24 @@ export function mentorMcp(tool, args) {
     if (tool === 'mentor_request') return null;
     throw new Error('Нет открытого запроса для внешнего наставника.');
   }
+  const client = String(args.client || '').trim();
+  if ((ticket.requiresClient || client) && (!client || (ticket.target !== 'Другой MCP-клиент'
+      && client.toLowerCase() !== String(ticket.target).toLowerCase()))) {
+    if (tool === 'mentor_request') return null;
+    throw new Error('Ответ адресован другому клиенту или не указано имя клиента.');
+  }
   if (tool === 'mentor_request') {
     if (ticket.status !== 'waiting') return null;
     const { id, question, target, createdAt } = ticket;
     return { id, question, target, createdAt };
   }
   if (ticket.id !== args.id || ticket.status !== 'waiting') throw new Error('Запрос наставнику уже закрыт или изменился.');
+  const model = String(args.model || '').trim();
+  if (ticket.requiresClient && !model) throw new Error('Укажите модель, которая ответила на запрос.');
   const reply = sanitizeRequest(args.reply).clean.trim();
   if (!reply) throw new Error('Ответ наставника пуст.');
-  saveMentor({ ...mentorState(), ticket: { ...ticket, status: 'answered', reply } });
+  saveMentor({ ...mentorState(), ticket: { ...ticket, status: 'answered', reply, answeredAt:Date.now(),
+    ...(client && {respondedBy:client}), ...(model && {model}) } });
   window.dispatchEvent(new Event('streamxr-mentor'));
   return { id: ticket.id, status: 'answered' };
 }
@@ -48,7 +57,7 @@ export default function MentorPanel({ providerLabel, model, providers, qwenBase,
   async function send() {
     if (!preview || busy || mentorState().ticket?.status === 'waiting' || (mode === 'api' && !modelId)) return;
     const request = { id: crypto.randomUUID(), question: preview, target, createdAt: new Date().toISOString(),
-      status: 'waiting', via: mode };
+      status: 'waiting', via: mode, ...(mode === 'mcp' && {requiresClient:true}) };
     update({ ticket: request });
     if (mode === 'mcp') return;
     setBusy(true);
@@ -123,7 +132,7 @@ export default function MentorPanel({ providerLabel, model, providers, qwenBase,
       <MentorHistory />
       {(mode === 'api' || mode === 'mcp') && <>
         <p>{mode === 'api' ? 'Один запрос к выбранной модели после просмотра текста.' :
-          'Запрос забирает подключённый клиент. Название показывает, кому вы его адресовали.'}</p>
+          'Клиент указывает своё имя при получении запроса и модель при ответе.'}</p>
         <textarea aria-label="Вопрос наставнику" value={draft} disabled={busy} maxLength={1600} rows={4}
           onChange={e => { setDraft(e.target.value); setPreview(null); }} />
         <div className="row">
@@ -140,6 +149,7 @@ export default function MentorPanel({ providerLabel, model, providers, qwenBase,
         <p><b>{ticket.target}</b> · {({
           waiting: 'ожидает ответа', answered: 'получен совет', error: 'ошибка запроса', cancelled: 'ожидание отменено',
         })[ticket.status]}</p>
+        {ticket.respondedBy && <p>Ответил {ticket.respondedBy}{ticket.model && ticket.model !== ticket.respondedBy ? ' · ' + ticket.model : ''}</p>}
         {ticket.reply && <pre>{ticket.reply}</pre>}
       </div>}
     </div>

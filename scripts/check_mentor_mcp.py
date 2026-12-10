@@ -24,9 +24,12 @@ def check(program, output, root):
         proc = subprocess.run(["node",str(server)],input=json.dumps(request)+"\n",capture_output=True,
                               encoding="utf8",timeout=35,check=True,env=dict(os.environ,STREAMXR_DATA_DIR=str(root/"data")))
         return json.loads(proc.stdout)["result"]["content"][0]["text"]
-    def action(name, args):
+    def action(name, args, expected_error=None):
         job = re.search(r"[0-9a-f]{32}", mcp("sx_action",{"action":name,"arguments":args})).group()
         receipt = json.loads(mcp("sx_result",{"id":job,"wait_seconds":20}))
+        if expected_error:
+            assert receipt["status"] == "error" and expected_error in receipt["summary"], receipt
+            return
         assert receipt["status"] == "answered", receipt
         return receipt.get("data")
     def click(label):
@@ -42,8 +45,11 @@ def check(program, output, root):
               +json.dumps(QUESTION)+");e.dispatchEvent(new Event('input',{bubbles:true}));})()")
         click("Посмотреть запрос")
         click("Оставить запрос в MCP")
+        assert action("mentor_request",{"client":"Qwen"}) is None
         ticket = action("mentor_request",{"client":"Codex"})
         assert ticket["question"] == QUESTION and ticket["target"] == "Codex", ticket
+        action("mentor_reply",{"client":"Qwen","model":"fixture","id":ticket["id"],"reply":"Тест маршрутизации."},"другому клиенту")
+        action("mentor_reply",{"client":"Codex","id":ticket["id"],"reply":"Тест метаданных."},"Укажите модель")
         (output/"request.json").write_text(json.dumps(ticket,ensure_ascii=False,indent=2),encoding="utf8")
         print(ticket["question"],flush=True)
         answer = wait("reviewer's reply",lambda:(output/"reply.txt").read_text(encoding="utf8-sig").strip()
@@ -52,8 +58,20 @@ def check(program, output, root):
         assert receipt["status"] == "answered" and receipt["id"] == ticket["id"]
         wait("visible answer",lambda:ui.js("document.querySelector('.mentor-panel').innerText.includes("+json.dumps(answer[:35])+")"))
         assert action("mentor_request",{"client":"Codex"}) is None
+        action("mentor_reply",{"client":"Codex","model":"Codex","id":ticket["id"],"reply":answer},"уже закрыт")
+        ui.call("Page.reload")
+        wait("navigation after reload",lambda:ui.js("!!document.querySelector('.ds-nav')"))
+        action("open",{"destination":"mentors"})
+        wait("saved attribution and answer",lambda:ui.js("document.querySelector('.mentor-panel')?.innerText.includes('Ответил Codex') && document.querySelector('.mentor-panel').innerText.includes("+json.dumps(answer[:35])+")"))
+        saved = ui.js("JSON.parse(localStorage.getItem('streamxr.mentor')).ticket")
+        assert saved["model"] == saved["respondedBy"] == "Codex" and saved["answeredAt"] > 0
+        legacy = {**ticket, "id":ticket["id"]+"-legacy", "via":"mcp", "status":"waiting"}
+        ui.js("localStorage.setItem('streamxr.mentor',JSON.stringify("+json.dumps({"mode":"mcp","ticket":legacy})+"))")
+        assert action("mentor_request",{})["id"] == legacy["id"]
+        assert action("mentor_reply",{"id":legacy["id"], "reply":answer})["status"] == "answered"
         (output/"result.json").write_text(json.dumps({"version":ui.native("app_version"),"receipt":receipt,
-            "visible":True,"checkedAt":time.time()},ensure_ascii=False,indent=2),encoding="utf8")
+            "visibleAfterReload":True,"model":saved["model"],"wrongClientRejected":True,"legacyTicketClosed":True,
+            "checkedAt":time.time()},ensure_ascii=False,indent=2),encoding="utf8")
     finally:
         ui.close()
 
