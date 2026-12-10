@@ -457,13 +457,23 @@ fn harvest_due(editor: &str) -> bool {
 }
 pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
     let (part, query) = path.split_once('?').unwrap_or((path, ""));
-    let payload: Value = serde_json::from_str(body).unwrap_or_else(|_| json!({}));
+    let mut payload: Value = serde_json::from_str(body).unwrap_or_else(|_| json!({}));
     let mut sid = payload.get("session").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if sid.is_empty() { sid = query.split('&').find_map(|kv| kv.strip_prefix("session=")).unwrap_or("").to_string(); }
     if part != "/ping" && supplied_token(&payload, query) != relay_secret() {
         return json!({"error": "нет допуска к реле"}).to_string();
     }
+    if let Some(fields) = payload.as_object_mut() {
+        fields.remove("token");
+    }
     match (method, part) {
+        ("POST", "/disconnect") => {
+            let mut sessions = store();
+            if sessions.get(&sid).is_some_and(|s| s.editor == editor) {
+                sessions.remove(&sid);
+            }
+            json!({"disconnected": true}).to_string()
+        }
         ("GET", "/ping") => json!({"ok": true, "editor": editor}).to_string(),
         ("POST", "/hello") => {
             if payload.get("editor").and_then(|v| v.as_str()) != Some(editor) {
@@ -537,7 +547,11 @@ fn handle(mut stream: TcpStream, editor: &'static str) {
     while body.len() < length {
         match stream.read(&mut tmp) { Ok(0) | Err(_) => break, Ok(n) => body.extend_from_slice(&tmp[..n]) }
     }
-    let answer = route(editor, &method, &path, &String::from_utf8_lossy(&body));
+    let answer = if editor == "unreal" && path.split('?').next() == Some("/enqueue") {
+        json!({"error": "Команды Unreal назначает ядро СТРИМа"}).to_string()
+    } else {
+        route(editor, &method, &path, &String::from_utf8_lossy(&body))
+    };
     let head_out = format!("HTTP/1.1 200 OK{c}Content-Type: application/json; charset=utf-8{c}Content-Length: {n}{c}Connection: close{c}{c}",
         c = crlf, n = answer.len());
     let _ = stream.write_all(head_out.as_bytes());
@@ -1479,9 +1493,17 @@ mod discover_tests {
         assert!(queued.contains("queued"));
         let polled: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?token={}&session={}", token, sid), "")).unwrap();
         assert_eq!(polled["commands"].as_array().unwrap().len(), 1);
+        assert!(polled["commands"][0].get("token").is_none());
+        let receipt = serde_json::json!({"token": token, "session": sid, "id":"c1", "ok":true});
+        route("blender", "POST", "/result", &receipt.to_string());
+        assert!(super::store()[&sid].results["c1"].get("token").is_none());
         let again: serde_json::Value = serde_json::from_str(&route("blender", "GET", &format!("/poll?token={}&session={}", token, sid), "")).unwrap();
         assert_eq!(again["commands"].as_array().unwrap().len(), 0);
         assert!(route("blender", "GET", "/ping", "").contains("ok"));
+        route("unreal", "POST", "/disconnect", &receipt.to_string());
+        assert!(super::store().contains_key(&sid));
+        route("blender", "POST", "/disconnect", &receipt.to_string());
+        assert!(!super::store().contains_key(&sid));
     }
 
     #[test]

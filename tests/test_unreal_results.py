@@ -6,12 +6,16 @@ from unittest.mock import MagicMock, patch
 
 
 class UnrealResultTest(unittest.TestCase):
-    def test_success_and_failure_return_to_the_registered_session(self):
+    def setUp(self):
         path = Path(__file__).resolve().parents[1] / "unreal-bridge" / "streamxr_unreal.py"
         spec = importlib.util.spec_from_file_location("streamxr_unreal_test", path)
-        bridge = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {"unreal": MagicMock()}), patch("builtins.open", unittest.mock.mock_open()):
-            spec.loader.exec_module(bridge)
+        self.bridge = importlib.util.module_from_spec(spec)
+        self.unreal = MagicMock()
+        with patch.dict(sys.modules, {"unreal": self.unreal}):
+            spec.loader.exec_module(self.bridge)
+
+    def test_success_and_failure_return_to_the_registered_session(self):
+        bridge = self.bridge
         bridge.STATE["session"] = "practice-session"
         commands = [{"id": "read", "tool": "ue_session"}, {"id": "bad", "tool": "missing"}]
         with patch.object(bridge, "get", return_value={"commands": commands}), patch.object(bridge, "post") as post:
@@ -21,3 +25,37 @@ class UnrealResultTest(unittest.TestCase):
         self.assertEqual([(r["session"], r["id"], r["ok"]) for r in results],
                          [("practice-session", "read", True), ("practice-session", "bad", False)])
         self.assertEqual(results[0]["data"]["level"], "/Game/Example")
+
+    def test_connect_is_idempotent_and_disconnect_removes_both_callbacks(self):
+        bridge = self.bridge
+        with patch.object(bridge, "t_session", return_value={"project": "Example.uproject"}), \
+             patch.object(bridge, "post", return_value={"session": "A"}) as relay:
+            self.assertEqual(bridge.connect(), "A")
+            self.assertEqual(bridge.connect(), "A")
+            self.assertEqual(relay.call_count, 1)
+        with patch.object(bridge, "post") as relay:
+            bridge.disconnect()
+            bridge.disconnect()
+            relay.assert_called_once_with("/disconnect", {"session": "A"})
+        self.unreal.register_slate_post_tick_callback.assert_called_once()
+        self.unreal.unregister_slate_post_tick_callback.assert_called_once()
+        self.unreal.unregister_python_shutdown_callback.assert_called_once()
+        self.assertIsNone(bridge.STATE["session"])
+
+    def test_stream_restart_requires_new_handshake_before_poll(self):
+        bridge = self.bridge
+        bridge.STATE["session"] = "expired"
+        with patch.object(bridge.time, "monotonic", side_effect=[10, 11, 14, 18]), \
+             patch.object(bridge, "t_session", return_value={"project": "New.uproject"}), \
+             patch.object(bridge, "read_token", return_value="test-only"), \
+             patch.object(bridge, "post", side_effect=[bridge.RelayRejected("expired"), {"session": "fresh"}, {"alive": True}]) as relay, \
+             patch.object(bridge, "get", return_value={"commands": []}) as poll:
+            bridge.tick(0)
+            self.assertIsNone(bridge.STATE["session"])
+            bridge.tick(0)
+            bridge.tick(0)
+            self.assertEqual(bridge.STATE["session"], "fresh")
+            bridge.tick(0)
+            poll.assert_called_once_with("/poll?session=fresh")
+            self.assertEqual([call.args[0] for call in relay.call_args_list], ["/heartbeat", "/hello", "/heartbeat"])
+        self.unreal.register_slate_post_tick_callback.assert_called_once()

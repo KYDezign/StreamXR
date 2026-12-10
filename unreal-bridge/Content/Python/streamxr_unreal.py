@@ -2,14 +2,18 @@
 import os
 import json
 import time
-import urllib.request
+import http.client
+from urllib.parse import urlencode
 
 import unreal
 
-RELAY = "http://127.0.0.1:8768"
+# importlib.reload must release the callbacks owned by the previous module instance.
+if "disconnect" in globals():
+    disconnect()
+
+VERSION = "0.2.0"
 EDITOR = "unreal"
-TOKEN = os.environ.get("STREAMXR_RELAY_TOKEN", "")
-STATE = {"session": None, "handle": None, "count": 0, "last": ""}
+STATE = {"session": None, "handle": None, "count": 0, "last": "", "next_poll": 0.0, "shutdown": None}
 
 EAL = unreal.EditorActorSubsystem()
 EAS = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -17,43 +21,61 @@ LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 ARS = unreal.AssetRegistryHelpers.get_asset_registry()
 
 
-ADDON_LOG = os.path.join(os.environ.get("TEMP", "."), "streamxr-unreal-addon.log")
+def token_path():
+    configured = os.environ.get("STREAMXR_RELAY_TOKEN_FILE")
+    if configured:
+        return configured
+    base = os.environ.get("LOCALAPPDATA")
+    if base:
+        return os.path.join(base, "Programs", "StreamXR", "data", "relay-token")
 
 
-def addon_log(text):
-    try:
-        with open(ADDON_LOG, "a", encoding="utf-8") as handle:
-            handle.write(str(text) + "\n")
-    except Exception:
-        pass
+def file_token():
+    path = token_path()
+    if path:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                return handle.read().strip()
+        except OSError:
+            pass
+    return ""
+
+
+# A launcher may use an isolated profile. Never switch that profile to the user's relay.
+_launch_token = os.environ.get("STREAMXR_RELAY_TOKEN", "")
+_use_token_file = bool(os.environ.get("STREAMXR_RELAY_TOKEN_FILE")) or not _launch_token or _launch_token == file_token()
 
 
 def read_token():
-    value = os.environ.get("STREAMXR_RELAY_TOKEN", "")
-    if value:
-        return value
-    base = os.environ.get("LOCALAPPDATA", "")
-    path = os.path.join(base, "Programs", "StreamXR", "data", "relay-token")
+    return file_token() if _use_token_file else _launch_token
+
+
+class RelayRejected(ConnectionError):
+    """An authenticated session must be negotiated again."""
+
+
+def request(method, path, payload=None):
+    connection = http.client.HTTPConnection("127.0.0.1", 8768, timeout=0.6)
     try:
-        with open(path, encoding="utf-8") as handle:
-            return handle.read().strip()
-    except Exception:
-        return ""
+        body = json.dumps(payload).encode("utf-8") if payload is not None else None
+        connection.request(method, path, body, {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ConnectionError("HTTP " + str(response.status))
+        reply = json.loads(response.read())
+        if "error" in reply:
+            raise RelayRejected(reply["error"])
+        return reply
+    finally:
+        connection.close()
+
 
 def post(path, payload):
-    payload = dict(payload)
-    payload["token"] = read_token()
-    req = urllib.request.Request(RELAY + path, data=json.dumps(payload).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=8) as response:
-        return json.loads(response.read().decode("utf-8"))
+    return request("POST", path, dict(payload, token=read_token()))
 
 
 def get(path):
-    sep = "&" if "?" in path else "?"
-    path = path + sep + "token=" + read_token()
-    with urllib.request.urlopen(RELAY + path, timeout=8) as response:
-        return json.loads(response.read().decode("utf-8"))
+    return request("GET", path + "&" + urlencode({"token": read_token()}))
 
 
 def actor_by_label(label):
@@ -339,9 +361,15 @@ WRITE_TOOLS = {"ue_spawn", "ue_update", "ue_delete", "ue_asset_import", "ue_mate
 
 
 def tick(delta):
-    if not STATE["session"]:
+    now = time.monotonic()
+    if now < STATE["next_poll"]:
         return
+    STATE["next_poll"] = now + (0.5 if STATE["session"] else 3.0)
     try:
+        if not STATE["session"]:
+            if read_token():
+                connect()
+            return
         post("/heartbeat", {"session": STATE["session"], "editor": EDITOR, "busy": False})
         batch = get("/poll?session=" + STATE["session"])
         for command in batch.get("commands") or []:
@@ -353,73 +381,58 @@ def tick(delta):
                 data = TOOLS[tool](command.get("arguments") or {})
                 data["tool"] = tool
                 data["write"] = tool in WRITE_TOOLS
-                post("/result", {"session": STATE["session"], "id": command["id"], "ok": True, "data": data,
-                                 "ms": int((time.time() - started) * 1000)})
-                STATE["count"] += 1
-                STATE["last"] = tool
+                result = {"ok": True, "data": data}
             except Exception as exc:
-                post("/result", {"session": STATE["session"], "id": command["id"], "ok": False, "error": str(exc)[:400],
-                                 "ms": int((time.time() - started) * 1000)})
-    except Exception as exc:
-        STATE["last"] = "связь: " + str(exc)[:120]
-
-
-def connect():
-    info = t_session({})
-    reply = post("/hello", {"editor": EDITOR, "version": "0.1.0",
-                            "project": info["project"], "tools": sorted(TOOLS)})
-    STATE["session"] = reply["session"]
-    if STATE["handle"] is None:
-        STATE["handle"] = unreal.register_slate_post_tick_callback(tick)
-    unreal.log("StreamXR Bridge подключён: " + STATE["session"])
-    return STATE["session"]
-
-
-def disconnect():
-    if STATE["handle"] is not None:
-        unreal.unregister_slate_post_tick_callback(STATE["handle"])
-        STATE["handle"] = None
-    STATE["session"] = None
-    unreal.log("StreamXR Bridge отключён")
-
-_UE_LAST = [0.0]
-_UE_HANDLE = [None]
-
-
-def _ue_autoconnect(delta):
-    if STATE.get("session"):
-        return
-    now = time.time()
-    if now - _UE_LAST[0] < 3.0:
-        return
-    _UE_LAST[0] = now
-    if not read_token():
-        addon_log("NO TOKEN")
-        return
-    try:
-        info = t_session({})
-        reply = post("/hello", {"editor": EDITOR, "version": "0.1.0",
-                                "project": info.get("project", ""), "tools": sorted(TOOLS)})
-        addon_log("HELLO " + str(reply)[:220])
-        if "session" in reply:
-            STATE["session"] = reply["session"]
-            addon_log("SESSION " + str(reply["session"]))
-    except Exception as exc:
-        addon_log("FAIL " + str(exc)[:220])
+                result = {"ok": False, "error": str(exc)[:400]}
+            result.update(session=STATE["session"], id=command["id"], ms=int((time.time()-started)*1000))
+            post("/result", result)
+            STATE["count"] += 1
+            STATE["last"] = tool
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        if isinstance(exc, RelayRejected):
+            STATE["session"] = None
+        STATE["next_poll"] = now + 3.0
+        STATE["last"] = str(exc)[:120]
 
 
 def start_autoconnect():
-    try:
-        open(ADDON_LOG, "w", encoding="utf-8").close()
-    except Exception:
-        pass
-    addon_log("REGISTER tools=" + str(len(TOOLS)))
-    if _UE_HANDLE[0] is None:
+    if STATE["handle"] is None:
+        STATE["handle"] = unreal.register_slate_post_tick_callback(tick)
+    if STATE["shutdown"] is None:
+        STATE["shutdown"] = unreal.register_python_shutdown_callback(_on_shutdown)
+
+
+def connect():
+    start_autoconnect()
+    if not STATE["session"]:
+        info = t_session({})
+        reply = post("/hello", {"editor": EDITOR, "version": VERSION,
+                                "project": info["project"], "tools": sorted(TOOLS)})
+        if not reply.get("session"):
+            raise ConnectionError("СТРИМ не вернул идентификатор сессии")
+        STATE["session"] = reply["session"]
+        unreal.log("StreamXR Bridge connected: " + info["project"])
+    return STATE["session"]
+
+
+def _on_shutdown():
+    STATE["shutdown"] = None
+    disconnect()
+
+
+def disconnect():
+    if STATE["shutdown"] is not None:
+        unreal.unregister_python_shutdown_callback(STATE["shutdown"])
+        STATE["shutdown"] = None
+    if STATE["handle"] is not None:
+        unreal.unregister_slate_post_tick_callback(STATE["handle"])
+    session = STATE["session"]
+    STATE.update(handle=None, session=None, next_poll=0.0, count=0, last="")
+    if session:
         try:
-            _UE_HANDLE[0] = unreal.register_slate_post_tick_callback(_ue_autoconnect)
-            addon_log("TICK OK")
-        except Exception as exc:
-            addon_log("TICK FAIL " + str(exc)[:200])
+            post("/disconnect", {"session": session})
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
 
 
 start_autoconnect()
