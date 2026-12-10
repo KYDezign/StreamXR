@@ -133,6 +133,11 @@ def check(program, root):
         relations = fallback["relations"]
         assert all(edge["from"] in classes and edge["to"] in classes for edge in relations)
         triples = [(edge["from"], edge["predicate"], edge["to"]) for edge in relations]
+        assert ("Tool", "принадлежит", "Connector") in triples
+        assert ("Plugin", "объявляет", "Tool") in triples
+        owners = fallback["toolConnectors"]
+        assert owners["fs_read"] == "files" and owners["read_image"] == "vision"
+        assert owners["editor_connect"] == owners["ue_session"] == "editors"
         assert len(set(triples)) == len(triples), "duplicate ontology relation"
         assert [(e["from"],e["label"],e["to"],e["cardinality"]) for e in fallback["graph"]["edges"]] == [
             (r["from"],r["predicate"],r["to"],r["cardinality"]) for r in relations]

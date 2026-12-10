@@ -26,6 +26,7 @@ pub fn classes() -> Vec<Value> {
         json!({"id":"Plan","label":"План","layer":"action","props":["steps","risk"]}),
         json!({"id":"Step","label":"Шаг","layer":"action","props":["connector","tool","arguments"]}),
         json!({"id":"Tool","label":"Инструмент","layer":"action","props":["name","schema","write"]}),
+        json!({"id":"Connector","label":"Коннектор","layer":"action","props":["id"]}),
         json!({"id":"Call","label":"Вызов","layer":"action","props":["id","started","ms"]}),
         json!({"id":"Verdict","label":"Вердикт","layer":"action","props":["ok","reason"]}),
         json!({"id":"Provider","label":"Провайдер","layer":"agent","props":["id"]}),
@@ -61,7 +62,8 @@ pub fn relations() -> Vec<Value> {
         ("Agent","работает_на","Model","N:1"),
         ("Model","предоставляется","Provider","N:1"),
         ("Account","зарегистрирована_у","Provider","N:1"),
-        ("Tool","исполняется_в","Editor","N:1"),
+        ("Tool","принадлежит","Connector","N:1"),
+        ("Plugin","объявляет","Tool","N:N"),
         ("Editor","содержит","Plugin","1:N"),
         ("Plugin","открывает","Session","1:N"),
         ("Call","производит","Observation","1:N"),
@@ -76,8 +78,8 @@ pub fn relations() -> Vec<Value> {
 
 pub fn axioms() -> Vec<Value> {
     vec![
-        json!({"id":"A1","label":"Инструмент принадлежит редактору",
-            "rule":"Каждый объявленный инструмент указан в списке своего плагина."}),
+        json!({"id":"A1","label":"Плагин соблюдает объявленный контракт",
+            "rule":"Инструмент, о котором сообщает плагин, должен входить в его контракт."}),
         json!({"id":"A2","label":"Запись есть подмножество объявленного",
             "rule":"Инструмент записи обязан быть объявлен как инструмент."}),
         json!({"id":"A3","label":"Право не выдаёт себя",
@@ -94,7 +96,7 @@ pub fn axioms() -> Vec<Value> {
 }
 
 pub fn model() -> Value {
-    json!({"schema":1,"layers":layers(),"classes":classes(),"relations":relations(),"axioms":axioms(),
+    json!({"schema":2,"layers":layers(),"classes":classes(),"relations":relations(),"axioms":axioms(),
            "principle":"Онтология — основание: схема задаёт классы и связи, аксиомы проверяют живое состояние, диаграммы являются проекциями."})
 }
 
@@ -126,6 +128,7 @@ pub fn validate_state(registry: &Value, manifest: &Value) -> Vec<Value> {
             if g == "*" && id != "operator" { note("A4", &id, "голая звезда у не-оператора".into()); }
         }
     }
+    let core_tools = plan_tools(&[]);
     for p in manifest["plugins"].as_array().cloned().unwrap_or_default() {
         let id = p["id"].as_str().unwrap_or("").to_string();
         let tools: BTreeSet<String> = p["tools"].as_array().cloned().unwrap_or_default()
@@ -133,6 +136,11 @@ pub fn validate_state(registry: &Value, manifest: &Value) -> Vec<Value> {
         let writes: Vec<String> = p["writeTools"].as_array().cloned().unwrap_or_default()
             .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
         if tools.is_empty() { note("A5", &id, "плагин не объявил инструментов".into()); }
+        for name in &tools {
+            if let Some(owner) = core_tools.get(name) {
+                note("A1", &id, format!("Имя {name} занято встроенной командой коннектора {owner}."));
+            }
+        }
         if p["relayPort"].as_u64().unwrap_or(0) == 0 { note("A5", &id, "нет порта реле".into()); }
         for w in writes {
             if !tools.contains(&w) { note("A2", &id, format!("запись не объявлена: {w}")); }
@@ -159,7 +167,7 @@ fn plan_tools(editors: &[Value]) -> PlanTools {
     }
     for editor in editors {
         for name in editor["tools"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            tools.insert(name.into(), "editors");
+            tools.entry(name.into()).or_insert("editors");
         }
     }
     tools
@@ -217,6 +225,8 @@ pub async fn core_ontology(app: tauri::AppHandle, editor_access: Option<EditorAc
         let graph = schema_graph(&model_value);
         let revision = crate::core_gate::policy_revision(&registry, registry_warning.is_some());
         if let Some(obj) = model_value.as_object_mut() {
+            let plugins = manifest["plugins"].as_array().map(Vec::as_slice).unwrap_or_default();
+            obj.insert("toolConnectors".into(), json!(plan_tools(plugins)));
             obj.insert("interface".into(), serde_json::from_str(include_str!("../../../core/ui_topology.json")).map_err(|e| format!("Схема интерфейса: {e}"))?);
             obj.insert("policyRevision".into(), json!(revision));
             if let Some(query) = &editor_access {
@@ -234,11 +244,15 @@ pub async fn core_ontology(app: tauri::AppHandle, editor_access: Option<EditorAc
 
 fn editor_violations(plan: &Value, editors: &[Value]) -> Vec<Value> {
     let mut violations = Vec::new();
+    let core_tools = plan_tools(&[]);
     for (index, step) in plan["steps"].as_array().into_iter().flatten().enumerate() {
         let Some(owner) = step.get("editor") else { continue };
         let declared = editors.iter().find(|editor| editor["id"] == *owner)
             .and_then(|editor| editor["tools"].as_array());
-        if !declared.is_some_and(|tools| tools.contains(&step["tool"])) {
+        if step["tool"].as_str().is_some_and(|tool| core_tools.contains_key(tool)) {
+            violations.push(json!({"axiom":"A7","subject":format!("шаг {}", index + 1),
+                "tool":step["tool"],"detail":"Встроенная команда коннектора не исполняется плагином редактора."}));
+        } else if !declared.is_some_and(|tools| tools.contains(&step["tool"])) {
             violations.push(json!({"axiom":"A7","subject":format!("шаг {}", index + 1),
                 "tool":step["tool"],"detail":format!("Редактор {} не объявил инструмент {}.", owner, step["tool"])}));
         }
@@ -501,6 +515,22 @@ mod ontology_tests {
         assert!(tools.contains(&"blender_create"), "построение задано, а не выдумывается");
         assert!(tools.contains(&"blender_object_info"), "результат сверяется замером");
         assert!(s["criterion"].as_str().unwrap().len() > 10);
+    }
+
+    #[test]
+    fn plugin_cannot_claim_a_builtin_connector_tool() {
+        let editor = json!({"id":"custom","relayPort":8769,"tools":["fs_read","custom_inspect"]});
+        let editors = [editor];
+        let declared = super::plan_tools(&editors);
+        assert_eq!(declared["fs_read"], "files");
+        assert_eq!(declared["custom_inspect"], "editors");
+        let violations = validate_state(&json!({}), &json!({"plugins":editors}));
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0]["axiom"], "A1");
+        let plan = json!({"steps":[{"tool":"fs_read","editor":"custom"},{"tool":"fs_read","connector":"files"}]});
+        let violations = validate_plan(&plan, &declared, &editors);
+        assert_eq!(violations.len(), 1);
+        assert_eq!(violations[0]["subject"], "шаг 1");
     }
 
     #[test]
