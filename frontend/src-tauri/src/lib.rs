@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State};
 
 mod work_observer;
+mod learning_dashboard;
 mod study_runtime;
 mod figma_course;
 mod core_gate;
@@ -1995,9 +1996,10 @@ pub fn run() {
         }
         return;
     }
+    let dashboard_only = std::env::args_os().any(|arg| arg == "--learning-dashboard");
     let background = std::env::args_os().any(|arg| arg == "--started-for-figma" || arg == "--background-update");
     #[cfg(windows)]
-    let _primary = if current_user_install() {
+    let _primary = if !dashboard_only && current_user_install() {
         match figma_startup::primary(!background) {
             Ok(Some(guard)) => Some(guard),
             Ok(None) => return,
@@ -2007,6 +2009,13 @@ pub fn run() {
     let mut context = tauri::generate_context!();
     #[cfg(windows)]
     installed_data::configure(&mut context);
+    if dashboard_only {
+        if let Some(window) = context.config_mut().app.windows.iter_mut().find(|w| w.label == "main") {
+            window.url = tauri::WebviewUrl::App("index.html?view=learning-dashboard".into());
+            window.title = "Обучение ядра · СТРИМ".into();
+            window.decorations = true;
+        }
+    }
     if background {
         if let Some(window) = context.config_mut().app.windows.iter_mut().find(|w| w.label == "main") {
             window.focus = false;
@@ -2017,7 +2026,8 @@ pub fn run() {
         .manage(work_observer::Observer::default())
         .manage(study_runtime::StudyRuntime::default())
         .manage(study_control::ControlRuntime::default())
-        .setup(|app| {
+        .setup(move |app| {
+            if dashboard_only { return Ok(()); }
             let handle = app.handle();
             figma_bridge::attach_activity_source(handle);
             #[cfg(windows)]
@@ -2075,6 +2085,9 @@ pub fn run() {
                         state.clear();
                     }
                 } else if window.label() == "main" {
+                    if let Some(dashboard) = window.app_handle().get_webview_window("learning-dashboard") {
+                        let _ = dashboard.close();
+                    }
                     if let Some(source) = window.app_handle().get_webview_window(work_observer::SOURCE_WINDOW) {
                         let _ = source.close();
                     }
@@ -2168,6 +2181,8 @@ pub fn run() {
             journal_append,
             journal_level,
             journal_read,
+            learning_dashboard::learning_dashboard_snapshot, learning_dashboard::learning_dashboard_diagrams,
+            learning_dashboard::learning_dashboard_reference, learning_dashboard::learning_dashboard_open, learning_dashboard::learning_dashboard_development,
             work_observer::work_observer_open,
             work_observer::work_observer_scope,
             work_observer::work_editor_windows,

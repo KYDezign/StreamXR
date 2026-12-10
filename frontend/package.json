@@ -27,5 +27,8 @@
     "react-dom": "^19.3.1",
     "vite": "^8.3.6"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "mermaid": "11.17.2"
+  }
 }

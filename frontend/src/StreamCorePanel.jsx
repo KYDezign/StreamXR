@@ -4,6 +4,7 @@ import KnowledgeLibrary from './KnowledgeLibrary';
 import ArsenalPanel from './ArsenalPanel';
 import FigmaCourseProgress from './FigmaCourseProgress';
 import MaturityOverview from './MaturityOverview';
+import LearningDashboard from './LearningDashboard';
 import { invoke } from '@tauri-apps/api/core';
 import { sxInvalidate } from './streamOrchestrator';
 import { foldJournal } from './pipeline';
@@ -21,6 +22,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   const [tools, setTools] = useState({ groups: [], roots: [] });
   const [learn, setLearn] = useState({ level: 0, ok: 0, fail: 0, total: 0, decisions: [] });
   const [q, setQ] = useState('');
+  const [showAssessments, setShowAssessments] = useState(false);
   const [edit, setEdit] = useState(null);
   const [skillEdit, setSkillEdit] = useState(null);
   const [controls, setControls] = useState([]);
@@ -374,8 +376,10 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
         ))}
       </nav>
 
-      {tab === 'overview' && <MaturityOverview agents={agents} models={models} skills={skills}
-        scope={scope} onNavigate={setTab} onOpenWork={onOpenWork} />}
+      {tab === 'overview' && <><LearningDashboard embedded onNavigate={setTab} />
+        <details className="ldash-assessment" onToggle={e => setShowAssessments(e.currentTarget.open)}><summary>Оценки по ролям и контрольные задания</summary>
+          {showAssessments && <MaturityOverview agents={agents} models={models} skills={skills} scope={scope} onNavigate={setTab} onOpenWork={onOpenWork} />}
+        </details></>}
       {tab === 'arsenal' && <ArsenalPanel initialAbility={courseAbility} agents={agents} skills={skills} groups={tools.groups} />}
 
       {tab === 'agents' && (

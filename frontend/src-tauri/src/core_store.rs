@@ -39,7 +39,7 @@ fn relative(value: &str) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
-fn inside(base: &Path, key: &str) -> Result<PathBuf, String> {
+pub(crate) fn inside(base: &Path, key: &str) -> Result<PathBuf, String> {
     let target = base.join(relative(key)?);
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
