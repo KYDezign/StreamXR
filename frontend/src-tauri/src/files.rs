@@ -599,7 +599,13 @@ fn t_read(app: &AppHandle, a: &Value) -> Result<String, String> {
     if is_sensitive(&r.path) {
         return Err("Файлы с секретами (.env, ключи, сертификаты) не читаются.".into());
     }
-    let mut f = fs::File::open(&r.path).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
+    let mut f = fs::File::open(&r.path).map_err(|e| {
+        #[cfg(windows)]
+        if matches!(e.raw_os_error(), Some(32 | 33)) {
+            return format!("STREAMXR_FILE_BUSY: файл занят другим процессом. {e}");
+        }
+        format!("Не удалось открыть файл: {e}")
+    })?;
     let mut buf = Vec::new();
     (&mut f)
         .take(MAX_READ_BYTES)

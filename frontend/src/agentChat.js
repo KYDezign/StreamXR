@@ -707,11 +707,13 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       }
     }
     // PATCH7_PATH_HINT: подсказка при неверном пути вместо голой ошибки.
-    if (!res.ok && call.connector === 'files' && /не найден|не удается найти|не удаётся найти|os error 2|os error 3/iu.test(res.text)) {
+    const fileBusy = !res.ok && call.connector === 'files' && call.tool === 'fs_read' && res.text.startsWith('STREAMXR_FILE_BUSY:');
+    if (fileBusy) res.text = 'Файл занят другим процессом. Повторите чтение после освобождения файла.';
+    if (!res.ok && !fileBusy && call.connector === 'files' && /не найден|не уда[её]тся найти|\bos error [23]\b/iu.test(res.text)) {
       res.text += ' Проверь путь через files.fs_list родительской папки. Не дублируй имя папки или файла в пути.';
     }
     const safe = redactSecrets(res.text);
-    return { label, ok: res.ok, text: safe.text, ms: Date.now() - t0call };
+    return { label, ok: res.ok, text: safe.text, fileBusy, ms: Date.now() - t0call };
   }
 
   /** Один запрос пользователя: цикл «модель → инструменты → модель», пока не будет обычного ответа. */
@@ -1344,6 +1346,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         await log(turnId, 'exec', { connector: 'ui', tool: 'installation_report', status: 'error', result: String(error), changed: false });
       }
     }
+    const preparedReads = [];
     if (requestedReadPaths.length && toolsBy.files && /изуч|осмотр|посмотр|проверь|открой|прочит|проанализ|read|inspect/iu.test(clean)) {
       const inspect = async (path, tool, extra = {}) => {
         const call = { connector: 'files', tool, arguments: { path, ...extra } };
@@ -1364,12 +1367,19 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         }
         const lines = [path, stat.ok ? stat.text : 'fs_stat: ' + stat.text];
         if (/\bfs_read\b/iu.test(clean)) {
-          const read = await inspect(path, 'fs_read');
+          let read = await inspect(path, 'fs_read');
+          if (read.fileBusy && programStep) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            if (takeStop()) return;
+            read = await inspect(path, 'fs_read');
+          }
           if (!read.ok) {
             append({ role: 'assistant', turnStatus: 'blocked', turnId,
+              ...(read.fileBusy && programStep && {mentorReason:'file_busy', mentorWorkKey:currentWork.receipt.key, mentorStepId:programStep.id}),
               content: 'Не удалось прочитать ' + path + '. ' + read.text });
             return;
           }
+          if (programStep) preparedReads.push({path, text:read.text});
           lines.push(read.text);
         } else if (stat.ok && /тип:\s*папка/iu.test(stat.text)) {
           const listing = await inspect(path, 'fs_list', { depth: 1 });
@@ -1993,6 +2003,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       if (rows.some((row) => row.reference === reference)) return;
       taskProofs.set(id, [...rows, { kind: 'source', tool: call.tool, confirmed: true, reference }]);
     };
+    for (const read of preparedReads) noteReadProof(programStep.id, {connector:'files', tool:'fs_read', arguments:{path:read.path}}, read.text);
     if (programStep && installationFacts) noteReadProof(programStep.id, { connector: 'ui', tool: 'installation_report' }, JSON.stringify(installationFacts));
     const traceSource = researchFacts.find(fact => fact.source === 'ui.execution_trace');
     if (programStep && traceSource) noteReadProof(programStep.id, { connector: 'ui', tool: 'execution_trace' }, traceSource.result);
