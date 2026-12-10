@@ -167,6 +167,11 @@ def check(program, root):
         triples = [(edge["from"], edge["predicate"], edge["to"]) for edge in relations]
         assert ("Tool", "принадлежит", "Connector") in triples
         assert ("Plugin", "объявляет", "Tool") in triples
+        multiplicity = {(edge["from"], edge["to"]): edge["cardinality"] for edge in relations}
+        assert multiplicity["Request", "Plan"] == "1:0..N"
+        assert multiplicity["Request", "Project"] == "N:0..1"
+        assert multiplicity["Request", "Delegation"] == "1:0..N"
+        assert multiplicity["Delegation", "Request"] == "0..1:1"
         owners = fallback["toolConnectors"]
         assert owners["fs_read"] == "files" and owners["read_image"] == "vision"
         assert owners["editor_connect"] == owners["ue_session"] == "editors"

@@ -20,7 +20,8 @@ pub fn layers() -> Vec<Value> {
 
 pub fn classes() -> Vec<Value> {
     vec![
-        json!({"id":"Request","label":"Поручение","layer":"intent","props":["text","project","criteria"]}),
+        json!({"id":"Request","label":"Поручение","layer":"intent","props":["taskId","text","projectId","project","criteria","origin"]}),
+        json!({"id":"Delegation","label":"Повтор с советом наставника","layer":"action","props":["parentTurnId","attemptId","mentor","mentorModel","executorModel","policyRevision","responseDeadline","answeredAt"]}),
         json!({"id":"Goal","label":"Цель","layer":"intent","props":["object","sign"]}),
         json!({"id":"Criterion","label":"Критерий","layer":"intent","props":["observable","threshold"]}),
         json!({"id":"Plan","label":"План","layer":"action","props":["steps","risk"]}),
@@ -49,7 +50,9 @@ pub fn classes() -> Vec<Value> {
 
 pub fn relations() -> Vec<Value> {
     let rows = [
-        ("Request","порождает","Plan","1:1"),
+        ("Request","порождает","Plan","1:0..N"),
+        ("Request","служит_основанием","Delegation","1:0..N"),
+        ("Delegation","сопровождает_повтор","Request","0..1:1"),
         ("Request","задаёт","Goal","1:N"),
         ("Goal","измеряется","Criterion","1:N"),
         ("Plan","состоит_из","Step","1:N"),
@@ -71,7 +74,7 @@ pub fn relations() -> Vec<Value> {
         ("Knowledge","обобщает","Observation","1:N"),
         ("Material","порождает","Observation","1:N"),
         ("Project","содержит","Artifact","1:N"),
-        ("Request","ведётся_в","Project","N:1"),
+        ("Request","ведётся_в","Project","N:0..1"),
     ];
     rows.iter().map(|(s,p,o,c)| json!({"from":s,"predicate":p,"to":o,"cardinality":c})).collect()
 }
