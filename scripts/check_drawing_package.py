@@ -2,6 +2,8 @@
 import argparse
 import base64
 import json
+import hashlib
+import shutil
 import tempfile
 import time
 from uuid import uuid4
@@ -10,7 +12,7 @@ from pathlib import Path
 from check_core_chat_package import WebView, wait
 
 
-def check(program, drawing, output, vision_model, blender_access=False, compare_runs=False, revoke=False):
+def check(program, drawing, output, vision_model, blender_access=False, compare_runs=False, revoke=False, integrity=False):
     run = Path(tempfile.mkdtemp(prefix="drawing-", dir=output))
     project = run / "project"
     project.mkdir()
@@ -126,6 +128,38 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
             ui.js("""document.querySelector('button[aria-label="Открыть чат проекта"]')?.click()""")
             wait_card("Открыть в Blender")
             record("restored", True)
+            if integrity:
+                file = scenes[0]
+                def digest(path):
+                    with path.open("rb") as handle:
+                        return hashlib.file_digest(handle, "sha256").hexdigest()
+                original_hash = digest(file)
+                def card_digest():
+                    return ui.js("document.querySelector('.drawing-result details code')?.textContent")
+                assert repeat["sha256"] == original_hash == card_digest()
+                # A real replacement with identical dimensions must still invalidate the receipt.
+                other = ui.native("drawing_build", project=str(project), ticket=str(uuid4()), mm=[80, 40, 20])
+                replacement = Path(other["path"])
+                replacement_hash = digest(replacement)
+                assert replacement_hash != original_hash
+                shutil.copyfile(replacement, file)
+                ui.click(".drawing-result button")
+                wait("changed file reported", lambda: ui.js("document.querySelector('.drawing-result [role=alert]')?.textContent.includes('изменился')"))
+                assert card_digest() == original_hash
+                held = file.with_suffix(".held")
+                file.rename(held)
+                try:
+                    ui.click(".drawing-result button:last-child")
+                    wait("missing scene reported", lambda: ui.js("document.querySelector('.drawing-result [role=alert]')?.textContent.includes('отсутствует')"))
+                    assert not file.exists()
+                finally:
+                    held.rename(file)
+                ui.click(".drawing-result button:last-child")
+                wait("replacement accepted after real measurement", lambda: card_digest() == replacement_hash, 90)
+                receipts = [r for r in ui.native("journal_read", limit=1000)
+                            if r.get("type") == "practice_verified" and r.get("taskId") == ticket]
+                assert {original_hash, replacement_hash} <= {r.get("sha256") for r in receipts}
+                record("changed_scene_verified", {"original": original_hash, "replacement": replacement_hash})
             def click_label(label):
                 return ui.js("(()=>{const button=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="
                              + json.dumps(label) + ");if(!button)return false;button.click();return true})()")
@@ -195,7 +229,8 @@ if __name__ == "__main__":
     parser.add_argument("--blender-access", action="store_true", help="Grant the test actor scoped Blender access in the new disposable profile")
     parser.add_argument("--compare-runs", action="store_true", help="Repeat with a fresh chat in the same app, project and profile")
     parser.add_argument("--revoke-during-readback", action="store_true", help="Revoke the test actor's write grant during live Blender readback")
+    parser.add_argument("--check-integrity", action="store_true", help="Replace the verified file and exercise recovery in the chat card")
     args = parser.parse_args()
     if args.revoke_during_readback and not args.blender_access:
         parser.error("--revoke-during-readback requires the isolated --blender-access profile")
-    check(args.program.resolve(), args.drawing.resolve(), args.output.resolve(), args.vision_model, args.blender_access, args.compare_runs, args.revoke_during_readback)
+    check(args.program.resolve(), args.drawing.resolve(), args.output.resolve(), args.vision_model, args.blender_access, args.compare_runs, args.revoke_during_readback, args.check_integrity)

@@ -106,12 +106,21 @@ async fn blender(
     Ok(())
 }
 
+fn scene_digest(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut file = std::fs::File::open(path).map_err(ext_error)?;
+    std::io::copy(&mut file, &mut hash).map_err(ext_error)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
 #[tauri::command]
 pub async fn drawing_build(
     app: AppHandle,
     project: String,
     ticket: String,
     mm: [f64; 3],
+    existing_only: Option<bool>,
 ) -> Result<Value, String> {
     validate(mm)?;
     let id = uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
@@ -149,6 +158,9 @@ pub async fn drawing_build(
     let adapter = adapter.to_str().ok_or("Некорректный путь")?;
     let started = Instant::now();
     let exists = dest.try_exists().map_err(ext_error)?;
+    if !exists && existing_only == Some(true) {
+        return Err("Сохранённая сцена отсутствует в папке проекта.".into());
+    }
     crate::core_gate::authorize(&app, "app-agent", "blender_object_info", None)?;
     if !exists {
         let job = crate::editor_bridge::BlenderJob::enqueue(
@@ -185,6 +197,7 @@ pub async fn drawing_build(
         "blender_object_info",
         json!({"name":"Block"}),
     )?;
+    let digest = scene_digest(source)?;
     let file = source.to_str().ok_or("Некорректный путь")?;
     blender(
         &exe,
@@ -211,6 +224,9 @@ pub async fn drawing_build(
             "Размеры в сцене расходятся с заданием: {actual:?} мм."
         ));
     }
+    if scene_digest(source)? != digest {
+        return Err("Файл сцены изменился во время измерения. Повторите проверку.".into());
+    }
     // Rendering and readback run in separate processes. Recheck the current profile at publication.
     if crate::files::drawing_directory(&app, &project)? != dir {
         return Err("Рабочая папка изменилась во время проверки сцены.".into());
@@ -225,14 +241,14 @@ pub async fn drawing_build(
         "t":crate::now_ms(), "type":"practice_verified", "actor":"app-agent",
         "taskId":ticket, "eventId":uuid::Uuid::new_v4().to_string(), "status":"ok",
         "label":label, "tool":"blender_object_info", "expectedMm":mm, "actualMm":actual,
-        "artifact":crate::files::shown(&dest), "created":!exists
+        "artifact":crate::files::shown(&dest), "created":!exists, "sha256":digest
     }))?;
     Ok(
-        json!({"path":crate::files::shown(&dest),"locateMs":locate_ms,"actual":actual,"expected":mm,"saveMs":save_ms,"verifyMs":measured.elapsed().as_millis()}),
+        json!({"path":crate::files::shown(&dest),"sha256":digest,"locateMs":locate_ms,"actual":actual,"expected":mm,"saveMs":save_ms,"verifyMs":measured.elapsed().as_millis()}),
     )
 }
 #[tauri::command]
-pub async fn drawing_open(app: AppHandle, project: String, ticket: String) -> Result<(), String> {
+pub async fn drawing_open(app: AppHandle, project: String, ticket: String, expected_sha256: Option<String>) -> Result<(), String> {
     let id = uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
     let file = crate::files::drawing_directory(&app, &project)?.join(format!("Block-{id}.blend"));
     if std::fs::canonicalize(&file).map_err(ext_error)? != file {
@@ -244,6 +260,11 @@ pub async fn drawing_open(app: AppHandle, project: String, ticket: String) -> Re
             .find(|e| e.editor == "blender")
             .ok_or("Blender не найден.")?
             .exe;
+        if let Some(expected) = expected_sha256 {
+            if !scene_digest(&file)?.eq_ignore_ascii_case(&expected) {
+                return Err("Файл сцены изменился после измерения. Проверьте его заново.".into());
+            }
+        }
         std::process::Command::new(exe)
             .arg("--disable-autoexec")
             .arg(file)
