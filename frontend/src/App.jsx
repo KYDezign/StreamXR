@@ -2786,7 +2786,8 @@ function StreamApp({ archive }) {
     }
   }, [mcpLink, configured, ollamaModels]);
 
-  window.__sxMcpContext = { project: project?.name || '', model, configured };
+  window.__sxMcpContext = { project: project?.name || '', projectId: String(project?.id ?? ''),
+    projectPath: project?.path || '', model, configured };
   // Выбор свободного чата сохраняется при активном MCP.
 
   const renderedUi = useRef(null);

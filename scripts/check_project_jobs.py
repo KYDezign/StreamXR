@@ -90,7 +90,7 @@ def check(program, root, in_flight=False):
             print("Active project, job and turn", run["projectId"], job, run["turn"], flush=True)
             receipt_path = bridge / "results" / (job + ".json")
             assert not receipt_path.exists(), "The job finished before the project switch"
-            ui.js('[...document.querySelectorAll("nav.ds-nav button.item")].find(e=>e.textContent.trim()==="Деталь").click()')
+            switched_at = ui.js('(()=>{const at=Date.now();[...document.querySelectorAll("nav.ds-nav button.item")].find(e=>e.textContent.trim()==="Деталь").click();return at})()')
             wait("other project open", lambda: ui.js("document.querySelector('.ds-chat-head strong')?.textContent === 'Деталь'"))
             assert not receipt_path.exists(), "The switch did not overlap execution"
             print("Other project visible while the receipt is pending", flush=True)
@@ -101,11 +101,39 @@ def check(program, root, in_flight=False):
                 print("Execution evidence", [(e.get("tool"), str(e.get("result",""))[:400]) for e in events
                       if e.get("taskId")==run["turn"] and e.get("type") in ("exec","work_call_finish")], flush=True)
             assert proof in receipt["summary"] and "OTHER-PROJECT" not in receipt["summary"], receipt
+            events = ui.native("journal_read", limit=500)
+            assert any(e.get("taskId")==run["turn"] and e.get("type")=="work_call_finish" and e.get("tool")=="fs_read"
+                       and e.get("status")=="ok" and e.get("t",0)>=switched_at for e in events), "No confirmed read after switch"
             assert all(r["turn"] != run["turn"] for r in task_trace(projects[0]))
             sessions = ui.native("sx_chat_sessions")
             assert any(s["session"] == run["origin"]["session"] and any(m.get("role")=="assistant" and proof in m.get("content","") for m in s["rows"]) for s in sessions)
             assert not any(proof in str(s["rows"]) for s in sessions if s["session"] != run["origin"]["session"])
             print("In-flight switch verified", job, run["turn"], run["origin"]["session"], flush=True)
+            for tool, target, reason in [
+                ("fs_read", Path(projects[0]["path"]) / file.name, "вне папки исходного проекта"),
+                ("fs_write", file, "В фоновом проекте"),
+            ]:
+                try:
+                    ui.native("fs_call",tool=tool,arguments={"path":target.as_posix()},projectRoot=projects[1]["path"])
+                except RuntimeError as error:
+                    assert reason in str(error), error
+                else:
+                    raise AssertionError("Unexpected background access: " + tool)
+            assert file.read_text(encoding="utf8") == proof
+            missing = (Path(projects[0]["path"]) / "missing.txt").as_posix()
+            raw = submit(projectId="42", request=f"Прочитай локально файл «{missing}» инструментом files.fs_read.")["result"]["content"][0]["text"]
+            failed = bridge / "results" / (re.search(r"[0-9a-f]{32}", raw).group() + ".json")
+            receipt = wait("missing file reported as blocked", lambda: json.loads(failed.read_bytes()) if failed.exists() else None, 90)
+            assert receipt["status"] == "blocked" and "missing.txt" in receipt["summary"], receipt
+            source_root = next(r["path"] for r in ui.native("fs_roots_get") if Path(r["path"]).samefile(file.parent))
+            ui.native("fs_root_remove", path=source_root)
+            try:
+                ui.native("fs_call",tool="fs_read",arguments={"path":file.as_posix()},projectRoot=projects[1]["path"])
+            except RuntimeError as error:
+                assert "вне разрешённых папок" in str(error), error
+            else:
+                raise AssertionError("Background read survived removal of its file grant")
+            print("Cross-project read, background write, missing-file verdict and revoked file grant verified", flush=True)
     finally:
         ui.close()
 

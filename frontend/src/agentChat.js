@@ -432,8 +432,11 @@ async function log(taskId, type, data, required = false) {
   const checkedCompletions = new WeakMap();
   const plannedEditorSessions = new WeakMap();
   async function invokeCall(call, toolsBy) {
-    const activeProject = typeof window !== 'undefined' ? window.__sxMcpContext?.project : undefined;
-    if (activeProject !== undefined && activeProject !== (projectName || '') && call.connector !== 'ui') {
+    const active = typeof window !== 'undefined' && window.__sxMcpContext;
+    if (active && (active.projectId !== projectId || active.projectPath !== (projectPath || ''))) {
+      if (projectId && projectPath && call.connector === 'files' && ['fs_read', 'fs_stat'].includes(call.tool)) {
+        return invoke('fs_call', { tool: call.tool, arguments: call.arguments, projectRoot: projectPath });
+      }
       throw new Error('Активный проект изменился. Для инструментов проекта начните поручение в его чате.');
     }
     if (call.connector === 'ui') return JSON.stringify(await rawUiCall(call.tool, call.arguments || {}));
@@ -1345,7 +1348,15 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         if (takeStop()) return;
         const stat = await inspect(path, 'fs_stat');
         const lines = [path, stat.ok ? stat.text : 'fs_stat: ' + stat.text];
-        if (stat.ok && /тип:\s*папка/iu.test(stat.text)) {
+        if (/\bfs_read\b/iu.test(clean)) {
+          const read = await inspect(path, 'fs_read');
+          if (!read.ok) {
+            append({ role: 'assistant', turnStatus: 'blocked', turnId,
+              content: 'Не удалось прочитать ' + path + '. ' + read.text });
+            return;
+          }
+          lines.push(read.text);
+        } else if (stat.ok && /тип:\s*папка/iu.test(stat.text)) {
           const listing = await inspect(path, 'fs_list', { depth: 1 });
           lines.push(listing.ok ? listing.text : 'fs_list: ' + listing.text);
         }

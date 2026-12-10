@@ -443,8 +443,20 @@ pub async fn fs_call(
     app: AppHandle,
     tool: String,
     arguments: Option<Value>,
+    project_root: Option<String>,
 ) -> Result<String, String> {
-    let a = arguments.unwrap_or_else(|| json!({}));
+    let mut a = arguments.unwrap_or_else(|| json!({}));
+    if let Some(project) = project_root {
+        if !matches!(tool.as_str(), "fs_stat" | "fs_read") {
+            return Err("В фоновом проекте доступны проверка пути и чтение файла.".into());
+        }
+        let folder = fs::canonicalize(project).map_err(|e| format!("Папка исходного проекта недоступна: {e}"))?;
+        let file = resolve(&app, &arg_s(&a, "path")?, true)?;
+        if !folder.is_dir() || !file.path.starts_with(&folder) {
+            return Err("Путь находится вне папки исходного проекта.".into());
+        }
+        a["path"] = json!(shown(&file.path));
+    }
     // Автономность продукта: файловые инструменты не меняют ядро, права, сборку и плагины самого СТРИМа.
     if matches!(tool.as_str(), "fs_edit" | "fs_write" | "fs_delete" | "fs_mkdir") {
         if let Some(path) = a.get("path").and_then(|v| v.as_str()) {
