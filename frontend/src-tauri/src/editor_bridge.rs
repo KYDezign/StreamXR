@@ -802,11 +802,15 @@ pub async fn editor_probe(editor: String) -> Result<Value, String> {
 
 /// Исполнение инструмента редактора: право проверяет шлюз, ответ читает ядро.
 fn authorize_editor_tool(app: &tauri::AppHandle, editor: &str, tool: &str, actor: &str) -> Result<(), String> {
+    let action = editor_action(editor, tool)?;
+    crate::core_gate::authorize(app, actor, tool, action)
+}
+
+fn editor_action(editor: &str, tool: &str) -> Result<Option<&'static str>, String> {
     if !declares(editor, tool) {
         return Err(format!("Редактор {editor} не объявляет инструмент {tool}"));
     }
-    let action = if is_write(editor, tool) { Some("write") } else { None };
-    crate::core_gate::authorize(app, actor, tool, action)
+    Ok(if is_write(editor, tool) { Some("write") } else { None })
 }
 
 fn planned_session<'a>(sessions: &'a BTreeMap<String, Session>, editor: &str, tool: &str, expected: Option<&str>, now: u64) -> Result<&'a str, String> {
@@ -828,9 +832,12 @@ fn planned_session<'a>(sessions: &'a BTreeMap<String, Session>, editor: &str, to
 pub struct EditorStep { editor: String, tool: String }
 
 #[tauri::command]
-pub fn editor_plan_sessions(app: tauri::AppHandle, steps: Vec<EditorStep>) -> Result<BTreeMap<String, String>, String> {
+pub fn editor_plan_sessions(app: tauri::AppHandle, steps: Vec<EditorStep>, include_revision: Option<bool>) -> Result<Value, String> {
+    let (registry, fallback) = crate::core_gate::effective_registry(&app);
+    let revision = crate::core_gate::policy_revision(&registry, fallback.is_some());
     for step in &steps {
-        authorize_editor_tool(&app, &step.editor, &step.tool, "app-agent")?;
+        let action = editor_action(&step.editor, &step.tool)?;
+        crate::core_gate::authorize_snapshot(&app, &registry, "app-agent", &step.tool, action, Some(&revision), None)?;
     }
     let sessions = store();
     let now = now_ms();
@@ -839,23 +846,34 @@ pub fn editor_plan_sessions(app: tauri::AppHandle, steps: Vec<EditorStep>) -> Re
         let id = planned_session(&sessions, &step.editor, &step.tool, None, now)?;
         bindings.insert(step.editor, id.to_owned());
     }
-    Ok(bindings)
+    if include_revision == Some(true) {
+        Ok(json!({"sessions":bindings,"policyRevision":revision}))
+    } else {
+        Ok(json!(bindings))
+    }
 }
 
 #[tauri::command]
 pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value) -> Result<Value, String> {
-    dispatch_editor_call(app, editor, tool, arguments, None).await
+    dispatch_editor_call(app, editor, tool, arguments, None, None).await
 }
 
 #[tauri::command]
-pub async fn editor_call_planned(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, session: String) -> Result<Value, String> {
-    dispatch_editor_call(app, editor, tool, arguments, Some(session)).await
+pub async fn editor_call_planned(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, session: String, policy_revision: Option<String>) -> Result<Value, String> {
+    dispatch_editor_call(app, editor, tool, arguments, Some(session), policy_revision).await
 }
 
-async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, expected: Option<String>) -> Result<Value, String> {
+async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, expected: Option<String>, planned_revision: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let actor = if expected.is_some() { "app-agent" } else { "operator" };
-        authorize_editor_tool(&app, &editor, &tool, actor)?;
+        if let Some(expected_revision) = planned_revision.as_deref() {
+            let action = editor_action(&editor, &tool)?;
+            let (registry, fallback) = crate::core_gate::effective_registry(&app);
+            let revision = crate::core_gate::policy_revision(&registry, fallback.is_some());
+            crate::core_gate::authorize_snapshot(&app, &registry, actor, &tool, action, Some(&revision), Some(expected_revision))?;
+        } else {
+            authorize_editor_tool(&app, &editor, &tool, actor)?;
+        }
         let id = format!("call-{}", uuid::Uuid::new_v4());
         let sid = {
             let mut sessions = store();

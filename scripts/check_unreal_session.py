@@ -75,6 +75,35 @@ def check(program, output):
         assert old == connected["session"]
         assert Path(read(old)["project"]).samefile(project)
         note("planned_read", old)
+        def prepare():
+            return ui.native("editor_plan_sessions", steps=[args], includeRevision=True)
+
+        def pinned_read(binding):
+            return ui.native("editor_call_planned", **args, arguments={}, session=binding["sessions"]["unreal"],
+                             policyRevision=binding["policyRevision"])
+
+        initial = prepare()
+        assert Path(pinned_read(initial)["project"]).samefile(project)
+        # Edit a different right. The observed read and the active editor remain allowed.
+        agent.setdefault("denied", []).append("unreal.write.scoped")
+        temp_policy = policy.with_suffix(".pending")
+        temp_policy.write_text(json.dumps(registry), encoding="utf8")
+        temp_policy.replace(policy)
+        try:
+            pinned_read(initial)
+        except RuntimeError as error:
+            if "Правила доступа изменились" not in str(error):
+                raise
+        else:
+            raise AssertionError("The old policy revision was accepted")
+        current = prepare()
+        assert current["sessions"] == initial["sessions"] and current["policyRevision"] != initial["policyRevision"]
+        assert Path(pinned_read(current)["project"]).samefile(project)
+        audit = [json.loads(line) for line in (policy.parent / "gate-audit.jsonl").read_bytes().splitlines()]
+        assert any(not e["allowed"] and e.get("plannedRevision") == initial["policyRevision"]
+                   and e.get("policyRevision") == current["policyRevision"] for e in audit)
+        note("replanned_after_policy_change", {"session": old, "old": initial["policyRevision"],
+                                               "current": current["policyRevision"]})
         (run / "rotate").touch()
         def changed():
             try:

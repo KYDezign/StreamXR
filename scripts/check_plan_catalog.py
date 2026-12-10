@@ -54,6 +54,23 @@ def check(program, root):
         data = root / "data" / "stream-core" / "core" / "capabilities.json"
         data.parent.mkdir(parents=True, exist_ok=True)
         registry = json.loads((Path(__file__).resolve().parents[1] / "core/capabilities.json").read_bytes())
+        def revision():
+            receipt = ui.native("editor_plan_sessions", steps=[], includeRevision=True)
+            assert receipt["sessions"] == {} and len(receipt["policyRevision"]) == 64
+            return receipt["policyRevision"]
+
+        # All files belong to the disposable profile. Exercise both fallback paths.
+        data.write_text(json.dumps(registry), encoding="utf8")
+        canonical = revision()
+        data.write_text(json.dumps(registry, indent=2), encoding="utf8")
+        assert revision() == canonical
+        data.unlink()
+        fallback = revision()
+        assert fallback != canonical
+        data.write_text("{", encoding="utf8")
+        assert revision() == fallback
+        data.write_text(json.dumps(registry), encoding="utf8")
+        assert revision() == canonical
         actor = next(row for row in registry["actors"] if row["id"] == "app-agent")
         cap = "blender.read"
         actor["grants"] = [*actor.get("grants", []), cap]

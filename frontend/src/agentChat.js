@@ -501,7 +501,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       if (call.tool === 'editor_call') {
         if (!plannedEditorSessions.has(call)) throw new Error('Сессия редактора ещё не проверена для этого вызова.');
         const { editor, tool, arguments: args } = call.arguments;
-        return JSON.stringify(await invoke('editor_call_planned', { editor, tool, arguments: args || {}, session: plannedEditorSessions.get(call) }));
+        return JSON.stringify(await invoke('editor_call_planned', { editor, tool, arguments: args || {}, ...plannedEditorSessions.get(call) }));
       }
       const result = await invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
       if (call.tool === 'editor_connect' && !result?.connected) {
@@ -521,7 +521,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const callId = crypto.randomUUID();
     const started = Date.now();
     const operation = { callId, connector: call.connector, editorConnector: call.editorConnector,
-      ...(plannedEditorSessions.has(call) ? { actor: 'app-agent', session: plannedEditorSessions.get(call) } : {}),
+      ...(plannedEditorSessions.has(call) ? { actor: 'app-agent', ...plannedEditorSessions.get(call) } : {}),
       tool: call.tool, roles: currentTurnRoles, criterion: call.criterion || undefined };
     await log(turnId, 'work_call_start', { ...operation, target: callPreview(call), status: 'running' });
     try {
@@ -2705,10 +2705,10 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             const result = await invoke('ontology_check_plan', { plan: { steps: editorCalls } });
             if (!result.conforms) issue = result.violations.map(v => v.detail).join(' ');
             else {
-              const sessions = await invoke('editor_plan_sessions', { steps: editorCalls });
+              const { sessions, policyRevision } = await invoke('editor_plan_sessions', { steps: editorCalls, includeRevision: true });
               for (const call of parsed.calls) {
                 if (call.connector === 'editors' && call.tool === 'editor_call') {
-                  plannedEditorSessions.set(call, sessions[call.arguments.editor]);
+                  plannedEditorSessions.set(call, { session: sessions[call.arguments.editor], policyRevision });
                 }
               }
             }
@@ -3006,7 +3006,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         if (r.ok && !blocked) {
           if (approvedReceipt && taskId && call.connector === 'editors') {
             const proof = unrealReadEvidence({ step, call, result: tryJsonLoose(r.text),
-              session: plannedEditorSessions.get(call), tasks, prompt: approvedReceipt.prompt });
+              session: plannedEditorSessions.get(call)?.session, tasks, prompt: approvedReceipt.prompt });
             if (proof) {
               const criterion = stepCriterion(approvedReceipt, step) || step.note;
               const observation = JSON.stringify(proof);

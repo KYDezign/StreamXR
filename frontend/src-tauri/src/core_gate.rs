@@ -390,9 +390,29 @@ pub(crate) fn effective_registry(app: &AppHandle) -> (Value, Option<String>) {
 
 pub fn authorize(app: &AppHandle, actor: &str, tool: &str, action: Option<&str>) -> Result<(), String> {
     let (registry, _) = effective_registry(app);
+    authorize_snapshot(app, &registry, actor, tool, action, None, None)
+}
+
+/// Compare the effective rules, including whether the factory fallback was in use.
+pub(crate) fn policy_revision(registry: &Value, fallback: bool) -> String {
+    use sha2::{Digest, Sha256};
+    let mut digest = Sha256::new();
+    digest.update([u8::from(fallback)]);
+    digest.update(registry.to_string().as_bytes());
+    format!("{:x}", digest.finalize())
+}
+
+pub(crate) fn authorize_snapshot(app: &AppHandle, registry: &Value, actor: &str, tool: &str,
+    action: Option<&str>, revision: Option<&str>, expected: Option<&str>) -> Result<(), String> {
     let capability = capability_of(tool, action);
-    let (allowed, reason) = decide_in(&registry, actor, &capability);
-    let entry = json!({"at": stamp(), "actor": actor, "tool": tool, "capability": capability, "allowed": allowed, "reason": reason});
+    let (allowed, reason) = if expected.is_some() && expected != revision {
+        (false, "Правила доступа изменились после подготовки плана. Повторно проверьте план.".to_owned())
+    } else {
+        decide_in(registry, actor, &capability)
+    };
+    let mut entry = json!({"at": stamp(), "actor": actor, "tool": tool, "capability": capability, "allowed": allowed, "reason": reason});
+    if let Some(value) = revision { entry["policyRevision"] = json!(value); }
+    if let Some(value) = expected { entry["plannedRevision"] = json!(value); }
     audit(app, &entry);
     if allowed { return Ok(()); }
     Err(format!("Ядро не разрешило {} ({}): {}", capability, actor, reason))
