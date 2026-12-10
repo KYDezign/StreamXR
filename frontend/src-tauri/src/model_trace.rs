@@ -59,9 +59,15 @@ pub fn habits(entries: &[Value]) -> Value {
     let mut searches: BTreeMap<String, u32> = BTreeMap::new();
     let mut ok = 0u32;
     let mut blocked = 0u32;
+    let mut errors = 0u32;
     let mut ms = 0u64;
     for entry in entries {
-        match entry["verdict"].as_str() { Some("ok") => ok += 1, Some("blocked") => blocked += 1, _ => {} }
+        match entry["verdict"].as_str() {
+            Some("ok") => ok += 1,
+            Some("blocked") => blocked += 1,
+            Some("error") => errors += 1,
+            _ => {}
+        }
         ms += entry["ms"].as_u64().unwrap_or(0);
         for call in entry["tools"].as_array().cloned().unwrap_or_default() {
             let name = format!("{}.{}", call["connector"].as_str().unwrap_or(""), call["tool"].as_str().unwrap_or(""));
@@ -79,9 +85,10 @@ pub fn habits(entries: &[Value]) -> Value {
         rows.truncate(12);
         rows
     };
-    let total = ok + blocked;
+    let total = ok + blocked + errors;
     json!({
-        "turns": entries.len(), "ok": ok, "blocked": blocked,
+        "turns": entries.len(), "ok": ok, "blocked": blocked, "errors": errors,
+        "assessed": total, "unclassified": entries.len() - total as usize,
         "successRate": if total > 0 { (ok as f64) / (total as f64) } else { 0.0 },
         "avgMs": if entries.is_empty() { 0 } else { ms / (entries.len() as u64) },
         "tools": top(tools), "searched": top(searches),
@@ -221,6 +228,18 @@ mod trace_tests {
         ];
         let found = chains(&rows);
         assert!(found.iter().all(|c| c["promote"] == false), "повтора нет — навык не рождается");
+    }
+
+    #[test]
+    fn success_rate_counts_failed_attempts_and_keeps_unknown_outcomes_separate() {
+        let rows = [turn("ok", &[]), turn("error", &[]), turn("blocked", &[]), json!({"phase":"vision"})];
+        let h = habits(&rows);
+        assert_eq!(h["turns"], 4);
+        assert_eq!(h["assessed"], 3);
+        assert_eq!(h["errors"], 1);
+        assert_eq!(h["unclassified"], 1);
+        assert_eq!(h["successRate"].as_f64(), Some(1.0 / 3.0));
+        assert_eq!(habits(&rows[3..])["assessed"], 0);
     }
 
     #[test]

@@ -170,6 +170,7 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
                     assert row["scene"] == {"actualMm":receipt["actualMm"], "path":receipt["artifact"], "sha256":receipt["sha256"]}
                 for image, model, reason in [
                     ("", vision_model or "qwen3-vl:8b", "размер изображения"),
+                    ("!!!", vision_model or "qwen3-vl:8b", "400"),
                     (base64.b64encode(drawing.read_bytes()).decode(), "streamxr-absent-" + uuid4().hex + ":test", "404"),
                 ]:
                     try:
@@ -184,11 +185,16 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
                     matches = [s for s in steps if s["callId"] == receipt["callId"]]
                     assert len(matches) == 1 and matches[0]["observationId"] == receipt["eventId"]
                     assert matches[0]["scene"]["sha256"] == receipt["sha256"]
-                method = ui.native("ontology_skill", text="Прочти чертёж для Blender")["skill"]
+                prompt = "Прочти чертёж для Blender"
+                interactive = ui.native("ontology_skill", text=prompt)["skill"]
+                assert "editor_connect" in [s["id"] for s in interactive["steps"]]
+                method = ui.native("ontology_skill", text=prompt, executionMode="background")["skill"]
+                assert "editor_connect" not in [s["id"] for s in method["steps"]]
                 declared = {s["id"]:s["tool"] for s in method["steps"]}
                 assert len(declared) == len(method["steps"])
                 calls = [s for s in steps if s.get("skill") == method["id"]]
-                assert all(declared[s["methodStep"]] == s["tool"] for s in calls)
+                assert {s["methodStep"] for s in calls if s["status"] == "ok"} == set(declared)
+                assert all(declared[s["methodStep"]] == s["tool"] and s["executionMode"] == method["executionMode"] for s in calls)
                 assert any(s["methodStep"] == "read_image" and s["status"] == "ok" for s in calls)
                 assert any(s["methodStep"] == "read_image" and s["status"] == "error" and s["callId"] for s in calls)
                 assert any(s["methodStep"] == "read_image" and s["type"] == "preflight_reject" and not s["callId"] for s in calls)
@@ -205,6 +211,13 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
                     assert any(e.get("callId") == finished["callId"] and e.get("verdict") == finished["status"]
                                and e.get("methodStep") == finished["methodStep"] and e.get("taskId") == ticket for e in entries)
                 assert {e["status"] for e in vision} == {"ok", "error"}
+                summary = ui.native("model_trace_read", model=vision_model or "qwen3-vl:8b", limit=100)
+                outcomes = [entry.get("verdict") for entry in summary["entries"]]
+                assessed = sum(outcomes.count(kind) for kind in ("ok", "error", "blocked"))
+                habits = summary["habits"]
+                assert habits["assessed"] == assessed and habits["errors"] == outcomes.count("error") >= 1
+                assert 0 < habits["successRate"] == outcomes.count("ok") / assessed < 1
+                record("vision_outcomes", {k:habits[k] for k in ("assessed", "ok", "errors", "successRate")})
                 record("method_calls", [(s["methodStep"], s["type"], s["status"], s["callId"]) for s in calls])
                 record("changed_scene_verified", {"original": original_hash, "replacement": replacement_hash})
             def click_label(label):

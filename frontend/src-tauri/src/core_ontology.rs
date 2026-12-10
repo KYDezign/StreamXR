@@ -260,6 +260,7 @@ pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
 
 /// Навык — детерминированная цепочка, выведенная из онтологии.
 /// Модель не изобретает порядок: он задан классами Request-Plan-Step-Tool-Editor.
+pub(crate) const BACKGROUND_BLENDER: &str = "background";
 pub(crate) const DRAWING_METHOD: &str = "drawing_to_blender";
 pub(crate) const READ_DRAWING: &str = "read_image";
 pub(crate) const CREATE_BLOCK: &str = "blender_create";
@@ -288,7 +289,7 @@ pub fn skills() -> Vec<Value> {
             "steps":[
                 {"connector":"vision","id":READ_DRAWING,"tool":READ_DRAWING,"purpose":"извлечь числовые размеры с чертежа",
                  "arguments":{"max_side":1280}},
-                {"connector":"editors","id":"editor_connect","tool":"editor_connect","purpose":"поднять Blender с мостом",
+                {"connector":"editors","id":"editor_connect","tool":"editor_connect","executionMode":"interactive","purpose":"подключить рабочую сессию Blender",
                  "arguments":{"editor":"blender"}},
                 {"connector":"editors","id":CREATE_BLOCK,"tool":CREATE_BLOCK,"purpose":"построить объект по извлечённым размерам",
                  "arguments":{"from":"dimensions"}},
@@ -338,10 +339,23 @@ pub fn resolve_skill(text: &str) -> Value {
     Value::Null
 }
 
+fn skill_for_execution(text: &str, mode: Option<&str>) -> Result<Value, String> {
+    let mut skill = resolve_skill(text);
+    let mode = mode.unwrap_or("interactive");
+    if mode != "interactive" && !(mode == BACKGROUND_BLENDER && skill["id"] == DRAWING_METHOD) {
+        return Err("Этот режим исполнения не объявлен для метода.".into());
+    }
+    if let Some(steps) = skill["steps"].as_array_mut() {
+        steps.retain(|step| step["executionMode"].as_str().is_none_or(|required| required == mode));
+        skill["executionMode"] = json!(mode);
+    }
+    Ok(skill)
+}
+
 #[tauri::command]
-pub async fn ontology_skill(text: String) -> Result<Value, String> {
+pub async fn ontology_skill(text: String, execution_mode: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let skill = resolve_skill(&text);
+        let skill = skill_for_execution(&text, execution_mode.as_deref())?;
         let editors = crate::editor_bridge::known_editors();
         let declared = plan_tools(&editors);
         let violations = if skill.is_null() { Vec::new() } else { validate_plan(&skill, &declared, &editors) };

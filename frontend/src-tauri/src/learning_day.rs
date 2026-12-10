@@ -72,7 +72,7 @@ fn observation(event: &Value, start: u64, end: u64) -> Option<Value> {
         json!({"at":at, "id":event["eventId"], "kind":kind, "task":event["taskId"], "label":label,
         "actor":actor, "status":brief(&event["status"],40), "stage":brief(&event["stage"],40),
         "author":brief(&event["author"],80), "source":source, "detail":detail, "call":event["callId"], "session":event["session"], "planId":event["planId"], "workTask":event["workTask"],
-        "skill":event["skill"], "methodStep":event["methodStep"], "scene":scene, "editorReadback":readback}),
+        "executionMode":event["executionMode"],"skill":event["skill"], "methodStep":event["methodStep"], "scene":scene, "editorReadback":readback}),
     )
 }
 

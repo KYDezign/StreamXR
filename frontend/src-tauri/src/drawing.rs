@@ -1,4 +1,4 @@
-use crate::core_ontology::{CREATE_BLOCK, DRAWING_METHOD, MEASURE_BLOCK, READ_DRAWING};
+use crate::core_ontology::{BACKGROUND_BLENDER, CREATE_BLOCK, DRAWING_METHOD, MEASURE_BLOCK, READ_DRAWING};
 use serde_json::{json, Value};
 use std::{
     path::Path,
@@ -28,7 +28,7 @@ fn step_preflight<T>(app: &AppHandle, ticket: &str, tool: &str, result: Result<T
     if let Err(error) = &result {
         crate::journal_append(app.clone(), json!({
             "t":crate::now_ms(), "eventId":uuid::Uuid::new_v4().to_string(), "taskId":ticket,
-            "type":"preflight_reject", "skill":DRAWING_METHOD, "methodStep":tool, "tool":tool,
+            "type":"preflight_reject", "skill":DRAWING_METHOD, "executionMode":BACKGROUND_BLENDER, "methodStep":tool, "tool":tool,
             "actor":"app-agent", "connector":if tool == READ_DRAWING {"vision"} else {"editors"},
             "status":"error", "result":error
         }))?;
@@ -45,7 +45,7 @@ struct DrawingAttempt<'a> {
 impl<'a> DrawingAttempt<'a> {
     fn begin(app: &'a AppHandle, ticket: &str, tool: &str, call: &str, session: Option<&str>, model: Option<&str>) -> Result<Self, String> {
         let attempt = Self { app, started: Instant::now(), identity: json!({
-            "taskId":ticket, "skill":DRAWING_METHOD, "methodStep":tool, "tool":tool,
+            "taskId":ticket, "skill":DRAWING_METHOD, "executionMode":BACKGROUND_BLENDER, "methodStep":tool, "tool":tool,
             "actor":"app-agent", "connector":if model.is_some() {"vision"} else {"editors"},
             "callId":call, "session":session, "model":model
         }) };
@@ -83,7 +83,7 @@ pub async fn drawing_read(app: AppHandle, image: String, model: String, ticket: 
     let call = uuid::Uuid::new_v4().to_string();
     let attempt = DrawingAttempt::begin(&app, &ticket, READ_DRAWING, &call, None, Some(&model))?;
     let result = attempt.finish(read_dimensions(image, &model).await);
-    let trace = json!({"taskId":ticket,"phase":"vision","skill":DRAWING_METHOD,"methodStep":READ_DRAWING,"callId":call,"verdict":if result.is_ok() {"ok"} else {"error"},"ms":started.elapsed().as_millis(),"tools":[]});
+    let trace = json!({"taskId":ticket,"phase":"vision","skill":DRAWING_METHOD, "executionMode":BACKGROUND_BLENDER,"methodStep":READ_DRAWING,"callId":call,"verdict":if result.is_ok() {"ok"} else {"error"},"ms":started.elapsed().as_millis(),"tools":[]});
     let logged = crate::model_trace::model_trace_record(model, trace).await;
     let mut read = result?;
     read["callId"] = json!(call);
@@ -321,7 +321,7 @@ pub async fn drawing_build(
     crate::journal_append(app.clone(), json!({
         "t":crate::now_ms(), "type":"practice_verified", "actor":"app-agent",
         "taskId":ticket, "eventId":observation_id, "callId":job.id, "session":job.sid, "status":"ok",
-        "label":label, "connector":"editors", "tool":MEASURE_BLOCK, "skill":DRAWING_METHOD, "methodStep":MEASURE_BLOCK, "ms":measured.elapsed().as_millis(), "expectedMm":mm, "actualMm":actual,
+        "label":label, "connector":"editors", "tool":MEASURE_BLOCK, "skill":DRAWING_METHOD, "executionMode":BACKGROUND_BLENDER, "methodStep":MEASURE_BLOCK, "ms":measured.elapsed().as_millis(), "expectedMm":mm, "actualMm":actual,
         "artifact":crate::files::shown(&dest), "created":!exists, "sha256":digest
     }))?;
     Ok(

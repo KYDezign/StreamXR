@@ -961,7 +961,7 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
             };
             if !include { return None; }
             let mut step = json!({"type":e["type"],"connector":e["connector"],"tool":e["tool"],"status":e["status"],
-                "planId":e["planId"],"workTask":e["workTask"],"skill":e["skill"],"methodStep":e["methodStep"],"callId":e["callId"]});
+                "planId":e["planId"],"workTask":e["workTask"],"executionMode":e["executionMode"],"skill":e["skill"],"methodStep":e["methodStep"],"callId":e["callId"]});
             if e["type"] == "exec" && e["planId"].is_null() && e["workTask"].is_null() {
                 if let Some((plan, task)) = call.and_then(|id| call_steps.get(id)) {
                     step["planId"] = json!(plan);

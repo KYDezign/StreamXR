@@ -29,6 +29,21 @@ def check(program, root):
                 assert ui.native("ontology_check_plan", plan=skill)["conforms"]
                 chosen[expected] = skill
 
+        drawing_prompt = next(prompt for prompt, expected in prompts.items() if expected == "drawing_to_blender")
+        interactive = chosen["drawing_to_blender"]
+        assert interactive["executionMode"] == "interactive"
+        background = ui.native("ontology_skill", text=drawing_prompt, executionMode="background")
+        assert background["ready"] and background["skill"]["executionMode"] == "background"
+        assert [s["id"] for s in background["skill"]["steps"]] == [
+            s["id"] for s in interactive["steps"] if s["id"] != "editor_connect"]
+        for prompt, mode in [(drawing_prompt, "unknown"), ("Проверь виджеты Unreal", "background")]:
+            try:
+                ui.native("ontology_skill", text=prompt, executionMode=mode)
+            except RuntimeError as error:
+                assert "режим исполнения не объявлен" in str(error)
+            else:
+                raise AssertionError("Unsupported execution mode accepted")
+
         for bad in [None, {}, {"steps": []}, {"steps": [None]}, {"steps": [{"tool": "absent"}]}]:
             assert not ui.native("ontology_check_plan", plan=bad)["conforms"]
         mixed = {"steps": [{"connector": "files", "tool": "fs_stat"},
