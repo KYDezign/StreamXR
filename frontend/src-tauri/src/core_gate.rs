@@ -41,10 +41,14 @@ pub fn decide_in(registry: &Value, actor: &str, capability: &str) -> (bool, Stri
         Some(list) => list,
         None => return (false, String::from("Реестр акторов отсутствует")),
     };
-    let entry = match actors.iter().find(|a| a.get("id").and_then(|v| v.as_str()) == Some(actor)) {
+    let mut entries = actors.iter().filter(|a| a.get("id").and_then(|v| v.as_str()) == Some(actor));
+    let entry = match entries.next() {
         Some(found) => found,
         None => return (false, String::from("Неизвестный актор")),
     };
+    if entries.next().is_some() {
+        return (false, String::from("Идентификатор актора повторяется в реестре"));
+    }
     if matches(entry.get("denied"), capability) {
         return (false, String::from("Явно запрещено этому актору"));
     }

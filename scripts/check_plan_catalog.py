@@ -104,6 +104,13 @@ def check(program, root):
         mismatch = compare_access(editor="unreal")
         assert mismatch["capability"] is None and not mismatch["allowed"]
         assert ui.native("core_gate_check", actor="app-agent", capability=cap)["allowed"]
+        for entries in ([actor, {"id":"app-agent","denied":[cap]}],
+                        [{"id":"app-agent","denied":[cap]}, actor]):
+            others = [entry for entry in registry["actors"] if entry["id"] != "app-agent"]
+            data.write_text(json.dumps({**registry, "actors": others + entries}), encoding="utf8")
+            assert not compare_access()["allowed"]
+            violations = ui.native("core_ontology")["violations"]
+            assert any(v["axiom"] == "A8" and v["subject"] == "app-agent" for v in violations)
         actor["denied"].append(cap)
         data.write_text(json.dumps(registry), encoding="utf8")
         assert not compare_access()["allowed"]

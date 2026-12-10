@@ -92,6 +92,8 @@ pub fn axioms() -> Vec<Value> {
             "rule":"Плагин не является хранилищем истины, только инструментом."}),
         json!({"id":"A7","label":"Шаг зовёт объявленное",
             "rule":"Шаг плана ссылается только на существующий инструмент."}),
+        json!({"id":"A8","label":"Актор однозначно определён",
+            "rule":"Записи реестра прав имеют непустые уникальные идентификаторы акторов."}),
     ]
 }
 
@@ -119,8 +121,14 @@ pub fn validate_state(registry: &Value, manifest: &Value) -> Vec<Value> {
     };
     let forbidden: BTreeSet<String> = registry["forbiddenAlways"].as_array().cloned().unwrap_or_default()
         .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
+    let mut actor_ids = BTreeSet::new();
     for actor in registry["actors"].as_array().cloned().unwrap_or_default() {
         let id = actor["id"].as_str().unwrap_or("").to_string();
+        if id.trim().is_empty() {
+            note("A8", "реестр прав", "У актора отсутствует идентификатор.".into());
+        } else if !actor_ids.insert(id.clone()) {
+            note("A8", &id, "Идентификатор актора повторяется в реестре.".into());
+        }
         let grants: Vec<String> = actor["grants"].as_array().cloned().unwrap_or_default()
             .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
         for g in &grants {
@@ -423,7 +431,7 @@ mod ontology_tests {
             assert!(ids.contains(r["to"].as_str().unwrap()), "неизвестный объект {}", r["to"]);
         }
         assert!(axioms().len() >= 7);
-        assert_eq!(model()["schema"], 1);
+        assert_eq!(model()["schema"], 2);
     }
 
     #[test]
@@ -445,6 +453,19 @@ mod ontology_tests {
     #[test]
     fn clean_state_conforms() {
         assert!(validate_state(&registry(), &manifest()).is_empty());
+    }
+
+    #[test]
+    fn ambiguous_actor_is_rejected_in_both_orders() {
+        let grant = json!({"id":"worker","grants":["blender.read"]});
+        let deny = json!({"id":"worker","denied":["blender.read"]});
+        for entries in [[&grant,&deny], [&deny,&grant]] {
+            let policy = json!({"actors":entries});
+            assert!(!crate::core_gate::decide_in(&policy, "worker", "blender.read").0);
+            let violations = validate_state(&policy, &manifest());
+            assert_eq!(violations.len(), 1);
+            assert_eq!(violations[0]["axiom"], "A8");
+        }
     }
 
     #[test]
