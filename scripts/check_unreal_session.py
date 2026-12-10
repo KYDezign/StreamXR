@@ -99,7 +99,14 @@ def check(program, output):
             return ui.native("editor_call_planned", **args, arguments={}, session=binding["sessions"]["unreal"],
                              policyRevision=binding["policyRevision"])
 
+        def rule_for_read(binding):
+            query = dict(args, actor="app-agent")
+            projection = ui.native("core_ontology", editorAccess=query)["editorCallAccess"]
+            assert projection["capability"] == "unreal.read" and projection["allowed"]
+            assert projection["policyRevision"] == binding["policyRevision"]
+
         initial = prepare()
+        rule_for_read(initial)
         assert Path(pinned_read(initial)["project"]).samefile(project)
         # Edit a different right. The observed read and the active editor remain allowed.
         agent.setdefault("denied", []).append("unreal.write.scoped")
@@ -115,6 +122,7 @@ def check(program, output):
             raise AssertionError("The old policy revision was accepted")
         current = prepare()
         assert current["sessions"] == initial["sessions"] and current["policyRevision"] != initial["policyRevision"]
+        rule_for_read(current)
         assert Path(pinned_read(current)["project"]).samefile(project)
         audit = [json.loads(line) for line in (policy.parent / "gate-audit.jsonl").read_bytes().splitlines()]
         assert any(not e["allowed"] and e.get("plannedRevision") == initial["policyRevision"]

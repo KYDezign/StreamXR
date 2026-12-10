@@ -76,9 +76,22 @@ def check(program, root):
         actor["grants"] = [*actor.get("grants", []), cap]
         actor["denied"] = [name for name in actor.get("denied", []) if name != cap]
         data.write_text(json.dumps(registry), encoding="utf8")
+        def compare_access(editor="blender", tool="blender_session"):
+            model = ui.native("core_ontology", editorAccess={"actor":"app-agent","editor":editor,"tool":tool})
+            projected = model["editorCallAccess"]
+            assert projected["policyRevision"] == model["policyRevision"] == revision()
+            if projected["capability"] is not None:
+                actual = ui.native("core_gate_check", actor="app-agent", capability=projected["capability"])
+                assert (projected["allowed"], projected["reason"]) == (actual["allowed"], actual["reason"])
+            return projected
+
+        assert compare_access()["allowed"]
+        mismatch = compare_access(editor="unreal")
+        assert mismatch["capability"] is None and not mismatch["allowed"]
         assert ui.native("core_gate_check", actor="app-agent", capability=cap)["allowed"]
         actor["denied"].append(cap)
         data.write_text(json.dumps(registry), encoding="utf8")
+        assert not compare_access()["allowed"]
         assert not ui.native("core_gate_check", actor="app-agent", capability=cap)["allowed"]
         query = {"editor": "blender", "tool": "blender_session"}
         for command, args in [
@@ -92,7 +105,11 @@ def check(program, root):
             else:
                 raise AssertionError("Explicitly denied read accepted by " + command)
         data.write_text("{", encoding="utf8")
+        compare_access()
         fallback = ui.native("core_ontology")
+        relations = fallback["relations"]
+        assert [(e["from"],e["label"],e["to"],e["cardinality"]) for e in fallback["graph"]["edges"]] == [
+            (r["from"],r["predicate"],r["to"],r["cardinality"]) for r in relations]
         assert "повреждён" in fallback["registryWarning"]
         ui.call("Page.reload")
         wait("sidebar", lambda: ui.js("!!document.querySelector('.ds-nav')"))

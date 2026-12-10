@@ -839,7 +839,7 @@ fn authorize_editor_tool(app: &tauri::AppHandle, editor: &str, tool: &str, actor
     crate::core_gate::authorize(app, actor, tool, action)
 }
 
-fn editor_action(editor: &str, tool: &str) -> Result<Option<&'static str>, String> {
+pub(crate) fn editor_action(editor: &str, tool: &str) -> Result<Option<&'static str>, String> {
     if !declares(editor, tool) {
         return Err(format!("Редактор {editor} не объявляет инструмент {tool}"));
     }

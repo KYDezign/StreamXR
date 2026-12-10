@@ -99,12 +99,12 @@ pub fn model() -> Value {
 }
 
 /// Схема как граф: узлы — классы, рёбра — связи. Основа для отрисовки.
-pub fn schema_graph() -> Value {
-    let nodes: Vec<Value> = classes().iter().map(|c| json!({
+fn schema_graph(schema: &Value) -> Value {
+    let nodes: Vec<Value> = schema["classes"].as_array().into_iter().flatten().map(|c| json!({
         "id": c["id"], "label": c["label"], "kind": c["layer"], "props": c["props"],
     })).collect();
-    let edges: Vec<Value> = relations().iter().map(|r| json!({
-        "from": r["from"], "to": r["to"], "label": r["predicate"], "kind":"relation",
+    let edges: Vec<Value> = schema["relations"].as_array().into_iter().flatten().map(|r| json!({
+        "from": r["from"], "to": r["to"], "label": r["predicate"], "kind":"relation", "cardinality": r["cardinality"],
     })).collect();
     json!({"nodes":nodes,"edges":edges})
 }
@@ -185,17 +185,45 @@ fn validate_plan(plan: &Value, tools: &PlanTools, editors: &[Value]) -> Vec<Valu
     out
 }
 
+#[derive(serde::Deserialize)]
+pub struct EditorAccessQuery {
+    actor: String,
+    editor: String,
+    tool: String,
+}
+
+// Read-only projection of the same owner check and policy decision used for editor calls.
+fn editor_call_access(registry: &Value, revision: &str, query: &EditorAccessQuery) -> Value {
+    let decision = crate::editor_bridge::editor_action(&query.editor, &query.tool);
+    let (capability, allowed, reason) = match decision {
+        Ok(action) => {
+            let right = crate::core_gate::capability_of(&query.tool, action);
+            let (allowed, reason) = crate::core_gate::decide_in(registry, &query.actor, &right);
+            (Some(right), allowed, reason)
+        }
+        Err(reason) => (None, false, reason),
+    };
+    json!({"actor":query.actor,"editor":query.editor,"tool":query.tool,"capability":capability,
+           "allowed":allowed,"reason":reason,"policyRevision":revision})
+}
+
 #[tauri::command]
-pub async fn core_ontology(app: tauri::AppHandle) -> Result<Value, String> {
+pub async fn core_ontology(app: tauri::AppHandle, editor_access: Option<EditorAccessQuery>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (registry, registry_warning) = crate::core_gate::effective_registry(&app);
         let manifest = crate::editor_bridge::plugin_contracts();
         let violations = validate_state(&registry, &manifest);
         let mut model_value = model();
+        let graph = schema_graph(&model_value);
+        let revision = crate::core_gate::policy_revision(&registry, registry_warning.is_some());
         if let Some(obj) = model_value.as_object_mut() {
             obj.insert("interface".into(), serde_json::from_str(include_str!("../../../core/ui_topology.json")).map_err(|e| format!("Схема интерфейса: {e}"))?);
+            obj.insert("policyRevision".into(), json!(revision));
+            if let Some(query) = &editor_access {
+                obj.insert("editorCallAccess".into(), editor_call_access(&registry, &revision, query));
+            }
             obj.insert("registryWarning".to_string(), json!(registry_warning));
-            obj.insert("graph".to_string(), schema_graph());
+            obj.insert("graph".to_string(), graph);
             obj.insert("violations".to_string(), json!(violations));
             obj.insert("conforms".to_string(), json!(violations.is_empty()));
         }
@@ -367,9 +395,18 @@ mod ontology_tests {
 
     #[test]
     fn schema_graph_is_projection_not_drawing() {
-        let g = schema_graph();
+        let schema = model();
+        let g = schema_graph(&schema);
         assert_eq!(g["nodes"].as_array().unwrap().len(), classes().len());
-        assert_eq!(g["edges"].as_array().unwrap().len(), relations().len());
+        let relations = schema["relations"].as_array().unwrap();
+        let edges = g["edges"].as_array().unwrap();
+        assert_eq!(edges.len(), relations.len());
+        for (edge, relation) in edges.iter().zip(relations) {
+            assert_eq!(edge["from"], relation["from"]);
+            assert_eq!(edge["to"], relation["to"]);
+            assert_eq!(edge["label"], relation["predicate"]);
+            assert_eq!(edge["cardinality"], relation["cardinality"]);
+        }
     }
 
     #[test]
