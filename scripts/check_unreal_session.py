@@ -1,7 +1,6 @@
 """Check a planned read across an actual Unreal plugin reconnect in a disposable project."""
 import argparse
 import json
-import socket
 import tempfile
 import time
 from pathlib import Path
@@ -31,8 +30,6 @@ tick_handle = unreal.register_slate_post_tick_callback(check_signal)
 
 
 def check(program, output):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 8768))
     run = Path(tempfile.mkdtemp(prefix="ue-session-", dir=output))
     project = run / "SessionCheck.uproject"
     project.write_text(json.dumps({"FileVersion": 3, "Plugins": [
@@ -67,6 +64,26 @@ def check(program, output):
         connected = wait("Unreal plugin connection", lambda: ui.js("window.checkConnection"), 325)
         if not connected.get("connected"):
             raise RuntimeError(connected)
+        row = next(e for e in ui.native("editor_discover")["editors"] if e["id"] == "unreal")
+        assert row["port"] != 8768 and row["relay"] and row["sessions"] == 1
+        note("isolated_relay", row["port"])
+        peer_dir = run / "parallel-profile"
+        peer_policy = peer_dir / policy.relative_to(run)
+        peer_policy.parent.mkdir(parents=True)
+        peer_policy.write_bytes(policy.read_bytes())
+        cache = run / "data/discovery.json"
+        if cache.is_file():
+            (peer_dir / "data/discovery.json").write_bytes(cache.read_bytes())
+        peer = WebView(str(program), peer_dir)
+        try:
+            wait("second profile ready", lambda: peer.js(
+                """!!document.querySelector('button[aria-label="Закрыть окно"]') && !!window.__TAURI_INTERNALS__?.invoke"""), 45)
+            other = next(e for e in peer.native("editor_discover")["editors"] if e["id"] == "unreal")
+            assert other["port"] not in (8768, row["port"]) and other["relay"] and other["sessions"] == 0
+            assert not peer.native("editor_sessions")["sessions"]
+            note("parallel_profile", {"port": other["port"], "unrealSessions": other["sessions"]})
+        finally:
+            peer.close()
         def plan():
             return ui.native("editor_plan_sessions", steps=[args])["unreal"]
         def read(session):

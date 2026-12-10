@@ -594,8 +594,12 @@ fn serve(editor: &'static str, port: u16) {
         Ok(l) => l,
         Err(error) => { eprintln!("реле {editor} не поднялось: {error}"); return; }
     };
-    for stream in listener.incoming() {
-        if let Ok(stream) = stream { std::thread::spawn(move || handle(stream, editor)); }
+    serve_listener(editor, listener);
+}
+
+fn serve_listener(editor: &'static str, listener: TcpListener) {
+    for stream in listener.incoming().flatten() {
+        std::thread::spawn(move || handle(stream, editor));
     }
 }
 
@@ -613,7 +617,36 @@ fn write_token_file() {
 pub fn serve_editors() {
     if crate::data_dir_override().is_none() && crate::profile_suffix().is_empty() { write_token_file(); }
     std::thread::spawn(|| serve("blender", BLENDER_PORT));
-    std::thread::spawn(|| serve("unreal", UE_PORT));
+    if crate::profile_suffix().is_empty() {
+        std::thread::spawn(|| serve("unreal", UE_PORT));
+    } else if let Err(error) = unreal_relay_port() {
+        eprintln!("Реле Unreal профиля недоступно: {error}");
+    }
+}
+
+fn unreal_relay_port() -> Result<u16, String> {
+    if crate::profile_suffix().is_empty() { return Ok(UE_PORT); }
+    static PORT: OnceLock<Result<u16, String>> = OnceLock::new();
+    PORT.get_or_init(|| {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())?;
+        let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+        std::thread::spawn(move || serve_listener("unreal", listener));
+        Ok(port)
+    }).clone()
+}
+
+fn active_port(editor: &Value) -> u16 {
+    if editor["id"] == "unreal" { unreal_relay_port().unwrap_or(0) }
+    else { editor["port"].as_u64().unwrap_or(0) as u16 }
+}
+
+fn editor_command(exe: &Path, editor: &str) -> Result<Command, String> {
+    let mut command = Command::new(exe);
+    command.env("STREAMXR_RELAY_TOKEN", relay_secret());
+    if editor == "unreal" {
+        command.env("STREAMXR_UNREAL_RELAY_PORT", unreal_relay_port()?.to_string());
+    }
+    Ok(command)
 }
 
 /// Та же очередь и обработчик HTTP, но у изолированного теста свой временный порт.
@@ -662,12 +695,12 @@ pub fn editor_discover() -> Value {
         let item = found.iter().find(|f| f.editor == id);
         json!({
             "id": id,
-            "port": e["port"],
+            "port": active_port(e),
             "installed": item.is_some(),
             "exe": item.map(|f| f.exe.to_string_lossy()),
             "version": item.map(|f| f.version.clone()),
             "origin": item.map(|f| f.origin.clone()),
-            "relay": ping(e["port"].as_u64().unwrap_or(0) as u16),
+            "relay": ping(active_port(e)),
             "sessions": store().values().filter(|s| s.editor == id).count(),
         })
     }).collect();
@@ -680,7 +713,7 @@ pub fn editor_launch(editor: String, bridge_root: String) -> Result<Value, Strin
         .ok_or_else(|| format!("Редактор {editor} в системе не найден"))?;
     let root = PathBuf::from(bridge_root);
     let (exe, args) = launch_plan(&item, &root).ok_or_else(|| "Для редактора нет моста или скрипта".to_string())?;
-    Command::new(&exe).args(&args).env("STREAMXR_RELAY_TOKEN", relay_secret()).spawn().map_err(|e| format!("Не удалось запустить {}: {e}", exe.display()))?;
+    editor_command(&exe, &editor)?.args(&args).spawn().map_err(|e| format!("Не удалось запустить {}: {e}", exe.display()))?;
     Ok(json!({"editor": editor, "exe": exe.to_string_lossy(), "args": args, "version": item.version, "origin": item.origin}))
 }
 
@@ -995,7 +1028,7 @@ pub fn plugin_activity() -> Value {
 
 fn plugin_contract(editor: &Value, reported: &[String]) -> Value {
     json!({
-        "id": editor["id"], "relayPort": editor["port"], "tools": editor["tools"],
+        "id": editor["id"], "relayPort": active_port(editor), "tools": editor["tools"],
         "writeTools": editor["write_tools"], "toolsReported": reported,
     })
 }
@@ -1014,7 +1047,7 @@ pub fn plugin_manifest() -> Value {
     let rows: Vec<Value> = known_editors().iter().map(|e| {
         let id = e["id"].as_str().unwrap_or("");
         let item = found.iter().find(|f| f.editor == id);
-        let port = e["port"].as_u64().unwrap_or(0) as u16;
+        let port = active_port(e);
         let files: Vec<Value> = plugin_file_specs(id).iter().map(|(display, candidates)| {
             let path = resolve_plugin_file(candidates);
             json!({
@@ -1199,8 +1232,8 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
             note("проект Unreal", true, path.clone());
             args.insert(0, path);
         }
-        let mut cmd = Command::new(&item.exe);
-        cmd.args(&args).env("STREAMXR_RELAY_TOKEN", relay_secret());
+        let mut cmd = editor_command(&item.exe, &editor)?;
+        cmd.args(&args);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;

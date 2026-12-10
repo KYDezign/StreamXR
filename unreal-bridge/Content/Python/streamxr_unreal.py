@@ -11,7 +11,7 @@ import unreal
 if "disconnect" in globals():
     disconnect()
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 EDITOR = "unreal"
 STATE = {"session": None, "handle": None, "count": 0, "last": "", "next_poll": 0.0, "shutdown": None,
          "link_ok": False, "last_ok": None, "current": "", "menu": False, "menu_attempted": False}
@@ -43,8 +43,9 @@ def file_token():
 
 
 # A launcher may use an isolated profile. Never switch that profile to the user's relay.
+RELAY_PORT = int(os.environ.get("STREAMXR_UNREAL_RELAY_PORT", "8768"))
 _launch_token = os.environ.get("STREAMXR_RELAY_TOKEN", "")
-_use_token_file = bool(os.environ.get("STREAMXR_RELAY_TOKEN_FILE")) or not _launch_token or _launch_token == file_token()
+_use_token_file = RELAY_PORT == 8768 and (bool(os.environ.get("STREAMXR_RELAY_TOKEN_FILE")) or not _launch_token or _launch_token == file_token())
 
 
 def read_token():
@@ -56,7 +57,7 @@ class RelayRejected(ConnectionError):
 
 
 def request(method, path, payload=None):
-    connection = http.client.HTTPConnection("127.0.0.1", 8768, timeout=0.6)
+    connection = http.client.HTTPConnection("127.0.0.1", RELAY_PORT, timeout=0.6)
     try:
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
         connection.request(method, path, body, {"Content-Type": "application/json"})
