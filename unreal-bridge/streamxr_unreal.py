@@ -74,11 +74,11 @@ def rot(value):
 
 
 def t_session(a):
-    world = LES.get_current_level()
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     return {
-        "project": unreal.Paths.get_project_file_path(),
+        "project": unreal.Paths.convert_relative_path_to_full(unreal.Paths.get_project_file_path()),
         "engine": unreal.SystemLibrary.get_engine_version(),
-        "level": world.get_name() if world else None,
+        "level": world.get_path_name().split(".")[0] if world else None,
         "actors": len(EAL.get_all_level_actors()),
         "selected": len(EAL.get_selected_level_actors()),
     }

@@ -27,6 +27,7 @@ try:
     note("MODULE OK tools=" + str(len(getattr(su, "TOOLS", {}))))
     note("TOKEN seen=" + str(bool(os.environ.get("STREAMXR_RELAY_TOKEN"))))
     su.connect()
+    unreal.EditorPythonScripting.set_keep_python_script_alive(True)
     note("CONNECT OK session=" + str(getattr(su, "STATE", {}).get("session")))
 except Exception:
     note("FAIL")

@@ -500,9 +500,13 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       if (call.tool === 'editor_call') {
         if (!plannedEditorSessions.has(call)) throw new Error('Сессия редактора ещё не проверена для этого вызова.');
         const { editor, tool, arguments: args } = call.arguments;
-        return invoke('editor_call_planned', { editor, tool, arguments: args || {}, session: plannedEditorSessions.get(call) });
+        return JSON.stringify(await invoke('editor_call_planned', { editor, tool, arguments: args || {}, session: plannedEditorSessions.get(call) }));
       }
-      return invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
+      const result = await invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
+      if (call.tool === 'editor_connect' && !result?.connected) {
+        throw new Error(result?.steps?.filter(step => !step.ok).map(step => step.detail).join(' · ') || 'Подключение редактора не подтверждено');
+      }
+      return JSON.stringify(result);
     }
     return call.connector === 'files'
       ? invoke('fs_call', { tool: call.tool, arguments: call.arguments })

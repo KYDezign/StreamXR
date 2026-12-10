@@ -387,9 +387,15 @@ pub fn launch_plan(item: &Found, bridge_root: &Path) -> Option<(PathBuf, Vec<Str
     if bridge.is_empty() { return None; }
     let script = bridge_root.join(bridge);
     if !script.is_file() { return None; }
-    let args = editor["launch"].as_array().cloned().unwrap_or_default()
-        .iter().map(|a| a.as_str().unwrap_or("").replace("{bridge}", &script.to_string_lossy())).collect();
+    let args = launch_arguments(&editor, &script);
     Some((item.exe.clone(), args))
+}
+
+fn launch_arguments(config: &Value, script: &Path) -> Vec<String> {
+    // Unreal interprets backslash escapes in the Python script argument.
+    let script = script.to_string_lossy().replace('\\', "/");
+    config["launch"].as_array().into_iter().flatten()
+        .filter_map(Value::as_str).map(|arg| arg.replace("{bridge}", &script)).collect()
 }
 
 #[derive(Default)]
@@ -1055,7 +1061,7 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
         let mut steps: Vec<Value> = Vec::new();
         if let Some(live) = session_of(&editor) {
             steps.push(json!({"step":"плагин на реле","ok":true,"detail":format!("уже подключён: {live}")}));
-            return Ok(json!({"connected": true, "editor": editor, "session": live, "reused": true, "steps": steps}));
+            return confirm_connection(&editor, &live, project.as_deref(), true, steps);
         }
         let mut note = |step: &str, ok: bool, detail: String| {
             steps.push(json!({"step": step, "ok": ok, "detail": detail}));
@@ -1087,8 +1093,7 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
             return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
         }
         note("скрипт моста", true, script.to_string_lossy().to_string());
-        let mut args: Vec<String> = cfg["launch"].as_array().cloned().unwrap_or_default().iter()
-            .map(|a| a.as_str().unwrap_or("").replace("{bridge}", &script.to_string_lossy())).collect();
+        let mut args = launch_arguments(&cfg, &script);
         if editor == "unreal" {
             let path = project.clone().unwrap_or_default();
             if path.is_empty() || !Path::new(&path).is_file() {
@@ -1105,43 +1110,58 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x08000000);
         }
-        let spawned = cmd.spawn();
-        match spawned {
-            Ok(child) => note("запуск процесса", true, format!("pid {}", child.id())),
+        let mut child = match cmd.spawn() {
+            Ok(child) => { note("запуск процесса", true, format!("pid {}", child.id())); child },
             Err(error) => {
                 note("запуск процесса", false, format!("{error}"));
                 return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
             }
-        }
+        };
         let mut sid = None;
-        for _ in 0..90 {
+        let seconds = if editor == "unreal" { 240 } else { 90 };
+        for _ in 0..seconds {
             std::thread::sleep(std::time::Duration::from_millis(1000));
             if let Some(found) = session_of(&editor) { sid = Some(found); break; }
+            if let Ok(Some(status)) = child.try_wait() {
+                note("процесс редактора", false, format!("Редактор завершился: {status}"));
+                return Ok(json!({"connected":false,"editor":editor,"steps":steps}));
+            }
         }
         let sid = match sid {
             Some(v) => v,
             None => {
-                note("плагин на реле", false, format!("Не поздоровался за 90 с. Журнал: {}", plugin_log_tail(&editor)));
+                note("плагин на реле", false, format!("Не подключился за {seconds} с. Журнал: {}", plugin_log_tail(&editor)));
                 return Ok(json!({"connected": false, "editor": editor, "steps": steps}));
             }
         };
         note("плагин на реле", true, sid.clone());
+        confirm_connection(&editor, &sid, project.as_deref(), false, steps)
+    }).await.map_err(|e| e.to_string())?
+}
+
+fn confirm_connection(editor: &str, sid: &str, project: Option<&str>, reused: bool, mut steps: Vec<Value>) -> Result<Value, String> {
         let tool = if editor == "blender" { "blender_session" } else { "ue_session" };
-        let id = format!("connect-{}", now_ms());
+        let id = format!("connect-{}", uuid::Uuid::new_v4());
         let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": {}}).to_string();
         route(&editor, "POST", "/enqueue", &request);
         match await_answer(&sid, &id, 60) {
             Some(answer) => {
-                let good = answer.get("ok").and_then(|v| v.as_bool()) == Some(true);
-                note("ответ плагина", good, answer.to_string());
-                Ok(json!({"connected": good, "editor": editor, "session": sid, "data": answer.get("data"), "steps": steps}))
+                let mut good = answer["ok"] == true;
+                steps.push(json!({"step":"ответ плагина","ok":good,"detail":answer}));
+                if let Some(expected) = project.filter(|p| !p.trim().is_empty()) {
+                    let reported = answer["data"][if editor == "unreal" { "project" } else { "file" }].as_str().unwrap_or("");
+                    let matches = std::fs::canonicalize(expected).ok().zip(std::fs::canonicalize(reported).ok())
+                        .is_some_and(|(a,b)| a == b);
+                    steps.push(json!({"step":"проект редактора","ok":matches,"detail":format!("Ожидался {expected}, редактор сообщил {reported}")}));
+                    good &= matches;
+                }
+                Ok(json!({"connected": good, "editor": editor, "session": sid, "data": answer.get("data"), "reused":reused, "steps": steps}))
             }
             None => {
-                note("ответ плагина", false, "Плагин подключён, но не ответил за 12 секунд".into());
+                steps.push(json!({"step":"ответ плагина","ok":false,"detail":"Плагин подключён, но не ответил за 12 секунд"}));
                 Ok(json!({"connected": false, "editor": editor, "steps": steps}))
             }
         }
-    }).await.map_err(|e| e.to_string())?
 }
 
 const PROJECT_SKIP: [&str; 9] = ["target", "node_modules", ".git", "intermediate", "saved", "binaries", "deriveddatacache", "build", ".venv"];
@@ -1323,7 +1343,21 @@ pub async fn editor_tool(app: tauri::AppHandle, tool: String, arguments: Option<
         "editor_new_project" => editor_new_project(text("editor"), text("directory"), text("name")).await,
         "editor_connect" => {
             let project = a.get("project").and_then(|v| v.as_str()).map(|s| s.to_string());
-            editor_connect(text("editor"), project).await
+            let editor = text("editor");
+            let tool = if editor == "unreal" { "ue_session" } else { "blender_session" };
+            authorize_editor_tool(&app, &editor, tool, "app-agent")?;
+            let result = editor_connect(editor.clone(), project.clone()).await?;
+            if editor == "unreal" && project.is_some() && result["connected"] == true {
+                if let (Some(file), Some(level)) = (result["data"]["project"].as_str(), result["data"]["level"].as_str()) {
+                    let name = Path::new(file).file_name().and_then(|n| n.to_str()).unwrap_or(file);
+                    crate::journal_append(app, json!({
+                        "t":now_ms(),"type":"editor_observation","actor":"app-agent","tool":"ue_session",
+                        "status":"ok","eventId":uuid::Uuid::new_v4().to_string(),"session":result["session"],
+                        "label":format!("Unreal · {name} · открыта карта {level}"),"project":file,"level":level
+                    }))?;
+                }
+            }
+            Ok(result)
         }
         "editor_call" => {
             let inner = a.get("arguments").cloned().unwrap_or_else(|| json!({}));
@@ -1411,6 +1445,13 @@ mod discover_tests {
             assert!(!text.contains("Program Files"), "в конфигурации каталог программ: {}", text);
             assert!(!text.contains(":\\\\") && !text.contains(":\\"), "в конфигурации абсолютный путь: {}", text);
         }
+    }
+
+    #[test]
+    fn unreal_script_argument_preserves_spaces_and_has_no_escape_sequences() {
+        let config = serde_json::json!({"launch":["-ExecutePythonScript={bridge}"]});
+        let path = std::path::Path::new(r"C:\Users\Имя пользователя\resources\init_unreal.py");
+        assert_eq!(super::launch_arguments(&config, path), ["-ExecutePythonScript=C:/Users/Имя пользователя/resources/init_unreal.py"]);
     }
 
     #[test]
