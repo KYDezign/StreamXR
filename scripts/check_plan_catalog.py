@@ -1,0 +1,94 @@
+"""Compare planner selection, ontology validation and the packaged plan form in a disposable profile."""
+import argparse
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from check_core_chat_package import WebView, wait
+from check_object_forms import button
+
+
+def check(program, root):
+    ui = WebView(str(program), root)
+    try:
+        wait("sidebar", lambda: ui.js("!!document.querySelector('.ds-nav')"))
+        version = ui.native("app_version")
+        prompts = {
+            "Прочти чертёж и построй деталь в Blender": "drawing_to_blender",
+            "Проверь виджеты Unreal": "ue-qa",
+            "Измени размер шрифта в Figma": None,
+            "Узнай размер файла отчёта": None,
+        }
+        chosen = {}
+        for prompt, expected in prompts.items():
+            method = ui.native("ontology_skill", text=prompt)
+            assert (method.get("skill") or {}).get("id") == expected, (prompt, method)
+            assert method["ready"] == bool(expected)
+            if expected:
+                skill = method["skill"]
+                assert ui.native("ontology_check_plan", plan=skill)["conforms"]
+                chosen[expected] = skill
+
+        for bad in [None, {}, {"steps": []}, {"steps": [None]}, {"steps": [{"tool": "absent"}]}]:
+            assert not ui.native("ontology_check_plan", plan=bad)["conforms"]
+        mixed = {"steps": [{"connector": "files", "tool": "fs_stat"},
+                           {"connector": "files", "tool": "ue_session"}]}
+        rejected = ui.native("ontology_check_plan", plan=mixed)["violations"]
+        assert [item["subject"] for item in rejected] == ["шаг 2"]
+        assert "editors" in rejected[0]["detail"]
+        assert not ui.native("ontology_check_plan", plan={"steps":[{"editor":"blender","tool":"ue_session"}]})["conforms"]
+
+        wait("ontology navigation", lambda: button(ui, "Онтология ядра"))
+        wait("plan input", lambda: ui.js("!!document.querySelector('.sx-om-plan')"))
+        def submit(plan, expected):
+            ui.js("""(value=>{const e=document.querySelector('.sx-om-plan');
+              Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,value);
+              e.dispatchEvent(new Event('input',{bubbles:true}))})(""" + json.dumps(json.dumps(plan)) + ")")
+            ui.click(".sx-om-plan + .sx-om-btn")
+            report = "document.querySelector('.sx-om-plan + .sx-om-btn + .sx-om-empty')"
+            wait(expected, lambda: ui.js(report + "?.checkVisibility() && " + report +
+                                         ".textContent.includes(" + json.dumps(expected) + ")"))
+        submit(chosen["drawing_to_blender"], "План соответствует онтологии")
+        submit(mixed, "Инструмент ue_session принадлежит коннектору editors.")
+
+        data = root / "data" / "stream-core" / "core" / "capabilities.json"
+        data.parent.mkdir(parents=True, exist_ok=True)
+        registry = json.loads((Path(__file__).resolve().parents[1] / "core/capabilities.json").read_bytes())
+        actor = next(row for row in registry["actors"] if row["id"] == "app-agent")
+        cap = "blender.read"
+        actor["grants"] = [*actor.get("grants", []), cap]
+        actor["denied"] = [name for name in actor.get("denied", []) if name != cap]
+        data.write_text(json.dumps(registry), encoding="utf8")
+        assert ui.native("core_gate_check", actor="app-agent", capability=cap)["allowed"]
+        actor["denied"].append(cap)
+        data.write_text(json.dumps(registry), encoding="utf8")
+        assert not ui.native("core_gate_check", actor="app-agent", capability=cap)["allowed"]
+        query = {"editor": "blender", "tool": "blender_session"}
+        for command, args in [
+            ("editor_plan_sessions", {"steps": [query]}),
+            ("editor_call_planned", dict(query, arguments={}, session="test-session")),
+        ]:
+            try:
+                ui.native(command, **args)
+            except RuntimeError as error:
+                assert "Ядро не разрешило" in str(error), str(error)
+            else:
+                raise AssertionError("Explicitly denied read accepted by " + command)
+        data.write_text("{", encoding="utf8")
+        fallback = ui.native("core_ontology")
+        assert "повреждён" in fallback["registryWarning"]
+        ui.call("Page.reload")
+        wait("sidebar", lambda: ui.js("!!document.querySelector('.ds-nav')"))
+        wait("ontology navigation", lambda: button(ui, "Онтология ядра"))
+        wait("visible fallback", lambda: ui.js("document.body.innerText.includes('Шлюз использует заводские права')"))
+        print(version, "both native and visible checks passed, invalid owner and corrupt registry reported", flush=True)
+    finally:
+        ui.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("program", type=Path)
+    args = parser.parse_args()
+    with TemporaryDirectory(prefix="streamxr-plan-", ignore_cleanup_errors=True) as directory:
+        check(args.program.resolve(strict=True), Path(directory))

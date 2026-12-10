@@ -146,20 +146,42 @@ pub fn validate_state(registry: &Value, manifest: &Value) -> Vec<Value> {
     out
 }
 
-/// Проверка плана: шаг обязан звать объявленный инструмент.
-pub fn validate_plan(plan: &Value, declared: &BTreeSet<String>) -> Vec<Value> {
-    let mut out: Vec<Value> = Vec::new();
+type PlanTools = std::collections::BTreeMap<String, &'static str>;
+
+fn plan_tools(editors: &[Value]) -> PlanTools {
+    let mut tools = PlanTools::new();
+    for (owner, names) in [
+        ("files", &["fs_roots", "fs_list", "fs_stat", "fs_read", "fs_search", "fs_edit", "fs_write", "fs_mkdir", "fs_delete"][..]),
+        ("editors", &["editor_projects", "editor_new_project", "editor_connect", "plugin_state"][..]),
+        ("vision", &["read_image"][..]),
+    ] {
+        for name in names { tools.insert((*name).into(), owner); }
+    }
+    for editor in editors {
+        for name in editor["tools"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            tools.insert(name.into(), "editors");
+        }
+    }
+    tools
+}
+
+fn validate_plan(plan: &Value, tools: &PlanTools, editors: &[Value]) -> Vec<Value> {
     let Some(steps) = plan.get("steps").and_then(Value::as_array).filter(|steps| !steps.is_empty()) else {
         return vec![json!({"axiom":"A7","subject":"план","detail":"Нужен непустой массив steps."})];
     };
+    let mut out = Vec::new();
     for (i, step) in steps.iter().enumerate() {
         let tool = step["tool"].as_str().unwrap_or("");
-        if tool.is_empty() {
-            out.push(json!({"axiom":"A7","subject":format!("шаг {}", i + 1),"detail":"инструмент не указан"}));
-        } else if !declared.contains(tool) {
-            out.push(json!({"axiom":"A7","subject":format!("шаг {}", i + 1),"detail":format!("инструмент не объявлен: {tool}")}));
-        }
+        let detail = match tools.get(tool) {
+            _ if tool.is_empty() => "инструмент не указан".to_string(),
+            None => format!("инструмент не объявлен: {tool}"),
+            Some(owner) if step.get("connector").is_some() && step["connector"].as_str() != Some(*owner) =>
+                format!("Инструмент {tool} принадлежит коннектору {owner}."),
+            _ => continue,
+        };
+        out.push(json!({"axiom":"A7","subject":format!("шаг {}", i + 1),"tool":tool,"detail":detail}));
     }
+    out.extend(editor_violations(plan, editors));
     out
 }
 
@@ -190,7 +212,7 @@ fn editor_violations(plan: &Value, editors: &[Value]) -> Vec<Value> {
             .and_then(|editor| editor["tools"].as_array());
         if !declared.is_some_and(|tools| tools.contains(&step["tool"])) {
             violations.push(json!({"axiom":"A7","subject":format!("шаг {}", index + 1),
-                "detail":format!("Редактор {} не объявил инструмент {}.", owner, step["tool"])}));
+                "tool":step["tool"],"detail":format!("Редактор {} не объявил инструмент {}.", owner, step["tool"])}));
         }
     }
     violations
@@ -201,19 +223,8 @@ fn editor_violations(plan: &Value, editors: &[Value]) -> Vec<Value> {
 pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let editors = crate::editor_bridge::known_editors();
-        let mut declared: BTreeSet<String> = BTreeSet::new();
-        for p in &editors {
-            for tool in p["tools"].as_array().cloned().unwrap_or_default() {
-                if let Some(name) = tool.as_str() { declared.insert(name.to_string()); }
-            }
-        }
-        for name in ["editor_projects", "editor_new_project", "editor_connect", "plugin_state",
-                     "fs_roots", "fs_list", "fs_stat", "fs_read", "fs_search",
-                     "fs_edit", "fs_write", "fs_mkdir", "fs_delete"] {
-            declared.insert(name.to_string());
-        }
-        let mut violations = validate_plan(&plan, &declared);
-        violations.extend(editor_violations(&plan, &editors));
+        let declared = plan_tools(&editors);
+        let violations = validate_plan(&plan, &declared, &editors);
         Ok(json!({"conforms": violations.is_empty(), "violations": violations,
                   "declared": declared.len()}))
     }).await.map_err(|e| e.to_string())?
@@ -239,7 +250,7 @@ pub fn skills() -> Vec<Value> {
         json!({
             "id":"drawing_to_blender",
             "label":"Чертёж в объект Blender",
-            "intent":["чертёж","чертеж","размер","эскиз","drawing"],
+            "intent":["чертёж","чертеж","эскиз","drawing"],
             "target":"blender",
             "steps":[
                 {"connector":"vision","tool":"read_image","purpose":"извлечь числовые размеры с чертежа",
@@ -299,25 +310,10 @@ pub async fn ontology_skill(text: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let skill = resolve_skill(&text);
         let editors = crate::editor_bridge::known_editors();
-        let mut declared: BTreeSet<String> = BTreeSet::new();
-        for p in &editors {
-            for tool in p["tools"].as_array().cloned().unwrap_or_default() {
-                if let Some(n) = tool.as_str() { declared.insert(n.to_string()); }
-            }
-        }
-        for n in ["editor_connect","editor_new_project","editor_projects","plugin_state",
-                  "fs_list","fs_read","fs_stat","fs_search","fs_write","fs_edit","fs_mkdir","fs_delete"] {
-            declared.insert(n.to_string());
-        }
-        let mut missing: Vec<String> = Vec::new();
-        if let Some(steps) = skill.get("steps").and_then(|v| v.as_array()) {
-            for step in steps {
-                let tool = step["tool"].as_str().unwrap_or("");
-                if step["connector"].as_str() == Some("vision") { continue; }
-                if !declared.contains(tool) { missing.push(tool.to_string()); }
-            }
-        }
-        Ok(json!({"skill": skill, "ready": !skill.is_null() && missing.is_empty(),
+        let declared = plan_tools(&editors);
+        let violations = if skill.is_null() { Vec::new() } else { validate_plan(&skill, &declared, &editors) };
+        let missing: Vec<_> = violations.iter().filter_map(|v| v["tool"].as_str()).collect();
+        Ok(json!({"skill": skill, "ready": !skill.is_null() && violations.is_empty(),
                   "missingTools": missing, "declared": declared.len()}))
     }).await.map_err(|e| e.to_string())?
 }
@@ -413,7 +409,7 @@ mod ontology_tests {
     fn executable_plan_requires_steps() {
         for plan in [Value::Null, json!([]), json!({}), json!({"steps":null}),
                      json!({"steps":{}}), json!({"steps":"blender_create"}), json!({"steps":[]})] {
-            assert_eq!(validate_plan(&plan, &BTreeSet::new())[0]["axiom"], "A7");
+            assert_eq!(validate_plan(&plan, &super::PlanTools::new(), &[])[0]["axiom"], "A7");
         }
     }
 
@@ -429,12 +425,11 @@ mod ontology_tests {
 
     #[test]
     fn plan_step_must_call_declared_tool() {
-        let mut declared = BTreeSet::new();
-        declared.insert("blender_create".to_string());
+        let declared = super::PlanTools::from([("blender_create".into(), "editors")]);
         let good = json!({"steps":[{"tool":"blender_create"}]});
-        assert!(validate_plan(&good, &declared).is_empty());
+        assert!(validate_plan(&good, &declared, &[]).is_empty());
         let bad = json!({"steps":[{"tool":"blender_create"},{"tool":"make_coffee"},{"connector":"x"}]});
-        let v = validate_plan(&bad, &declared);
+        let v = validate_plan(&bad, &declared, &[]);
         assert_eq!(v.len(), 2);
         assert!(v.iter().all(|x| x["axiom"] == "A7"));
     }
@@ -453,8 +448,24 @@ mod ontology_tests {
     }
 
     #[test]
+    fn every_builtin_skill_passes_the_same_plan_check() {
+        let editors = crate::editor_bridge::known_editors();
+        let tools = super::plan_tools(&editors);
+        for skill in super::skills() {
+            assert_eq!(validate_plan(&skill, &tools, &editors), Vec::<Value>::new(), "{}", skill["id"]);
+        }
+        let mixed = json!({"steps":[{"connector":"files","tool":"fs_roots"},{"connector":"files","tool":"ue_session"}]});
+        let failures = validate_plan(&mixed, &tools, &editors);
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0]["subject"], "шаг 2");
+        assert_eq!(failures[0]["tool"], "ue_session");
+    }
+
+    #[test]
     fn unknown_request_gets_no_invented_skill() {
-        assert!(super::resolve_skill("расскажи про онтологии").is_null());
+        for prompt in ["расскажи про онтологии", "Измени размер шрифта в Figma", "Узнай размер файла отчёта"] {
+            assert!(super::resolve_skill(prompt).is_null());
+        }
         assert!(!super::resolve_skill("создай проект НПЗ в D:/XR").is_null());
         assert_eq!(super::resolve_skill("проверь виджеты Unreal и размеры карточки")["id"], "ue-qa");
     }
