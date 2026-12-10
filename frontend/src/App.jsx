@@ -3618,7 +3618,7 @@ chatInFlight.current = true;
             policyRevision: await invoke('core_policy_revision').catch(() => null),
           })) {
         const blocker = result.mentorBlocker;
-        if (blocker.workKey) mentorResume.current = { key, workKey: blocker.workKey, turnId: blocker.turnId, model, payload };
+        if (blocker.workKey && blocker.stepId) mentorResume.current = { key, workKey: blocker.workKey, stepId:blocker.stepId, turnId: blocker.turnId, model, payload };
         append(key, { role: 'system', content: 'Обратился за советом. Ход проверки и ответы — в «Наставниках».' });
       }
       if (prior?.receipt.ordered && result.status === 'answered' && getMode() === 'auto') {
@@ -3659,7 +3659,7 @@ chatInFlight.current = true;
     let result;
     try {
       result = await runMentorTrial(origin, () => agent.run({ payload: [...scope.payload, { role: 'user', content: 'продолжай' }],
-        text: 'продолжай', origin, mentorTrial: { key: scope.workKey, advice: pick.reply },
+        text: 'продолжай', origin, mentorTrial: { key: scope.workKey, stepId:scope.stepId, advice: pick.reply },
         append: message => append(scope.key, message) }));
       if (result.status === 'interrupted' && !result.turnId) append(scope.key, {role:'system', content:result.summary});
     } catch { result = { status: 'error' }; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceMentorCascade, autoMentorAction, closeUnboundMentorTrial, mentorCandidate, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, saveMentor, startMentorCascade } from './src/mentorFlow.js';
+import { advanceMentorCascade, autoMentorAction, closeUnboundMentorTrial, mentorCandidate, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, saveMentor, startMentorCascade, verifiedMentorStep } from './src/mentorFlow.js';
 
 test('mentor work stays with its originating project, folder, session and message', async () => {
   const store = new Map();
@@ -17,7 +17,7 @@ test('mentor work stays with its originating project, folder, session and messag
   saveMentor({mode: 'auto'});
   const origin = {channel:'mcp', reference:'job-1', session:'project-1:dev', message:'message-1'};
   const source = {projectId:'project-1', projectPath:'D:/project-a', origin, policyRevision:revision};
-  assert.ok(startMentorCascade({turnId:'turn-1',reason:'tool_format',workKey:'plan'}, 'local-model', source));
+  assert.ok(startMentorCascade({turnId:'turn-1',reason:'tool_format',workKey:'plan',stepId:'B01'}, 'local-model', source));
   const state = mentorState();
   assert.equal(JSON.parse(state.cascade.signature)[0], source.projectId);
   const attempt = {id:'attempt-1', via:'mcp', target:'Codex', status:'waiting', deadline:Date.now()+60000};
@@ -31,7 +31,7 @@ test('mentor work stays with its originating project, folder, session and messag
   const candidate = mentorCandidate();
   const active = {projectId:source.projectId, projectPath:source.projectPath, session:origin.session, model:'local-model'};
   assert.deepEqual(mentorTrialOrigin(candidate, active), {...origin, delegation:{
-    parentTurnId:'turn-1', attemptId:'attempt-1', mentor:'Codex', mentorModel:'review-model', executorModel:'local-model',
+    parentTurnId:'turn-1', attemptId:'attempt-1', planId:'plan', stepId:'B01', mentor:'Codex', mentorModel:'review-model', executorModel:'local-model',
     policyRevision:revision, responseDeadline:attempt.deadline, answeredAt:candidate.answeredAt,
   }});
   for (const change of [{projectId:'project-2'}, {projectPath:'D:/other'}, {session:'project-1:dev:other'}]) {
@@ -41,7 +41,7 @@ test('mentor work stays with its originating project, folder, session and messag
   const accepted = mentorState();
   const trial = mentorTrialOrigin(candidate, active);
   assert.ok(candidate.answeredAt <= attempt.deadline);
-  const success = await runMentorTrial(trial, async () => ({status:'answered', mentorVerified:true, turnId:'turn-2'}));
+  const success = await runMentorTrial(trial, async () => ({status:'answered', mentorVerified:true, mentorStepId:'B01', turnId:'turn-2'}));
   assert.ok(await recordMentorTrial('turn-1', 'attempt-1', success));
   assert.deepEqual([decision.turnId, decision.attemptId, decision.evidenceTurnId], ['turn-1','attempt-1','turn-2']);
   assert.deepEqual(decision.origin, origin);
@@ -65,4 +65,16 @@ test('mentor work stays with its originating project, folder, session and messag
   assert.ok(startMentorCascade({turnId:'new', reason:'tool_format'}, 'local-model', source));
   await closeUnboundMentorTrial(candidate, null);
   assert.equal(mentorState().cascade.status, 'waiting');
+});
+
+test('mentor practice requires a saved receipt for this step, plan and execution', () => {
+  const trial = {key:'plan',stepId:'B01'};
+  const receipt = {id:'B01',turn:'retry',key:'plan',evidence:'file reread'};
+  const row = {id:'B01',status:'done',evidence:receipt.evidence,verification:receipt};
+  assert.deepEqual(verifiedMentorStep([row],trial,'retry'),receipt);
+  for (const change of [{id:'B02'},{key:'different plan'},{turn:'original'},{evidence:'other file'}]) {
+    assert.equal(verifiedMentorStep([{...row,verification:{...receipt,...change}}], trial, 'retry'),null);
+  }
+  assert.equal(verifiedMentorStep([{...row,status:'doing'}],trial,'retry'),null);
+  assert.equal(verifiedMentorStep([{...row,verification:null}],trial,'retry'),null);
 });

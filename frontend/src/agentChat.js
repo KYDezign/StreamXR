@@ -1,3 +1,4 @@
+import { verifiedMentorStep } from './mentorFlow.js';
 import { unrealReadEvidence, unrealStepTool } from './unrealReadEvidence.js';
 import { invoke as sxInvoke } from '@tauri-apps/api/core';
 // SXWIRE_FIGMA_V3
@@ -789,12 +790,14 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         }
       } catch (error) { resumeError = String(error); }
     }
-    if (mentorTrial && (!request.resumed || currentWork?.receipt.key !== mentorTrial.key)) {
+    if (mentorTrial && (!request.resumed || currentWork?.receipt.key !== mentorTrial.key
+        || !mentorTrial.stepId || currentWork.current?.id !== mentorTrial.stepId
+        || !['todo','doing'].includes(currentWork.current?.status))) {
       await log(turnId, 'request', { ...context, text: sanitizeRequest(text).clean }, true);
       append({ role: "assistant", turnStatus: "interrupted", content: "Согласованный план изменился. Совет сохранён в «Наставниках».", turnId });
       return;
     }
-    const programStep = request.resumed && currentWork?.receipt.ordered && currentWork.current;
+    const programStep = request.resumed && (mentorTrial || currentWork?.receipt.ordered) && currentWork.current;
     if (programStep) {
       if (['done', 'blocked'].includes(programStep.status)) {
         append({ role: 'assistant', content: 'В очереди программы нет доступного шага.', turnId });
@@ -1261,7 +1264,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         await log(turnId,'learning',{skillId:id,checks:reports.map(r=>({mode:r.mode,frame:r.frame,reference:r.reference,candidate:r.candidate,badge:r.badgeTrial.after}))},true);
       }
       if (reports.length !== 2 || !reports.every(r => r.exact)) {
-        append({ role:'assistant',turnStatus:'blocked',mentorReason:'no_progress',mentorWorkKey:currentWork.receipt.key,turnId,
+        append({ role:'assistant',turnStatus:'blocked',mentorReason:'no_progress',mentorWorkKey:currentWork.receipt.key,mentorStepId:programStep.id,turnId,
           content:'B295 открыта. Проверка Windows и Figma: ' + reports.map(r => r.mode + ' ' + r.size.viewport.join('×') + ', проверено элементов ' + r.items.length + ', точных ' + r.items.filter(i=>i.exists && i.geometry && i.matchesText && i.pixels===0).length + ', отличий в панели ' + r.panel?.changed + ' из ' + r.panel?.pixels + ', на всём экране ' + r.changed + '. Наибольшие расхождения: ' + [...r.items].filter(i=>!i.name.endsWith('box')).sort((a,b)=>b.pixels-a.pixels).slice(0,3).map(i=>i.label+' ('+i.pixels+' пикс.)').join(', ')).join('. ') + (reports.some(r=>!r.inspectAppearance) ? '. Для чтения фактических шрифтов, заливок и дробных координат перезапустите StreamXR Bridge в Figma.' : '') });
         return;
       }
@@ -2626,7 +2629,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           const reads = [...factsRead].slice(-8);
           const details = verifiedCard || (reads.length ? 'Прочитано: ' + reads.join(', ') : 'Подтверждённых результатов чтения нет.');
           factsReport();
-          append({ role: 'assistant', turnStatus: approvedReceipt ? 'blocked' : 'error', mentorReason: 'tool_format', mentorWorkKey: approvedReceipt?.key, content: message + '\n\n' + details, meta: providerLabel, turnId });
+          append({ role: 'assistant', turnStatus: approvedReceipt ? 'blocked' : 'error', mentorReason: 'tool_format', mentorWorkKey: approvedReceipt?.key, mentorStepId: programStep?.id || (approvedReceipt?.tasks.length === 1 && approvedReceipt.tasks[0].id), content: message + '\n\n' + details, meta: providerLabel, turnId });
           return;
         }
       }
@@ -2690,7 +2693,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
               continue;
             }
             factsReport();
-            append({ role: 'assistant', turnStatus: 'blocked', mentorReason: reportWithoutProgress >= 2 && actionable.length ? 'no_progress' : undefined, mentorWorkKey: approvedReceipt.key, content: 'Согласованное поручение пока не завершено. Открытые шаги: '
+            append({ role: 'assistant', turnStatus: 'blocked', mentorReason: reportWithoutProgress >= 2 && actionable.length ? 'no_progress' : undefined, mentorWorkKey: approvedReceipt.key, mentorStepId: programStep?.id || (actionable.length === 1 && actionable[0].id), content: 'Согласованное поручение пока не завершено. Открытые шаги: '
               + (pending || []).map(({ id, status }) => `${id} (${status})`).join(', ') + '.'
               + (figmaBlocked || figmaTransportError ? '\n' + (figmaBlocked || figmaTransportError)
                 : factsFail.length ? '\nПоследний сбой. ' + factsFail.at(-1) : '\nПодтверждения выполнения этих шагов нет.'), turnId });
@@ -2716,7 +2719,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         // Результат доступной облачной проверки дополняет фактический отчёт.
         const versionAudit = /верси|нов[а-яё]+\s+сборк|нестыков|рассинхрон/iu.test(clean)
           && /стрим|streamxr|приложени|репозитори|исходник/iu.test(clean);
-        append({ role: 'assistant', content: versionAudit ? versionFacts + '\n\n' + outText : outText, meta: outMeta, workerModel: lastModel, turnId, mentorVerified: Boolean(mentorTrial && approvedReceipt && [...taskProofs.values()].flat().some(proof => proof.kind === "backlog" || proof.confirmed)) });
+        append({ role: 'assistant', content: versionAudit ? versionFacts + '\n\n' + outText : outText, meta: outMeta, workerModel: lastModel, turnId });
         return;
       }
 
@@ -3278,7 +3281,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     let summary = '';
     let mentorReason;
     let mentorWorkKey;
-    let mentorVerified = false;
+    let mentorStepId;
     const failedTools = new Set();
     let commandShown = false;
     function append(message) {
@@ -3287,7 +3290,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         status = message.turnStatus || 'answered';
         mentorReason = message.mentorReason;
         mentorWorkKey = message.mentorWorkKey;
-        mentorVerified = message.mentorVerified === true;
+        mentorStepId = message.mentorStepId;
         summary = content.length > 4800
           ? content.slice(0, 2400) + '\n…\n' + content.slice(-2400)
           : content;
@@ -3316,7 +3319,13 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
       await runCore({ ...args, append, turnId });
       const failed = status === 'error' || status === 'blocked';
       const reason = mentorReason || (failedTools.size >= 2 ? 'different_tools_failed' : undefined);
-      return { status, summary, turnId, mentorVerified, mentorBlocker: failed && reason ? { reason, turnId, workKey: mentorWorkKey, tools: [...failedTools] } : null };
+      const trial = args.mentorTrial;
+      let verification = null;
+      if (trial?.stepId && status === 'answered') {
+        const rows = await readApprovedProgress({tasks:[{id:trial.stepId}]}, backlogRoot);
+        verification = verifiedMentorStep(rows, trial, turnId);
+      }
+      return { status, summary, turnId, mentorVerified: Boolean(verification), mentorStepId: verification?.id, mentorBlocker: failed && reason ? { reason, turnId, workKey: mentorWorkKey, stepId:mentorStepId, tools: [...failedTools] } : null };
     } catch (error) {
       status = 'error';
       summary = String(error).slice(0, 1000);

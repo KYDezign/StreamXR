@@ -21,7 +21,7 @@ pub fn layers() -> Vec<Value> {
 pub fn classes() -> Vec<Value> {
     vec![
         json!({"id":"Request","label":"Поручение","layer":"intent","props":["taskId","text","projectId","project","criteria","origin"]}),
-        json!({"id":"Delegation","label":"Повтор с советом наставника","layer":"action","props":["parentTurnId","attemptId","mentor","mentorModel","executorModel","policyRevision","responseDeadline","answeredAt"]}),
+        json!({"id":"Delegation","label":"Повтор с советом наставника","layer":"action","props":["parentTurnId","attemptId","planId","stepId","mentor","mentorModel","executorModel","policyRevision","responseDeadline","answeredAt"]}),
         json!({"id":"Goal","label":"Цель","layer":"intent","props":["object","sign"]}),
         json!({"id":"Criterion","label":"Критерий","layer":"intent","props":["observable","threshold"]}),
         json!({"id":"Plan","label":"План","layer":"action","props":["steps","risk"]}),

@@ -27,11 +27,13 @@ export function startMentorCascade(blocker, model, source) {
   };
   if (!labels[blocker.reason]) return false;
   const toolKeys = (blocker.tools || []).filter(value => /^[a-z_]+\.[a-z_]+$/i.test(value)).slice(0, 4);
-  const signature = blocker.workKey && source?.projectId ? JSON.stringify([source.projectId, blocker.workKey, blocker.reason, [...new Set(toolKeys)].sort()]) : null;
+  const signature = blocker.workKey && blocker.stepId && source?.projectId
+    ? JSON.stringify([source.projectId, blocker.workKey, blocker.stepId, blocker.reason, [...new Set(toolKeys)].sort()]) : null;
   const trace = toolKeys.length ? ' Не пройдены проверки: ' + toolKeys.join(', ') + '.' : '';
   const question = labels[blocker.reason] + trace
     + ' Предложи один следующий шаг и независимую проверку. Если данных недостаточно, прямо скажи об этом.';
-  saveMentor({ ...state, cascade: { id: blocker.turnId, model, source, question, reason: blocker.reason, signature, status: 'waiting', index: 0, attempts: [] } });
+  saveMentor({ ...state, cascade: { id: blocker.turnId, model, source, question, reason: blocker.reason,
+    planId: blocker.workKey, stepId: blocker.stepId || null, signature, status: 'waiting', index: 0, attempts: [] } });
   return true;
 }
 
@@ -100,7 +102,8 @@ function withDeadline(promise, ms) {
 export function mentorCandidate() {
   const s = mentorState();
   if (s.mode !== 'auto' || s.cascade?.status !== 'candidate') return null;
-  return { ...s.cascade.attempts.at(-1), turnId: s.cascade.id, source: s.cascade.source };
+  return { ...s.cascade.attempts.at(-1), turnId: s.cascade.id, source: s.cascade.source,
+    planId: s.cascade.planId, stepId: s.cascade.stepId };
 }
 
 export async function closeUnboundMentorTrial(pick, activeTurnId) {
@@ -116,7 +119,7 @@ export function mentorTrialOrigin(pick, current) {
   if (!source?.origin?.message || !pick.id || !pick.turnId || source.origin.session !== current.session
       || source.projectId !== current.projectId || source.projectPath !== current.projectPath) return null;
   return { ...source.origin, delegation: { parentTurnId: pick.turnId, attemptId: pick.id,
-    mentor: pick.target, mentorModel: pick.model || null, executorModel: current.model,
+    planId:pick.planId, stepId:pick.stepId, mentor: pick.target, mentorModel: pick.model || null, executorModel: current.model,
     policyRevision: source.policyRevision, responseDeadline: pick.deadline, answeredAt: pick.answeredAt } };
 }
 
@@ -131,12 +134,21 @@ export async function runMentorTrial(origin, execute) {
   return {...await execute(), checkedPolicyRevision:revision};
 }
 
+export function verifiedMentorStep(rows, trial, turnId) {
+  if (!trial?.key || !trial.stepId || !turnId) return null;
+  const step = rows.find(row => row.id === trial.stepId);
+  const receipt = step?.verification;
+  return step?.status === 'done' && receipt?.id === step.id && receipt.key === trial.key
+    && receipt.turn === turnId && receipt.evidence && receipt.evidence === step.evidence ? receipt : null;
+}
+
 export async function recordMentorTrial(id, attemptId, result) {
   const state = mentorState();
   const chain = state.cascade;
   const row = chain?.attempts.at(-1);
   if (state.mode !== 'auto' || chain?.id !== id || chain.status !== 'candidate' || row?.id !== attemptId) return false;
-  const verified = result?.mentorVerified === true && result.status === 'answered';
+  const verified = result?.mentorVerified === true && result.status === 'answered' && Boolean(chain.stepId)
+    && result.mentorStepId === chain.stepId;
   const failure = result?.status === 'interrupted';
   const next = verified ? { ...chain, status: 'verified', attempts: [...chain.attempts.slice(0, -1),
     { ...row, status: 'verified', review: 'Согласованный результат подтверждён инструментом.' }] }
@@ -149,7 +161,7 @@ export async function recordMentorTrial(id, attemptId, result) {
     ...(failure ? {status:'interrupted', reason:result.summary} : {verified}), blocker: chain.reason, signature: chain.signature || null,
     policyRevision:chain.source?.policyRevision, checkedPolicyRevision:result?.checkedPolicyRevision,
     responseDeadline:row.deadline, answeredAt:row.answeredAt,
-    attemptId, projectId: chain.source?.projectId, origin: chain.source?.origin, executorModel: chain.model,
+    attemptId, planId: chain.planId, stepId: chain.stepId, projectId: chain.source?.projectId, origin: chain.source?.origin, executorModel: chain.model,
     reused: row.via === 'memory', evidenceTurnId: result?.turnId || null,
     ...(verified ? { advice: sanitizeRequest(row.reply).clean.slice(0, 1000) } : {}),
   } }).catch(console.warn);
