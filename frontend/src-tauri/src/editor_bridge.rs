@@ -162,19 +162,27 @@ pub fn scan_path_env() -> Vec<PathBuf> {
     out
 }
 
-pub fn parse_uninstall(raw: &str) -> Vec<(String, String, String, String)> {
-    let value: Value = serde_json::from_str(raw.trim()).unwrap_or_else(|_| json!([]));
-    let items = match value {
-        Value::Array(a) => a,
-        Value::Object(_) => vec![value],
-        _ => vec![],
+pub fn parse_uninstall(text: &str) -> Vec<(String, String, String, String)> {
+    let value: Value = match serde_json::from_str(text.trim()) { Ok(v) => v, Err(_) => return Vec::new() };
+    let rows: Vec<Value> = if value.is_array() { value.as_array().cloned().unwrap_or_default() } else { vec![value] };
+    let pick = |row: &Value, keys: &[&str]| -> String {
+        for key in keys {
+            if let Some(found) = row.get(*key).and_then(|v| v.as_str()) {
+                if !found.trim().is_empty() { return found.trim().to_string(); }
+            }
+        }
+        String::new()
     };
-    items.iter().map(|it| (
-        it["DisplayName"].as_str().unwrap_or("").to_string(),
-        it["InstallLocation"].as_str().unwrap_or("").to_string(),
-        it["DisplayIcon"].as_str().unwrap_or("").to_string(),
-        it["DisplayVersion"].as_str().unwrap_or("").to_string(),
-    )).collect()
+    let mut out = Vec::new();
+    for row in rows {
+        let name = pick(&row, &["DisplayName", "name"]);
+        if name.is_empty() { continue; }
+        let version = pick(&row, &["DisplayVersion", "version"]);
+        let location = pick(&row, &["InstallLocation", "location"]);
+        let icon = pick(&row, &["DisplayIcon", "icon"]);
+        out.push((name, location, icon, version));
+    }
+    out
 }
 
 /// PowerShell без окна, без интерактивных вопросов и с предельным временем.
