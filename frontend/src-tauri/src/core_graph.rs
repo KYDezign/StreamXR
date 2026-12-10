@@ -26,7 +26,7 @@ pub fn trust_graph(registry: &Value, audit: &[Value], pulse: &Value) -> Value {
         let id = actor["id"].as_str().unwrap_or("");
         if id.is_empty() { continue; }
         let grants = actor["grants"].as_array().cloned().unwrap_or_default();
-        let star = grants.iter().any(|g| g.as_str() == Some("*"));
+        let star = grants.iter().any(|g| crate::core_gate::grant_name(g) == Some("*"));
         let denied = actor["denied"].as_array().cloned().unwrap_or_default();
         nodes.push(json!({"id": format!("actor:{}", id), "kind":"actor", "label": id,
             "ok": !star || id == "operator", "wildcard": star,

@@ -20,17 +20,32 @@ fn load_registry(app: &AppHandle) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| format!("Реестр прав повреждён: {}", e))
 }
 
+fn covers(grant: &str, capability: &str) -> bool {
+    grant == capability || grant == "*" || grant.strip_suffix('*').is_some_and(|prefix|
+        prefix.ends_with('.') && capability.starts_with(prefix))
+}
+
+pub(crate) fn grant_name(value: &Value) -> Option<&str> {
+    value.as_str().or_else(|| value.get("capability")?.as_str())
+}
+
+pub(crate) fn grant_deadline(value: &Value) -> Option<u64> {
+    value.get("expiresAtMs")?.as_u64().filter(|time| *time <= 8_640_000_000_000_000)
+}
+
 fn matches(list: Option<&Value>, capability: &str) -> bool {
     list.and_then(|v| v.as_array()).map(|items| {
-        items.iter().filter_map(|x| x.as_str()).any(|grant| {
-            grant == capability
-                || grant == "*"
-                || (grant.ends_with(".*") && capability.starts_with(&grant[..grant.len() - 1]))
-        })
+        items.iter().filter_map(|x| x.as_str()).any(|grant| covers(grant, capability))
     }).unwrap_or(false)
 }
 
 pub fn decide_in(registry: &Value, actor: &str, capability: &str) -> (bool, String) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()
+        .and_then(|time| u64::try_from(time.as_millis()).ok());
+    decide_at(registry, actor, capability, now)
+}
+
+fn decide_at(registry: &Value, actor: &str, capability: &str, now: Option<u64>) -> (bool, String) {
     if actor.trim().is_empty() || capability.trim().is_empty() {
         return (false, String::from("Не задан актор или возможность"));
     }
@@ -52,8 +67,20 @@ pub fn decide_in(registry: &Value, actor: &str, capability: &str) -> (bool, Stri
     if matches(entry.get("denied"), capability) {
         return (false, String::from("Явно запрещено этому актору"));
     }
-    if matches(entry.get("grants"), capability) {
-        return (true, String::from("Разрешено ядром"));
+    let mut unavailable = None;
+    for grant in entry["grants"].as_array().into_iter().flatten() {
+        if !grant_name(grant).is_some_and(|name| covers(name, capability)) { continue; }
+        if grant.is_string() {
+            return (true, String::from("Разрешено ядром"));
+        }
+        match (now, grant_deadline(grant)) {
+            (Some(at), Some(until)) if at < until => return (true, "Временное разрешение действует".into()),
+            (Some(_), Some(_)) => unavailable = Some("Срок разрешения истёк"),
+            _ => unavailable = Some("Невозможно подтвердить срок разрешения"),
+        }
+    }
+    if let Some(reason) = unavailable {
+        return (false, reason.into());
     }
     (false, String::from("Не разрешено: deny-by-default"))
 }
@@ -347,7 +374,7 @@ pub fn apply_profile_editor_access(expected_sha256: &str) -> Result<(), String> 
     let grants = actor["grants"].as_array_mut().ok_or("Список прав повреждён")?;
     let mut changed = false;
     for cap in caps {
-        if !grants.iter().any(|v| v == cap) { grants.push(json!(cap)); changed = true; }
+        if !grants.iter().any(|v| grant_name(v) == Some(cap)) { grants.push(json!(cap)); changed = true; }
     }
     let effective = harden_registry(registry.clone());
     for cap in caps {
@@ -384,7 +411,7 @@ fn harden_registry(mut incoming: Value) -> Value {
                 let id = actor.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
                 if id == "operator" { continue; }
                 if let Some(grants) = actor.get_mut("grants").and_then(|v| v.as_array_mut()) {
-                    grants.retain(|g| g.as_str() != Some("*"));
+                    grants.retain(|g| grant_name(g) != Some("*"));
                 }
             }
         }
@@ -501,6 +528,21 @@ mod course_access_tests {
 #[cfg(test)]
 mod floor_tests {
     use super::{decide_in, default_registry, harden_registry};
+
+    #[test]
+    fn scoped_grant_ends_at_deadline_without_changing_policy() {
+        let policy = harden_registry(serde_json::json!({"actors":[{"id":"worker",
+            "grants":[{"capability":"blender.*","expiresAtMs":1000},
+                      {"capability":"*","expiresAtMs":3000},"figma.read"],
+            "denied":["blender.write"]}]}));
+        let check = |cap, time| super::decide_at(&policy, "worker", cap, time).0;
+        assert!(check("blender.read", Some(999)));
+        assert!(!check("blender.read", Some(1000)));
+        assert!(!check("blender.read", None));
+        assert!(!check("blender.write", Some(999)));
+        assert!(!check("unreal.read", Some(999)));
+        assert!(check("figma.read", Some(1001)));
+    }
     use serde_json::Value;
 
     #[test]

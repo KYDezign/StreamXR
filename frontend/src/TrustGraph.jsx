@@ -9,6 +9,14 @@ const COLS = [
 ];
 const W = 196; const H = 40; const GAP = 14;
 
+function grantLabel(grant) {
+  if (typeof grant === 'string') return grant;
+  const end = grant?.expiresAtMs;
+  const valid = Number.isSafeInteger(end) && end >= 0 && end <= 8640000000000000;
+  return (grant?.capability || 'Неизвестное право') + (valid
+    ? ' · до ' + new Date(end).toLocaleString('ru-RU') : ' · срок указан неверно');
+}
+
 export default function TrustGraph() {
   const [graph, setGraph] = useState(null);
   const [sel, setSel] = useState(null);
@@ -81,7 +89,7 @@ export default function TrustGraph() {
               <h4>{chosen.label}</h4>
               <dt>Замер</dt><dd>{chosen.measure}</dd>
               <dt>Состояние</dt><dd>{chosen.ok ? 'подтверждено' : 'требует внимания'}</dd>
-              {chosen.grants ? (<div><dt>Права</dt><dd className="sx-tg-list">{chosen.grants.map((g, i) => <span key={i} className="sx-tg-chip">{String(g)}</span>)}</dd></div>) : null}
+              {chosen.grants ? (<div><dt>Права</dt><dd className="sx-tg-list">{chosen.grants.map((g, i) => <span key={i} className="sx-tg-chip">{grantLabel(g)}</span>)}</dd></div>) : null}
               {chosen.denied && chosen.denied.length ? (<div><dt>Запрещено</dt><dd className="sx-tg-list">{chosen.denied.map((g, i) => <span key={i} className="sx-tg-chip is-deny">{String(g)}</span>)}</dd></div>) : null}
             </div>
           ) : <div className="sx-tg-empty">Выбери узел: слева слои защиты, в середине акторы, справа фактические решения шлюза.</div>}

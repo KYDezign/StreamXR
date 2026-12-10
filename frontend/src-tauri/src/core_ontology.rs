@@ -32,7 +32,7 @@ pub fn classes() -> Vec<Value> {
         json!({"id":"Provider","label":"Провайдер","layer":"agent","props":["id"]}),
         json!({"id":"Account","label":"Учётная запись","layer":"agent","props":["provider","id"]}),
         json!({"id":"Actor","label":"Актор","layer":"agent","props":["id","grants","denied"]}),
-        json!({"id":"Right","label":"Право","layer":"agent","props":["capability","scope"]}),
+        json!({"id":"Right","label":"Право","layer":"agent","props":["capability","scope","expiresAtMs"]}),
         json!({"id":"Agent","label":"Агент","layer":"agent","props":["id","role","skills"]}),
         json!({"id":"Skill","label":"Навык","layer":"agent","props":["id","rules"]}),
         json!({"id":"Model","label":"Модель","layer":"agent","props":["id","provider","vision"]}),
@@ -94,6 +94,8 @@ pub fn axioms() -> Vec<Value> {
             "rule":"Шаг плана ссылается только на существующий инструмент."}),
         json!({"id":"A8","label":"Актор однозначно определён",
             "rule":"Записи реестра прав имеют непустые уникальные идентификаторы акторов."}),
+        json!({"id":"A9","label":"Временное разрешение имеет срок",
+            "rule":"Для временного разрешения заданы возможность и срок в миллисекундах Unix. В момент истечения разрешение прекращает действовать."}),
     ]
 }
 
@@ -129,9 +131,14 @@ pub fn validate_state(registry: &Value, manifest: &Value) -> Vec<Value> {
         } else if !actor_ids.insert(id.clone()) {
             note("A8", &id, "Идентификатор актора повторяется в реестре.".into());
         }
-        let grants: Vec<String> = actor["grants"].as_array().cloned().unwrap_or_default()
-            .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
-        for g in &grants {
+        for grant in actor["grants"].as_array().into_iter().flatten() {
+            let Some(g) = crate::core_gate::grant_name(grant).filter(|s| !s.trim().is_empty()) else {
+                note("A9", &id, "Не указана возможность разрешения.".into());
+                continue;
+            };
+            if !grant.is_string() && crate::core_gate::grant_deadline(grant).is_none() {
+                note("A9", &id, format!("У временного разрешения {g} неверно указан срок."));
+            }
             if forbidden.contains(g) { note("A3", &id, format!("выдано запрещённое навсегда: {g}")); }
             if g == "*" && id != "operator" { note("A4", &id, "голая звезда у не-оператора".into()); }
         }

@@ -1,6 +1,7 @@
 """Compare planner selection, ontology validation and the packaged plan form in a disposable profile."""
 import argparse
 import json
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -102,6 +103,29 @@ def check(program, root):
             return projected
 
         assert compare_access()["allowed"]
+        previous_grants = actor["grants"]
+        deadline = time.time_ns() // 1_000_000 + 4000
+        actor["grants"] = [{"capability":cap, "expiresAtMs":deadline}]
+        data.write_text(json.dumps(registry), encoding="utf8")
+        timed_revision = revision()
+        assert compare_access()["allowed"]
+        time.sleep(max(0, deadline / 1000 - time.time()))
+        expired = compare_access()
+        assert not expired["allowed"] and "истёк" in expired["reason"]
+        assert timed_revision == revision()
+        try:
+            ui.native("editor_call_planned",editor="blender",tool="blender_session",arguments={},
+                      session="expired-test",policyRevision=timed_revision)
+        except RuntimeError as error:
+            assert "истёк" in str(error), error
+        else:
+            raise AssertionError("Expired authorization reached the editor")
+        actor["grants"] = [{"capability":cap,"expiresAtMs":"invalid"}]
+        data.write_text(json.dumps(registry), encoding="utf8")
+        assert not compare_access()["allowed"]
+        assert any(v["axiom"]=="A9" and v["subject"]=="app-agent" for v in ui.native("core_ontology")["violations"])
+        actor["grants"] = previous_grants
+        data.write_text(json.dumps(registry), encoding="utf8")
         mismatch = compare_access(editor="unreal")
         assert mismatch["capability"] is None and not mismatch["allowed"]
         assert ui.native("core_gate_check", actor="app-agent", capability=cap)["allowed"]
