@@ -1,0 +1,86 @@
+"""Run a read-only project task through the installed MCP server and two same-name test projects."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
+from check_core_chat_package import WebView, wait
+
+
+def check(program, root):
+    ui = WebView(str(program), root)
+    try:
+        wait("sidebar", lambda: ui.js("!!document.querySelector('.ds-nav')"))
+        bridge = root / "data/stream-core/mcp"
+        bridge.mkdir(parents=True, exist_ok=True)
+        projects = [{"id": key, "name": "Деталь", "path": (root / folder).as_posix()}
+                    for key, folder in [(42, "one"), ("second", "two")]]
+        for p in projects:
+            Path(p["path"]).mkdir()
+            ui.native("fs_root_add", path=p["path"], write=True)
+            card = {"id":"B347", "title":"Контроль проекта " + str(p["id"]), "status":"todo", "deps":[]}
+            ui.native("sx_project_write",projectRoot=p["path"],name="backlog.json",
+                      content=json.dumps({"tasks":[card]},ensure_ascii=False),expectedContent=None)
+        def setting(key, value):
+            ui.js("localStorage.setItem(" + json.dumps(key) + "," + json.dumps(json.dumps(value)) + ")")
+        setting("streamxr.projects", projects)
+        setting("streamxr.selection", {"provider":"ollama","model":"qwen3.5:9b"})
+        setting("streamxr.search", False)
+
+        def select(key):
+            setting("streamxr.currentProject", key)
+            ui.call("Page.reload")
+            def ready():
+                file = bridge / "desktop.json"
+                if not file.exists():
+                    return False
+                hb = json.loads(file.read_bytes())
+                return hb.get("ready") and hb.get("interface", {}).get("projectId") == key
+            wait("ready heartbeat for " + str(key), ready, 45)
+
+        def submit(**args):
+            req = {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                   "params":{"name":"sx_submit","arguments":{"request":"Покажи задачу B347",**args}}}
+            proc = subprocess.run(["node",str(program.parent / "resources/mcp/streamxr_mcp_server.js")],
+                                  env=dict(os.environ,STREAMXR_DATA_DIR=str(root / "data")),
+                                  input=json.dumps(req) + "\n", encoding="utf8", capture_output=True, timeout=20, check=True)
+            return json.loads(proc.stdout)
+
+        select(42)
+        ambiguous = submit(project="Деталь")
+        assert "projectId" in json.dumps(ambiguous, ensure_ascii=False) and "несколько" in json.dumps(ambiguous, ensure_ascii=False)
+        raw = submit(projectId="second")["result"]["content"][0]["text"]
+        key = re.search(r"[0-9a-f]{32}", raw).group()
+        inbox = bridge / "inbox" / (key + ".json")
+        assert json.loads(inbox.read_bytes())["projectId"] == "second"
+        first = json.loads((bridge / "desktop.json").read_bytes())["seen"]
+        wait("next poll of first project", lambda: json.loads((bridge / "desktop.json").read_bytes())["seen"] > first + 1)
+        assert inbox.exists() and not (bridge / "active" / inbox.name).exists()
+        select("second")
+        receipt_path = bridge / "results" / inbox.name
+        receipt = wait("task receipt for second project", lambda: json.loads(receipt_path.read_bytes()) if receipt_path.exists() else None, 70)
+        assert receipt["status"] == "answered" and "Контроль проекта second" in receipt["summary"], receipt
+        assert receipt["projectId"] == "second"
+        projects[1]["name"] = "Новое имя"
+        setting("streamxr.projects", projects)
+        select("second")
+        wait("renamed project in its chat", lambda: ui.js("document.querySelector('.ds-chat-head strong')?.textContent === 'Новое имя'"))
+        trace = ui.native("sx_execution_trace",project=projects[1]["name"],projectId="second",projectPath=projects[1]["path"])
+        row = next(r for r in trace["runs"] if r["turn"] == receipt["turnId"])
+        assert row["job"] == key and row["origin"]["channel"] == "mcp" and row["origin"]["reference"] == key
+        chat = next(x for x in ui.native("sx_chat_sessions") if x["session"] == row["origin"]["session"])
+        assert any(m["id"] == row["origin"]["message"] and m["role"] == "user" for m in chat["rows"])
+        print(ui.native("app_version"), "same-name isolation, explicit target, project rename, journal origin and chat message verified")
+    finally:
+        ui.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("program", type=Path)
+    args = parser.parse_args()
+    with TemporaryDirectory(prefix="streamxr-project-job-", ignore_cleanup_errors=True) as directory:
+        check(args.program.resolve(strict=True), Path(directory))

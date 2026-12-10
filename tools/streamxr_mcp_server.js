@@ -5,11 +5,20 @@ const path = require('path');
 const crypto = require('crypto');
 const readline = require('readline');
 
-const ROOT = 'D:/XR/StreamXR';
 const installedProfile = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'StreamXR', 'data', 'profile');
 const PROFILE = process.env.STREAMXR_DATA_DIR
   || (installedProfile && fs.existsSync(path.join(installedProfile, 'stream-core')) ? installedProfile : path.join(process.env.APPDATA || '', 'com.streamxr.desktop'));
 const BRIDGE = path.join(PROFILE, 'stream-core', 'mcp');
+function repositoryRoot() {
+ const note = path.resolve(__dirname, '../../data/repo-root.txt');
+ let configured = '';
+ try { configured = fs.readFileSync(note, 'utf8').trim(); } catch {}
+ for (const dir of [process.env.STREAMXR_REPO, configured, path.resolve(__dirname, '..')]) {
+   if (dir && path.isAbsolute(dir) && fs.existsSync(path.join(dir, 'frontend/src-tauri/tauri.conf.json'))) return dir;
+ }
+ return null;
+}
+const ROOT = repositoryRoot();
 const SKIP = new Set(['node_modules', 'target', '.git', '.venv', '__pycache__', 'dist', '.quarantine']);
 const SIGNS = ['Статус из: todo', "reading 'map'", "reading 'name'",
  'Критерий приёмки не подтверждён', 'вне поручения', 'Нет подтверждённой области Figma',
@@ -25,6 +34,7 @@ function readJson(p, fallback) {
  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fallback; }
 }
 function safe(rel) {
+ if (!ROOT) throw new Error('Репозиторий разработки СТРИМа не подключён.');
  const full = path.resolve(ROOT, String(rel || ''));
  const actual = fs.existsSync(full) ? fs.realpathSync(full) : full;
  const root = fs.existsSync(ROOT) ? fs.realpathSync(ROOT) : path.resolve(ROOT);
@@ -74,7 +84,7 @@ function watchSettings(args) {
   if (values.some(n => !Number.isInteger(n) || n < 1 || n > 86400))
     throw new Error('Интервал наблюдения должен быть от 1 до 86400 секунд');
   const bundled = path.join(__dirname, 'streamxr-watch.exe');
-  const exe = fs.existsSync(bundled) ? bundled : path.join(ROOT, 'tools/streamxr-watch/target/release/streamxr-watch.exe');
+  const exe = fs.existsSync(bundled) || !ROOT ? bundled : path.join(ROOT, 'tools/streamxr-watch/target/release/streamxr-watch.exe');
   if (!fs.existsSync(exe)) throw new Error('Не собран локальный фиксатор streamxr-watch.exe');
   return { exe, values };
 }
@@ -149,7 +159,7 @@ const TOOLS = [
  { name: 'sx_jobs', description: 'Состояние очереди поручений: inbox, active, results',
  inputSchema: { type: 'object', properties: {} } },
  { name: 'sx_submit', description: 'Дать СТРИМу поручение текстом (выполнит агент приложения)',
- inputSchema: { type: 'object', properties: { request: { type: 'string' }, project: { type: 'string' } }, required: ['request'] } },
+ inputSchema: { type: 'object', properties: { request: { type: 'string' }, project: { type: 'string' }, projectId: { type: 'string', description: 'ID проекта СТРИМа' } }, required: ['request'] } },
  { name: 'sx_action', description: 'Вызвать действие интерфейса StreamXR (ui.inspect, open и др.)',
  inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'] } },
  { name: 'sx_result', description: 'Получить результат поручения по id (можно ждать)',
@@ -182,9 +192,8 @@ async function dispatch(name, args) {
  }
  if (name === 'sx_backlog') {
  const live = path.join(PROFILE, 'stream-core', 'projects', 'streamxr', 'backlog.json');
- const repo = safe('backlog.json');
  const useLive = String(args.source || 'live') !== 'repo';
- const full = useLive ? live : repo;
+ const full = useLive ? live : safe('backlog.json');
  if (!fs.existsSync(full)) return 'бэклог не найден: ' + full;
  const data = readJson(full, {});
  const list = Array.isArray(data.tasks) ? data.tasks : [];
@@ -240,10 +249,10 @@ async function dispatch(name, args) {
  }
  if (name === 'sx_state') {
  const out = [];
- const conf = safe('frontend/src-tauri/tauri.conf.json');
- if (fs.existsSync(conf)) out.push('версия исходников: ' + (readJson(conf, {}).version || '?'));
- const rel = path.join(ROOT, 'release');
- if (fs.existsSync(rel)) {
+ const conf = ROOT && safe('frontend/src-tauri/tauri.conf.json');
+ if (conf && fs.existsSync(conf)) out.push('версия исходников: ' + (readJson(conf, {}).version || '?'));
+ const rel = ROOT && path.join(ROOT, 'release');
+ if (rel && fs.existsSync(rel)) {
  const list = fs.readdirSync(rel).filter((n) => n.endsWith('-setup.exe')).sort();
  out.push('установщиков: ' + list.length + ', последний: ' + (list[list.length - 1] || 'нет'));
  }
@@ -276,10 +285,27 @@ async function dispatch(name, args) {
  if (!request) throw new Error('пустое поручение');
  if (request.length > 12000) throw new Error('поручение длиннее 12000 символов');
  const hb = heartbeat();
- const project = String(args.project || (hb ? hb.project : '') || '').trim();
- if (!project) throw new Error('неизвестен проект: открой проект в StreamXR или передай project');
+ const view = hb?.interface || {};
+ const projects = Array.isArray(view.projects) ? view.projects : [];
+ let projectId = args.projectId == null ? null : String(args.projectId).trim();
+ let project = String(args.project || '').trim();
+ if (projectId === '') throw new Error('пустой projectId');
+ if (projectId != null) {
+   const target = projects.find(row => String(row.id) === projectId);
+   if (target && project && target.name.toLowerCase() !== project.toLowerCase()) throw new Error('ID и имя указывают на разные проекты');
+   project = target?.name || project || projectId;
+ } else if (project) {
+   const matches = projects.filter(row => row.name.toLowerCase() === project.toLowerCase());
+   if (matches.length > 1) throw new Error('несколько проектов с этим именем: укажите projectId');
+   if (matches.length === 1) projectId = String(matches[0].id);
+ } else {
+   project = String(hb?.project || '').trim();
+   if (view.projectId != null) projectId = String(view.projectId);
+ }
+ if (!project) throw new Error('неизвестен проект: откройте проект в СТРИМе или передайте projectId');
  const id = hex32();
  const job = { id, project, request, submittedAt: Date.now() / 1000 };
+ if (projectId != null) job.projectId = projectId;
  writeJob(job);
  return 'поручение поставлено: ' + id + '\nпроект: ' + project +
  '\nготовность приложения: ' + (hb ? hb.ready : 'нет heartbeat') +

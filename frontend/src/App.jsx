@@ -3531,6 +3531,8 @@ function append(key, msg) {
     save(continuationKey, null);
     const history = [...(chats[key] || []), { role: 'user', content, images: pictures }];
     const source = append(key, { role: 'user', content, images: pictures });
+    const origin = { channel: mcpJob ? (mcpJob.queued ? 'queue' : 'mcp') : 'chat',
+      session: key, message: source, ...(mcpJob ? { reference: mcpJob.id } : {}) };
     const drawingRequest = content.split('\n')[0];
     if (inTauri() && !mcpJob && pictures.length === 1 && /blender|блендер/i.test(drawingRequest)
         && /постро|созда|сдела/i.test(drawingRequest) && /прямоугольн|параллелепипед/i.test(drawingRequest)) {
@@ -3539,7 +3541,7 @@ function append(key, msg) {
         return;
       }
       const ticket = crypto.randomUUID();
-      await agent.logDrawing(ticket, 'request', { text: drawingRequest, projectId: project.id, project: project.name, projectPath: project.path });
+      await agent.logDrawing(ticket, 'request', { origin, text: drawingRequest, projectId: project.id, project: project.name, projectPath: project.path });
       await agent.logDrawing(ticket, 'checkpoint', { status: 'waiting', summary: 'Ожидает чтения чертежа' });
       append(key, { role: 'assistant', turnId: ticket, content: 'Прямоугольный блок · Blender', drawing: { source, ticket } });
       return;
@@ -3564,7 +3566,7 @@ function append(key, msg) {
       chatInFlight.current = true;
       setBusy(true);
       try {
-        return await agent.observeExchange(content, async (turnId) => {
+        return await agent.observeExchange(content, origin, async (turnId) => {
           const r = await fetch(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + qwenKey },
@@ -3605,7 +3607,7 @@ chatInFlight.current = true;
       if (mcpJob) append(key, { role: 'system', content: mcpJob.queued ? 'Продолжаю согласованную очередь · ' + mcpJob.id : `Поручение из Codex MCP · ${mcpJob.id}` });
       const prior = isTaskContinuation(content) && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider)
         ? await readCurrentApprovedWork(project.path) : null;
-      const result = await agent.run({ payload, text: content, presearch, responseInstruction, append: (message) => {
+      const result = await agent.run({ payload, text: content, origin, presearch, responseInstruction, append: (message) => {
         track(message);
         if (mcpJob && message.role === 'tool') steps.push(maskHistoryText('tool', message.content));
       } });
@@ -3712,6 +3714,9 @@ chatInFlight.current = true;
         result = { status: 'error', summary: String(error.message || error), steps: [] };
         if (job.action === 'figma_capture_asis') append(chatKey, { role: 'tool', content: 'СТРИМ · AS-IS · ' + result.summary, failed: true });
       }
+    } else if (String(uiStateRef.current?.projectId ?? '') !== String(project?.id ?? '') ||
+               (job.projectId != null && String(job.projectId) !== String(project?.id ?? ''))) {
+      result = { status: 'blocked', summary: 'Выбранный проект изменился до начала поручения.', steps: [] };
     } else if (chatInFlight.current) {
       result = { status: 'blocked', summary: 'Чат начал другое поручение. Повторите запрос после его завершения.', steps: [] };
     } else {

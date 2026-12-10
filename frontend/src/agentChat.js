@@ -705,7 +705,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   /** Один запрос пользователя: цикл «модель → инструменты → модель», пока не будет обычного ответа. */
   const backlogRoot = projectPath || (projectName ? 'project:' + projectName : undefined);
 
-  async function runCore({ payload, text, append, turnId, mentorTrial, presearch, responseInstruction = '' }) {
+  async function runCore({ payload, text, origin, append, turnId, mentorTrial, presearch, responseInstruction = '' }) {
     async function observed(connector, tool, args, dispatch, editorConnector) {
       const { result } = await observeCall(turnId, { connector, tool, arguments: args, editorConnector }, dispatch,
         (value) => ({ ok: value?.ok !== false, text: typeof value === 'string' ? value : JSON.stringify(value) }));
@@ -720,7 +720,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     clearStop();
     live.phase('Разбираю запрос');
     const command = sxChatCommand(provider);
-    const context = { projectId: projectId || '', project: projectName || '', projectPath: projectPath || '' };
+    const context = { origin, projectId: projectId || '', project: projectName || '', projectPath: projectPath || '' };
     const directTaskId = requestedTaskCard(text);
     if (directTaskId) {
       await log(turnId, 'request', { ...context, text, report: true }, true);
@@ -3296,9 +3296,9 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     }
   }
 
-  async function observeExchange(text, exchange) {
+  async function observeExchange(text, origin, exchange) {
     const turnId = 't-' + crypto.randomUUID();
-    await log(turnId, 'request', { text: sanitizeRequest(text).clean, projectId, project: projectName || '', projectPath: projectPath || '' });
+    await log(turnId, 'request', { origin, text: sanitizeRequest(text).clean, projectId, project: projectName || '', projectPath: projectPath || '' });
     let outcome;
     try {
       const tracked = await observeCall(turnId, { connector: 'model', tool: 'query_model' }, () => exchange(turnId),

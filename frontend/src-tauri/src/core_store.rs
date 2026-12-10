@@ -727,6 +727,32 @@ pub fn sx_knowledge_read(app: tauri::AppHandle, path: String, start_line: Option
     }
 }
 
+// A named legacy job can run only when the workspace resolves it unambiguously.
+fn project_id_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(id) if !id.trim().is_empty() => Some(id.clone()),
+        Value::Number(id) => Some(id.to_string()),
+        _ => None,
+    }
+}
+
+fn matches_job_project(job: &Value, project: &str, interface: &Value) -> Result<bool, &'static str> {
+    if let Some(id) = job.get("projectId") {
+        let wanted = project_id_text(id).ok_or("Некорректный ID проекта в поручении.")?;
+        return Ok(project_id_text(&interface["projectId"]).as_ref() == Some(&wanted));
+    }
+    let name = project.to_lowercase();
+    if job["project"].as_str().map(str::to_lowercase).as_deref() != Some(name.as_str()) {
+        return Ok(false);
+    }
+    if let Some(projects) = interface["projects"].as_array() {
+        if projects.iter().filter(|p| p["name"].as_str().is_some_and(|n| n.to_lowercase() == name)).count() > 1 {
+            return Err("Есть несколько проектов с этим именем. Отправьте поручение с projectId.");
+        }
+    }
+    Ok(true)
+}
+
 #[tauri::command]
 pub fn sx_mcp_poll(
     app: tauri::AppHandle, project: String, ready: bool, actions_ready: Option<bool>, busy_chat: Option<bool>, interface_state: Option<Value>,
@@ -793,9 +819,22 @@ pub fn sx_mcp_poll(
             }
         } else {
             let request = job["request"].as_str().unwrap_or("");
-            if !chat_ready || job["project"].as_str().map(str::to_lowercase) != Some(project.to_lowercase())
-                || request.trim().is_empty() || request.chars().count() > 12_000 {
+            if !chat_ready || request.trim().is_empty() || request.chars().count() > 12_000 {
                 continue;
+            }
+            match matches_job_project(&job, &project, &heartbeat["interface"]) {
+                Ok(true) => (),
+                Ok(false) => continue,
+                Err(reason) => {
+                    let result = inside(&bridge, &format!("results/{id}.json"))?;
+                    if !result.exists() {
+                        write_json(&result, &json!({"id":id, "project":job["project"], "status":"blocked",
+                            "summary":reason, "steps":[]}))?;
+                    }
+                    std::fs::remove_file(input).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+                        .map_err(|e| e.to_string())?;
+                    continue;
+                }
             }
         }
         jobs.push((job["submittedAt"].as_f64().unwrap_or_default(), id.to_owned(), input, job));
@@ -835,7 +874,10 @@ pub async fn sx_execution_trace(app: tauri::AppHandle, project: String, project_
             for (_, file) in entries.into_iter().take(300) {
                 let Ok(job) = read_json(&file, Value::Null) else { continue };
                 let Some(turn) = job["turnId"].as_str() else { continue };
-                if job["project"] != project || !latest.contains(turn) { continue; }
+                if !latest.contains(turn) { continue; }
+                if let Some(id) = project_id_text(&job["projectId"]) {
+                    if project_id.as_deref().is_some_and(|wanted| wanted != id) { continue; }
+                } else if job["project"] != project { continue; }
                 if let Some(row) = runs.iter_mut().find(|r| r["turn"] == turn && r["job"].is_null()) {
                     row["job"] = job["id"].clone();
                     row["result"] = job["status"].clone();
@@ -849,6 +891,17 @@ pub async fn sx_execution_trace(app: tauri::AppHandle, project: String, project_
 #[cfg(test)]
 mod execution_trace_tests {
     use super::*;
+    #[test]
+    fn external_jobs_follow_project_identity_and_legacy_names() {
+        let view = json!({"projectId":42,"projects":[{"id":42,"name":"Деталь"},{"id":"b","name":"деталь"}]});
+        assert_eq!(matches_job_project(&json!({"projectId":"42","project":"Старое имя"}), "Деталь", &view), Ok(true));
+        assert_eq!(matches_job_project(&json!({"projectId":"b","project":"Деталь"}), "Деталь", &view), Ok(false));
+        assert!(matches_job_project(&json!({"project":"Деталь"}), "Деталь", &view).is_err());
+        assert!(matches_job_project(&json!({"project":"Деталь","projectId":{}}), "Деталь", &view).is_err());
+        let unique = json!({"projectId":"a","projects":[{"id":"a","name":"Деталь"}]});
+        assert_eq!(matches_job_project(&json!({"project":"деталь"}), "Деталь", &unique), Ok(true));
+    }
+
     #[test]
     fn traces_local_runs_without_mcp_or_source_files_and_keeps_projects_separate() {
         let events = vec![
@@ -869,14 +922,17 @@ mod execution_trace_tests {
 fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, project_path: Option<&str>, exclude: Option<&str>) -> Vec<Value> {
     let mut seen = BTreeSet::new();
     let mut runs = Vec::new();
-    for request in journal.iter().rev().filter(|e| e["type"] == "request" && e["project"].as_str().unwrap_or("") == project) {
+    for request in journal.iter().rev().filter(|e| e["type"] == "request") {
         let Some(turn) = request["taskId"].as_str() else { continue };
-        if Some(turn) == exclude || !seen.insert(turn) { continue; }
-        if let (Some(wanted), Some(actual)) = (project_id, request["projectId"].as_str()) {
+        if let (Some(wanted), Some(actual)) = (project_id, project_id_text(&request["projectId"])) {
             if wanted != actual { continue; }
-        } else if let (Some(wanted), Some(actual)) = (project_path, request["projectPath"].as_str()) {
-            if !actual.replace('\\', "/").eq_ignore_ascii_case(&wanted.replace('\\', "/")) { continue; }
+        } else {
+            if request["project"].as_str().unwrap_or("") != project { continue; }
+            if let (Some(wanted), Some(actual)) = (project_path, request["projectPath"].as_str()) {
+                if !actual.replace('\\', "/").eq_ignore_ascii_case(&wanted.replace('\\', "/")) { continue; }
+            }
         }
+        if Some(turn) == exclude || !seen.insert(turn) { continue; }
         let events: Vec<_> = journal.iter().filter(|e| e["taskId"] == turn).collect();
         let rich: BTreeSet<_> = events.iter().filter(|e| e["type"] == "exec").filter_map(|e| e["callId"].as_str()).collect();
         let mut steps: Vec<_> = events.iter().rev().filter(|e| e["type"] == "exec" ||
@@ -885,7 +941,7 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
         steps.reverse();
         let checkpoint = events.iter().rev().find(|e| e["type"] == "checkpoint").and_then(|e| e["status"].as_str());
         runs.push(json!({"turn":turn,"job":null,"task":request["text"].as_str().unwrap_or("").lines().next(),
-            "steps":steps,"result":checkpoint.unwrap_or("running"),"checkpoint":checkpoint}));
+            "steps":steps,"origin":request["origin"],"projectId":request["projectId"],"result":checkpoint.unwrap_or("running"),"checkpoint":checkpoint}));
         if runs.len() == 6 { break; }
     }
     runs
@@ -904,7 +960,7 @@ pub fn sx_mcp_finish(app: tauri::AppHandle, id: String, result: Value) -> Result
     let path = inside(&bridge, &format!("results/{id}.json"))?;
     if path.exists() { return Ok(()); }
     let mut receipt = json!({
-        "id": id, "project": active["project"], "status": result["status"],
+        "id": id, "project": active["project"], "projectId":active["projectId"], "status": result["status"],
         "summary": result["summary"], "steps": result["steps"], "turnId": result["turnId"],
     });
     if !active["action"].is_null() {
