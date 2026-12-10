@@ -100,7 +100,7 @@ class WebView:
                 self.app.wait(timeout=15)
 
 
-def run(program, version, root, output, report, reference_rows, layout, sequence):
+def run(program, version, root, output, report, reference_rows, layout, sequence, activity):
     reference_card=next((row for row in reference_rows if row['id']=='B347'),None)
     project_dir = root / 'project'
     project_dir.mkdir()
@@ -174,6 +174,9 @@ def run(program, version, root, output, report, reference_rows, layout, sequence
               && shown('button[aria-label="Добавить поручение в бэклог"]') && document.querySelector('.ds-active-task[data-active=true]')?.textContent;
         })()'''))
         report['acknowledgement']={'afterSeconds':round(time.monotonic()-sent_at,2),'activity':controls,'stopVisible':True}
+        if activity:
+            ui.click('details.sx-live > summary')
+            wait('expanded live phases', lambda: ui.js("document.querySelector('details.sx-live[open] ol li')?.textContent"))
         ui.send(followup,'Добавить поручение в бэклог')
         def queued():
             db=json.loads(ui.native('sx_project_read',projectRoot=project['path'],name='backlog.json'))
@@ -272,6 +275,26 @@ def run(program, version, root, output, report, reference_rows, layout, sequence
         report['restoredTurn']=result
         if assistant:
             assert ui.js('!!document.querySelector('+json.dumps('[data-message-id="'+assistant['id']+'"]')+')')
+        if activity:
+            commands = [row for row in loaded['rows'] if row.get('role') == 'tool']
+            failure = next(row for row in commands if row.get('failed') and row.get('turnId') == failed['turn'])
+            selector = '[data-message-id="' + failure['id'] + '"]'
+            node = 'document.querySelector(' + json.dumps(selector) + ')'
+            block = node + ".closest('details.chat-work')"
+            assert ui.js(block + ".open === false && " + block + ".querySelector('summary strong').textContent.includes('Ошибок')")
+            ui.call('Page.bringToFront')
+            ui.js(block + ".querySelector('summary').focus()")
+            assert ui.js("document.activeElement === " + block + ".querySelector('summary')")
+            ui.call('Input.dispatchKeyEvent',type='keyDown',key='Enter',code='Enter',windowsVirtualKeyCode=13,text='\r')
+            ui.call('Input.dispatchKeyEvent',type='keyUp',key='Enter',code='Enter',windowsVirtualKeyCode=13)
+            wait('keyboard-expanded receipt', lambda: ui.js(block + '.open && ' + node + '.getBoundingClientRect().height > 0'))
+            screenshot('chat-commands-open.png')
+            ui.js(block + ".querySelector('summary').click()")
+            ui.js("[...document.querySelectorAll('.ds-chat-head button')].find(b=>b.textContent==='Поиск в чате').click()")
+            wait('chat search', lambda: ui.js("document.activeElement?.matches('.ds-chat-find input')"))
+            ui.call('Input.insertText',text=failure['content'])
+            wait('search reveals folded match',lambda: ui.js("Boolean(document.querySelector('details.chat-work[open] li[data-found=true]'))"))
+            report['disclosures'] = dict(savedCommands=len(commands), keyboard=True, visibleFailure=True, searchReveals=True)
         screenshot('reopened-chat.png')
         if sequence:
             from check_core_queue import check_queue
@@ -300,6 +323,7 @@ def main():
     parser.add_argument('package',type=Path,help='Installed streamxr.exe or a trusted Windows setup.exe')
     parser.add_argument('version')
     parser.add_argument('output',type=Path)
+    parser.add_argument('--activity', action='store_true', help='Check live and saved chat command disclosures')
     parser.add_argument('--baseline',action='store_true',help='Report an incorrect model result after checking cold restore')
     parser.add_argument('--queue', action='store_true', help='Check ordered tasks, dependency enforcement and concurrency through real action receipts')
     parser.add_argument('--layout', action='store_true', help='Check three window sizes, both themes, panel toggle and message actions')
@@ -329,7 +353,7 @@ def main():
             subprocess.run([seven,'x','-bd','-y','-o'+str(root),str(package)],check=True,stdout=subprocess.DEVNULL)
             program=root/'streamxr.exe'
         report['executableSha256']=sha(program)
-        run(program,args.version,root,output,report,reference_rows,args.layout,args.queue)
+        run(program,args.version,root,output,report,reference_rows,args.layout,args.queue,args.activity)
     if not args.baseline:
         assert report['status']=='answered' and report['chatMatchesFile'], 'The chat answer lacks independent file evidence'
         assert any(e.get('tool')=='fs_read' and e.get('status')=='ok' and report['expectedFileText'] in str(e.get('result','')) for e in report['evidenceEvents']), 'The answer needs a matching tool readback'

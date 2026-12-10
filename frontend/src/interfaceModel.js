@@ -1,5 +1,5 @@
 import topology from '../../core/ui_topology.json';
-export const { groups, routes, coreTabs, providers, forms, surfaces, presentation } = topology;
+export const { groups, routes, coreAreas, coreTabs, providers, forms, surfaces, presentation } = topology;
 export const destinations = [
   ...routes,
   ...coreTabs.map(tab => ({ ...tab, id: 'core-' + tab.id, parent: 'stream-core' })),

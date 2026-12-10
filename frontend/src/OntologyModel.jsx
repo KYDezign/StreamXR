@@ -1,4 +1,4 @@
-import { destinations, groups } from './interfaceModel';
+import { coreAreas, coreTabs, destinations, groups } from './interfaceModel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import './OntologyModel.css';
@@ -207,8 +207,11 @@ export default function OntologyModel({onNavigate}) {
           <summary>{group.label}</summary>
           <ul>{destinations.filter(view=>view.group===group.id && !view.redirect).map(view=><li key={view.id}>
             <button onClick={()=>onNavigate(view.id)}>{view.label}</button>
-            {destinations.some(child=>child.parent===view.id) && <ul>{destinations.filter(child=>child.parent===view.id).map(child=>
-              <li key={child.id}><button onClick={()=>onNavigate(child.id)}>{child.label}</button></li>)}</ul>}
+            {view.id === 'stream-core' && coreAreas.map(area =>
+              <details key={area.views[0]}><summary>{area.label}</summary><ul>
+                {area.views.map(id => <li key={id}><button onClick={() => onNavigate('core-' + id)}>
+                  {coreTabs.find(tab => tab.id === id).label}</button></li>)}
+              </ul></details>)}
           </li>)}</ul>
         </details>)}
       </details>

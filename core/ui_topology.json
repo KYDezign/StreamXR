@@ -143,6 +143,31 @@
       "object": "Material"
     }
   ],
+  "coreAreas": [
+    {
+      "label": "Обзор",
+      "views": [
+        "overview"
+      ]
+    },
+    {
+      "label": "Исполнители",
+      "views": [
+        "agents",
+        "models",
+        "tools"
+      ]
+    },
+    {
+      "label": "Навыки и знания",
+      "views": [
+        "skills",
+        "arsenal",
+        "learn",
+        "knowledge"
+      ]
+    }
+  ],
   "coreTabs": [
     {
       "id": "overview",
@@ -331,6 +356,35 @@
           "key": "note",
           "label": "Описание",
           "control": "textarea"
+        }
+      ]
+    },
+    {
+      "object": "Skill",
+      "route": "core-skills",
+      "create": "Новый навык",
+      "edit": "Изменить навык",
+      "submit": "Сохранить",
+      "command": "sx_skill_save",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Название",
+          "control": "text",
+          "required": true
+        },
+        {
+          "key": "triggerText",
+          "label": "Триггеры через запятую",
+          "control": "text"
+        },
+        {
+          "key": "body",
+          "label": "Текст навыка",
+          "control": "textarea",
+          "rows": 7,
+          "preserveWhitespace": true,
+          "required": true
         }
       ]
     },

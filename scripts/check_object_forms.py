@@ -14,6 +14,14 @@ def button(ui, label, within="document"):
                  + json.dumps(label) + " && !x.disabled);if(!b)return false;b.click();return true})()")
 
 
+def core_view(ui, area, view):
+    wait(area, lambda: button(ui, area, "document.querySelector('nav.sc-tabs')") if ui.js("!!document.querySelector('nav.sc-tabs')") else False)
+    selector = 'select[aria-label="Представление раздела"]'
+    wait(view, lambda: ui.js("(() => {const e=document.querySelector(" + json.dumps(selector) +
+                            "); if(!e || !Array.from(e.options).some(o=>o.value===" + json.dumps(view) +
+                            ")) return false; e.value=" + json.dumps(view) + ";e.dispatchEvent(new Event('change',{bubbles:true}));return true})()"))
+
+
 def field(ui, name, value):
     js = """(([name,value])=>{
       const input=document.querySelector('dialog[open] [name="'+name+'"]');
@@ -39,7 +47,7 @@ def check(program, path, screenshots=None):
             wait("closed dialog",lambda:ui.js("!document.querySelector('dialog[open]')"))
 
         click("Ядро и обучение")
-        click("Агенты")
+        core_view(ui, "Исполнители", "agents")
         click("Новый агент")
         dialog("Agent")
         if screenshots:
@@ -66,7 +74,7 @@ def check(program, path, screenshots=None):
         wait("duplicate error",lambda:ui.js("document.querySelector('dialog [role=alert]')?.innerText.includes('уже существует')"))
         assert ui.js("document.querySelector('dialog [name=name]').value")=="Дубликат"
         click("Отмена","document.querySelector('dialog[open]')")
-        click("Модели")
+        core_view(ui, "Исполнители", "models")
         click("Новый профиль модели")
         dialog("Model")
         field(ui, "id", "qa-profile")
@@ -108,7 +116,7 @@ def check(program, path, screenshots=None):
         wait("directory alias", lambda: ui.js("document.querySelector('.sx-pal-item.sel span')?.textContent === 'Справочники'"))
         ui.call("Input.dispatchKeyEvent", type="keyDown", key="Enter", code="Enter", windowsVirtualKeyCode=13)
         ui.call("Input.dispatchKeyEvent", type="keyUp", key="Enter", code="Enter", windowsVirtualKeyCode=13)
-        wait("knowledge destination", lambda: ui.js("document.querySelector('.sc-tab.on')?.textContent === 'Знания и перенос'"))
+        wait("knowledge destination", lambda: ui.js("document.querySelector('.sc-tab.on')?.textContent === 'Навыки и знания' && document.querySelector('.sc-bar select')?.value === 'knowledge' "))
         print("Agents, duplicate rejection, model creation and edit, cold restart, map, account dialog, Escape and directory search passed.")
     finally:
         if ui is not None:

@@ -1,5 +1,5 @@
 import ObjectForm from './ObjectForm';
-import { coreTabs, formFor } from './interfaceModel';
+import { coreAreas, coreTabs, formFor } from './interfaceModel';
 import { useCallback, useEffect, useState } from 'react';
 import WebLabPanel from './WebLabPanel';
 import KnowledgeLibrary from './KnowledgeLibrary';
@@ -17,6 +17,11 @@ export const CORE_TABS = coreTabs.map(({id,label})=>[id,label]);
 export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   const [courseAbility, setCourseAbility] = useState('');
   const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.__sxCoreTab) || 'overview');
+  const area = coreAreas.find(item => item.views.includes(tab)) || coreAreas[0];
+  function openView(id) {
+    setTab(id);
+    if (id === 'agents' || id === 'skills') markSeen(id);
+  }
   const [info, setInfo] = useState(null);
   const [agents, setAgents] = useState([]);
   const [models, setModels] = useState([]);
@@ -257,7 +262,9 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   };
 
   const openSkill = async (s) => {
-    const body = await invoke('sx_skill_get', { id: s.id }).catch(() => '');
+    let body;
+    try { body = await invoke('sx_skill_get', { id: s.id }); }
+    catch (error) { say(String(error), 'bad'); return; }
     setControlId(''); setEvidence(''); setControls([]);
     if (['journal-candidate', 'shared-candidate'].includes(s.source)) {
       const cases = foldJournal(await invoke('journal_read', { limit: 600 }).catch(() => []));
@@ -266,24 +273,29 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
       setControls(cases.filter(c => c.id !== origin?.id && c.outcome === 'ok' && c.note.trim() && c.text !== origin?.text &&
         c.exec.some(step => step.status === 'ok' && (s.source === 'shared-candidate' || used.has(step.connector + '/' + step.tool)))));
     }
-    setSkillEdit({ ...s, body });
+    setSkillEdit({ ...s, body, triggerText: s.triggers.join(', ') });
   };
 
-  const saveSkill = async () => {
-    const { body, ...meta } = skillEdit;
-    const list = await invoke('sx_skill_save', { skill: meta, body: body || '' }).catch((e) => { say(String(e), 'bad'); return null; });
-    if (list) { setSkills(list); setSkillEdit(null); sxInvalidate(); say('Навык сохранён в ядре'); }
-  };
-
-  const acceptControl = async () => {
-    const control = controls.find(c => c.id === controlId);
-    if (!control || !evidence.trim() || !['journal-candidate', 'shared-candidate'].includes(skillEdit?.source)) return;
-    const { body, ...meta } = skillEdit;
-    const record = body + '\n\nКонтрольное поручение ' + control.id + '\n' + control.text +
-      '\nФакт проверки: ' + evidence.trim() + '\nИтог поручения: ' + control.note;
-    const saved = await invoke('sx_skill_save', { skill: { ...meta, enabled: true, source: 'experience' }, body: record })
-      .catch(e => { say(String(e), 'bad'); return null; });
-    if (saved) { setSkills(saved); setSkillEdit(null); sxInvalidate(); say('Проверка сохранена. Навык доступен исполнителю.'); }
+  const saveSkill = async (draft, action) => {
+    const { body, triggerText, ...meta } = draft;
+    const triggers = [...new Set((triggerText || '').split(',').map(text => text.trim()).filter(Boolean))];
+    const skill = { ...meta, triggers };
+    let instruction = body;
+    if (action === 'accept') {
+      const control = controls.find(item => item.id === controlId);
+      if (!control || !evidence.trim() || !['journal-candidate', 'shared-candidate'].includes(meta.source)) {
+        throw new Error('Выберите контрольное поручение и укажите результат проверки.');
+      }
+      instruction += '\n\nКонтрольное поручение ' + control.id + '\n' + control.text +
+        '\nФакт проверки: ' + evidence.trim() + '\nИтог поручения: ' + control.note;
+      skill.enabled = true;
+      skill.source = 'experience';
+    }
+    const list = await invoke(formFor('Skill').command, { skill, body: instruction,
+      createOnly: !skillEdit.id, expectedBody: skillEdit.id ? skillEdit.body : null });
+    setSkills(list);
+    sxInvalidate();
+    say(action === 'accept' ? 'Проверка сохранена. Навык доступен исполнителю.' : 'Навык сохранён в ядре');
   };
 
   const removeSkill = async (id) => {
@@ -382,16 +394,15 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
         </details>
       )}
 
-      {tab !== 'overview' && <div className="sc-bar"><button className={'sc-btn' + (webPanelOpen ? ' accent' : '')} data-stream-action="click" onClick={() => setWebPanelOpen((value) => !value)}>Веб и концепты</button></div>}
-      {tab !== 'overview' && webPanelOpen && <WebLabPanel />}
       <nav className="sc-tabs" aria-label="Разделы ядра">
-        {CORE_TABS.map(([id, label]) => (
-          <button key={id} type="button" className={'sc-tab' + (tab === id ? ' on' : '')} aria-current={tab === id}
-            data-stream-action="click" onClick={() => { setTab(id); if (id === 'agents' || id === 'skills') markSeen(id); }}>
-            {label}
-          </button>
-        ))}
+        {coreAreas.map(group => <button key={group.views[0]} type="button"
+          className={'sc-tab' + (area === group ? ' on' : '')} aria-current={area === group ? 'page' : undefined}
+          data-stream-action="click" onClick={() => openView(group.views[0])}>{group.label}</button>)}
       </nav>
+      {area.views.length > 1 && <div className="sc-bar"><select className="sc-input sx-sel"
+        aria-label="Представление раздела" data-stream-action="select" value={tab} onChange={e => openView(e.target.value)}>
+        {area.views.map(id => <option key={id} value={id}>{coreTabs.find(view => view.id === id).label}</option>)}
+      </select></div>}
 
       {tab === 'overview' && <><LearningDashboard embedded onNavigate={setTab} />
         <details className="ldash-assessment" onToggle={e => setShowAssessments(e.currentTarget.open)}><summary>Оценки по ролям и контрольные задания</summary>
@@ -501,9 +512,10 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
 
       {tab === 'knowledge' && <>
         <div className="sc-bar">
-          <button className="sc-btn" onClick={() => onNavigate('refs')}>Справочники</button>
+          <button className="sc-btn" aria-expanded={webPanelOpen} onClick={() => setWebPanelOpen(value => !value)}>Веб и концепты</button>
           <button className="sc-btn" onClick={() => onNavigate('concept')}>Эталон Stream DS</button>
         </div>
+        {webPanelOpen && <WebLabPanel />}
         <KnowledgeLibrary onImported={loadCore} />
       </>}
       {tab === 'tools' && (
@@ -561,10 +573,8 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
       {edit && <ObjectForm object={edit.object} initial={edit.draft} editing={edit.editing}
         onSave={edit.object==='Agent' ? saveAgent : saveModel} onClose={()=>setEdit(null)}/>}
 
-      {skillEdit && (
-        <div className="sc-overlay" onClick={() => setSkillEdit(null)}>
-          <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
-            <h3>Навык ядра</h3>
+      {skillEdit && <ObjectForm object="Skill" initial={skillEdit} editing={Boolean(skillEdit.id)}
+        onSave={saveSkill} onClose={()=>setSkillEdit(null)}>
             {['journal-candidate','shared-candidate'].includes(skillEdit.source) && <fieldset>
               <legend>Проверка на другом поручении</legend>
               {controls.length ? <label>Контрольное поручение с проверенным результатом<select className="sc-input" value={controlId}
@@ -573,20 +583,11 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
                 : <p>Выполните контроль на другом объекте и оцените результат в журнале.</p>}
               <label>Что совпало с ожидаемым результатом<input className="sc-input" value={evidence}
                 onChange={e => setEvidence(e.target.value)} /></label>
-              <button className="sc-btn" disabled={!controlId || !evidence.trim()} onClick={acceptControl}>Подтвердить и включить</button>
+              <button className="sc-btn" disabled={!controlId || !evidence.trim()} type="submit" value="accept">Подтвердить и включить</button>
             </fieldset>}
-            <label>Название<input className="sc-input" data-stream-action="fill" value={skillEdit.name} onChange={(e) => setSkillEdit({ ...skillEdit, name: e.target.value })} /></label>
-            <label>Триггеры через запятую<input className="sc-input" value={(skillEdit.triggers || []).join(', ')} onChange={(e) => setSkillEdit({ ...skillEdit, triggers: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></label>
-            <label>Текст навыка<textarea className="sc-input" rows={10} data-stream-action="fill" value={skillEdit.body || ''} onChange={(e) => setSkillEdit({ ...skillEdit, body: e.target.value })} /></label>
-            <div className="sc-modal-actions">
-              <button className="sc-btn accent" onClick={saveSkill}>Сохранить</button>
-              <button className="sc-btn ghost" data-stream-action="click" onClick={() => setSkillEdit(null)}>Отмена</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </ObjectForm>}
 
-      {toast && <div className={'sc-toast ' + toast.k}>{toast.m}</div>}
+      {toast && <div role={toast.k === 'bad' ? 'alert' : 'status'} className={'sc-toast ' + toast.k}>{toast.m}</div>}
     </div>
   );
 }

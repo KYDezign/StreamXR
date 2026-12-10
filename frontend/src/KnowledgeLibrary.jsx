@@ -25,7 +25,8 @@ export default function KnowledgeLibrary({ onImported }) {
     <p className="muted">Копия содержит агентов, навыки, материалы, проекты и журнал работы. Перенос между компьютерами выполняется вручную. После импорта проверьте доступность моделей и подключений на этом устройстве.</p>
     {info && <p>Материалов: {info.files}. Неразрешённых ссылок: {info.unresolved?.length || 0}. {info.conflicts && 'Есть сохранённые расхождения.'}</p>}
     {info?.knowledgePath && <details className="arsenal-scenarios"><summary>Где хранятся знания</summary>
-      <dl><dt>Рабочая библиотека</dt><dd>{info.knowledgePath}</dd>
+      <dl><dt>Профиль на этом компьютере</dt><dd>{info.root}</dd>
+        <dt>Рабочая библиотека</dt><dd>{info.knowledgePath}</dd>
         <dt>Копии для переноса</dt><dd>{info.exportsPath}</dd></dl></details>}
     <div className="sc-modal-actions">
       <button className="sc-btn" disabled={busy} onClick={() => run(async () => {
@@ -42,6 +43,12 @@ export default function KnowledgeLibrary({ onImported }) {
         });
       }} /></label>
     </div>
+    <details className="arsenal-scenarios"><summary>Перенос на другой компьютер</summary>
+      <ol><li>Нажмите «Сохранить копию профиля». Возьмите JSON по пути, указанному в результате.</li>
+        <li>Перенесите копию и установщик СТРИМа той же версии на другой компьютер. Установите приложение и откройте «Ядро и обучение → Знания и перенос».</li>
+        <li>Нажмите «Объединить с копией профиля» и выберите JSON. Затем снова откройте два знакомых навыка и сверьте их инструкции.</li></ol>
+      <p>В штатной установке СТРИМ сохраняет новые знания рядом с программой, в data/profile/stream-core. Фактический путь указан выше. Для следующего переноса создайте свежую копию. Файлы проектов, редакторы, веса моделей и входы в сервисы переносятся отдельно.</p>
+    </details>
     <SkillExchange onImported={onImported} />
     <p role="status">{message}</p>
     <form onSubmit={(e) => { e.preventDefault(); run(refresh); }}>

@@ -12,12 +12,14 @@ import VoiceInput from './VoiceInput';
 import { openChatArchive } from './chatArchive';
 import { acceptVerdict, checkWithModel, finishReview, openAnswerReview, reviewRequest } from './answerReview';
 import { attachmentPrompt, chatScope, readChatFiles, sessionRows } from './chatSessions';
+import ChatCommands from './ChatCommands';
+import { chatBlocks, revealMessage } from './chatActivity';
 import LivePreloader from './LivePreloader';
 import LocalSetup from './LocalSetup';
 import LocalMap from './LocalMap';
 import AgentGraph from './AgentGraph';
 import LocalModelsPanel from './localModels';
-import { Component, useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import BacklogView from './BacklogView';
 import WorkspaceBuilder from './WorkspaceBuilder';
@@ -799,11 +801,12 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
   const [notice, setNotice] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const needle = query.trim().toLocaleLowerCase();
+  const blocks = useMemo(() => chatBlocks(messages), [messages]);
   const matches = needle ? messages.flatMap((m, i) => m.role !== 'ask' && typeof m.content === 'string' && m.content.toLocaleLowerCase().includes(needle) ? [i] : []) : [];
   const selectedIndex = matches.length ? cursor % matches.length : 0;
   const currentMatch = matches[selectedIndex];
   useEffect(() => {
-    if (findOpen && currentMatch !== undefined) historyRef.current?.querySelector('[data-message-index="' + currentMatch + '"]')?.scrollIntoView({ block: 'center' });
+    if (findOpen && currentMatch !== undefined) revealMessage(historyRef.current?.querySelector('[data-message-index="' + currentMatch + '"]'));
   }, [findOpen, currentMatch, query]);
   async function copyMessage(content) {
     try {
@@ -830,7 +833,7 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
     if (!targetMessage) return;
     setProjectView('chat');
     const node = historyRef.current?.querySelector('[data-message-id="' + CSS.escape(targetMessage) + '"]');
-    node?.scrollIntoView({ block: 'center' }); node?.focus({ preventScroll: true });
+    revealMessage(node); node?.focus({ preventScroll: true });
     onJumpDone();
   }, [targetMessage]);
 
@@ -891,11 +894,14 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
             <h2>{project ? 'Что сделаем в ' + project.name + '?' : 'Чем могу помочь?'}</h2>
           </div>
         )}
-        {!overview && messages.map((m, i) => {
+        {!overview && blocks.map(({ message: m, index: i, commands }) => {
+          if (commands) return <ChatCommands key={commands[0].id || i} commands={commands} start={i} match={findOpen ? currentMatch : undefined} />;
           if (m.role === 'ask') return <AskCard key={i} ask={agent.asks[m.askId]} onAnswer={agent.answer} />;
-          if (m.role === 'tool') return <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} className={`msg tool ${m.failed ? 'failed' : ''}`}>{m.content}</div>;
+
           return (
             <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
+              {m.phases?.length > 0 && <details className="chat-work"><summary>Этапы работы <small>{m.phases.length}</small></summary>
+                <ol>{m.phases.map((label, n) => <li key={n}>{label}</li>)}</ol></details>}
               {m.drawing ? <DrawingCard log={agent.logDrawing} card={m.drawing} project={project?.path} image={messages.find(row => row.id === m.drawing.source)?.images?.[0]} update={patch => updateDrawing(m.id, patch)} /> : m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
               {(m.role === 'assistant' || m.role === 'user') && <div className="ds-message-actions" role="group" aria-label="Действия сообщения">
                 <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>

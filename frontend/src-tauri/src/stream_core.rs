@@ -415,8 +415,12 @@ pub fn sx_skills(app: tauri::AppHandle) -> Result<Vec<SxSkill>, String> {
 #[tauri::command]
 pub fn sx_skill_get(app: tauri::AppHandle, id: String) -> Result<String, String> {
     let dir = sx_root(&app)?;
-    let p = skill_path(&dir, &id)?;
-    Ok(std::fs::read_to_string(p).unwrap_or_default())
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
+    read_skill(&skill_path(&dir, &id)?, &id)
+}
+
+fn read_skill(path: &std::path::Path, id: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("Не удалось прочитать текст навыка «{id}»: {e}"))
 }
 
 fn skill_path(dir: &std::path::Path, id: &str) -> Result<std::path::PathBuf, String> {
@@ -429,31 +433,41 @@ fn skill_path(dir: &std::path::Path, id: &str) -> Result<std::path::PathBuf, Str
 }
 
 #[tauri::command]
-pub fn sx_skill_save(app: tauri::AppHandle, skill: SxSkill, body: String, create_only: Option<bool>) -> Result<Vec<SxSkill>, String> {
+pub fn sx_skill_save(app: tauri::AppHandle, mut skill: SxSkill, body: String, create_only: Option<bool>, expected_body: Option<String>) -> Result<Vec<SxSkill>, String> {
     let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     let index = dir.join("skills.json");
-    let mut list: Vec<SxSkill> = if index.exists() {
-        serde_json::from_slice(&std::fs::read(&index).map_err(|e| e.to_string())?).map_err(|e| format!("Не удалось прочитать реестр навыков: {e}"))?
-    } else { Vec::new() };
-    if create_only == Some(true) && list.iter().any(|existing| existing.id == skill.id) {
-        return Err("Этот навык уже сохранён. Существующая версия доступна в ядре.".into());
+    let mut list: Vec<SxSkill> = read_registry(&index)?;
+    skill.id = skill.id.trim().to_owned();
+    let generated = skill.id.is_empty();
+    if generated {
+        skill.id = format!("skill-{}", uuid::Uuid::new_v4());
     }
-    let mut s = skill;
-    if s.id.trim().is_empty() {
-        s.id = format!("skill-{}", sx_now());
+    let id = skill.id.clone();
+    let path = skill_path(&dir, &id)?;
+    let existing = list.iter().position(|item| item.id == id);
+    if (existing.is_none() && path.try_exists().map_err(|e| e.to_string())?)
+        || (generated || create_only == Some(true)) && existing.is_some() {
+        return Err(format!("Навык «{id}» уже сохранён. Существующая версия доступна в ядре."));
     }
-    s.id = s.id.trim().to_string();
-    s.updated = sx_now();
-    let path = skill_path(&dir, &s.id)?;
-    let sd = dir.join("skills");
-    std::fs::create_dir_all(&sd).map_err(|e| e.to_string())?;
+    if create_only == Some(false) && existing.is_none() {
+        return Err("Навык удалён. Обновите список.".into());
+    }
+    let previous = existing.map(|_| read_skill(&path, &id)).transpose()?;
+    if expected_body.is_some() && expected_body.as_ref() != previous.as_ref() {
+        return Err("Текст навыка изменился. Откройте его заново, чтобы сверить изменения.".into());
+    }
+    skill.updated = sx_now();
+    if let Some(position) = existing { list[position] = skill; } else { list.push(skill); }
     crate::core_store::atomic(&path, body.as_bytes())?;
-    match list.iter_mut().find(|x| x.id == s.id) {
-        Some(x) => *x = s,
-        None => list.push(s),
+    if let Err(error) = sx_write(&index, &list) {
+        let rollback = match previous {
+            Some(text) => crate::core_store::atomic(&path, text.as_bytes()),
+            None => std::fs::remove_file(&path).map_err(|e| e.to_string()),
+        };
+        rollback.map_err(|cause| format!("{error}. Ошибка восстановления текста «{id}»: {cause}"))?;
+        return Err(error);
     }
-    crate::core_store::atomic(&index, &serde_json::to_vec_pretty(&list).map_err(|e| e.to_string())?)?;
     Ok(list)
 }
 

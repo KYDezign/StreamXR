@@ -54,7 +54,7 @@ import {
 } from './pipeline';
 import { prepareWithStream } from './streamLayer';
 import { live } from './liveStatus';
-import { callPreview, callResultPreview, operationStatus, workText } from './workObservation';
+import { callPreview, callResultPreview, operationStatus, rowTarget, workText } from './workObservation';
 import { hardwareLine } from './hardware';
 
 function renderAtlasReview(review) {
@@ -3142,7 +3142,8 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           backlogChanges += 1;
         }
         try { const n = sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, r.label, r.text, call.connector); if (n) await log(turnId, 'facts', { connector: call.connector, tool: call.tool, label: String(r.label || '').slice(0,200), status: 'ok', chars: n, changed: false }); } catch { /* msgs вне области */ }
-        append({ role: 'tool', content: `${r.label} — ${r.unverified ? 'результат требует проверки' : !r.ok ? 'ошибка' : risk !== 'read' && !didChange ? 'без изменений' : 'готово'}`, failed: !r.ok, toolKey: call.connector + "." + call.tool });
+        append({ role: 'tool', content: `${r.label} — ${r.unverified ? 'результат требует проверки' : !r.ok ? 'ошибка' : risk !== 'read' && !didChange ? 'без изменений' : 'готово'}`, failed: !r.ok, toolKey: call.connector + "." + call.tool,
+          targetLabel: workText(rowTarget({ target: callPreview(call) }), 500), ms: r.ms });
         await log(turnId, 'exec', {
           connector: call.connector, tool: call.tool, risk, label: String(r.label || '').slice(0, 350),
           status: r.unverified ? 'unverified' : r.ok ? 'ok' : 'error', ms: r.ms || 0, roles: currentTurnRoles, changed: didChange,
@@ -3243,6 +3244,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     let mentorWorkKey;
     let mentorVerified = false;
     const failedTools = new Set();
+    let commandShown = false;
     function append(message) {
       if (message.role === 'assistant') {
         const content = String(message.content || '');
@@ -3259,7 +3261,12 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         summary = message.content;
       }
       if (message.role === 'tool' && message.failed && message.toolKey) failedTools.add(message.toolKey);
-      args.append(message);
+      if (message.role === 'tool') commandShown = true;
+      if (message.role === 'assistant' && !commandShown) {
+        const phases = (live.get().phases || []).map(phase => workText(phase.label, 200));
+        if (phases.length) message = { ...message, phases };
+      }
+      args.append({ turnId, ...message });
     }
 
     live.begin();

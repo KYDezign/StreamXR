@@ -250,6 +250,16 @@ fn validate_snapshot(snapshot: &Value) -> Result<(), String> {
         relative(key)?;
         bytes(entry)?;
     }
+    if let Some(live) = snapshot.get("live") {
+        for (key, body) in live.as_object().ok_or("Некорректный каталог дооснащения")? {
+            let (kind, id) = key.split_once('/').ok_or("Нет категории дооснащения")?;
+            if !crate::core_live::KINDS.contains(&kind) || id.is_empty() || id.len() > 80
+                || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+                return Err(format!("Некорректная запись дооснащения: {key}"));
+            }
+            crate::core_live::validate_body(body.as_str().ok_or("Нет текста дооснащения")?)?;
+        }
+    }
     let projects = snapshot["projects"].as_object().ok_or("Нет списка проектов")?;
     for (key, project) in projects {
         if !valid_id(key) || (project.get("backlog").is_none() && project.get("workspace").is_none())
@@ -315,6 +325,10 @@ fn merge_lines(path: &Path, incoming: &Value) -> Result<(), String> {
 }
 
 fn import_data(dir: &Path, snapshot: &Value) -> Result<(), String> {
+    import_at(dir, &dir.join("live"), snapshot)
+}
+
+fn import_at(dir: &Path, live: &Path, snapshot: &Value) -> Result<(), String> {
     validate_snapshot(snapshot)?;
     let previous_skills = read_json(&dir.join("skills.json"), json!([]))?;
     merge_records(dir, "agents", &snapshot["agents"])?;
@@ -336,6 +350,18 @@ fn import_data(dir: &Path, snapshot: &Value) -> Result<(), String> {
             atomic(&path, incoming.as_bytes())?;
         } else if std::fs::read_to_string(&path).map_err(|error| error.to_string())? != incoming {
             archive(dir, "skill-bodies", id, &json!({"body":incoming,"metadata":skill}))?;
+        }
+    }
+    if let Some(entries) = snapshot["live"].as_object() {
+        for (key, value) in entries {
+            let body = value.as_str().ok_or("Нет инструкции дооснащения")?;
+            let file = inside(live, &format!("{key}.md"))?;
+            match std::fs::read_to_string(&file) {
+                Ok(current) if current != body => archive(dir, "live", key, &json!({"key":key,"body":body}))?,
+                Ok(_) => (),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => atomic(&file, body.as_bytes())?,
+                Err(e) => return Err(format!("Не удалось прочитать {key}: {e}")),
+            }
         }
     }
     let knowledge = dir.join("knowledge");
@@ -464,6 +490,11 @@ fn redact_workspace_ids(workspace: &mut Value) {
 }
 
 fn export_data(dir: &Path) -> Result<Value, String> {
+    export_at(dir, &dir.join("live"))
+}
+
+fn export_at(dir: &Path, live: &Path) -> Result<Value, String> {
+    let equipment = crate::core_live::entries(live)?;
     let skills = read_json(&dir.join("skills.json"), json!([]))?;
     let mut bodies = BTreeMap::new();
     for skill in skills.as_array().ok_or("Повреждён реестр навыков")? {
@@ -502,7 +533,7 @@ fn export_data(dir: &Path) -> Result<Value, String> {
     let mut data = json!({
         "schemaVersion":1,"sourceVersion":env!("CARGO_PKG_VERSION"),
         "agents":read_json(&dir.join("agents.json"),json!([]))?,
-        "skills":skills,"skillBodies":bodies,
+        "skills":skills,"skillBodies":bodies,"live":equipment,
         "models":read_json(&dir.join("models.json"),json!([]))?,
         "documents":documents,"projects":projects,
         "journal":json_lines(&dir.parent().ok_or("Нет профиля")?.join("journal.jsonl"))?,
@@ -1158,14 +1189,14 @@ pub async fn sx_verify_restore(app: tauri::AppHandle) -> Result<Value, String> {
         let source = root(&app)?;
         let snapshot = {
             let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
-            export_data(&source)?
+            export_at(&source, &crate::core_live::live_root())?
         };
         let temporary = tempfile::Builder::new().prefix("streamxr-restore-check-").tempdir().map_err(|e| e.to_string())?;
         let restored = temporary.path().join("stream-core");
         import_data(&restored, &snapshot)?;
         let readback = export_data(&restored)?;
         let mut sections = Vec::new();
-        for (key, location) in [("agents","agents.json"), ("skills","skills.json"), ("skillBodies","skills"),
+        for (key, location) in [("agents","agents.json"), ("skills","skills.json"), ("skillBodies","skills"), ("live","live"),
             ("models","models.json"), ("documents","knowledge"), ("projects","projects"),
             ("journal","../journal.jsonl"), ("decisions","decisions.jsonl")] {
             let items = &snapshot[key];
@@ -1184,7 +1215,7 @@ pub fn sx_knowledge_export(app: tauri::AppHandle, include_snapshot: Option<bool>
     initialize(&app)?;
     let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
     let dir = root(&app)?;
-    let data = export_data(&dir)?;
+    let data = export_at(&dir, &crate::core_live::live_root())?;
     let path = dir.join("exports").join(format!("stream-knowledge-{}.json",uuid::Uuid::new_v4()));
     write_json(&path,&data)?;
     let mut result = json!({"path":path});
@@ -1201,8 +1232,9 @@ pub fn sx_knowledge_import(app: tauri::AppHandle, snapshot: Value) -> Result<Val
     let _guard = STORE_LOCK.lock().map_err(|error|error.to_string())?;
     let dir = root(&app)?;
     let backup = dir.join("exports").join(format!("before-import-{}.json",uuid::Uuid::new_v4()));
-    write_json(&backup,&export_data(&dir)?)?;
-    import_data(&dir,&snapshot)?;
+    let live = crate::core_live::live_root();
+    write_json(&backup,&export_at(&dir, &live)?)?;
+    import_at(&dir, &live, &snapshot)?;
 Ok(json!({"restored":true,"backup":backup.to_string_lossy(),"conflicts":dir.join("conflicts").exists()}))
 }
 
@@ -1604,6 +1636,24 @@ mod tests {
         write_json(&marker, &older).unwrap();
         initialize_dir(&dir).unwrap();
         assert_eq!(read_json(&registry, Value::Null).unwrap(), upgraded);
+    }
+
+    #[test]
+    fn live_equipment_survives_merge_and_legacy_import() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("profile/stream-core");
+        let local = "Первый метод проверяет состояние образца по результату повторного открытия.";
+        let other = "Второй метод проверяет состояние образца после изменения входных значений.";
+        atomic(&dir.join("live/skills/measure.md"), local.as_bytes()).unwrap();
+        let mut snapshot = export_data(&dir).unwrap();
+        assert_eq!(snapshot["live"]["skills/measure"], local);
+        snapshot["live"]["skills/measure"] = json!(other);
+        import_data(&dir, &snapshot).unwrap();
+        assert_eq!(export_data(&dir).unwrap()["live"]["skills/measure"], local);
+        assert!(dir.join("conflicts/live").is_dir());
+        snapshot.as_object_mut().unwrap().remove("live");
+        import_data(&dir, &snapshot).unwrap();
+        assert_eq!(export_data(&dir).unwrap()["live"]["skills/measure"], local);
     }
 
     #[test]
