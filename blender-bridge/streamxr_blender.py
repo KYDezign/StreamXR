@@ -9,7 +9,7 @@ import bpy
 bl_info = {
     "name": "StreamXR Bridge",
     "author": "StreamXR",
-    "version": (0, 1, 0),
+    "version": (0, 1, 1),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar > StreamXR",
     "description": "Локальный мост СТРИМ: сцена, объекты, материалы, анимация, рендер, экспорт",
@@ -19,7 +19,7 @@ bl_info = {
 RELAY = "http://127.0.0.1:8767"
 EDITOR = "blender"
 TOKEN = os.environ.get("STREAMXR_RELAY_TOKEN", "")
-STATE = {"session": None, "busy": False, "last": "", "count": 0, "current": "", "last_ms": 0, "error": "", "queue": 0}
+STATE = {"session": None, "busy": False, "last": "", "count": 0, "current": "", "last_ms": 0, "error": "", "queue": 0, "link_error": False}
 
 
 ADDON_LOG = os.path.join(os.environ.get("TEMP", "."), "streamxr-blender-addon.log")
@@ -487,6 +487,9 @@ def tick():
     try:
         post("/heartbeat", {"session": STATE["session"], "editor": EDITOR, "busy": STATE["busy"]})
         batch = get("/poll?session=" + STATE["session"])
+        if batch.get("error"):
+            raise ConnectionError(batch["error"])
+        STATE["link_error"] = False
         got = len(batch.get("commands") or [])
         if got:
             addon_log("POLL " + str(got) + " session=" + str(STATE["session"]))
@@ -494,7 +497,8 @@ def tick():
             tool = command.get("tool")
             started = time.time()
             STATE["busy"] = True
-            STATE["current"] = str(tool)
+            visible = not str(command.get("id", "")).startswith("harvest-")
+            STATE["current"] = str(tool) if visible else ""
             try:
                 if tool not in TOOLS:
                     raise ValueError("Инструмент не объявлен: " + str(tool))
@@ -507,19 +511,19 @@ def tick():
                 addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
                 post("/result", {"session": STATE["session"], "id": command["id"], "ok": True, "data": data,
                                  "ms": int((time.time() - started) * 1000)})
-                STATE["count"] += 1
-                STATE["last"] = tool
-                STATE["last_ms"] = int((time.time() - started) * 1000)
-                STATE["current"] = ""
-                STATE["error"] = ""
+                if visible:
+                    STATE.update(last=tool, last_ms=int((time.time() - started) * 1000),
+                                 count=STATE["count"] + 1, error="")
             except Exception as exc:
+                if visible:
+                    STATE.update(last=tool, error=str(exc)[:160])
                 addon_log("RESULT send id=" + str(command.get("id")) + " session=" + str(STATE["session"]))
                 post("/result", {"session": STATE["session"], "id": command["id"], "ok": False, "error": str(exc)[:400],
                                  "ms": int((time.time() - started) * 1000)})
             finally:
-                STATE["busy"] = False
-    except Exception as exc:
-        STATE["last"] = "связь: " + str(exc)[:120]
+                STATE.update(busy=False, current="")
+    except Exception:
+        STATE["link_error"] = True
     return 0.5
 
 
@@ -531,7 +535,7 @@ class STREAMXR_OT_connect(bpy.types.Operator):
         info = t_session({})
         reply = post("/hello", {"editor": EDITOR, "version": ".".join(map(str, bl_info["version"])),
                                 "project": info["file"], "tools": sorted(TOOLS)})
-        STATE["session"] = reply["session"]
+        STATE.update(session=reply["session"], last="", error="", link_error=False)
         if not bpy.app.timers.is_registered(tick):
             bpy.app.timers.register(tick, first_interval=0.5)
         return {"FINISHED"}
@@ -542,7 +546,12 @@ class STREAMXR_OT_disconnect(bpy.types.Operator):
     bl_label = "Отключить мост"
 
     def execute(self, context):
-        STATE["session"] = None
+        if STATE["session"]:
+            try:
+                post("/disconnect", {"session": STATE["session"]})
+            except OSError:
+                pass
+        STATE.update(session=None, current="", last="", error="", link_error=False)
         if bpy.app.timers.is_registered(tick):
             bpy.app.timers.unregister(tick)
         return {"FINISHED"}
@@ -570,37 +579,32 @@ class STREAMXR_PT_panel(bpy.types.Panel):
         layout.use_property_split = False
         layout.use_property_decorate = False
 
-        head = layout.box()
-        row = head.row(align=True)
+        online = bool(STATE["session"]) and not STATE["link_error"]
+        layout.label(text="На связи" if online else "Нет связи", icon="LINKED" if online else "UNLINKED")
+        if online:
+            layout.label(text=STATE["current"] or "Ожидание поручения")
+            if STATE["last"]:
+                title = "Ошибка" if STATE["error"] else "Выполнено"
+                layout.label(text=title + " · " + STATE["last"], icon="ERROR" if STATE["error"] else "CHECKMARK")
         if STATE["session"]:
-            row.label(text="НА СВЯЗИ", icon="LINKED")
-            row.label(text=str(STATE["session"]).split("-")[-1][-6:])
+            layout.operator("streamxr.disconnect", icon="UNLINKED")
         else:
-            row.alert = True
-            row.label(text="НЕТ СВЯЗИ", icon="UNLINKED")
-        sub = head.row()
-        sub.scale_y = 0.7
-        sub.label(text="Инструментов: " + str(len(TOOLS)) + "   Команд: " + str(STATE["count"]))
+            layout.operator("streamxr.connect", icon="LINKED")
 
-        st = layout.box()
-        st.label(text="ЧТО ПРОИСХОДИТ", icon="PLAY")
-        if STATE["current"]:
-            r = st.row()
-            r.alert = True
-            r.label(text="Выполняю: " + str(STATE["current"]), icon="SORTTIME")
-        elif STATE["last"]:
-            st.label(text="Последнее: " + str(STATE["last"])[:34], icon="CHECKMARK")
-        else:
-            st.label(text="Ожидаю поручение", icon="PAUSE")
-        if STATE["last_ms"]:
-            r = st.row()
-            r.scale_y = 0.7
-            r.label(text="Ответ за " + str(STATE["last_ms"]) + " мс")
+
+class STREAMXR_PT_details(bpy.types.Panel):
+    bl_label = "Подробнее о подключении"
+    bl_parent_id = "STREAMXR_PT_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "СТРИМ"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text=f"Инструментов · {len(TOOLS)}    Выполнено · {STATE['count']}")
         if STATE["error"]:
-            e = st.box()
-            e.alert = True
-            e.label(text=str(STATE["error"])[:40], icon="ERROR")
-
+            layout.label(text=STATE["error"], icon="ERROR")
         sc = layout.box()
         sc.label(text="СЦЕНА", icon="SCENE_DATA")
         row = sc.row(align=True)
@@ -615,16 +619,10 @@ class STREAMXR_PT_panel(bpy.types.Panel):
             r.scale_y = 0.7
             r.label(text="Есть несохранённые изменения", icon="INFO")
 
-        act = layout.column(align=True)
-        act.scale_y = 1.3
-        if STATE["session"]:
-            act.operator("streamxr.disconnect", icon="UNLINKED")
-        else:
-            act.operator("streamxr.connect", icon="LINKED")
-        act.operator("streamxr.clear", icon="TRASH")
+        layout.operator("streamxr.clear", icon="TRASH")
 
 
-CLASSES = (STREAMXR_OT_connect, STREAMXR_OT_disconnect, STREAMXR_OT_clear, STREAMXR_PT_panel)
+CLASSES = (STREAMXR_OT_connect, STREAMXR_OT_disconnect, STREAMXR_OT_clear, STREAMXR_PT_panel, STREAMXR_PT_details)
 
 
 def _autoconnect():
@@ -635,12 +633,12 @@ def _autoconnect():
         return 3.0
     try:
         info = t_session({})
-        reply = post("/hello", {"editor": EDITOR, "version": "0.1.0",
+        reply = post("/hello", {"editor": EDITOR, "version": ".".join(map(str, bl_info["version"])),
                                 "project": info.get("file", ""), "tools": sorted(TOOLS)})
         addon_log("HELLO " + str(reply)[:220])
         if "session" in reply:
             STATE["session"] = reply["session"]
-            STATE["last"] = "подключено"
+            STATE.update(last="", error="", link_error=False)
             if not bpy.app.timers.is_registered(tick):
                 bpy.app.timers.register(tick, first_interval=0.5)
             addon_log("SESSION " + str(reply["session"]))
@@ -662,10 +660,10 @@ def _autoconnect():
             if cleared:
                 addon_log("CLEARED " + str(cleared))
             return None
-        STATE["last"] = str(reply)[:80]
+        STATE["link_error"] = True
     except Exception as exc:
         addon_log("FAIL " + str(exc)[:220])
-        STATE["last"] = str(exc)[:80]
+        STATE["link_error"] = True
     return 3.0
 
 
@@ -686,6 +684,8 @@ def register():
 
 
 def unregister():
+    if bpy.app.timers.is_registered(_autoconnect):
+        bpy.app.timers.unregister(_autoconnect)
     if bpy.app.timers.is_registered(tick):
         bpy.app.timers.unregister(tick)
     for cls in reversed(CLASSES):

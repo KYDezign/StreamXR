@@ -1,5 +1,5 @@
 import { Today } from './Today';
-import { localDay } from './dayActivity.js';
+import { localDay, isToolReply } from './dayActivity.js';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { abilities, workflow } from './arsenalCatalog';
@@ -174,7 +174,7 @@ export default function LearningDashboard({embedded=false,onNavigate}){
   const rows=useMemo(()=>[...(daily.value || [])].filter(row=>row.at>=start && row.at<end).sort((a,b)=>b.at-a.at),[daily.value,start,end]);
   const [scope,setScope]=useState('today'),[hour,setHour]=useState(null),[focusId,setFocusId]=useState(null);
   const showEvents=(selectedHour,id=null)=>{setHour(selectedHour);setFocusId(id);setScope('today');setTab('events');};
-  const journal=scope==='today' ? rows.filter(row=>hour==null || (row.at>=hour && row.at<hour+3600000)) : data?.feed || [];
+  const journal=scope==='today' ? rows.filter(row=>hour==null || (isToolReply(row) && row.at>=hour && row.at<hour+3600000)) : data?.feed || [];
 
   const trends=useMemo(()=>data&&makeTrends({activity:data.activity,records:data.records||[],control:data.control,scope:STREAM,days,clock:data.at}),[data,days]);
   const history=data?.history.filter(r=>r.at>=data.at-days*86400000)||[];
@@ -184,7 +184,7 @@ export default function LearningDashboard({embedded=false,onNavigate}){
   return <main className={'ldash'+(embedded?' embedded':'')} aria-label="Дашборд обучения ядра"><div className="ldash-heading"><div><h2>Обучение ядра</h2><small className={snapshot.error?'issue':''}><i/>{snapshot.error?'Нет связи с источником':snapshot.at?'Обновлено '+stamp(snapshot.at):'Подключение…'}</small></div>{embedded&&<button onClick={windowOpen}>Отдельное окно ↗</button>}</div>
     {(snapshot.error||openError)&&<p className="ldash-error" role="alert">{snapshot.error||openError}</p>}
     <nav aria-label="Представление дашборда">{[['overview','Сегодня'],['catalog','Состав и практика'],['atlas','UML и связи'],['events','Журнал']].map(([k,n])=><button key={k} aria-pressed={tab===k} onClick={()=>{setHour(null);setFocusId(null);setTab(k);}}>{n}</button>)}</nav>
-    {tab==='overview' && (daily.error?<p role="alert" className="ldash-error">{daily.error}</p>:daily.value?<><Today rows={rows} start={start} end={end} showEvents={showEvents}/><Feed feed={rows}/></>:<p role="status">Загружается журнал за сегодня…</p>)}
+    {tab==='overview' && (daily.error?<p role="alert" className="ldash-error">{daily.error}</p>:daily.value?<><Today rows={rows} start={start} end={end} observedAt={daily.at} showEvents={showEvents}/><Feed feed={rows}/></>:<p role="status">Загружается журнал за сегодня…</p>)}
     {data&&tab==='catalog'&&<><div className="ldash-counts">{Object.entries(groups).map(([k,n])=><button key={k} aria-pressed={metric===k} onClick={()=>setMetric(k)}><span>{n}</span><b>{data.counts[k]}</b></button>)}</div>
     <section className="ldash-box"><header><h3>{inventory?groups[metric]+' · динамика':'Результаты практики'}</h3><select aria-label="Период" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(n=><option key={n} value={n}>{n} дней</option>)}</select></header>
     {inventory?<><div className="ldash-metrics"><b>{data.counts[metric]}</b><span>{points.length>1?delta(points.at(-1).value-points[0].value)+' с первого замера периода':'Первый замер'}</span></div><p>{sources[metric]} · наблюдения при открытом дашборде</p></>:<><div className="ldash-metrics"><b>{trends.totals.firstVerified}</b><span className="ldash-first">впервые подтверждено</span><b>{trends.totals.reconfirmed}</b><span className="ldash-repeat">повторных проверок</span></div><p>{data.activity?.asOf?'Отчёт курса от '+stamp(data.activity.asOf):'Отчёт курса отсутствует'} · реестр практических проверок</p></>}
@@ -192,7 +192,7 @@ export default function LearningDashboard({embedded=false,onNavigate}){
     {inventory?<Directory key={metric} data={data} group={metric} onNavigate={onNavigate}/>:<Feed feed={data.feed}/>}</>}
     {data&&tab==='atlas'&&<Atlas data={data}/>}
     {data&&tab==='events'&&<><div className="ldash-filters"><label>Период<select value={scope} onChange={e=>{setScope(e.target.value);setHour(null);setFocusId(null);}}><option value="today">Сегодня</option><option value="recent">Последние события всех источников</option></select></label>
-    {(focusId||hour!=null)&&<button onClick={()=>showEvents(null)}>Все события за день</button>}{hour!=null&&<span>{new Date(hour).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}–{new Date(hour+3600000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span>}</div>
+    {(focusId||hour!=null)&&<button onClick={()=>showEvents(null)}>Все события за день</button>}{hour!=null&&<span>Ответы инструментов · {new Date(hour).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}–{new Date(hour+3600000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span>}</div>
     {scope==='today' && (daily.error || !daily.value)?<p role="status">{daily.error||'Загружается журнал…'}</p>:<Feed key={scope+'-'+hour+'-'+focusId} feed={journal} full focusId={focusId}/>}<section className="ldash-box"><header><h3>Разработка СТРИМа</h3></header>{git.error?<p role="alert">{git.error}</p>:git.value?<><p>Последний коммит · {git.value.commit}</p><details><summary>Рабочие изменения · {git.value.files.length}</summary><pre>{git.value.files.join('\n')||'Рабочие каталоги чисты'}</pre></details></>:<p>Рабочий репозиторий не подключён.</p>}</section></>}
   </main>;
 }

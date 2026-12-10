@@ -5,6 +5,16 @@ import TrustGraph from './TrustGraph.jsx';
 
 const MARK = { figma: 'F', blender: 'B', unreal: 'U' };
 
+const operationNames = {
+  session: 'Проверка связи', tree: 'Чтение сцены', object_info: 'Проверка объекта',
+  actor_info: 'Проверка актора', asset_list: 'Чтение списка ресурсов', create: 'Создание объекта',
+  update: 'Обновление объекта', render: 'Рендер', export: 'Экспорт', select: 'Выделение',
+  info: 'Чтение документа', level: 'Работа с уровнем', pie: 'Работа в Play Mode',
+};
+function operationName(tool) {
+  return operationNames[String(tool).replace(/^(blender|ue|figma)_/, '')] || tool;
+}
+
 function Chip({ tone, children }) {
   return <span className={'sx-plug-chip' + (tone ? ' is-' + tone : '')}>{children}</span>;
 }
@@ -66,27 +76,49 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
   const [probe, setProbe] = useState({});
   const [conn, setConn] = useState({});
   const [error, setError] = useState('');
-  const timer = useRef(null);
+  const [project, setProject] = useState('');
+  const [activity, setActivity] = useState({});
+  const loading = useRef(false);
 
   const load = async (force) => {
-    setBusy('load'); setError('');
+    if (loading.current) return;
+    loading.current = true;
+    if (force) { setBusy('load'); setError(''); }
     try {
       setData(await invoke(force ? 'plugin_refresh' : 'plugin_state'));
       setPulse(await invoke('core_pulse'));
     } catch (e) { setError(String(e)); }
-    setBusy('');
+    loading.current = false;
+    if (force) setBusy('');
   };
 
   useEffect(() => { load(false); }, []);
   useEffect(() => {
-    timer.current = setInterval(() => { load(false); }, 9000);
-    return () => clearInterval(timer.current);
+    let mounted = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const next = await invoke('plugin_activity');
+        if (mounted) setActivity(next);
+      } catch {
+        if (mounted) setActivity({ unavailable: true });
+      } finally { pending = false; }
+    };
+    refresh();
+    const fast = setInterval(refresh, 1500);
+    const discovery = setInterval(() => load(false), 30000);
+    return () => { mounted = false; clearInterval(fast); clearInterval(discovery); };
   }, []);
 
   const open = async (id) => {
     setBusy(id); setError('');
     try {
-      const answer = await invoke('editor_connect', { editor: id, project: proj[id] || null });
+      if (id === 'figma') await invoke('figma_bridge_start');
+      const answer = id === 'figma'
+        ? await invoke('figma_bridge_status')
+        : await invoke('editor_connect', { editor: id, project: id === 'unreal' ? project.trim() || null : null });
       setConn((prev) => Object.assign({}, prev, { [id]: answer }));
       if (answer && answer.connected) setProbe((prev) => Object.assign({}, prev, { [id]: answer.data }));
     } catch (e) { setError(String(e)); }
@@ -106,7 +138,7 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
     load(false);
   };
 
-  const plugins = (data && data.plugins) || [];
+  const plugins = (data?.plugins || []).map(p => ({ ...p, ...activity[p.id] }));
   const root = (data && data.bridgeRoot) || '';
   const isLive = (p) => (p.id === 'figma' ? !!(figmaStatus && figmaStatus.plugin) : p.connected);
   const live = plugins.filter(isLive).length;
@@ -120,23 +152,15 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
   return (
     <section className="sx-plug-wrap">
       <header className="sx-plug-head">
-        <i className={'sx-plug-pulse' + (live ? '' : ' is-off')} />
         <div>
-          <div className="sx-plug-title">Плагины редакторов</div>
-          <div className="sx-plug-sub">
-            Пути установок не зашиты: ядро читает реестр Windows, каталоги программ и PATH.
-            Проверка коннектора — это ответ плагина, а не наличие файла.
-          </div>
+          <h3 className="sx-plug-title">Редакторы</h3>
+          <div className="sx-plug-sub">{data ? (activity.unavailable ? 'Статус связи недоступен' : 'На связи · ' + live + ' из ' + plugins.length) : 'Проверяем подключения…'}</div>
         </div>
         <span className="sx-plug-spacer" />
         <button className="sx-plug-btn is-primary" disabled={busy === 'load'} onClick={() => load(true)}>
           {busy === 'load' ? 'Ищу…' : 'Найти заново'}
         </button>
       </header>
-
-      <Pulse pulse={pulse} live={live} total={plugins.length} />
-
-      <TrustGraph />
 
       {error ? <div className="sx-plug-err">{error}</div> : null}
 
@@ -150,12 +174,50 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
           const present = files.filter((f) => f.present).length;
           const answer = probe[p.id];
           const info = p.relayInfo && p.relayInfo.body;
+          const figma = p.id === 'figma';
+          const unknown = figma ? !figmaStatus : !!activity.unavailable;
+          const sent = figma ? figmaStatus?.sent : p.activity?.sent;
+          const queued = figma ? figmaStatus?.queued : p.activity?.queued;
+          const last = figma ? figmaStatus?.lastTiming : p.activity?.last;
+          const multiple = !figma && p.sessions > 1;
+          const failed = conn[p.id]?.steps?.find(step => !step.ok);
+          const working = busy === p.id;
+          const status = unknown ? 'Статус недоступен' : !connected ? 'Нет связи' : 'На связи';
+          const action = unknown ? 'Ожидаем сведения о подключении'
+            : !connected ? (working ? 'Проверяем подключение…' : ({
+                figma: 'Откройте плагин в документе Figma', blender: 'Подключите Blender для работы со сценой',
+                unreal: 'Выберите проект для подключения',
+              }[p.id] || 'Ожидание подключения'))
+            : multiple ? 'Подключено сессий · ' + p.sessions
+            : sent ? 'Ожидаем ответ · ' + operationName(sent)
+            : queued ? 'В очереди · ' + operationName(queued) : 'Ожидание поручения';
           return (
             <article className="sx-plug-card" data-editor={p.id} key={p.id}>
               <div className="sx-plug-name">
                 <span className="sx-plug-mark">{MARK[p.id] || '?'}</span>
-                {p.name}
+                <h3>{p.name}</h3>
+                <span className={'sx-plug-connection' + (connected && !unknown ? ' online' : '')}>{status}</span>
               </div>
+              <div className="sx-plug-work" role="status">
+                <strong>{action}</strong>
+                {!unknown && connected && !multiple && last?.tool && <small>
+                  {last.ok === true ? 'Выполнено' : last.ok === false ? 'Ошибка' : 'Получен ответ'} · {operationName(last.tool)}
+                  {Number.isFinite(last.ms ?? last.executionAndReplyMs) && ' · ' + (last.ms ?? last.executionAndReplyMs) + ' мс'}
+                </small>}
+                {!connected && failed && <small>{failed.detail}</small>}
+                {answer?.timeout && <small>Редактор не ответил на проверку вовремя.</small>}
+              </div>
+              {!connected && p.id === 'unreal' && <label className="sx-plug-project">Проект Unreal
+                <input className="sx-plug-proj" placeholder="Путь к файлу .uproject" value={project} onChange={e => setProject(e.target.value)} />
+              </label>}
+              <div className="sx-plug-actions">
+                <button className="sx-plug-btn is-primary" disabled={!!busy || (!connected && !p.installed && !figma)}
+                  onClick={() => connected ? check(p.id) : open(p.id)}>
+                  {working ? 'Проверяем…' : connected ? 'Проверить связь' : 'Подключить'}
+                </button>
+              </div>
+              <details className="sx-plug-det sx-plug-diagnostics">
+                <summary>Подробнее о подключении</summary>
               <div className="sx-plug-chips">
                 <Chip tone={p.installed ? 'ok' : 'bad'}>{p.installed ? 'найден' : 'не найден'}</Chip>
                 <Chip tone={files.length && present === files.length ? 'ok' : 'bad'}>{present + '/' + files.length + ' файлов'}</Chip>
@@ -209,10 +271,6 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
                 </details>
               ) : null}
               <div className="sx-plug-actions">
-                <button className="sx-plug-btn is-primary" disabled={!!busy || !p.installed} onClick={() => open(p.id)}>
-                  {busy === p.id ? 'Подключаю…' : 'Подключить'}
-                </button>
-                <button className="sx-plug-btn" disabled={!!busy} onClick={() => check(p.id)}>Проверить</button>
                 {p.download ? <a className="sx-plug-btn" href={p.download} target="_blank" rel="noreferrer">Скачать</a> : null}
               </div>
               {conn[p.id] ? (
@@ -227,11 +285,17 @@ export default function PluginsPanel({ figmaStatus, figmaBridge }) {
               ) : null}
               {answer ? <pre className="sx-plug-probe">{JSON.stringify(answer, null, 2)}</pre> : null}
               {p.id === 'figma' && figmaBridge ? <div className="sx-plug-legacy">{figmaBridge}</div> : null}
+              </details>
             </article>
           );
         })}
       </div>
+      <details className="sx-plug-det">
+        <summary>Диагностика ядра и реле</summary>
+        <Pulse pulse={pulse} live={live} total={plugins.length} />
+        <TrustGraph />
       {root ? <div className="sx-plug-sub">Корень мостов: <span className="sx-plug-mono">{root}</span></div> : null}
+      </details>
     </section>
   );
 }

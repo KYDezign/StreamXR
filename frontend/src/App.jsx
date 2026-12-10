@@ -1446,11 +1446,8 @@ function FigmaBridgeCard() {
     confirmed: `Панель Figma подтвердила отрисовку отчёта${updatedAt ? ' за ' + updatedAt : ''}.${reportAge > 90000 ? ' Данные устарели.' : ''}`,
   })[panel.state];
   return (
-    <div className="conn">
-      <PluginsPanel figmaStatus={st} figmaBridge={      <div className="conn-head">
-        <span className={`dot ${st?.plugin ? 'ok' : ''}`}>Figma · нативный мост</span>
-        <em>{st?.plugin ? 'плагин отвечает' : 'плагин не отвечает'}</em>
-      </div>} />
+    <>
+      <PluginsPanel figmaStatus={st} figmaBridge={<>
       {startup?.available && <label><input type="checkbox" checked={startup.enabled} disabled={busy}
         onChange={async event => {
           setBusy(true);
@@ -1463,7 +1460,8 @@ function FigmaBridgeCard() {
       <div className="conn-row"><button onClick={start} disabled={busy}>{busy ? 'Проверяю…' : 'Проверить мост'}</button>
         <button disabled={busy || !st?.plugin} onClick={checkAction} title="Создать, изменить, перечитать и убрать учебный слой в оригинале Stream DS">Проверить действие</button></div>
       {proof && <p role="status">{proof}</p>}
-    </div>
+      </>} />
+    </>
   );
 }
 
@@ -1521,9 +1519,9 @@ function ConnectorsPanel() {
   if (!inTauri()) return <p>Подключение программ работает только в установленном приложении.</p>;
 
   return (
-    <div className="connectors">
-      <FilesPanel />
+    <div className="connectors editor-connections">
       <FigmaBridgeCard />
+      <FilesPanel />
       {CONNECTOR_DEFS.map((def) => {
         const st = info[def.id] || {};
         const target = cfg[def.id]?.target ?? def.target;
@@ -3774,11 +3772,14 @@ chatInFlight.current = true;
               onClick={() => {setSideTab('activity');openProject(p.id);}}><NavIcon name="folder" />{p.name}</button>)}
           </div>
           <div className="cat">
-            <div className="cat-head">Управление</div>
+            <div className="cat-head">Ядро</div>
             <button type="button" className={'item' + (sectionId === 'stream-core' ? ' active' : '')}
               onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
               <button type="button" className={'item' + (sectionId === 'ontology' ? ' active' : '')}
                 onClick={() => setSectionId('ontology')}><NavIcon name="book" /> Онтология ядра</button>
+          </div>
+          <div className="cat">
+            <div className="cat-head">Рабочая среда</div>
             {[
               ['Подключения', 'link', ['connectors', 'mcp', 'accounts', 'mentors']],
               ['Процессы', 'folder', ['workspace-builder', 'backlog', 'agent-map', 'control', 'screen', 'preview']],

@@ -6,6 +6,10 @@ export function localDay(clock) {
   return { start: +start, end: +end };
 }
 
+export function isToolReply(event) {
+  return event.kind === 'work_call_finish' || event.editorReadback === true;
+}
+
 export function dayActivity(events, start, end) {
   const buckets = [];
   const hour = 3600000;
@@ -17,7 +21,7 @@ export function dayActivity(events, start, end) {
     if (event.kind === 'request' && event.task) tasks.add(event.task);
     if (event.kind === 'verification' && event.status === 'verified') verified++;
     if (event.kind === 'practice_verified') practices++;
-    if (event.kind === 'work_call_finish') {
+    if (isToolReply(event)) {
       actions++;
       buckets[Math.floor((event.at-start)/hour)].count++;
     }

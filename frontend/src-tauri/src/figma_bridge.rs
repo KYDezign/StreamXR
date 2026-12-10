@@ -524,7 +524,7 @@ fn route(method: &str, path: &str, body: &str) -> String {
         let client = v.get("client").and_then(|x| x.as_str());
         if state.dispatched.get(&id).is_some_and(|owner| owner.is_none() || owner.as_deref() == client) {
             if let Some((tool, queued, Some(sent))) = state.timing.remove(&id) {
-                state.last_timing = Some(serde_json::json!({"tool":tool, "queueMs":sent.duration_since(queued).as_millis(),
+                state.last_timing = Some(serde_json::json!({"tool":tool, "ok":ok, "queueMs":sent.duration_since(queued).as_millis(),
                     "executionAndReplyMs":sent.elapsed().as_millis()}));
             }
             state.results.entry(id).or_insert_with(|| (ok, data.to_string()));
@@ -687,7 +687,7 @@ pub fn figma_bridge_status(expected_file: Option<String>) -> Result<serde_json::
         Some(name) => st().lock().unwrap().client_for_file(name, false).is_ok_and(|client| client.is_some()),
         None => plugin_alive(),
     };
-    let (running, queued, protocol, timing, watch, panel) = {
+    let (running, queued, sent, protocol, timing, watch, panel) = {
         let state = st().lock().unwrap();
         let live=|e:&&Editor|e.seen.elapsed()<Duration::from_secs(12);
         let editor=match expected_file.as_deref() {
@@ -695,13 +695,13 @@ pub fn figma_bridge_status(expected_file: Option<String>) -> Result<serde_json::
             None => state.files.get(&state.active_client).filter(live)
                 .or_else(||state.files.values().filter(live).max_by_key(|e|e.seen)),
         };
-        (state.started, state.queue.len(), state.plugin_protocol, state.last_timing.clone(), state.watch_status.clone(),editor.map(Editor::panel_report))
+        (state.started, state.queue.len(), state.timing.values().filter(|(_, _, sent)| sent.is_some()).map(|(tool, _, _)| tool).min().cloned(), state.plugin_protocol, state.last_timing.clone(), state.watch_status.clone(),editor.map(Editor::panel_report))
     };
     Ok(serde_json::json!({
         "running": running,
         "plugin": alive,
         "protocol": if alive { protocol } else { 0 },
-        "queued": queued,
+        "queued": queued, "sent": sent,
         "longPoll": true, "fileRouting": true, "lastTiming": timing, "watch":watch, "panel":panel,
         "bridgeVersion":BRIDGE_VERSION, "appVersion":env!("CARGO_PKG_VERSION"), "activityProtocol":1,
         "url": format!("http://localhost:{}", PORT)

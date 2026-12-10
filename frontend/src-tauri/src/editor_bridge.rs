@@ -399,7 +399,38 @@ fn launch_arguments(config: &Value, script: &Path) -> Vec<String> {
 }
 
 #[derive(Default)]
-struct Session { dedicated: bool, editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value>, tools: Vec<String> }
+struct Session { dedicated: bool, editor: String, last_seen: u64, queue: Vec<Value>, results: BTreeMap<String, Value>, tools: Vec<String>, in_flight: Vec<(String, String)>, last_receipt: Option<Value> }
+
+impl Session {
+    fn dispatch(&mut self) -> Vec<Value> {
+        let commands = std::mem::take(&mut self.queue);
+        for command in &commands {
+            if let (Some(id), Some(tool)) = (command["id"].as_str(), command["tool"].as_str()) {
+                if !id.starts_with("harvest-") {
+                    self.in_flight.push((id.to_owned(), tool.to_owned()));
+                }
+            }
+        }
+        self.last_seen = now_ms();
+        commands
+    }
+
+    fn receive(&mut self, id: String, payload: Value) {
+        self.last_seen = now_ms();
+        if let Some(index) = self.in_flight.iter().position(|(sent, _)| sent == &id) {
+            let (_, tool) = self.in_flight.remove(index);
+            self.last_receipt = Some(json!({"tool": tool, "ok": payload["ok"].as_bool(),
+                "at": self.last_seen, "ms": payload["ms"].as_u64()}));
+        }
+        self.results.insert(id, payload);
+    }
+
+    fn activity(&self) -> Value {
+        let queued = self.queue.iter().find(|q| q["id"].as_str().is_some_and(|id| !id.starts_with("harvest-")));
+        json!({"sent": self.in_flight.first().map(|(_, tool)| tool),
+            "queued": queued.and_then(|q| q["tool"].as_str()), "last": self.last_receipt})
+    }
+}
 
 fn sessions() -> &'static Mutex<BTreeMap<String, Session>> {
     static CELL: OnceLock<Mutex<BTreeMap<String, Session>>> = OnceLock::new();
@@ -487,7 +518,7 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
             json!({"session": id, "poll_interval": 1}).to_string()
         }
         ("GET", "/poll") => match store().get_mut(&sid) {
-            Some(s) if s.editor == editor => { let cmds: Vec<Value> = s.queue.drain(..).collect(); s.last_seen = now_ms(); json!({"commands": cmds}).to_string() }
+            Some(s) if s.editor == editor => { json!({"commands": s.dispatch()}).to_string() }
             _ => json!({"error": "неизвестная сессия"}).to_string(),
         },
         ("POST", "/result") => {
@@ -498,7 +529,7 @@ pub fn route(editor: &str, method: &str, path: &str, body: &str) -> String {
                 else { note_observation(editor,data); }
             }
             match store().get_mut(&sid) {
-                Some(s) if s.editor == editor && !id.is_empty() => { s.results.insert(id, payload.clone()); s.last_seen = now_ms(); json!({"accepted": true}).to_string() }
+                Some(s) if s.editor == editor && !id.is_empty() => { s.receive(id, payload.clone()); json!({"accepted": true}).to_string() }
                 _ => json!({"error": "неизвестная сессия"}).to_string(),
             }
         }
@@ -924,6 +955,26 @@ fn plugin_version(editor: &str, _root: &Path) -> String {
     }
 }
 
+fn live_plugin_state(id: &str) -> (usize, Value, Vec<String>) {
+    let guard = store();
+    let now = now_ms();
+    let live: Vec<_> = guard.values().filter(|s| s.editor == id && !s.dedicated
+        && now.saturating_sub(s.last_seen) < 30_000).collect();
+    let activity = match live.as_slice() { [one] => one.activity(), _ => Value::Null };
+    let reported: Vec<String> = live.iter().flat_map(|s| s.tools.iter().cloned()).collect();
+    (live.len(), activity, reported)
+}
+
+#[tauri::command]
+pub fn plugin_activity() -> Value {
+    let mut state = json!({});
+    for id in ["blender", "unreal"] {
+        let (sessions, activity, _) = live_plugin_state(id);
+        state[id] = json!({"sessions": sessions, "connected": sessions > 0, "activity": activity});
+    }
+    state
+}
+
 pub fn plugin_manifest() -> Value {
     let found = discover();
     let root = bridge_root();
@@ -941,11 +992,9 @@ pub fn plugin_manifest() -> Value {
                 "fingerprint": path.as_ref().map(|p| fingerprint(p)).unwrap_or_default(),
             })
         }).collect();
-        let sessions = store().values().filter(|s| s.editor == id).count();
+        let (sessions, activity, reported) = live_plugin_state(id);
         let expected: Vec<String> = e["tools"].as_array().cloned().unwrap_or_default()
             .iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect();
-        let reported: Vec<String> = store().values().filter(|s| s.editor == id)
-            .flat_map(|s| s.tools.clone()).collect();
         let tools_new: Vec<String> = reported.iter().filter(|t| !expected.contains(t)).cloned().collect();
         let tools_missing: Vec<String> = if reported.is_empty() { Vec::new() }
             else { expected.iter().filter(|t| !reported.contains(t)).cloned().collect() };
@@ -964,6 +1013,7 @@ pub fn plugin_manifest() -> Value {
             "relayAlive": ping(port),
             "relayInfo": relay_ping(port),
             "sessions": sessions,
+            "activity": activity,
             "connected": sessions > 0,
             "tools": e["tools"],
             "toolsReported": reported,
@@ -1432,6 +1482,23 @@ pub async fn editor_selftest(editor: String) -> Result<Value, String> {
 mod discover_tests {
     use super::{known_editors, launch_plan, matches_known, parse_uninstall, route, Found};
     use std::path::PathBuf;
+
+    #[test]
+    fn card_activity_follows_dispatch_and_matched_receipt() {
+        let mut session = super::Session::default();
+        session.queue.push(serde_json::json!({"id":"harvest-1","tool":"ue_session"}));
+        session.queue.push(serde_json::json!({"id":"step","tool":"ue_tree"}));
+        assert_eq!(session.activity()["queued"], "ue_tree");
+        assert_eq!(session.dispatch().len(), 2);
+        session.receive("harvest-1".into(), serde_json::json!({"ok":true}));
+        session.receive("unrelated".into(), serde_json::json!({"ok":true}));
+        assert_eq!(session.activity()["sent"], "ue_tree");
+        assert!(session.activity()["last"].is_null());
+        session.receive("step".into(), serde_json::json!({"ok":false,"ms":15}));
+        assert!(session.activity()["sent"].is_null());
+        assert_eq!(session.activity()["last"]["ok"], false);
+        assert_eq!(session.activity()["last"]["tool"], "ue_tree");
+    }
 
     #[test]
     fn known_names_resolve_to_editors() {

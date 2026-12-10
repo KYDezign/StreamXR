@@ -100,3 +100,24 @@
 .sx-plug-steps li.is-ok { border-color:rgba(52,211,153,.3); }
 .sx-plug-steps li.is-bad { border-color:rgba(248,113,113,.35); color:#fecaca; }
 .sx-plug-steps li span:first-child { font-weight:600; }
+.sx-plug-title, .sx-plug-name h3 { margin:0; font-size:inherit; }
+.sx-plug-title { font-size:1.15rem; }
+.sx-plug-name { flex-wrap:wrap; }
+.sx-plug-connection { margin-inline-start:auto; font-size:.78rem; font-weight:500; }
+.sx-plug-work { display:grid; gap:.3rem; margin:1rem 0; overflow-wrap:anywhere; }
+.sx-plug-work strong { font-size:.95rem; font-weight:550; }
+.sx-plug-work small, .sx-plug-project { color:var(--pl-dim); }
+.sx-plug-project { display:block; font-size:.8rem; }
+.sx-plug-grid { align-items:start; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.sx-plug-wrap :focus-visible { outline:2px solid var(--figma-color-focus); outline-offset:2px; }
+:root:not([data-theme=light]) .sx-plug-wrap { --pl-card:var(--figma-material-workspace-bottom,#171f2a); --pl-line:var(--figma-material-glass-edge); --pl-ink:var(--figma-color-primary-text); --pl-dim:var(--figma-color-secondary-text); --pl-cyan:#95c9fd; }
+:root:not([data-theme=light]) .sx-plug-head { background:none; padding:0; border:0; }
+:root:not([data-theme=light]) .sx-plug-card { border-radius:10px; }
+:root:not([data-theme=light]) .sx-plug-card::before { display:none; }
+:root:not([data-theme=light]) .sx-plug-btn.is-primary { background:var(--figma-color-action,#1769b6); color:var(--figma-color-action-ink,white); border-radius:6px; }
+:root:not([data-theme=light]) .sx-plug-connection { color:var(--pl-dim); }
+:root:not([data-theme=light]) .sx-plug-connection.online { color:var(--pl-ok); }
+
+.section .connectors.editor-connections {max-width:none;width:100%;min-width:0;}
+.editor-connections > .sx-plug-wrap {margin-bottom:8px;}
+.sx-plug-head .sx-plug-title {margin:0;font-size:1.05rem;}

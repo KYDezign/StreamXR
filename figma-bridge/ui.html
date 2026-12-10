@@ -33,6 +33,7 @@
   header strong { display:flex; align-items:center; gap:8px; letter-spacing:.03em; }
   .mark { width:20px; height:20px; display:grid; grid-template-columns:repeat(3,1fr); gap:1.5px; }
   .mark i { background:var(--tile); border-radius:1.5px; }
+  #status[data-ready=true] { color:#8bddb3; }
   #status { font-size:11px; color:var(--figma-color-primary-text); }
   p { margin:5px 0; overflow-wrap:anywhere; }
   #document { font-weight:600; }
@@ -61,7 +62,7 @@
 <p id="document"></p>
 <p id="details">Запустите поручение в СТРИМе. Мост подключится автоматически.</p>
 <section class="panel" aria-label="Действие в редакторе"><div class="meta" id="phase">Ход работы</div><div id="operation" aria-live="polite">Ожидание поручения</div><p class="meta" id="location"></p><div class="controls"><label><input id="follow" type="checkbox" checked disabled> Следовать за слоем</label><button id="layer" disabled>Показать слой</button></div></section>
-<section class="activity" aria-label="Фоновая работа СТРИМа"><details id="backgroundDetails"><summary>Фоновое обучение <span id="freshness">Ожидание связи</span></summary><div id="laneNotes"></div></details><div id="lanes" aria-label="Состояние участников"></div></section>
+<section class="activity" aria-label="Фоновая работа СТРИМа"><details id="backgroundDetails"><summary>Фоновое обучение <span id="freshness">Ожидание связи</span></summary><div id="lanes" aria-label="Состояние участников"></div><div id="laneNotes"></div></details></section>
 <details id="examSteps" hidden><summary>Шаги учебной попытки</summary><ol></ol></details>
 <details id="study"><summary>Исследование дизайна</summary>
 <form id="studyForm"><p><input name="query" aria-label="Тема поиска" placeholder="Например, atomic design"><button value="search">Искать в Community</button></p>
@@ -80,7 +81,7 @@ document.querySelector('#backgroundDetails').ontoggle=resizePanel;
 document.querySelector('#studyForm').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const kind=e.submitter?.value || 'search';parent.postMessage({pluginMessage:{study:{...data,kind,topic:kind==='search'?data.query:data.topic}}},'*');};
 const base = 'http://localhost:8765';
 // This is the version of the loaded iframe, independent of the plugin controller.
-const UI_RELEASE = '0.14.0';
+const UI_RELEASE = '0.14.1';
 const status = document.querySelector('#status');
 const details = document.querySelector('#details');
 const documentLabel = document.querySelector('#document');

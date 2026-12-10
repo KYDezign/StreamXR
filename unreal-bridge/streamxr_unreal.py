@@ -11,9 +11,10 @@ import unreal
 if "disconnect" in globals():
     disconnect()
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 EDITOR = "unreal"
-STATE = {"session": None, "handle": None, "count": 0, "last": "", "next_poll": 0.0, "shutdown": None}
+STATE = {"session": None, "handle": None, "count": 0, "last": "", "next_poll": 0.0, "shutdown": None,
+         "link_ok": False, "last_ok": None, "current": "", "menu": False, "menu_attempted": False}
 
 EAL = unreal.EditorActorSubsystem()
 EAS = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -360,20 +361,61 @@ WRITE_TOOLS = {"ue_spawn", "ue_update", "ue_delete", "ue_asset_import", "ue_mate
                "ue_level", "ue_sequence", "ue_render", "ue_lighting", "ue_pie", "ue_select"}
 
 
+MENU_PATH = "LevelEditor.MainMenu.Tools"
+MENU_SECTION = "StreamXR"
+MENU_ENTRY = "StreamXRBridgeStatus"
+
+
+def status_text():
+    online = STATE["session"] and STATE["link_ok"]
+    lines = ["На связи" if online else "Нет связи"]
+    if online:
+        lines.append(STATE["current"] or "Ожидание поручения")
+    if STATE["last_ok"] is not None:
+        lines.append(("Выполнено" if STATE["last_ok"] else "Ошибка") + " · " + STATE["last"])
+    return "\n".join(lines)
+
+
+def show_status():
+    unreal.EditorDialog.show_message("СТРИМ · Unreal Engine", status_text(), unreal.AppMsgType.OK)
+
+
+def register_status_menu():
+    menus = unreal.ToolMenus.get()
+    menu = menus.extend_menu(MENU_PATH)
+    entry = unreal.ToolMenuEntry(name=MENU_ENTRY, type=unreal.MultiBlockType.MENU_ENTRY)
+    entry.set_label("СТРИМ · состояние")
+    entry.set_tool_tip("Связь с ядром и последний ответ редактора")
+    entry.set_string_command(unreal.ToolMenuStringCommandType.PYTHON, "",
+                             "import streamxr_unreal; streamxr_unreal.show_status()")
+    menu.add_menu_entry(MENU_SECTION, entry)
+    STATE["menu"] = True
+    menus.refresh_all_widgets()
+
+
 def tick(delta):
     now = time.monotonic()
     if now < STATE["next_poll"]:
         return
     STATE["next_poll"] = now + (0.5 if STATE["session"] else 3.0)
     try:
+        if not STATE["menu_attempted"]:
+            STATE["menu_attempted"] = True
+            try:
+                register_status_menu()
+            except Exception as exc:
+                unreal.log_warning("StreamXR status menu: " + str(exc))
         if not STATE["session"]:
             if read_token():
                 connect()
             return
         post("/heartbeat", {"session": STATE["session"], "editor": EDITOR, "busy": False})
         batch = get("/poll?session=" + STATE["session"])
+        STATE["link_ok"] = True
         for command in batch.get("commands") or []:
             tool = command.get("tool")
+            visible = not str(command.get("id", "")).startswith("harvest-")
+            STATE["current"] = str(tool) if visible else ""
             started = time.time()
             try:
                 if tool not in TOOLS:
@@ -387,12 +429,14 @@ def tick(delta):
             result.update(session=STATE["session"], id=command["id"], ms=int((time.time()-started)*1000))
             post("/result", result)
             STATE["count"] += 1
-            STATE["last"] = tool
+            if visible:
+                STATE.update(last=tool, last_ok=result["ok"])
+            STATE["current"] = ""
     except (OSError, ValueError, http.client.HTTPException) as exc:
         if isinstance(exc, RelayRejected):
             STATE["session"] = None
         STATE["next_poll"] = now + 3.0
-        STATE["last"] = str(exc)[:120]
+        STATE.update(link_ok=False, current="")
 
 
 def start_autoconnect():
@@ -410,7 +454,7 @@ def connect():
                                 "project": info["project"], "tools": sorted(TOOLS)})
         if not reply.get("session"):
             raise ConnectionError("СТРИМ не вернул идентификатор сессии")
-        STATE["session"] = reply["session"]
+        STATE.update(session=reply["session"], last="", last_ok=None, link_ok=True)
         unreal.log("StreamXR Bridge connected: " + info["project"])
     return STATE["session"]
 
@@ -421,13 +465,17 @@ def _on_shutdown():
 
 
 def disconnect():
+    if STATE["menu"]:
+        menus = unreal.ToolMenus.get()
+        menus.remove_entry(MENU_PATH, MENU_SECTION, MENU_ENTRY)
+        STATE["menu"] = False
     if STATE["shutdown"] is not None:
         unreal.unregister_python_shutdown_callback(STATE["shutdown"])
         STATE["shutdown"] = None
     if STATE["handle"] is not None:
         unreal.unregister_slate_post_tick_callback(STATE["handle"])
     session = STATE["session"]
-    STATE.update(handle=None, session=None, next_poll=0.0, count=0, last="")
+    STATE.update(handle=None, session=None, next_poll=0.0, count=0, last="", last_ok=None, current="", link_ok=False, menu_attempted=False)
     if session:
         try:
             post("/disconnect", {"session": session})

@@ -14,3 +14,12 @@ test('local midnight boundaries and distinct activity measures', () => {
   assert.deepEqual([d.tasks,d.actions,d.verified,d.practices],[1,1,1,1]);
   assert.equal(d.buckets.find(b=>b.at===at).count,1);
 });
+
+test('one saved-scene reply also counts as a practice check', () => {
+  const events = [{at:5, kind:'practice_verified', editorReadback:true}, {at:6, kind:'exec'}];
+  const day = dayActivity(events, 0, 3600000);
+  assert.equal(day.actions, 1);
+  assert.equal(day.practices, 1);
+  assert.equal(day.buckets[0].count, 1);
+  assert.equal(day.verified, 0);
+});

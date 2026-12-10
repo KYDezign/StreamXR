@@ -9,7 +9,7 @@ from pathlib import Path
 from check_core_chat_package import WebView, wait
 
 
-def check(program, drawing, output, vision_model):
+def check(program, drawing, output, vision_model, blender_access=False):
     run = Path(tempfile.mkdtemp(prefix="drawing-", dir=output))
     project = run / "project"
     project.mkdir()
@@ -21,10 +21,25 @@ def check(program, drawing, output, vision_model):
             print(json.dumps(event, ensure_ascii=False), file=log)
         print(step, value, flush=True)
 
+    if blender_access:
+        policy = run / "data/stream-core/core/capabilities.json"
+        policy.parent.mkdir(parents=True, exist_ok=True)
+        template = Path(__file__).resolve().parents[1] / "core/capabilities.json"
+        registry = json.loads(template.read_text(encoding="utf-8"))
+        actor = next(row for row in registry["actors"] if row["id"] == "app-agent")
+        for cap in ("blender.read", "blender.write.scoped"):
+            if cap not in actor["grants"]:
+                actor["grants"].append(cap)
+        staged = policy.with_suffix(".tmp")
+        staged.write_text(json.dumps(registry, ensure_ascii=False), encoding="utf-8")
+        staged.replace(policy)
+        record("isolated_blender_access", True)
+
     ui = WebView(str(program), run)
     try:
         wait("native bridge", lambda: ui.js("!!window.__TAURI_INTERNALS__?.invoke"))
         record("version", ui.native("app_version"))
+
         ui.native("fs_root_add", path=str(project), write=True)
         settings = {
             "streamxr.projects": [{"id": "drawing", "name": "Проверка чертежа", "path": str(project)}],
@@ -51,12 +66,23 @@ def check(program, drawing, output, vision_model):
         ui.click(button)
 
         def wait_card(text):
+            previous = None
             def state():
+                nonlocal previous
                 error = ui.js("document.querySelector('.drawing-result [role=alert]')?.innerText")
                 if error:
                     raise RuntimeError(error)
-                return text in (ui.js("document.querySelector('.drawing-result')?.innerText") or "")
-            wait(text, state, 180)
+                card = ui.js("document.querySelector('.drawing-result')?.innerText") or ""
+                if card != previous:
+                    previous = card
+                    record("card_state", card[:250] if card else ui.js("document.querySelector('main')?.innerText.slice(-450)"))
+                return text in card
+            try:
+                wait(text, state, 180)
+            except RuntimeError:
+                record("visible_card", ui.js("document.querySelector('.drawing-result')?.innerText || document.querySelector('main')?.innerText.slice(-1400)"))
+                (run / "failure.png").write_bytes(base64.b64decode(ui.call("Page.captureScreenshot", format="png")["data"]))
+                raise
 
         wait_card("Подтвердить размеры")
         wait_card("80 × 40 × 20")
@@ -89,6 +115,19 @@ def check(program, drawing, output, vision_model):
         ui.js("""document.querySelector('button[aria-label="Открыть чат проекта"]')?.click()""")
         wait_card("Открыть в Blender")
         record("restored", True)
+        def click_label(label):
+            return ui.js("(()=>{const button=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="
+                         + json.dumps(label) + ");if(!button)return false;button.click();return true})()")
+
+        wait("core navigation", lambda: click_label("Ядро и обучение"))
+        wait("actual saved-scene receipt", lambda: ui.js("document.querySelector('.ldash-latest strong')?.textContent.includes('80.00')"))
+        replies = ui.js("Number(document.querySelectorAll('.ldash-day-metrics dd')[1].textContent)")
+        if replies < 1:
+            raise RuntimeError("Dashboard omitted the saved-scene reply")
+        wait("receipt link", lambda: click_label("Открыть результат"))
+        wait("artifact in journal", lambda: ui.js("document.querySelector('.ldash-event[open]')?.innerText.includes("
+             + json.dumps(scenes[0].name) + ")"))
+        record("dashboard_receipt", {"file": scenes[0].name, "repliesToday": replies})
         print(run)
     except Exception as error:
         record("error", str(error))
@@ -102,5 +141,6 @@ if __name__ == "__main__":
     for name in ("program", "drawing", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--vision-model")
+    parser.add_argument("--blender-access", action="store_true", help="Grant the test actor scoped Blender access in the new disposable profile")
     args = parser.parse_args()
-    check(args.program.resolve(), args.drawing.resolve(), args.output.resolve(), args.vision_model)
+    check(args.program.resolve(), args.drawing.resolve(), args.output.resolve(), args.vision_model, args.blender_access)

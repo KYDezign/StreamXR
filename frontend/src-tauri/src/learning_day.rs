@@ -54,8 +54,13 @@ fn observation(event: &Value, start: u64, end: u64) -> Option<Value> {
             .or(event["worker"].as_str())
             .or(event["model"].as_str())
     };
+    let readback = kind == "practice_verified" && event["status"] == "ok"
+        && event["tool"] == "blender_object_info" && event["artifact"].as_str().is_some_and(|s| !s.is_empty())
+        && event["actualMm"].as_array().is_some_and(|v| v.len() == 3 && v.iter().all(Value::is_number));
     let source = if external {
         brief(&event["source"], 400)
+    } else if readback {
+        brief(&event["artifact"], 400)
     } else {
         brief(&event["target"]["path"], 400).or_else(|| brief(&event["editorProject"], 400))
     };
@@ -67,7 +72,7 @@ fn observation(event: &Value, start: u64, end: u64) -> Option<Value> {
     Some(
         json!({"at":at, "id":event["eventId"], "kind":kind, "task":event["taskId"], "label":label,
         "actor":actor, "status":brief(&event["status"],40), "stage":brief(&event["stage"],40),
-        "author":brief(&event["author"],80), "source":source, "detail":detail, "call":event["callId"]}),
+        "author":brief(&event["author"],80), "source":source, "detail":detail, "call":event["callId"], "editorReadback":readback}),
     )
 }
 
@@ -136,6 +141,17 @@ pub async fn learning_dashboard_day(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn a_saved_scene_readback_identifies_the_tool_reply_and_file() {
+        let mut event = json!({"type":"practice_verified", "t":130, "status":"ok",
+            "tool":"blender_object_info", "artifact":"Block.blend", "actualMm":[80,40,20]});
+        let row = observation(&event, 100, 200).unwrap();
+        assert_eq!(row["editorReadback"], true);
+        assert_eq!(row["source"], "Block.blend");
+        event["actualMm"] = json!([]);
+        assert_eq!(observation(&event, 100, 200).unwrap()["editorReadback"], false);
+    }
 
     #[test]
     fn midnight_and_appends_do_not_duplicate_or_lose_a_partial_event() {

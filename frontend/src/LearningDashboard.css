@@ -79,3 +79,9 @@ body:has(.ldash:not(.embedded)) {margin:0;background:var(--ds-backdrop);overflow
 .ldash-event[open] summary span {white-space:normal;overflow-wrap:anywhere;}
 .ldash-event[open] p {overflow-wrap:anywhere;}
 @media(max-width:680px){.ldash-day-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}.ldash-filters{align-items:flex-start;}}
+
+.ldash-hour-chart {margin:18px 0 0; border-top:1px solid var(--ds-line); padding-top:14px;}
+.ldash-hour-chart figcaption {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;}
+.ldash-hour-chart figcaption strong {font-size:14px;}
+.ldash-hour-chart .ldash-hours {margin:6px 0 0;}
+:root:not([data-theme=light]) .ldash-latest {border:0; border-inline-start:3px solid var(--ld-teal);padding:8px 12px;margin-top:18px;background:var(--figma-color-field);}
