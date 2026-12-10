@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from check_core_chat_package import WebView, wait
 
 
-def check(program, root):
+def check(program, root, in_flight=False):
     ui = WebView(str(program), root)
     try:
         wait("sidebar", lambda: ui.js("!!document.querySelector('.ds-nav')"))
@@ -74,6 +74,38 @@ def check(program, root):
         chat = next(x for x in ui.native("sx_chat_sessions") if x["session"] == row["origin"]["session"])
         assert any(m["id"] == row["origin"]["message"] and m["role"] == "user" for m in chat["rows"])
         print(ui.native("app_version"), "same-name isolation, explicit target, project rename, journal origin and chat message verified")
+        if in_flight:
+            import uuid
+            proof = "STREAM-" + uuid.uuid4().hex
+            file = Path(projects[1]["path"]) / "readme.txt"
+            file.write_text(proof, encoding="utf8")
+            (Path(projects[0]["path"]) / file.name).write_text("OTHER-PROJECT", encoding="utf8")
+            assert proof in ui.native("fs_call", tool="fs_read", arguments={"path":file.as_posix()})
+            question = f"Прочитай локально без интернета файл «{file.as_posix()}» инструментом files.fs_read. Верни строку, записанную в файле."
+            raw = submit(projectId="second", request=question)["result"]["content"][0]["text"]
+            job = re.search(r"[0-9a-f]{32}", raw).group()
+            def task_trace(project):
+                return ui.native("sx_execution_trace",project=project["name"],projectId=str(project["id"]),projectPath=project["path"])["runs"]
+            run = wait("started in source project", lambda: next((r for r in task_trace(projects[1]) if r.get("job")==job), None), 60)
+            print("Active project, job and turn", run["projectId"], job, run["turn"], flush=True)
+            receipt_path = bridge / "results" / (job + ".json")
+            assert not receipt_path.exists(), "The job finished before the project switch"
+            ui.js('[...document.querySelectorAll("nav.ds-nav button.item")].find(e=>e.textContent.trim()==="Деталь").click()')
+            wait("other project open", lambda: ui.js("document.querySelector('.ds-chat-head strong')?.textContent === 'Деталь'"))
+            assert not receipt_path.exists(), "The switch did not overlap execution"
+            print("Other project visible while the receipt is pending", flush=True)
+            receipt = wait("original project result", lambda: json.loads(receipt_path.read_bytes()) if receipt_path.exists() else None, 240)
+            assert receipt["projectId"] == "second" and receipt["turnId"] == run["turn"] and receipt["status"] == "answered", receipt
+            if proof not in receipt["summary"]:
+                events = ui.native("journal_read", limit=500)
+                print("Execution evidence", [(e.get("tool"), str(e.get("result",""))[:400]) for e in events
+                      if e.get("taskId")==run["turn"] and e.get("type") in ("exec","work_call_finish")], flush=True)
+            assert proof in receipt["summary"] and "OTHER-PROJECT" not in receipt["summary"], receipt
+            assert all(r["turn"] != run["turn"] for r in task_trace(projects[0]))
+            sessions = ui.native("sx_chat_sessions")
+            assert any(s["session"] == run["origin"]["session"] and any(m.get("role")=="assistant" and proof in m.get("content","") for m in s["rows"]) for s in sessions)
+            assert not any(proof in str(s["rows"]) for s in sessions if s["session"] != run["origin"]["session"])
+            print("In-flight switch verified", job, run["turn"], run["origin"]["session"], flush=True)
     finally:
         ui.close()
 
@@ -81,6 +113,7 @@ def check(program, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("program", type=Path)
+    parser.add_argument("--in-flight", action="store_true")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="streamxr-project-job-", ignore_cleanup_errors=True) as directory:
-        check(args.program.resolve(strict=True), Path(directory))
+        check(args.program.resolve(strict=True), Path(directory), args.in_flight)

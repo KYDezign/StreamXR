@@ -47,7 +47,7 @@ import { backlogCall, createProjectBacklog, enqueueBacklogTask, readCurrentAppro
 import { findTasks, mapOf, requestedTaskCard, setStatus, stateOf, summary } from './backlogOps';
 import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
-import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, recordMentorTrial, startMentorCascade } from './mentorFlow';
+import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, mentorTrialOrigin, recordMentorTrial, startMentorCascade } from './mentorFlow';
 import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
 import { live } from './liveStatus';
 import { checkFigmaAction, atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
@@ -3612,7 +3612,9 @@ chatInFlight.current = true;
         if (mcpJob && message.role === 'tool') steps.push(maskHistoryText('tool', message.content));
       } });
       if ((provider === 'ollama' || provider === 'local') && !/без облака|локально|без интернета|без внешн/iu.test(content)
-          && result.mentorBlocker && startMentorCascade({ ...result.mentorBlocker, projectId: project?.id }, model)) {
+          && result.mentorBlocker && startMentorCascade(result.mentorBlocker, model, {
+            projectId: workScope.projectId, projectPath: workScope.projectPath, origin,
+          })) {
         const blocker = result.mentorBlocker;
         if (blocker.workKey) mentorResume.current = { key, workKey: blocker.workKey, turnId: blocker.turnId, model, payload };
         append(key, { role: 'system', content: 'Обратился за советом. Ход проверки и ответы — в «Наставниках».' });
@@ -3641,6 +3643,8 @@ chatInFlight.current = true;
     if (!scope || !pick || scope.key !== chatKey || scope.turnId !== pick.turnId
         || scope.model !== model || (provider !== 'ollama' && provider !== 'local')
         || !configured || installingUpdate.current || chatInFlight.current || mcpPolling.current || scope.lastTried === pick.id) return;
+    const origin = mentorTrialOrigin(pick, { ...workScope, model, session: chatKey });
+    if (!origin) return;
     scope.lastTried = pick.id;
     runningSession.current = scope.key;
     chatInFlight.current = true;
@@ -3648,7 +3652,7 @@ chatInFlight.current = true;
     let result;
     try {
       result = await agent.run({ payload: [...scope.payload, { role: 'user', content: 'продолжай' }],
-        text: 'продолжай', mentorTrial: { key: scope.workKey, advice: pick.reply },
+        text: 'продолжай', origin, mentorTrial: { key: scope.workKey, advice: pick.reply },
         append: message => append(scope.key, message) });
     } catch { result = { status: 'error' }; }
     finally {

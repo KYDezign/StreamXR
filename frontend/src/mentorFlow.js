@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { sanitizeRequest } from './pipeline';
+import { sanitizeRequest } from './pipeline.js';
 
 const KEY = 'streamxr.mentor';
 const ORDER = ['GigaChat', 'Qwen', 'Codex'];
@@ -16,7 +16,7 @@ export function saveMentor(state) {
   window.dispatchEvent(new Event('streamxr-mentor'));
 }
 
-export function startMentorCascade(blocker, model) {
+export function startMentorCascade(blocker, model, source) {
   const state = mentorState();
   if (state.mode !== 'auto' || ['waiting', 'candidate'].includes(state.cascade?.status) || !blocker?.turnId) return false;
   if (state.cascade?.id === blocker.turnId) return false;
@@ -31,7 +31,7 @@ export function startMentorCascade(blocker, model) {
   const trace = toolKeys.length ? ' Не пройдены проверки: ' + toolKeys.join(', ') + '.' : '';
   const question = labels[blocker.reason] + trace
     + ' Предложи один следующий шаг и независимую проверку. Если данных недостаточно, прямо скажи об этом.';
-  saveMentor({ ...state, cascade: { id: blocker.turnId, model, question, reason: blocker.reason, signature, status: 'waiting', index: 0, attempts: [] } });
+  saveMentor({ ...state, cascade: { id: blocker.turnId, model, source, question, reason: blocker.reason, signature, status: 'waiting', index: 0, attempts: [] } });
   return true;
 }
 
@@ -100,7 +100,15 @@ function withDeadline(promise, ms) {
 export function mentorCandidate() {
   const s = mentorState();
   if (s.mode !== 'auto' || s.cascade?.status !== 'candidate') return null;
-  return { ...s.cascade.attempts.at(-1), turnId: s.cascade.id };
+  return { ...s.cascade.attempts.at(-1), turnId: s.cascade.id, source: s.cascade.source };
+}
+
+export function mentorTrialOrigin(pick, current) {
+  const source = pick?.source;
+  if (!source?.origin?.message || !pick.id || !pick.turnId || source.origin.session !== current.session
+      || source.projectId !== current.projectId || source.projectPath !== current.projectPath) return null;
+  return { ...source.origin, delegation: { parentTurnId: pick.turnId, attemptId: pick.id,
+    mentor: pick.target, mentorModel: pick.model || null, executorModel: current.model } };
 }
 
 export async function recordMentorTrial(id, attemptId, result) {
@@ -117,6 +125,7 @@ export async function recordMentorTrial(id, attemptId, result) {
   if (!failure) await invoke('sx_decision_log', { entry: {
     kind: 'mentor_trial', t: Date.now(), turnId: chain.id, mentor: row.target, model: row.model,
     verified, blocker: chain.reason, signature: chain.signature || null,
+    attemptId, projectId: chain.source?.projectId, origin: chain.source?.origin, executorModel: chain.model,
     reused: row.via === 'memory', evidenceTurnId: result?.turnId || null,
     ...(verified ? { advice: sanitizeRequest(row.reply).clean.slice(0, 1000) } : {}),
   } }).catch(console.warn);

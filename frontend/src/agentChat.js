@@ -779,6 +779,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       } catch (error) { resumeError = String(error); }
     }
     if (mentorTrial && (!request.resumed || currentWork?.receipt.key !== mentorTrial.key)) {
+      await log(turnId, 'request', { ...context, text: sanitizeRequest(text).clean }, true);
       append({ role: "assistant", turnStatus: "interrupted", content: "Согласованный план изменился. Совет сохранён в «Наставниках».", turnId });
       return;
     }

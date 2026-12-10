@@ -867,7 +867,7 @@ pub async fn sx_execution_trace(app: tauri::AppHandle, project: String, project_
         let journal = crate::journal_read(app, Some(4000))?;
         let mut runs = recent_trace(&journal, &project, project_id.as_deref(), project_path.as_deref(), exclude_turn.as_deref());
         if !runs.is_empty() && dir.is_dir() {
-            let latest: BTreeSet<String> = runs.iter().filter_map(|r| r["turn"].as_str().map(str::to_owned)).collect();
+            let mut latest: BTreeSet<String> = runs.iter().filter_map(|r| r["turn"].as_str().map(str::to_owned)).collect();
             let mut entries = std::fs::read_dir(dir).map_err(|e| e.to_string())?
                 .filter_map(Result::ok).filter_map(|e| {
                     let meta = e.metadata().ok()?;
@@ -882,9 +882,10 @@ pub async fn sx_execution_trace(app: tauri::AppHandle, project: String, project_
                 if let Some(id) = project_id_text(&job["projectId"]) {
                     if project_id.as_deref().is_some_and(|wanted| wanted != id) { continue; }
                 } else if job["project"] != project { continue; }
-                if let Some(row) = runs.iter_mut().find(|r| r["turn"] == turn && r["job"].is_null()) {
+                if let Some(row) = runs.iter_mut().find(|r| r["turn"] == turn && (r["job"].is_null() || r["job"] == job["id"])) {
                     row["job"] = job["id"].clone();
                     row["result"] = job["status"].clone();
+                    latest.remove(turn);
                 }
             }
         }
@@ -904,6 +905,21 @@ mod execution_trace_tests {
         assert!(matches_job_project(&json!({"project":"Деталь","projectId":{}}), "Деталь", &view).is_err());
         let unique = json!({"projectId":"a","projects":[{"id":"a","name":"Деталь"}]});
         assert_eq!(matches_job_project(&json!({"project":"деталь"}), "Деталь", &unique), Ok(true));
+    }
+
+    #[test]
+    fn active_mcp_job_and_mentor_continuation_have_distinct_owners() {
+        let mut request = json!({"type":"request","project":"P","taskId":"original",
+            "origin":{"channel":"mcp","reference":"job","message":"m","session":"s"}});
+        let mut events = vec![request.clone()];
+        request["taskId"] = json!("continuation");
+        request["origin"]["delegation"] = json!({"parentTurnId":"original","attemptId":"advice"});
+        events.push(request);
+        let runs = recent_trace(&events, "P", None, None, None);
+        assert_eq!(runs[1]["job"], "job");
+        assert_eq!(runs[1]["result"], "running");
+        assert!(runs[0]["job"].is_null());
+        assert_eq!(runs[0]["origin"]["delegation"]["parentTurnId"], "original");
     }
 
     #[test]
@@ -977,7 +993,10 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
         }).take(48).collect();
         steps.reverse();
         let checkpoint = events.iter().rev().find(|e| e["type"] == "checkpoint").and_then(|e| e["status"].as_str());
-        runs.push(json!({"turn":turn,"job":null,"task":request["text"].as_str().unwrap_or("").lines().next(),
+        let origin = &request["origin"];
+        let job = origin["reference"].as_str().filter(|id| !id.is_empty()
+            && origin["channel"] == "mcp" && origin["delegation"].is_null());
+        runs.push(json!({"turn":turn,"job":job,"task":request["text"].as_str().unwrap_or("").lines().next(),
             "steps":steps,"origin":request["origin"],"projectId":request["projectId"],"result":checkpoint.unwrap_or("running"),"checkpoint":checkpoint}));
         if runs.len() == 6 { break; }
     }
