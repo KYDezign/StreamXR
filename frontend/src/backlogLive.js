@@ -81,7 +81,7 @@ export async function readApprovedProgress(receipt, root) {
   const byId = mapOf(db);
   return (receipt.tasks || []).map(({ id, title }) => ({ id, title: byId[id]?.title || title, zone: byId[id]?.zone, note: byId[id]?.note, priority: byId[id]?.pri,
     status: byId[id]?.status || 'missing', deps: byId[id]?.deps || [],
-    waiting: (byId[id]?.deps || []).filter((dep) => byId[dep]?.status !== 'done'), evidence: byId[id]?.evidence || '',
+    waiting: (byId[id]?.deps || []).filter((dep) => byId[dep]?.status !== 'done'), evidence: byId[id]?.evidence || '', verification: byId[id]?.verification,
   }));
 }
 
@@ -312,15 +312,23 @@ export async function backlogCall(tool, a, projectPath, verification, expected) 
       const id = String(args.id);
       if (args.status === 'done' && db.execution?.next?.includes(id) && db.execution.current !== id)
         throw new Error('Дождитесь очереди задачи. Сначала проверьте текущую карточку.');
-      const ordered = (db.approvedWork || []).filter(plan => plan.ordered && plan.tasks.some(t => t.id === id));
-      if (ordered.length && args.status === 'done') {
+      const editorReceipt = verification?.source === 'unreal_receipt';
+      const approvals = (db.approvedWork || []).filter(plan => (plan.ordered || editorReceipt) && plan.tasks.some(t => t.id === id));
+      if ((approvals.length || editorReceipt) && args.status === 'done') {
         if (!verification || verification.id !== id || !verification.turn
-            || !ordered.some(plan => plan.key === verification.key && plan.key === db.execution?.approvedKey)
+            || !approvals.some(plan => plan.key === verification.key && plan.key === db.execution?.approvedKey)
             || verification.evidence !== evidence || !verification.criterion || db.execution?.current !== id)
           throw new Error('Нужно подтверждение текущего шага по его критерию. Проверь результат инструментом.');
       }
+      if (editorReceipt) {
+        const tasks = mapOf(db);
+        const task = tasks[id];
+        if (task?.title !== verification.title || task?.note !== verification.note ||
+            !['doing', 'todo'].includes(task.status) || task.deps.some(dep => tasks[dep]?.status !== 'done'))
+          throw new Error('Шаг изменился после получения ответа редактора.');
+      }
       const result = setStatus(db, id, String(args.status), args.why, by, false, evidence);
-      if (ordered.length && args.status === 'done') mapOf(db)[id].verification = { ...verification, at: new Date().toISOString() };
+      if (approvals.length && args.status === 'done') mapOf(db)[id].verification = { ...verification, at: new Date().toISOString() };
       const execution = db.execution;
       if (args.status === 'done' && execution?.current === id) {
         const tasks = mapOf(db);

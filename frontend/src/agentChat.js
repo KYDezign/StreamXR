@@ -1,3 +1,4 @@
+import { unrealReadEvidence, unrealStepTool } from './unrealReadEvidence.js';
 import { invoke as sxInvoke } from '@tauri-apps/api/core';
 // SXWIRE_FIGMA_V3
 function sxHasEv(o) {
@@ -1926,6 +1927,16 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
 
 
     const taskProofs = new Map();
+    let editorStepSaved = false;
+    async function assessEvidence(step, criterion, observations) {
+      const assessment = await askSelectedModel({ model, maxTokens: 350, format: {
+        type: 'object', properties: { passed: { type: 'boolean' }, index: { type: 'integer' }, reason: { type: 'string' } },
+        required: ['passed', 'index', 'reason'], additionalProperties: false
+      }, messages: [{ role: 'system', content: 'Проверь все условия конкретного шага по фактическим наблюдениям инструментов. Чтение каталога не доказывает изменение файла. Успех команды не доказывает её результат. Выбери индекс подтверждающего наблюдения начиная с нуля. При нехватке фактов укажи, чего не хватает.' },
+        { role: 'user', content: JSON.stringify({ title: step.title, criterion, observations }) }] });
+      return tryJsonLoose(assessment.text);
+    }
+
     // PATCH8_READ_PROOF: чтение через core/files/ui/shell — проверяемое доказательство шага.
     const READ_PROOF_TOOLS = {
       core: ['read', 'list', 'info', 'arsenal', 'lesson_evidence', 'self'],
@@ -2772,6 +2783,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           const needsArchive = /архив/iu.test(step?.title || '');
           const reviewed = programStep?.id === taskId && reviewedEvidence;
           const matching = (proof || []).filter(item => {
+            if (unrealStepTool(step)) return item.kind === 'unreal' && item.confirmed;
             if (item.kind === 'figma') return item.confirmed && (!needsNodes || item.tool !== 'figma_page') && (!needsLinks || item.tool === 'figma_prototype');
             if (visualCriterion || figmaCriterion) return item.confirmed && ['screen_map', 'inspect_rendered', 'asis_compare'].includes(item.tool);
             return (!needsArchive || item.tool === 'read_archive') && (item.confirmed || item.kind === 'backlog');
@@ -2785,12 +2797,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             if (!reviewed && approvedReceipt.ordered) {
               const observations = matching.filter(item => item.confirmed && item.reference).slice(-6).map(item => item.reference);
               if (observations.length) {
-                const assessment = await askSelectedModel({ model, maxTokens: 350, format: {
-                  type: 'object', properties: { passed: { type: 'boolean' }, index: { type: 'integer' }, reason: { type: 'string' } },
-                  required: ['passed', 'index', 'reason'], additionalProperties: false
-                }, messages: [{ role: 'system', content: 'Проверь все условия конкретного шага по фактическим наблюдениям инструментов. Чтение каталога не доказывает изменение файла. Успех команды не доказывает её результат. Выбери индекс подтверждающего наблюдения начиная с нуля. При нехватке фактов укажи, чего не хватает.' },
-                  { role: 'user', content: JSON.stringify({ title: step.title, criterion, observations }) }] });
-                const decision = tryJsonLoose(assessment.text);
+                const decision = await assessEvidence(step, criterion, observations);
                 if (decision?.passed === true && Number.isInteger(decision.index) && observations[decision.index] && decision.reason?.trim())
                   evidence = 'Ход ' + turnId + '. ' + observations[decision.index] + '. ' + decision.reason;
                 else completionGuard = decision?.reason || 'Нет проверяемого результата для критерия шага.';
@@ -2997,6 +3004,32 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           }
         }
         if (r.ok && !blocked) {
+          if (approvedReceipt && taskId && call.connector === 'editors') {
+            const proof = unrealReadEvidence({ step, call, result: tryJsonLoose(r.text),
+              session: plannedEditorSessions.get(call), tasks, prompt: approvedReceipt.prompt });
+            if (proof) {
+              const criterion = stepCriterion(approvedReceipt, step) || step.note;
+              const observation = JSON.stringify(proof);
+              taskProofs.set(taskId, [...(taskProofs.get(taskId) || []),
+                { kind: 'unreal', confirmed: true, tool: proof.operation, reference: observation }]);
+              const decision = await assessEvidence(step, criterion, [observation]);
+              if (decision?.passed === true && decision.index === 0 && decision.reason?.trim()) {
+                const evidence = (proof.operation + ' · ' + proof.project + ' · ' + proof.level + ' · акторов ' + proof.actors).slice(0, 500);
+                const verification = { ...proof, id: taskId, key: approvedReceipt.key, turn: turnId, criterion,
+                  evidence, source: 'unreal_receipt', title: step.title, note: step.note, observationId: r.observationId };
+                await backlogCall('set_status', { id: taskId, status: 'done', evidence }, backlogRoot, verification);
+                const saved = (await readApprovedProgress(approvedReceipt, backlogRoot)).find(row => row.id === taskId);
+                if (saved?.status !== 'done' || saved.verification?.observationId !== r.observationId)
+                  throw new Error('Не удалось подтвердить сохранение шага ' + taskId);
+                const label = taskId + ' выполнен · Unreal · ' + proof.level + ' · акторов ' + proof.actors;
+                await log(turnId, 'verification', { label, actor: 'app-agent', workTask: taskId, status: 'verified',
+                  session: proof.session, editorProject: proof.project, level: proof.level, observationId: r.observationId }, true);
+                append({ role: 'tool', content: label, turnId });
+                r.text += '\n' + label;
+                editorStepSaved = true;
+              }
+            }
+          }
           noteReadProof(taskId, call, r.text);
           if (taskId && call.connector === 'ui' && call.tool === 'asis_compare' && tryJsonLoose(r.text)?.exact === true) {
             exactAsIsSteps.add(taskId);
@@ -3142,6 +3175,14 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         } else {
           if (verifiedEditor) figmaBlocked = 'Мост ответил из другого документа Figma. Открой согласованный файл.';
           msgs.push({ role: 'system', content: 'Мост пока недоступен для данного документа. Продолжай независимые шаги. Точная причина: ' + (figmaBlocked || figmaTransportError) });
+        }
+      }
+      if (editorStepSaved && approvedReceipt) {
+        const saved = await readApprovedProgress(approvedReceipt, backlogRoot);
+        if (saved.length && saved.every(row => row.status === 'done' && row.verification?.source === 'unreal_receipt')) {
+          append({ role: 'assistant', turnStatus: 'answered', meta: providerLabel, turnId,
+            content: saved.map(row => row.id + ' выполнен · ' + row.evidence).join('\n') });
+          return;
         }
       }
       const failedFigma = results.filter(({ connector, ok }) => connector === 'figma_bridge' && !ok);

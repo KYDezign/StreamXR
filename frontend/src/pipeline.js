@@ -381,6 +381,7 @@ export function riskOf(connector, tool, args) {
   if (connector === 'core' || (connector === 'web' && tool === 'web_search')) return 'read';
   if (connector === 'ui') return STREAM_INTERFACE_TOOLS.find(({ name }) => name === tool)?.risk || 'write';
   if (connector === 'files') return FILES_RISK[tool] || 'read';
+  if (connector === 'editors' && tool === 'editor_call' && args?.editor === 'unreal' && args.tool === 'ue_session') return 'read';
   if (connector === 'shell') return 'exec';
   if (connector === 'backlog' && ['next_task','list_archives','read_archive'].includes(tool)) return 'read';
   if (connector === 'figma_bridge') {
