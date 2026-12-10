@@ -944,10 +944,28 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
         if Some(turn) == exclude || !seen.insert(turn) { continue; }
         let events: Vec<_> = journal.iter().filter(|e| e["taskId"] == turn).collect();
         let rich: BTreeSet<_> = events.iter().filter(|e| e["type"] == "exec").filter_map(|e| e["callId"].as_str()).collect();
-        let mut steps: Vec<_> = events.iter().rev().filter(|e| e["type"] == "exec" || e["type"] == "preflight_reject" ||
-            (e["type"] == "work_call_finish" && !e["callId"].as_str().is_some_and(|id| rich.contains(id))))
-            .take(48).map(|e| json!({"type":e["type"],"connector":e["connector"],"tool":e["tool"],"status":e["status"],
-                "planId":e["planId"],"workTask":e["workTask"],"callId":e["callId"]})).collect();
+        let measured_calls: BTreeSet<_> = events.iter().filter(|e| e["type"] == "practice_verified")
+            .filter(|e| crate::drawing::measured_scene(e).is_some()).filter_map(|e| e["callId"].as_str()).collect();
+        let mut steps: Vec<_> = events.iter().rev().filter_map(|e| {
+            let scene = crate::drawing::measured_scene(e);
+            let call = e["callId"].as_str();
+            let include = match e["type"].as_str()? {
+                "practice_verified" => scene.is_some(),
+                "exec" => !call.is_some_and(|id| measured_calls.contains(id)),
+                "work_call_finish" => !call.is_some_and(|id| rich.contains(id) || measured_calls.contains(id)),
+                "preflight_reject" => true,
+                _ => false,
+            };
+            if !include { return None; }
+            let mut step = json!({"type":e["type"],"connector":e["connector"],"tool":e["tool"],"status":e["status"],
+                "planId":e["planId"],"workTask":e["workTask"],"callId":e["callId"]});
+            if let Some(scene) = scene {
+                step["scene"] = scene;
+                step["observationId"] = e["eventId"].clone();
+                step["session"] = e["session"].clone();
+            }
+            Some(step)
+        }).take(48).collect();
         steps.reverse();
         let checkpoint = events.iter().rev().find(|e| e["type"] == "checkpoint").and_then(|e| e["status"].as_str());
         runs.push(json!({"turn":turn,"job":null,"task":request["text"].as_str().unwrap_or("").lines().next(),

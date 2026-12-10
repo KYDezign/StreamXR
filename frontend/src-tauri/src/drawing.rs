@@ -9,6 +9,20 @@ fn ext_error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// Decode saved-scene receipts, including historical receipts without a file digest.
+pub(crate) fn measured_scene(event: &Value) -> Option<Value> {
+    if event["type"] != "practice_verified" || event["status"] != "ok" || event["tool"] != "blender_object_info" {
+        return None;
+    }
+    let path = event["artifact"].as_str().filter(|p| !p.is_empty())?;
+    let actual: [f64; 3] = serde_json::from_value(event["actualMm"].clone()).ok()?;
+    if !actual.iter().all(|n| n.is_finite() && *n > 0.0) {
+        return None;
+    }
+    let digest = event["sha256"].as_str().filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()));
+    Some(json!({"path":path, "sha256":digest, "actualMm":actual}))
+}
+
 #[tauri::command]
 pub async fn drawing_read(image: String, model: String, ticket: String) -> Result<Value, String> {
     uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
@@ -237,14 +251,15 @@ pub async fn drawing_build(
         std::fs::hard_link(&scene, &dest).map_err(ext_error)?;
     }
     let label = format!("Blender · проверено повторным открытием: {:.2} × {:.2} × {:.2} мм", actual[0], actual[1], actual[2]);
+    let observation_id = uuid::Uuid::new_v4().to_string();
     crate::journal_append(app.clone(), json!({
         "t":crate::now_ms(), "type":"practice_verified", "actor":"app-agent",
-        "taskId":ticket, "eventId":uuid::Uuid::new_v4().to_string(), "status":"ok",
-        "label":label, "tool":"blender_object_info", "expectedMm":mm, "actualMm":actual,
+        "taskId":ticket, "eventId":observation_id, "callId":job.id, "session":job.sid, "status":"ok",
+        "label":label, "connector":"editors", "tool":"blender_object_info", "expectedMm":mm, "actualMm":actual,
         "artifact":crate::files::shown(&dest), "created":!exists, "sha256":digest
     }))?;
     Ok(
-        json!({"path":crate::files::shown(&dest),"sha256":digest,"locateMs":locate_ms,"actual":actual,"expected":mm,"saveMs":save_ms,"verifyMs":measured.elapsed().as_millis()}),
+        json!({"path":crate::files::shown(&dest),"sha256":digest,"callId":job.id,"observationId":observation_id,"locateMs":locate_ms,"actual":actual,"expected":mm,"saveMs":save_ms,"verifyMs":measured.elapsed().as_millis()}),
     )
 }
 #[tauri::command]

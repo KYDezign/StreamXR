@@ -661,7 +661,7 @@ pub(crate) fn blender_job_port() -> Result<u16, String> {
     }).clone()
 }
 
-pub(crate) struct BlenderJob { pub sid:String, id:String, pub port:u16 }
+pub(crate) struct BlenderJob { pub sid:String, pub(crate) id:String, pub port:u16 }
 impl BlenderJob {
     pub fn enqueue(app:&tauri::AppHandle,tool:&str,args:Value)->Result<Self,String>{
         if !declares("blender",tool) { return Err(format!("Инструмент не объявлен: {tool}")); }

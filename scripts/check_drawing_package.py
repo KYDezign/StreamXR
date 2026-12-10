@@ -159,6 +159,21 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
                 receipts = [r for r in ui.native("journal_read", limit=1000)
                             if r.get("type") == "practice_verified" and r.get("taskId") == ticket]
                 assert {original_hash, replacement_hash} <= {r.get("sha256") for r in receipts}
+                measured = next(r for r in receipts if r["eventId"] == repeat["observationId"])
+                assert measured["callId"] == repeat["callId"] and measured["session"]
+                assert measured["sha256"] == original_hash
+                limits = ui.js("(()=>{const s=new Date();s.setHours(0,0,0,0);const e=new Date(s);e.setDate(e.getDate()+1);return {start:+s,end:+e}})()")
+                day = ui.native("learning_dashboard_day", **limits)
+                for receipt in receipts:
+                    row = next(e for e in day if e["id"] == receipt["eventId"])
+                    assert row["call"] == receipt["callId"] and row["session"] == receipt["session"]
+                    assert row["scene"] == {"actualMm":receipt["actualMm"], "path":receipt["artifact"], "sha256":receipt["sha256"]}
+                runs = ui.native("sx_execution_trace", project="Проверка чертежа", projectId="drawing")["runs"]
+                steps = next(run["steps"] for run in runs if run["turn"] == ticket)
+                for receipt in receipts:
+                    matches = [s for s in steps if s["callId"] == receipt["callId"]]
+                    assert len(matches) == 1 and matches[0]["observationId"] == receipt["eventId"]
+                    assert matches[0]["scene"]["sha256"] == receipt["sha256"]
                 record("changed_scene_verified", {"original": original_hash, "replacement": replacement_hash})
             def click_label(label):
                 return ui.js("(()=>{const button=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="

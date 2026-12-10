@@ -27,7 +27,7 @@ export function DrawingCard({ card, project, image, update, log }) {
         await event('work_phase', { label: verifyExisting ? 'Повторно проверяю файл' : 'Строю блок и проверяю файл', actor: 'app-agent' });
         const result = await invoke('drawing_build', { project, ticket: card.ticket, mm: card.read.mm, existingOnly: verifyExisting });
         update({ result });
-        await event('exec', { connector: 'editors', tool: 'blender_object_info', status: 'ok', changed: false, result: 'Размеры подтверждены повторным открытием файла' });
+        await event('exec', { callId: result.callId, observationId: result.observationId, connector: 'editors', tool: 'blender_object_info', status: 'ok', changed: false, result: 'Размеры подтверждены повторным открытием файла' });
         await event('checkpoint', { status: 'answered', summary: 'Сцена сохранена. Размеры объекта подтверждены.' });
       } else {
         await invoke('drawing_open', { project, ticket: card.ticket, expectedSha256: card.result.sha256 ?? null });

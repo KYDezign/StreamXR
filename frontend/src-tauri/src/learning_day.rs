@@ -54,9 +54,8 @@ fn observation(event: &Value, start: u64, end: u64) -> Option<Value> {
             .or(event["worker"].as_str())
             .or(event["model"].as_str())
     };
-    let readback = kind == "practice_verified" && event["status"] == "ok"
-        && event["tool"] == "blender_object_info" && event["artifact"].as_str().is_some_and(|s| !s.is_empty())
-        && event["actualMm"].as_array().is_some_and(|v| v.len() == 3 && v.iter().all(Value::is_number));
+    let scene = crate::drawing::measured_scene(event);
+    let readback = scene.is_some();
     let source = if external {
         brief(&event["source"], 400)
     } else if readback {
@@ -72,7 +71,8 @@ fn observation(event: &Value, start: u64, end: u64) -> Option<Value> {
     Some(
         json!({"at":at, "id":event["eventId"], "kind":kind, "task":event["taskId"], "label":label,
         "actor":actor, "status":brief(&event["status"],40), "stage":brief(&event["stage"],40),
-        "author":brief(&event["author"],80), "source":source, "detail":detail, "call":event["callId"], "editorReadback":readback}),
+        "author":brief(&event["author"],80), "source":source, "detail":detail, "call":event["callId"], "session":event["session"], "planId":event["planId"], "workTask":event["workTask"],
+        "scene":scene, "editorReadback":readback}),
     )
 }
 
@@ -149,6 +149,14 @@ mod tests {
         let row = observation(&event, 100, 200).unwrap();
         assert_eq!(row["editorReadback"], true);
         assert_eq!(row["source"], "Block.blend");
+        assert!(row["scene"]["sha256"].is_null());
+        let digest = "ab".repeat(32);
+        event["sha256"] = json!(digest);
+        event["callId"] = json!("read");
+        let row = observation(&event, 100, 200).unwrap();
+        assert_eq!(row["scene"]["sha256"], digest);
+        assert_eq!(row["call"], "read");
+        assert_eq!(row["scene"]["actualMm"][1].as_f64(), Some(40.0));
         event["actualMm"] = json!([]);
         assert_eq!(observation(&event, 100, 200).unwrap()["editorReadback"], false);
     }
