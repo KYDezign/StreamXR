@@ -18,7 +18,7 @@ def check(program, profile):
             )
 
         wait("core navigation", lambda: click_button("Ядро и обучение"))
-        wait("learning dashboard", lambda: ui.js("!!document.querySelector('.ldash-counts b')"))
+        wait("learning dashboard", lambda: ui.js("!!document.querySelector('.ldash-today h3')"))
         wait("separate window button", lambda: click_button("Отдельное окно ↗"))
         wait("separate dashboard window", lambda: "learning-dashboard" in
              ui.native("plugin:window|get_all_windows"))

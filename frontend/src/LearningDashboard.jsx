@@ -1,3 +1,5 @@
+import { Today } from './Today';
+import { localDay } from './dayActivity.js';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { abilities, workflow } from './arsenalCatalog';
@@ -6,13 +8,13 @@ import './LearningDashboard.css';
 
 const groups = { skills:'Навыки', agents:'Агенты', models:'Профили моделей', ontology:'Классы онтологии', references:'Справочники' };
 const sources = { skills:'Реестр навыков', agents:'Реестр агентов', models:'Сохранённые профили моделей', ontology:'Исполняемая схема ядра', references:'Материалы библиотеки в kb, knowledge и docs' };
-const kinds = { model_trace:'Журнал модели', skill_update:'Изменение навыка', agent_update:'Изменение агента', request:'Поручение', work_phase:'Этап', work_call_start:'Начало вызова', work_call_finish:'Ответ инструмента', checkpoint:'Контрольная точка', exec:'Исполнение', skill_candidate:'Подбор навыка', plan:'План', provider_stop:'Ответ модели', review:'Проверка' };
+const kinds = { practice_verified:'Практика подтверждена', verification:'Проверка результата', editor_observation:'Ответ редактора', preflight_reject:'Отказ до запуска', model_trace:'Журнал модели', skill_update:'Изменение навыка', agent_update:'Изменение агента', request:'Поручение', work_phase:'Этап', work_call_start:'Начало вызова', work_call_finish:'Ответ инструмента', checkpoint:'Контрольная точка', exec:'Исполнение', skill_candidate:'Подбор навыка', plan:'План', provider_stop:'Ответ модели', review:'Проверка' };
 const stamp = t => Number.isFinite(new Date(t).getTime()) && t ? new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '—';
 const day = at => new Date(at).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
 const safe = x => String(x ?? '').replace(/[^\p{L}\p{N} ._:/—–,-]/gu,' ').slice(0,120);
 const delta = n => n > 0 ? '+'+n : String(n);
 
-function usePolling(command, ms, enabled = true) {
+function usePolling(command, ms, enabled = true, start, end) {
   const [result,setResult]=useState({value:null,error:'',at:0});
   useEffect(()=>{
     if (!enabled) return;
@@ -22,7 +24,7 @@ function usePolling(command, ms, enabled = true) {
       pending=true;
       clearTimeout(timer);
       try {
-        const value=await invoke(command);
+        const value=await invoke(command, start == null ? {} : { start, end });
         if (!stopped) setResult({value,error:'',at:Date.now()});
       } catch(error) {
         if (!stopped) setResult(old=>({...old,error:String(error)}));
@@ -34,7 +36,7 @@ function usePolling(command, ms, enabled = true) {
     read();
     window.addEventListener('focus',read);
     return ()=>{stopped=true;clearTimeout(timer);window.removeEventListener('focus',read);};
-  },[command,ms,enabled]);
+  },[command,ms,enabled,start,end]);
   return result;
 }
 
@@ -51,24 +53,18 @@ function Series({points, inventory}) {
   </svg>{points.length>0 && <div className="ldash-axis"><span>{day(points[0].at)}</span><span>UTC</span><span>{day(points.at(-1).at)}</span></div>}</div>;
 }
 
-function Feed({feed, full=false}) {
+function Feed({feed, full=false, focusId=null}) {
   const actorName = id => id === 'app-agent' ? 'СТРИМ' : id;
-  const [actor,setActor]=useState('');
+  const [actor,setActor]=useState(''), [limit,setLimit]=useState(40);
   const options=[...new Set(feed.map(e=>e.actor).filter(Boolean))];
-  const shown=feed.filter(e=>!full || !actor || actor===e.actor).slice(0,full?40:3);
-  return <section className="ldash-box"><header><h3>{full?'Журнал поручений':'Последние события'}</h3>{full&&<select aria-label="Исполнитель" value={actor} onChange={e=>setActor(e.target.value)}><option value="">Все исполнители</option>{options.map(x=><option key={x} value={x}>{actorName(x)}</option>)}</select>}</header>
-    {!shown.length && <p>Событий пока нет.</p>}
-    {shown.map((e,i)=><details className="ldash-event" key={(e.id||e.at)+'-'+i}><summary><time>{stamp(e.at)}</time><span>{e.actor ? actorName(e.actor)+' · ' : ''}{e.label || kinds[e.kind] || e.kind}</span></summary>
-      <p>{[e.kind==='practice_verified'?'Практика подтверждена':kinds[e.kind]||e.kind,actorName(e.actor) || 'Исполнитель не указан',e.status,e.task].filter(Boolean).join(' · ')}</p></details>)}</section>;
-}
-
-function Activity({data,git,onOpen}){
-  const flow=data.flow;
-  const current=flow && !flow.paused && Date.now()-Date.parse(flow.observedAt)<(flow.staleAfterSeconds||90)*1000;
-  const lane=current && flow.lanes?.find(l=>l.label && !['idle','waiting'].includes(l.phase));
-  return <div className="ldash-current"><span><strong>{current?(lane?.label||'Учебный процесс на связи'):'Нет свежего сигнала учебного процесса'}</strong>
-    <small>{flow?.observedAt?'Последний сигнал '+stamp(flow.observedAt):'Ожидание первого сигнала'}</small></span>
-    {git.value && <button onClick={onOpen}>Git · {git.value.files.length?git.value.files.length+' изм.':'чисто'} ↗</button>}</div>;
+  const selected=feed.filter(e=>(!focusId || e.id===focusId) && (!full || !actor || actor===e.actor));
+  const shown=selected.slice(0,full?limit:3);
+  return <section className="ldash-box"><header><h3>{focusId?'Подтверждение шага':full?'Журнал событий':'Последние события'}</h3>{full&&!focusId&&<select aria-label="Исполнитель" value={actor} onChange={e=>{setActor(e.target.value);setLimit(40);}}><option value="">Все исполнители</option>{options.map(x=><option key={x} value={x}>{actorName(x)}</option>)}</select>}</header>
+    {!shown.length && <p>Событий по этому выбору пока нет.</p>}
+    {shown.map((e,i)=><details open={focusId?true:undefined} className="ldash-event" key={(e.id||e.at)+'-'+i}><summary><time>{stamp(e.at)}</time><span>{e.actor ? actorName(e.actor)+' · ' : ''}{e.label || kinds[e.kind] || e.kind}</span></summary>
+      <p>{[kinds[e.kind]||e.kind,actorName(e.actor),e.status,e.task].filter(Boolean).join(' · ')}</p>
+      {e.source&&<p>{e.source}</p>}{e.detail&&<p>{e.detail}</p>}</details>)}
+    {full&&selected.length>limit&&<button onClick={()=>setLimit(limit+40)}>Показать ещё</button>}</section>;
 }
 
 function EntryDetail({data,group,row}){
@@ -173,6 +169,13 @@ export default function LearningDashboard({embedded=false,onNavigate}){
   const git=usePolling('learning_dashboard_development',10000);
   const [tab,setTab]=useState('overview'),[days,setDays]=useState(30),[metric,setMetric]=useState('practice'),[openError,setOpenError]=useState('');
   const data=snapshot.value;
+  const {start,end}=localDay(snapshot.at || Date.now());
+  const daily=usePolling('learning_dashboard_day',4000,true,start,end);
+  const rows=useMemo(()=>[...(daily.value || [])].filter(row=>row.at>=start && row.at<end).sort((a,b)=>b.at-a.at),[daily.value,start,end]);
+  const [scope,setScope]=useState('today'),[hour,setHour]=useState(null),[focusId,setFocusId]=useState(null);
+  const showEvents=(selectedHour,id=null)=>{setHour(selectedHour);setFocusId(id);setScope('today');setTab('events');};
+  const journal=scope==='today' ? rows.filter(row=>hour==null || (row.at>=hour && row.at<hour+3600000)) : data?.feed || [];
+
   const trends=useMemo(()=>data&&makeTrends({activity:data.activity,records:data.records||[],control:data.control,scope:STREAM,days,clock:data.at}),[data,days]);
   const history=data?.history.filter(r=>r.at>=data.at-days*86400000)||[];
   const inventory=metric!=='practice';
@@ -180,13 +183,16 @@ export default function LearningDashboard({embedded=false,onNavigate}){
   const windowOpen=async()=>{try{await invoke('learning_dashboard_open');}catch(e){setOpenError(String(e));}};
   return <main className={'ldash'+(embedded?' embedded':'')} aria-label="Дашборд обучения ядра"><div className="ldash-heading"><div><h2>Обучение ядра</h2><small className={snapshot.error?'issue':''}><i/>{snapshot.error?'Нет связи с источником':snapshot.at?'Обновлено '+stamp(snapshot.at):'Подключение…'}</small></div>{embedded&&<button onClick={windowOpen}>Отдельное окно ↗</button>}</div>
     {(snapshot.error||openError)&&<p className="ldash-error" role="alert">{snapshot.error||openError}</p>}
-    <nav aria-label="Представление дашборда">{[['overview','Сводка'],['atlas','UML и связи'],['events','Журнал']].map(([k,n])=><button key={k} aria-pressed={tab===k} onClick={()=>setTab(k)}>{n}</button>)}</nav>
-    {data&&tab==='overview'&&<><Activity data={data} git={git} onOpen={()=>setTab('events')}/><div className="ldash-counts">{Object.entries(groups).map(([k,n])=><button key={k} aria-pressed={metric===k} onClick={()=>setMetric(k)}><span>{n}</span><b>{data.counts[k]}</b></button>)}</div>
+    <nav aria-label="Представление дашборда">{[['overview','Сегодня'],['catalog','Состав и практика'],['atlas','UML и связи'],['events','Журнал']].map(([k,n])=><button key={k} aria-pressed={tab===k} onClick={()=>{setHour(null);setFocusId(null);setTab(k);}}>{n}</button>)}</nav>
+    {tab==='overview' && (daily.error?<p role="alert" className="ldash-error">{daily.error}</p>:daily.value?<><Today rows={rows} start={start} end={end} showEvents={showEvents}/><Feed feed={rows}/></>:<p role="status">Загружается журнал за сегодня…</p>)}
+    {data&&tab==='catalog'&&<><div className="ldash-counts">{Object.entries(groups).map(([k,n])=><button key={k} aria-pressed={metric===k} onClick={()=>setMetric(k)}><span>{n}</span><b>{data.counts[k]}</b></button>)}</div>
     <section className="ldash-box"><header><h3>{inventory?groups[metric]+' · динамика':'Результаты практики'}</h3><select aria-label="Период" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(n=><option key={n} value={n}>{n} дней</option>)}</select></header>
     {inventory?<><div className="ldash-metrics"><b>{data.counts[metric]}</b><span>{points.length>1?delta(points.at(-1).value-points[0].value)+' с первого замера периода':'Первый замер'}</span></div><p>{sources[metric]} · наблюдения при открытом дашборде</p></>:<><div className="ldash-metrics"><b>{trends.totals.firstVerified}</b><span className="ldash-first">впервые подтверждено</span><b>{trends.totals.reconfirmed}</b><span className="ldash-repeat">повторных проверок</span></div><p>{data.activity?.asOf?'Отчёт курса от '+stamp(data.activity.asOf):'Отчёт курса отсутствует'} · реестр практических проверок</p></>}
     <Series inventory={inventory} points={points}/>{inventory&&<button className="ldash-text" onClick={()=>setMetric('practice')}>Вернуться к результатам практики</button>}</section>
     {inventory?<Directory key={metric} data={data} group={metric} onNavigate={onNavigate}/>:<Feed feed={data.feed}/>}</>}
     {data&&tab==='atlas'&&<Atlas data={data}/>}
-    {data&&tab==='events'&&<><Feed feed={data.feed} full/><section className="ldash-box"><header><h3>Разработка СТРИМа</h3></header>{git.error?<p role="alert">{git.error}</p>:git.value?<><p>Последний коммит · {git.value.commit}</p><details><summary>Рабочие изменения · {git.value.files.length}</summary><pre>{git.value.files.join('\n')||'Рабочие каталоги чисты'}</pre></details></>:<p>Рабочий репозиторий не подключён.</p>}</section></>}
+    {data&&tab==='events'&&<><div className="ldash-filters"><label>Период<select value={scope} onChange={e=>{setScope(e.target.value);setHour(null);setFocusId(null);}}><option value="today">Сегодня</option><option value="recent">Последние события всех источников</option></select></label>
+    {(focusId||hour!=null)&&<button onClick={()=>showEvents(null)}>Все события за день</button>}{hour!=null&&<span>{new Date(hour).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}–{new Date(hour+3600000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span>}</div>
+    {scope==='today' && (daily.error || !daily.value)?<p role="status">{daily.error||'Загружается журнал…'}</p>:<Feed key={scope+'-'+hour+'-'+focusId} feed={journal} full focusId={focusId}/>}<section className="ldash-box"><header><h3>Разработка СТРИМа</h3></header>{git.error?<p role="alert">{git.error}</p>:git.value?<><p>Последний коммит · {git.value.commit}</p><details><summary>Рабочие изменения · {git.value.files.length}</summary><pre>{git.value.files.join('\n')||'Рабочие каталоги чисты'}</pre></details></>:<p>Рабочий репозиторий не подключён.</p>}</section></>}
   </main>;
 }

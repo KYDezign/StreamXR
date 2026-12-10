@@ -8,6 +8,7 @@ use tauri::{Emitter, Manager, State};
 
 mod work_observer;
 mod learning_dashboard;
+mod learning_day;
 mod study_runtime;
 mod figma_course;
 mod core_gate;
@@ -2182,7 +2183,7 @@ pub fn run() {
             journal_append,
             journal_level,
             journal_read,
-            learning_dashboard::learning_dashboard_snapshot, learning_dashboard::learning_dashboard_diagrams,
+            learning_day::learning_dashboard_day, learning_dashboard::learning_dashboard_snapshot, learning_dashboard::learning_dashboard_diagrams,
             learning_dashboard::learning_dashboard_reference, learning_dashboard::learning_dashboard_open, learning_dashboard::learning_dashboard_development,
             work_observer::work_observer_open,
             work_observer::work_observer_scope,
