@@ -1680,14 +1680,12 @@ mod discover_tests {
     #[test]
     fn session_picks_freshest_alive() {
         let now = super::now_ms();
-        super::store().clear();
-        super::store().insert("old".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(60000), ..Default::default() });
-        super::store().insert("fresh".into(), super::Session { editor: "blender".into(), last_seen: now, ..Default::default() });
-        assert_eq!(super::session_of("blender").as_deref(), Some("fresh"), "мёртвая сессия не выбирается");
-        super::store().clear();
-        super::store().insert("dead".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(90000), ..Default::default() });
-        assert!(super::session_of("blender").is_none(), "просроченная сессия не считается живой");
-        super::store().clear();
+        let mut sessions = std::collections::BTreeMap::new();
+        sessions.insert("old".into(), super::Session { editor: "blender".into(), last_seen: now.saturating_sub(60000), ..Default::default() });
+        sessions.insert("fresh".into(), super::Session { editor: "blender".into(), last_seen: now, ..Default::default() });
+        assert_eq!(super::freshest_session(&sessions, "blender").as_deref(), Some("fresh"));
+        sessions.remove("fresh");
+        assert!(super::freshest_session(&sessions, "blender").is_none());
     }
 
     #[test]

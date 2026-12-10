@@ -353,12 +353,12 @@ def tick(delta):
                 data = TOOLS[tool](command.get("arguments") or {})
                 data["tool"] = tool
                 data["write"] = tool in WRITE_TOOLS
-                post("/result", {"id": command["id"], "ok": True, "data": data,
+                post("/result", {"session": STATE["session"], "id": command["id"], "ok": True, "data": data,
                                  "ms": int((time.time() - started) * 1000)})
                 STATE["count"] += 1
                 STATE["last"] = tool
             except Exception as exc:
-                post("/result", {"id": command["id"], "ok": False, "error": str(exc)[:400],
+                post("/result", {"session": STATE["session"], "id": command["id"], "ok": False, "error": str(exc)[:400],
                                  "ms": int((time.time() - started) * 1000)})
     except Exception as exc:
         STATE["last"] = "связь: " + str(exc)[:120]
