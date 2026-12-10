@@ -72,6 +72,7 @@ def check(program, root):
         def revision():
             receipt = ui.native("editor_plan_sessions", steps=[], includeRevision=True)
             assert receipt["sessions"] == {} and len(receipt["policyRevision"]) == 64
+            assert ui.native("core_policy_revision") == receipt["policyRevision"]
             return receipt["policyRevision"]
 
         # All files belong to the disposable profile. Exercise both fallback paths.

@@ -82,6 +82,12 @@ pub(crate) fn core_gate_check(app: AppHandle, actor: String, capability: String)
 }
 
 #[tauri::command]
+pub(crate) fn core_policy_revision(app: AppHandle) -> String {
+    let (registry, warning) = effective_registry(&app);
+    policy_revision(&registry, warning.is_some())
+}
+
+#[tauri::command]
 pub(crate) fn core_gate_registry(app: AppHandle) -> Result<Value, String> {
     load_registry(&app)
 }

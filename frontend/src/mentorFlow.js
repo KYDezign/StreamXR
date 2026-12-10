@@ -27,7 +27,7 @@ export function startMentorCascade(blocker, model, source) {
   };
   if (!labels[blocker.reason]) return false;
   const toolKeys = (blocker.tools || []).filter(value => /^[a-z_]+\.[a-z_]+$/i.test(value)).slice(0, 4);
-  const signature = blocker.workKey && blocker.projectId ? JSON.stringify([blocker.projectId, blocker.workKey, blocker.reason, [...new Set(toolKeys)].sort()]) : null;
+  const signature = blocker.workKey && source?.projectId ? JSON.stringify([source.projectId, blocker.workKey, blocker.reason, [...new Set(toolKeys)].sort()]) : null;
   const trace = toolKeys.length ? ' Не пройдены проверки: ' + toolKeys.join(', ') + '.' : '';
   const question = labels[blocker.reason] + trace
     + ' Предложи один следующий шаг и независимую проверку. Если данных недостаточно, прямо скажи об этом.';
@@ -64,7 +64,7 @@ export function autoMentorAction(tool, args) {
   if (!reply) throw new Error('Ответ наставника пуст.');
   updateCascade(chain.id, current => ({
     ...current,
-    attempts: [...current.attempts.slice(0, -1), { ...attempt, status: 'answered', model: args.model.trim(), reply }],
+    attempts: [...current.attempts.slice(0, -1), { ...attempt, status: 'answered', answeredAt:Date.now(), model: args.model.trim(), reply }],
   }));
   return { id: attempt.id, status: 'answered' };
 }
@@ -108,7 +108,19 @@ export function mentorTrialOrigin(pick, current) {
   if (!source?.origin?.message || !pick.id || !pick.turnId || source.origin.session !== current.session
       || source.projectId !== current.projectId || source.projectPath !== current.projectPath) return null;
   return { ...source.origin, delegation: { parentTurnId: pick.turnId, attemptId: pick.id,
-    mentor: pick.target, mentorModel: pick.model || null, executorModel: current.model } };
+    mentor: pick.target, mentorModel: pick.model || null, executorModel: current.model,
+    policyRevision: source.policyRevision, responseDeadline: pick.deadline, answeredAt: pick.answeredAt } };
+}
+
+export async function runMentorTrial(origin, execute) {
+  let revision;
+  try { revision = await invoke('core_policy_revision'); }
+  catch { return {status:'interrupted', summary:'Не удалось проверить текущие правила доступа.'}; }
+  if (!revision || revision !== origin.delegation.policyRevision) {
+    return {status:'interrupted', summary:'Правила доступа изменились. Для повтора совета нужен план с текущими правами.',
+      checkedPolicyRevision:revision};
+  }
+  return {...await execute(), checkedPolicyRevision:revision};
 }
 
 export async function recordMentorTrial(id, attemptId, result) {
@@ -120,11 +132,15 @@ export async function recordMentorTrial(id, attemptId, result) {
   const failure = result?.status === 'interrupted';
   const next = verified ? { ...chain, status: 'verified', attempts: [...chain.attempts.slice(0, -1),
     { ...row, status: 'verified', review: 'Согласованный результат подтверждён инструментом.' }] }
-    : failure ? chain : finishAttempt(chain, row, 'not_useful', 'Проверка не подтвердила выполнение согласованного шага.');
+    : failure ? { ...chain, status:'interrupted', attempts:[...chain.attempts.slice(0,-1),
+      { ...row, status:'interrupted', review:result.summary || 'Проверка прервана.' }] }
+    : finishAttempt(chain, row, 'not_useful', 'Проверка не подтвердила выполнение согласованного шага.');
   saveMentor({ ...state, cascade: next });
-  if (!failure) await invoke('sx_decision_log', { entry: {
+  await invoke('sx_decision_log', { entry: {
     kind: 'mentor_trial', t: Date.now(), turnId: chain.id, mentor: row.target, model: row.model,
-    verified, blocker: chain.reason, signature: chain.signature || null,
+    ...(failure ? {status:'interrupted', reason:result.summary} : {verified}), blocker: chain.reason, signature: chain.signature || null,
+    policyRevision:chain.source?.policyRevision, checkedPolicyRevision:result?.checkedPolicyRevision,
+    responseDeadline:row.deadline, answeredAt:row.answeredAt,
     attemptId, projectId: chain.source?.projectId, origin: chain.source?.origin, executorModel: chain.model,
     reused: row.via === 'memory', evidenceTurnId: result?.turnId || null,
     ...(verified ? { advice: sanitizeRequest(row.reply).clean.slice(0, 1000) } : {}),
@@ -196,8 +212,10 @@ export async function advanceMentorCascade({ gigaModel, connected }) {
         if (!reply) throw new Error('Пустой ответ');
         updateCascade(chain.id, current => {
           if (current.attempts.at(-1)?.id !== row.id) return current;
+          const answeredAt = Date.now();
+          if (answeredAt >= row.deadline) return finishAttempt(current, row, 'timeout', 'Ответ пришёл после срока.');
           return { ...current, attempts: [...current.attempts.slice(0, -1), {
-            ...row, status: 'answered', model: response.model || row.model, reply: reply.slice(0, 8000),
+            ...row, status: 'answered', answeredAt, model: response.model || row.model, reply: reply.slice(0, 8000),
           }] };
         });
       } catch {

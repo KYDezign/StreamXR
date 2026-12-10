@@ -47,7 +47,7 @@ import { backlogCall, createProjectBacklog, enqueueBacklogTask, readCurrentAppro
 import { findTasks, mapOf, requestedTaskCard, setStatus, stateOf, summary } from './backlogOps';
 import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
-import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, mentorTrialOrigin, recordMentorTrial, startMentorCascade } from './mentorFlow';
+import { advanceMentorCascade, mentorCandidate, mentorHistory, mentorState, mentorTrialOrigin, recordMentorTrial, runMentorTrial, startMentorCascade } from './mentorFlow';
 import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
 import { live } from './liveStatus';
 import { checkFigmaAction, atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
@@ -3613,8 +3613,9 @@ chatInFlight.current = true;
         if (mcpJob && message.role === 'tool') steps.push(maskHistoryText('tool', message.content));
       } });
       if ((provider === 'ollama' || provider === 'local') && !/без облака|локально|без интернета|без внешн/iu.test(content)
-          && result.mentorBlocker && startMentorCascade(result.mentorBlocker, model, {
+          && result.mentorBlocker && mentorState().mode === 'auto' && startMentorCascade(result.mentorBlocker, model, {
             projectId: workScope.projectId, projectPath: workScope.projectPath, origin,
+            policyRevision: await invoke('core_policy_revision').catch(() => null),
           })) {
         const blocker = result.mentorBlocker;
         if (blocker.workKey) mentorResume.current = { key, workKey: blocker.workKey, turnId: blocker.turnId, model, payload };
@@ -3652,9 +3653,10 @@ chatInFlight.current = true;
     setBusy(true);
     let result;
     try {
-      result = await agent.run({ payload: [...scope.payload, { role: 'user', content: 'продолжай' }],
+      result = await runMentorTrial(origin, () => agent.run({ payload: [...scope.payload, { role: 'user', content: 'продолжай' }],
         text: 'продолжай', origin, mentorTrial: { key: scope.workKey, advice: pick.reply },
-        append: message => append(scope.key, message) });
+        append: message => append(scope.key, message) }));
+      if (result.status === 'interrupted' && !result.turnId) append(scope.key, {role:'system', content:result.summary});
     } catch { result = { status: 'error' }; }
     finally {
       chatInFlight.current = false;

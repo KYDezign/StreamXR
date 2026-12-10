@@ -2195,7 +2195,7 @@ pub fn run() {
             figma_course::figma_course_pause,
             figma_course::figma_course_show, figma_course::figma_course_open_source, figma_course::figma_course_retry_review,
             figma_course::study_sources_report, figma_course::study_source_add,
-            core_gate::core_gate_check, core_gate::core_gate_registry,
+            core_gate::core_gate_check, core_gate::core_gate_registry, core_gate::core_policy_revision,
             figma_course::lesson_report,
             figma_course::lesson_accept,
             figma_course::lesson_review,

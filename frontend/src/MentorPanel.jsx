@@ -108,11 +108,11 @@ export default function MentorPanel({ providerLabel, model, providers, qwenBase,
       {mode === 'auto' && <>
         <p>При тупике: GigaChat → Qwen (MCP) → Codex (MCP).</p>
         {state.cascade ? <div role="status">
-          <p>{{ waiting: 'Подбираю совет', candidate: 'Есть совет для проверки', verified: 'Совет подтверждён работой', unresolved: 'Подходящего совета пока нет' }[state.cascade.status]}</p>
+          <p>{{ waiting: 'Подбираю совет', candidate: 'Есть совет для проверки', verified: 'Совет подтверждён работой', interrupted: 'Проверка прервана', unresolved: 'Подходящего совета пока нет' }[state.cascade.status]}</p>
           {state.cascade.attempts.map(row => <div key={row.id}>
             {row.via === 'memory' && <span>Из опыта · </span>}
             <b>{row.target}{row.model ? ' · ' + row.model : ''}</b> · {{
-              waiting: 'ожидаю ответа', answered: 'совет получен', candidate: 'подходит для проверки',
+              waiting: 'ожидаю ответа', answered: 'совет получен', candidate: 'подходит для проверки', interrupted: 'проверка прервана',
               not_useful: 'совет отклонён', verified: 'результат подтверждён', unavailable: 'недоступен', timeout: 'ответа нет', error: 'ошибка',
             }[row.status]}
             {row.reply && <pre>{row.reply}</pre>}
