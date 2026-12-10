@@ -111,6 +111,7 @@ def inputs():
     files.update((DS / "stream-ds.json", DS / "revision.json", NATIVE / "tauri.conf.json", NATIVE / "Cargo.toml", NATIVE / "Cargo.lock", NATIVE / "build.rs"))
     files.update((DS / "previews").glob("*.png"))
     check(resources.get("target/figma-course/") == "resources/figma-course/", "Учебная служба отсутствует в составе установщика")
+    files.add(ROOT / "core/ui_topology.json")
     files.add(ROOT / "figma-bridge/versions.json")
     files.add(ROOT / "blender-bridge/drawing_job.py")
     files.update(verify_runtime())

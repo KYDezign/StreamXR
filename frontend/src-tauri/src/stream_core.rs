@@ -111,9 +111,17 @@ fn sx_read<T: serde::de::DeserializeOwned>(p: &std::path::Path) -> Vec<T> {
     }
 }
 
+fn read_registry<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Result<Vec<T>, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 fn sx_write<T: Serialize>(p: &std::path::Path, v: &T) -> Result<(), String> {
     let t = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
-    std::fs::write(p, t).map_err(|e| e.to_string())
+    crate::core_store::atomic(p, t.as_bytes())
 }
 
 const SEED: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
@@ -145,7 +153,7 @@ const SEED: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
 pub(crate) fn sx_seed(dir: &std::path::Path) -> Result<(), String> {
     let marker = dir.join(".seeded");
     if marker.exists() {
-        let mut existing: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+        let mut existing: Vec<SxAgent> = read_registry(&dir.join("agents.json"))?;
         if !existing.iter().any(|agent| agent.id == "roy") {
             existing.push(SxAgent {
                 id: "roy".into(),
@@ -192,21 +200,27 @@ pub(crate) fn sx_seed(dir: &std::path::Path) -> Result<(), String> {
 
 #[tauri::command]
 pub fn sx_agents(app: tauri::AppHandle) -> Result<Vec<SxAgent>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     sx_seed(&dir)?;
-    Ok(sx_read(&dir.join("agents.json")))
+    read_registry(&dir.join("agents.json"))
 }
 
 #[tauri::command]
-pub fn sx_agent_save(app: tauri::AppHandle, agent: SxAgent) -> Result<Vec<SxAgent>, String> {
+pub fn sx_agent_save(app: tauri::AppHandle, agent: SxAgent, create_only: Option<bool>) -> Result<Vec<SxAgent>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     sx_seed(&dir)?;
-    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let mut list: Vec<SxAgent> = read_registry(&dir.join("agents.json"))?;
     let mut a = agent;
     if a.id.trim().is_empty() {
         return Err("Не задан идентификатор агента.".into());
     }
     a.id = a.id.trim().to_string();
+    let exists = list.iter().any(|x| x.id == a.id);
+    if create_only == Some(true) && exists { return Err("Агент с этим идентификатором уже существует.".into()); }
+    if create_only == Some(false) && !exists { return Err("Агент был удалён. Обновите список.".into()); }
+    if create_only == Some(true) { a.builtin = false; }
     a.updated = sx_now();
     match list.iter_mut().find(|x| x.id == a.id) {
         Some(x) => {
@@ -221,8 +235,9 @@ pub fn sx_agent_save(app: tauri::AppHandle, agent: SxAgent) -> Result<Vec<SxAgen
 
 #[tauri::command]
 pub fn sx_agent_toggle(app: tauri::AppHandle, id: String, enabled: bool) -> Result<Vec<SxAgent>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
-    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let mut list: Vec<SxAgent> = read_registry(&dir.join("agents.json"))?;
     if let Some(a) = list.iter_mut().find(|x| x.id == id) {
         a.enabled = enabled;
         a.updated = sx_now();
@@ -233,8 +248,9 @@ pub fn sx_agent_toggle(app: tauri::AppHandle, id: String, enabled: bool) -> Resu
 
 #[tauri::command]
 pub fn sx_agent_remove(app: tauri::AppHandle, id: String) -> Result<Vec<SxAgent>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
-    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let mut list: Vec<SxAgent> = read_registry(&dir.join("agents.json"))?;
     if let Some(a) = list.iter().find(|x| x.id == id) {
         if a.builtin {
             return Err("Штатного агента нельзя удалить, его можно выключить.".into());
@@ -247,17 +263,19 @@ pub fn sx_agent_remove(app: tauri::AppHandle, id: String) -> Result<Vec<SxAgent>
 
 #[tauri::command]
 pub fn sx_agents_reset(app: tauri::AppHandle) -> Result<Vec<SxAgent>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     let _ = std::fs::remove_file(dir.join(".seeded"));
     sx_seed(&dir)?;
-    Ok(sx_read(&dir.join("agents.json")))
+    read_registry(&dir.join("agents.json"))
 }
 
 #[tauri::command]
 pub fn sx_agent_import(app: tauri::AppHandle, id: String, name: String, text: String) -> Result<Vec<SxAgent>, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     sx_seed(&dir)?;
-    let mut list: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let mut list: Vec<SxAgent> = read_registry(&dir.join("agents.json"))?;
     let key = id.trim().trim_end_matches(".md").to_string();
     if key.is_empty() {
         return Err("Пустой идентификатор.".into());
@@ -299,7 +317,7 @@ pub fn sx_agent_import(app: tauri::AppHandle, id: String, name: String, text: St
 #[tauri::command]
 pub fn sx_models(app: tauri::AppHandle, ollama: Option<Vec<String>>) -> Result<Vec<SxModel>, String> {
     let dir = sx_root(&app)?;
-    let saved: Vec<SxModel> = sx_read(&dir.join("models.json"));
+    let saved: Vec<SxModel> = read_registry(&dir.join("models.json"))?;
     let local: Vec<String> = ollama.unwrap_or_default();
     let mut out: Vec<SxModel> = vec![
         SxModel { id: "GigaChat-3-Ultra".into(), provider: "gigachat".into(), role: "worker".into(), ctx: 32768, note: "Облако Сбера, сложные задачи".into(), local: false, available: true },
@@ -330,13 +348,28 @@ pub fn sx_models(app: tauri::AppHandle, ollama: Option<Vec<String>>) -> Result<V
             }
         }
     }
+    for mut profile in saved {
+        if !out.iter().any(|m| m.id == profile.id && m.provider == profile.provider) {
+            profile.available = false;
+            out.push(profile);
+        }
+    }
     Ok(out)
 }
 
 #[tauri::command]
-pub fn sx_model_save(app: tauri::AppHandle, model: SxModel) -> Result<(), String> {
+pub fn sx_model_save(app: tauri::AppHandle, mut model: SxModel, create_only: Option<bool>) -> Result<(), String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
-    let mut list: Vec<SxModel> = sx_read(&dir.join("models.json"));
+    let mut list: Vec<SxModel> = read_registry(&dir.join("models.json"))?;
+    model.id = model.id.trim().to_owned();
+    model.provider = model.provider.trim().to_owned();
+    if model.id.is_empty() || model.provider.is_empty() || model.ctx == 0 {
+        return Err("Заполните провайдера, идентификатор и положительный размер контекста.".into());
+    }
+    if create_only == Some(true) && sx_models(app, None)?.iter().any(|x| x.id == model.id && x.provider == model.provider) {
+        return Err("Профиль этой модели уже существует у выбранного провайдера.".into());
+    }
     match list.iter_mut().find(|x| x.id == model.id && x.provider == model.provider) {
         Some(x) => *x = model,
         None => list.push(model),
@@ -463,9 +496,10 @@ pub fn sx_decisions(app: tauri::AppHandle, limit: Option<usize>) -> Result<Vec<s
 
 #[tauri::command]
 pub fn sx_core_info(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let _guard = crate::core_store::STORE_LOCK.lock().map_err(|e| e.to_string())?;
     let dir = sx_root(&app)?;
     sx_seed(&dir)?;
-    let agents: Vec<SxAgent> = sx_read(&dir.join("agents.json"));
+    let agents: Vec<SxAgent> = read_registry(&dir.join("agents.json"))?;
     let skills: Vec<SxSkill> = sx_read(&dir.join("skills.json"));
     let decisions = std::fs::read_to_string(dir.join("decisions.jsonl")).unwrap_or_default();
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;

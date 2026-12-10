@@ -28,6 +28,8 @@ pub fn classes() -> Vec<Value> {
         json!({"id":"Tool","label":"Инструмент","layer":"action","props":["name","schema","write"]}),
         json!({"id":"Call","label":"Вызов","layer":"action","props":["id","started","ms"]}),
         json!({"id":"Verdict","label":"Вердикт","layer":"action","props":["ok","reason"]}),
+        json!({"id":"Provider","label":"Провайдер","layer":"agent","props":["id"]}),
+        json!({"id":"Account","label":"Учётная запись","layer":"agent","props":["provider","id"]}),
         json!({"id":"Actor","label":"Актор","layer":"agent","props":["id","grants","denied"]}),
         json!({"id":"Right","label":"Право","layer":"agent","props":["capability","scope"]}),
         json!({"id":"Agent","label":"Агент","layer":"agent","props":["id","role","skills"]}),
@@ -57,6 +59,8 @@ pub fn relations() -> Vec<Value> {
         ("Actor","обладает","Right","N:N"),
         ("Agent","использует","Skill","N:N"),
         ("Agent","работает_на","Model","N:1"),
+        ("Model","предоставляется","Provider","N:1"),
+        ("Account","зарегистрирована_у","Provider","N:1"),
         ("Tool","исполняется_в","Editor","N:1"),
         ("Editor","содержит","Plugin","1:N"),
         ("Plugin","открывает","Session","1:N"),
@@ -163,10 +167,11 @@ pub fn validate_plan(plan: &Value, declared: &BTreeSet<String>) -> Vec<Value> {
 pub async fn core_ontology(app: tauri::AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let (registry, registry_warning) = crate::core_gate::effective_registry(&app);
-        let manifest = crate::editor_bridge::plugin_manifest();
+        let manifest = crate::editor_bridge::plugin_contracts();
         let violations = validate_state(&registry, &manifest);
         let mut model_value = model();
         if let Some(obj) = model_value.as_object_mut() {
+            obj.insert("interface".into(), serde_json::from_str(include_str!("../../../core/ui_topology.json")).map_err(|e| format!("Схема интерфейса: {e}"))?);
             obj.insert("registryWarning".to_string(), json!(registry_warning));
             obj.insert("graph".to_string(), schema_graph());
             obj.insert("violations".to_string(), json!(violations));
@@ -331,6 +336,26 @@ mod ontology_tests {
     fn manifest() -> Value {
         json!({"plugins":[{"id":"blender","relayPort":8767,
             "tools":["blender_session","blender_create"],"writeTools":["blender_create"],"toolsReported":[]}]})
+    }
+
+    #[test]
+    fn interface_objects_and_form_destinations_resolve() {
+        let ui: Value = serde_json::from_str(include_str!("../../../core/ui_topology.json")).unwrap();
+        let classes: BTreeSet<_> = classes().iter().map(|c| c["id"].as_str().unwrap().to_owned()).collect();
+        let mut routes = BTreeSet::new();
+        let groups: BTreeSet<_> = ui["groups"].as_array().unwrap().iter().map(|g| g["id"].as_str().unwrap()).collect();
+        for key in ["routes", "coreTabs"] {
+            for view in ui[key].as_array().unwrap() {
+                assert!(classes.contains(view["object"].as_str().unwrap()));
+                let id = view["id"].as_str().unwrap();
+                if key == "routes" { assert!(groups.contains(view["group"].as_str().unwrap())); }
+                assert!(routes.insert(if key == "routes" { id.to_owned() } else { format!("core-{id}") }));
+            }
+        }
+        for form in ui["forms"].as_array().unwrap() {
+            assert!(classes.contains(form["object"].as_str().unwrap()));
+            assert!(routes.contains(form["route"].as_str().unwrap()));
+        }
     }
 
     #[test]

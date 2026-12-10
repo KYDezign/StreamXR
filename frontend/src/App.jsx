@@ -1,6 +1,8 @@
 import OntologyModel from './OntologyModel.jsx';
 import PluginsPanel from './PluginsPanel.jsx';
-import StreamCorePanel, { CORE_TABS } from './StreamCorePanel';
+import StreamCorePanel from './StreamCorePanel';
+import ObjectForm from './ObjectForm';
+import { groups as uiGroups, routes, destinations, providers as SX_PROVIDERS, formFor } from './interfaceModel';
 import WorkObserver from './WorkObserver';
 import WindowControls from './WindowControls';
 import { readTheme, saveTheme } from './theme.js';
@@ -440,38 +442,11 @@ const MODES = [
   { id: 'montage', label: 'Монтаж', hint: 'Ещё в разработке', unavailable: true },
 ];
 
-const PERSONAL = [
-  { id: 'ontology', label: 'Онтология ядра' }, { id: 'stream-core', label: 'Ядро СТРИМ' },
-  { id: 'work-observer', label: 'Ход работы' },
-  { id: 'agent-map', label: 'Карта агентов' },
-  { id: 'control', label: 'Управление' },
-  { id: 'screen', label: 'Экран' },
-  { id: 'preview', label: 'Просмотр' },
-  { id: 'local-routing', label: 'Локальные модели' },
-  { id: 'backlog', label: 'Бэклог проекта' },
-  { id: 'workspace-builder', label: 'Конструктор' },
-  { id: 'connectors', label: 'Плагины' },
-  { id: 'mcp', label: 'Связь с ИИ' },
-  { id: 'mentors', label: 'Наставники' },
-  { id: 'accounts', label: 'Учётные записи' },
-  { id: 'update', label: 'Обновление' },
-  { id: 'refs', label: 'Справочники' },
-  { id: 'concept', label: 'Эталон Stream DS' },
-];
+const PERSONAL = routes.filter(route => route.id !== 'workspace');
 
 // Порядок: Unreal Engine, Blender, Figma, PowerPoint (последним).
 const CONNECTOR_DEFS = [
   ];
-
-const PROVIDERS = [
-  { id: 'gigachat', label: 'GigaChat (Сбер)' },
-  { id: 'router', label: 'RouterAPI' },
-  { id: 'chad', label: 'ChadGPT' },
-  { id: 'yandex', label: 'Yandex AI Studio' },
-  { id: 'ollama', label: 'СТРИМ (локально)' },
-  { id: 'qwen', label: 'Qwen (Alibaba)' },
-];
-const SX_PROVIDERS = (PROVIDERS || []).filter((p) => p.id !== 'local');
 
 // Идентификаторы для поля model по документации Сбера.
 const GIGACHAT_MODELS = [
@@ -1903,7 +1878,7 @@ function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavig
       ) : item.id === 'backlog' ? (
         <BacklogView key={project?.id || 'default'} projectRoot={project?.path || (project && 'project:' + project.name)} onOrigin={onOrigin} />
       ) : (item.id === 'ontology' || item.id === 'stream-core' || item.id === 'conn-ollama' || item.id === 'conn-local') ? (
-        (item.id === 'ontology' ? <OntologyModel /> : item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
+        (item.id === 'ontology' ? <OntologyModel onNavigate={onNavigate} /> : item.id === 'stream-core' ? <StreamCorePanel scope={scope} onOpenWork={onOpenWork} onNavigate={onNavigate} /> : <><LocalMap /><LocalSetup /><LocalModelsPanel /></>)
       ) : item.id === 'preview' ? (
         <ViewTab />
       ) : item.id === 'local-routing' ? (
@@ -1936,32 +1911,33 @@ function Section({ item, agent, project, update, mcp, scope, onOpenWork, onNavig
 }
 
 function AccountsPanel() {
+  const [adding,setAdding] = useState(false), [loaded,setLoaded] = useState(false);
+  const [notice,setNotice] = useState('');
   const [accounts, setAccounts] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function refresh() {
+    setNotice('');
     setBusy(true);
     setError('');
-    try { setAccounts(await invoke('github_accounts')); }
-    catch (e) { setError(String(e)); }
+    try { setAccounts(await invoke('github_accounts')); setLoaded(true); }
+    catch (e) { setLoaded(false); setError(String(e)); }
     finally { setBusy(false); }
   }
 
   useEffect(() => { if (inTauri()) refresh(); }, []);
 
   async function login() {
-    setBusy(true);
-    setError('');
-    try {
-      await invoke('github_login');
-      setAccounts(await invoke('github_accounts'));
-    } catch (e) { setError(String(e)); }
-    finally { setBusy(false); }
+    await invoke(formFor('Account').command);
+    const list = await invoke('github_accounts');
+    if (!list.length) throw new Error('GitHub не подтвердил учётную запись.');
+    setAccounts(list); setLoaded(true); setNotice('Вход подтверждён');
   }
 
   async function logout(account) {
     if (!window.confirm(`Отключить учётную запись GitHub ${account} на этом компьютере?`)) return;
+    setNotice('');
     setBusy(true);
     setError('');
     try {
@@ -1975,7 +1951,7 @@ function AccountsPanel() {
   return (
     <div className="connectors">
       <div className="conn">
-        <div className="conn-head"><span className="dot">GitHub</span><em>{accounts.length ? 'вход выполнен' : 'не подключён'}</em></div>
+        <div className="conn-head"><span className="dot">GitHub</span><em>{busy ? 'Проверяем…' : !loaded ? 'Статус неизвестен' : accounts.length ? 'вход выполнен' : 'не подключён'}</em></div>
         <p className="hint">Вход откроется в браузере через Git Credential Manager. Данные GitHub останутся в защищённом хранилище Windows; СТРИМ не сохраняет и не показывает токен.</p>
         {accounts.map((account) => (
           <div className="conn-row" key={account}>
@@ -1983,8 +1959,10 @@ function AccountsPanel() {
             <button className="ghost" onClick={() => logout(account)} disabled={busy}>Отключить</button>
           </div>
         ))}
-        <div className="conn-row"><button onClick={login} disabled={busy}>{busy ? 'Подключаю…' : accounts.length ? 'Добавить учётную запись' : 'Войти через GitHub'}</button><button className="ghost" onClick={refresh} disabled={busy}>Обновить</button></div>
-        {error && <div className="note">{error}</div>}
+        <div className="conn-row"><button onClick={()=>{setAdding(true);setNotice('');setError('');}} disabled={busy}>Добавить учётную запись</button><button className="ghost" onClick={refresh} disabled={busy}>Обновить</button></div>
+        {adding && <ObjectForm object="Account" onSave={login} onClose={()=>setAdding(false)}/>}
+        {notice && <p role="status">{notice}</p>}
+        {error && <div role="alert" className="note">{error}</div>}
       </div>
     </div>
   );
@@ -2786,7 +2764,6 @@ function StreamApp({ archive }) {
   const mentorResume = useRef(null);
   const mentorResumeTick = useRef(null);
   const mcpPolling = useRef(false);
-  const coreTabs = CORE_TABS;
   const providers = [
     { id: 'gigachat', label: 'GigaChat', configured: Boolean(keys.gigachat), models: GIGACHAT_MODELS.map(({ id }) => id) },
     { id: 'router', label: 'RouterAPI', configured: Boolean(keys.router), models: routerModels },
@@ -2795,14 +2772,6 @@ function StreamApp({ archive }) {
     { id: 'ollama', label: 'Ollama', configured: ollamaModels.length > 0, models: ollamaModels },
     { id: 'qwen', label: 'Qwen', configured: Boolean(qwenKey), models: qwenModels },
   ];
-  const destinations = [{ id: 'workspace', label: 'Рабочая область' }, ...PERSONAL,
-    ...coreTabs.map(([id, label]) => ({ id: 'core-' + id, label, parent: 'stream-core' })),
-    { id: 'conn-gigachat', label: 'Настройки GigaChat' },
-    { id: 'conn-router', label: 'Настройки RouterAPI' },
-    { id: 'conn-chad', label: 'Настройки ChadGPT' },
-    { id: 'conn-yandex', label: 'Настройки Yandex AI Studio' },
-    { id: 'conn-ollama', label: 'Локальные модели' },
-    { id: 'conn-qwen', label: 'Настройки Qwen' }];
   useEffect(() => {
     if (!inTauri() || !mcpLink) return;
     if (!configured) {
@@ -2838,6 +2807,14 @@ function StreamApp({ archive }) {
     screenStatus: sectionId === 'screen' ? 'Панель захвата доступна' : undefined,
     guide: 'ui.describe',
   };
+  function navigateRoute(id) {
+    if (id === 'stream-core') return openCoreTab('overview');
+    if (id === 'work-observer') return openWorkObserver();
+    const route = destinations.find(item => item.id === id);
+    if (route?.parent === 'stream-core') return openCoreTab(id.slice(5));
+    if (route?.redirect) return navigateRoute(route.redirect);
+    setSectionId(id === 'workspace' ? null : id);
+  }
   function openCoreTab(id) {
     window.__sxCoreTab = id;
     setSectionId('stream-core');
@@ -3397,8 +3374,7 @@ function StreamApp({ archive }) {
       const destination = destinations.find(({ id, label }) => id.toLowerCase() === key || label.toLowerCase() === key);
       if (!destination) throw new Error('Раздел не найден. Используй ID из inspect.');
       flushSync(() => {
-        if (destination.parent === 'stream-core') openCoreTab(destination.id.slice(5));
-        else setSectionId(destination.id === 'workspace' ? null : destination.id);
+        navigateRoute(destination.id);
       });
     } else if (tool === 'set_mode') {
       if (!MODES.some(({ id }) => id === args.id)) throw new Error('Неизвестный режим.');
@@ -3773,33 +3749,21 @@ chatInFlight.current = true;
           </div>
           <div className="cat">
             <div className="cat-head">Ядро</div>
-            <button type="button" className={'item' + (sectionId === 'stream-core' ? ' active' : '')}
-              onClick={() => openCoreTab('overview')}><NavIcon name="book" /> Ядро и обучение</button>
-              <button type="button" className={'item' + (sectionId === 'ontology' ? ' active' : '')}
-                onClick={() => setSectionId('ontology')}><NavIcon name="book" /> Онтология ядра</button>
+            {routes.filter(r=>r.group==='core').map(r=><button key={r.id} type="button" className={'item'+(r.id===sectionId?' active':'')}
+              aria-current={r.id===sectionId?'page':undefined} onClick={()=>navigateRoute(r.id)}><NavIcon name="book"/>{r.label}</button>)}
           </div>
           <div className="cat">
             <div className="cat-head">Рабочая среда</div>
-            {[
-              ['Подключения', 'link', ['connectors', 'mcp', 'accounts', 'mentors']],
-              ['Процессы', 'folder', ['workspace-builder', 'backlog', 'agent-map', 'control', 'screen', 'preview']],
-              ['Настройки', 'sliders', ['update']],
-            ].map(([label, icon, ids]) => <details className="ds-nav-group" key={label} open={ids.includes(sectionId) || undefined}>
-              <summary><NavIcon name={icon} />{label}</summary>
-              {ids.map(id => <button key={id} type="button" className={'item' + (id === sectionId ? ' active' : '')}
-                onClick={() => setSectionId(id)}>{PERSONAL.find(s => s.id === id)?.label}</button>)}
-              {label === 'Процессы' && <button className="item" type="button" aria-pressed={workConsoleOpen && !sectionId}
-                onClick={() => {setWorkConsoleOpen(sectionId ? true : !workConsoleOpen);setSectionId(null);}}>Журнал работы</button>}
-            </details>)}
-            <details className="ds-nav-group" open={Boolean(connectionProvider) || sectionId === 'local-routing' || undefined}>
-              <summary><NavIcon name="link" />Модели и провайдеры</summary>
-              <button type="button" className={'item' + (sectionId === 'local-routing' ? ' active' : '')}
-                onClick={() => setSectionId('local-routing')}>Локальные модели</button>
-              {SX_PROVIDERS.map(p => <button key={p.id} className={'item' + (sectionId === 'conn-' + p.id ? ' active' : '')}
-                onClick={() => setSectionId('conn-' + p.id)}><span>{p.label}</span>
-                <small>{p.id === 'ollama' ? (ollamaModels.length ? ollamaModels.length + ' моделей' : 'не запущена') : (keys[p.id] ? 'ключ задан' : 'нет ключа')}</small>
-              </button>)}
-            </details>
+            {uiGroups.filter(g=>g.id!=='core' && g.id!=='work').map(group=>{
+              const entries=destinations.filter(r=>r.group===group.id && !r.redirect);
+              return <details className="ds-nav-group" key={group.id} open={entries.some(r=>r.id===sectionId)||undefined}>
+                <summary><NavIcon name={group.icon}/>{group.label}</summary>
+                {entries.map(r=><button key={r.id} type="button" className={'item'+(r.id===sectionId?' active':'')}
+                  aria-current={r.id===sectionId?'page':undefined} onClick={()=>navigateRoute(r.id)}>{r.label}</button>)}
+                {group.id==='process' && <button className="item" type="button" aria-pressed={workConsoleOpen && !sectionId}
+                  onClick={()=>{setWorkConsoleOpen(sectionId?true:!workConsoleOpen);setSectionId(null);}}>Журнал работы</button>}
+              </details>;
+            })}
           </div>
         </nav>
       <StreamStatus model={model} providerName={providerLabel} />
@@ -3843,7 +3807,7 @@ chatInFlight.current = true;
             </div></details>
           <SxPalette searchMessages={searchMessages} open={palOpen} onClose={() => setPalOpen(false)} items={[
             ...MODES.filter(m => !m.unavailable).map((m) => ({ id: 'mode-' + m.id, label: 'Режим: ' + m.label, hint: m.hint || '', run: () => { setModeId(m.id); setSectionId(null); } })),
-            ...PERSONAL.map((s) => ({ id: 'sec-' + s.id, label: 'Раздел: ' + s.label, hint: 'ядро и среда', run: () => setSectionId(s.id) })),
+            ...destinations.map(s => ({ id:'sec-' + s.id, label:s.label, hint:s.object || 'Раздел', run:()=>navigateRoute(s.id) })),
             ...projects.map((p) => ({ id: 'prj-' + p.id, label: 'Проект: ' + p.name, hint: 'переключить', run: () => { setProjectId(p.id); setSectionId(null); setPanelOn(true); } })),
             { id: 'chat', label: 'Вернуться в чат', hint: 'закрыть раздел', run: () => setSectionId(null) },
           ]} />
@@ -3895,7 +3859,7 @@ chatInFlight.current = true;
               onChanged={(ok) => setKeys((k) => ({ ...k, [connectionProvider]: ok }))}
             />
           ) : section ? (
-        <SxBoundary><Section onOrigin={jumpToOrigin} item={section} agent={agent} project={project} update={update} onNavigate={setSectionId}
+        <SxBoundary><Section onOrigin={jumpToOrigin} item={section} agent={agent} project={project} update={update} onNavigate={navigateRoute}
           scope={workScope} onOpenWork={openWorkObserver}
           mcp={{ link: mcpLink, onToggle: setMcpLink, stats: mcpStats, model, configured,
   config: MCP_CLIENT_CONFIG, onAuto: () => { setMcpLink(true); if (!project) { const item = projects.find(p => p.path); if (item) openProject(item.id); else setProjectDialogOpen(true); } },

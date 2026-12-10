@@ -1,3 +1,5 @@
+import ObjectForm from './ObjectForm';
+import { coreTabs, formFor } from './interfaceModel';
 import { useCallback, useEffect, useState } from 'react';
 import WebLabPanel from './WebLabPanel';
 import KnowledgeLibrary from './KnowledgeLibrary';
@@ -10,7 +12,7 @@ import { sxInvalidate } from './streamOrchestrator';
 import { foldJournal } from './pipeline';
 
 const IN_TAURI = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-export const CORE_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['agents', 'Агенты'], ['models', 'Модели'], ['skills', 'Навыки'], ['tools', 'Инструменты'], ['learn', 'Обучение'], ['knowledge', 'Знания и перенос']];
+export const CORE_TABS = coreTabs.map(({id,label})=>[id,label]);
 
 export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   const [courseAbility, setCourseAbility] = useState('');
@@ -75,7 +77,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   const loadModels = useCallback(async () => {
     if (!IN_TAURI) return;
     const tags = await invoke('sx_ollama_tags').catch(() => ({ models: [] }));
-    const list = await invoke('sx_models', { ollama: (tags && tags.models) || [] }).catch(() => []);
+    const list = await invoke('sx_models', { ollama: (tags && tags.models) || [] });
     setModels(list || []);
   }, []);
 
@@ -101,13 +103,13 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
     setLearn({ ...lvl, decisions: dec || [] });
   }, []);
 
-  useEffect(() => { loadCore(); loadModels(); loadLearn(); loadTools(); }, [loadCore, loadModels, loadLearn, loadTools]);
+  useEffect(() => { loadCore(); loadModels().catch(e=>say(String(e),'bad')); loadLearn(); loadTools(); }, [loadCore, loadModels, loadLearn, loadTools]);
   useEffect(() => {
     window.addEventListener('sx-core-reload', loadCore);
     return () => window.removeEventListener('sx-core-reload', loadCore);
   }, [loadCore]);
   useEffect(() => {
-    if (tab === 'models') loadModels();
+    if (tab === 'models') loadModels().catch(e=>say(String(e),'bad'));
     if (tab === 'tools') loadTools();
     if (tab === 'learn') loadLearn();
   }, [tab, loadModels, loadTools, loadLearn]);
@@ -205,10 +207,23 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   };
   const webClear = () => { setWebHistory([]); localStorage.removeItem('sx-web-history'); setWebStatus('История очищена'); };
 
-  const saveAgent = async (a) => {
-    const payload = a || edit;
-    const list = await invoke('sx_agent_save', { agent: payload }).catch((e) => { say(String(e), 'bad'); return null; });
-    if (list) { setAgents(list); setEdit(null); sxInvalidate(); say('Агент сохранён в ядре'); }
+  const saveAgent = async draft => {
+    const { rulesText, ...agent } = draft;
+    const rules = String(rulesText || '').split('\n').map(line => line.trim()).filter(Boolean);
+    const list = await invoke(formFor('Agent').command, { agent:{ ...agent, rules }, createOnly: !edit.editing });
+    setAgents(list);
+    sxInvalidate();
+    say('Агент сохранён в ядре');
+  };
+  const saveModel = async draft => {
+    if (!edit.editing && models.some(m => m.id === draft.id && m.provider === draft.provider)) {
+      throw new Error('Профиль этой модели уже существует у выбранного провайдера.');
+    }
+    await invoke(formFor('Model').command, { model:{ ...draft, local:draft.provider==='ollama' }, createOnly: !edit.editing });
+    const saved = { ...draft, local:draft.provider==='ollama' };
+    setModels(list=>[...list.filter(m=>m.id!==saved.id || m.provider!==saved.provider), saved]);
+    sxInvalidate();
+    say('Профиль модели сохранён');
   };
 
   const toggleAgent = async (id, on) => {
@@ -303,9 +318,11 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
   };
 
   const setRole = async (m, role) => {
-    await invoke('sx_model_save', { model: { ...m, role } }).catch((e) => say(String(e), 'bad'));
-    await loadModels();
-    say('Роль модели обновлена: ' + m.id + ' → ' + role);
+    try {
+      await invoke(formFor('Model').command, { model: { ...m, role } });
+      await loadModels();
+      say('Роль модели обновлена');
+    } catch (error) { say(String(error), 'bad'); }
   };
 
   const zones = Array.from(new Set(agents.map((a) => a.zone))).sort((a, b) => String(a).localeCompare(String(b), 'ru'));
@@ -388,7 +405,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
             <input className="sc-input" value={q} data-stream-action="fill" placeholder="Поиск агента" onChange={(e) => setQ(e.target.value)} />
             <button className="sc-btn ghost" onClick={resetAgents}>Восстановить штатных</button>
             <button className="sc-btn" onClick={importAgent}>Импорт .md</button>
-            <button className="sc-btn pri" data-stream-action="click" onClick={() => setEdit({ id: '', name: '', zone: 'свой', mission: '', rules: [], rulesText: '', prefer: 'any', connectors: [], enabled: true, builtin: false, updated: 0 })}>Новый агент</button>
+            <button className="sc-btn pri" data-stream-action="click" onClick={() => setEdit({ object:'Agent', draft:{ id: '', name: '', zone: 'свой', mission: '', rules: [], rulesText: '', prefer: 'any', connectors: [], enabled: true, builtin: false, updated: 0 } })}>Новый агент</button>
             <div className="sx-chips">{['all','any','cloud','local'].map((r) => <button key={r} className={'sx-chip' + (runtime === r ? ' on' : '')} data-stream-action="click" onClick={() => setRuntime(r)}>{r === 'all' ? 'все' : r}</button>)}</div>
             <select className="sc-input sx-sel" data-stream-action="select" aria-label="Фильтр по зоне" value={zone} onChange={(e) => setZone(e.target.value)}><option value="all">все зоны</option>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</select>
             <select className="sc-input sx-sel" data-stream-action="select" aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value)}><option value="order">по порядку</option><option value="name">по имени</option><option value="zone">по зоне</option><option value="status">по статусу</option></select>
@@ -419,7 +436,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
                 <ul>{(a.rules || []).slice(0, 4).map((r, i) => <li key={i}>{r}</li>)}</ul>
                 <div className="foot">
                   <button className="sc-btn tiny" onClick={() => exportAgentMd(a)}>.md</button>
-                  <button className="sc-btn tiny" data-stream-action="click" onClick={() => setEdit({ ...a, rulesText: (a.rules || []).join('\n') })}>Править</button>
+                  <button className="sc-btn tiny" data-stream-action="click" onClick={() => setEdit({ object:'Agent', editing:true, draft:{ ...a, rulesText:(a.rules || []).join('\n') } })}>Править</button>
                   {!a.builtin && <button className="sc-btn tiny danger" onClick={() => removeAgent(a.id)}>Удалить</button>}
                   <span className="sx-ord">#{ai + 1}</span>
                 </div>
@@ -431,7 +448,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
 
       {tab === 'models' && (
         <>
-        <div className="sc-bar"><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>Проверить Ollama</button><div className="sx-chips">{['qwen3.5:9b','llama3.1:8b','gemma3:12b','bge-m3:latest'].map((id) => <button key={id} className="sx-chip" onClick={() => startPull(id)} disabled={!!pulls[id]}>{pulls[id] ? '…' : '↓ ' + id}</button>)}</div></div>
+        <div className="sc-bar"><button className="sc-btn pri" onClick={()=>setEdit({object:'Model',draft:{id:'',provider:'ollama',role:'worker',ctx:8192,note:'',available:false}})}>Новый профиль модели</button><span className="sc-hint">Рабочая модель подставляется в чат. Локальная выбирается так же, как облачная.</span><button className="sc-btn ghost" onClick={checkOllama}>Проверить Ollama</button><div className="sx-chips">{['qwen3.5:9b','llama3.1:8b','gemma3:12b','bge-m3:latest'].map((id) => <button key={id} className="sx-chip" onClick={() => startPull(id)} disabled={!!pulls[id]}>{pulls[id] ? '…' : '↓ ' + id}</button>)}</div></div>
         <div className="sc-grid">
           {models.map((m) => (
             <div key={m.provider + m.id} className={'sc-card' + (m.available ? '' : ' off')}>
@@ -445,6 +462,7 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
               <div className="sc-tags"><em>{m.provider}</em><em>ctx {m.ctx}</em></div>
               <p>{m.note}</p>
               <div className="sc-card-actions">
+                <button className="sc-btn tiny" onClick={()=>setEdit({object:'Model',editing:true,draft:m})}>Изменить профиль</button>
                 {['worker', 'router', 'embed', 'judge'].map((r) => (
                   <button key={r} className={'sc-btn tiny' + (m.role === r ? ' accent' : '')} onClick={() => setRole(m, r)}>{r}</button>
                 ))}
@@ -540,28 +558,8 @@ export default function StreamCorePanel({ scope, onOpenWork, onNavigate }) {
         </>
       )}
 
-      {edit && (
-        <div className="sc-overlay" onClick={() => setEdit(null)}>
-          <div className="sc-modal sc-scroll" onClick={(e) => e.stopPropagation()}>
-            <h3>Агент ядра</h3>
-            <label>Идентификатор<input className="sc-input" data-stream-action="fill" value={edit.id} disabled={edit.builtin} onChange={(e) => setEdit({ ...edit, id: e.target.value })} /></label>
-            <label>Имя<input className="sc-input" data-stream-action="fill" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
-            <label>Зона<input className="sc-input" data-stream-action="fill" value={edit.zone} onChange={(e) => setEdit({ ...edit, zone: e.target.value })} /></label>
-            <label>Миссия<textarea className="sc-input" rows={2} data-stream-action="fill" value={edit.mission} onChange={(e) => setEdit({ ...edit, mission: e.target.value })} /></label>
-            <label>Правила (по одному в строке)<textarea className="sc-input" rows={6} data-stream-action="fill" value={edit.rulesText || ''} onChange={(e) => setEdit({ ...edit, rulesText: e.target.value })} /></label>
-            <label>Инструкция роли<textarea className="sc-input" rows={5} data-stream-action="fill" value={edit.instruction || ''} placeholder="Инструкция из собственной библиотеки знаний" onChange={(e) => setEdit({ ...edit, instruction: e.target.value })} /></label>
-            <label>Предпочтение модели
-              <select className="sc-input" data-stream-action="select" aria-label="Предпочтение модели" value={edit.prefer} onChange={(e) => setEdit({ ...edit, prefer: e.target.value })}>
-                <option value="any">любая</option><option value="local">локальная</option><option value="cloud">облачная</option>
-              </select>
-            </label>
-            <div className="sc-modal-actions">
-              <button className="sc-btn accent" onClick={() => saveAgent({ ...edit, rules: String(edit.rulesText || '').split('\n').map((s) => s.trim()).filter(Boolean) })}>Сохранить</button>
-              <button className="sc-btn ghost" data-stream-action="click" onClick={() => setEdit(null)}>Отмена</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {edit && <ObjectForm object={edit.object} initial={edit.draft} editing={edit.editing}
+        onSave={edit.object==='Agent' ? saveAgent : saveModel} onClose={()=>setEdit(null)}/>}
 
       {skillEdit && (
         <div className="sc-overlay" onClick={() => setSkillEdit(null)}>

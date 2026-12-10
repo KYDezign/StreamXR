@@ -975,6 +975,21 @@ pub fn plugin_activity() -> Value {
     state
 }
 
+fn plugin_contract(editor: &Value, reported: &[String]) -> Value {
+    json!({
+        "id": editor["id"], "relayPort": editor["port"], "tools": editor["tools"],
+        "writeTools": editor["write_tools"], "toolsReported": reported,
+    })
+}
+
+pub fn plugin_contracts() -> Value {
+    let rows: Vec<_> = known_editors().iter().map(|editor| {
+        let (_, _, reported) = live_plugin_state(editor["id"].as_str().unwrap_or(""));
+        plugin_contract(editor, &reported)
+    }).collect();
+    json!({ "plugins": rows })
+}
+
 pub fn plugin_manifest() -> Value {
     let found = discover();
     let root = bridge_root();
@@ -999,8 +1014,7 @@ pub fn plugin_manifest() -> Value {
         let tools_missing: Vec<String> = if reported.is_empty() { Vec::new() }
             else { expected.iter().filter(|t| !reported.contains(t)).cloned().collect() };
         let tools_ok = !reported.is_empty() && tools_missing.is_empty();
-        json!({
-            "id": id,
+        let mut entry = json!({
             "name": e["name"].as_str().unwrap_or(id),
             "vendor": e["vendor"],
             "download": e["download"],
@@ -1009,22 +1023,22 @@ pub fn plugin_manifest() -> Value {
             "exe": item.map(|f| f.exe.to_string_lossy().to_string()),
             "origin": item.map(|f| f.origin.clone()),
             "pluginVersion": plugin_version(id, Path::new("")),
-            "relayPort": port,
             "relayAlive": ping(port),
             "relayInfo": relay_ping(port),
             "sessions": sessions,
             "activity": activity,
             "connected": sessions > 0,
-            "tools": e["tools"],
-            "toolsReported": reported,
             "toolsNew": tools_new,
             "toolsMissing": tools_missing,
             "toolsOk": tools_ok,
-            "writeTools": e["write_tools"],
             "launch": e["launch"],
             "bridgeScript": e["bridge"],
             "files": files,
-        })
+        });
+        if let (Some(entry), Value::Object(fields)) = (entry.as_object_mut(), plugin_contract(e, &reported)) {
+            entry.extend(fields);
+        }
+        entry
     }).collect();
     json!({"plugins": rows, "bridgeRoot": root.map(|p| p.to_string_lossy().to_string()), "discoveryAgeMs": discovery_age_ms()})
 }

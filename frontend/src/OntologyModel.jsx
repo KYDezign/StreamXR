@@ -1,3 +1,4 @@
+import { destinations, groups } from './interfaceModel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import './OntologyModel.css';
@@ -12,7 +13,7 @@ const COLOR = {};
 LAYERS.forEach(function (l) { COLOR[l.id] = l.color; });
 const DEFAULTS = { layout: 'layers', zoom: 1, density: 1, curve: 0.55, weight: 1.6, glow: 0.6, labels: true, props: false, flow: true, query: '' };
 
-export default function OntologyModel() {
+export default function OntologyModel({onNavigate}) {
   const [model, setModel] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -187,9 +188,9 @@ export default function OntologyModel() {
         </div>
         <span className="sx-om-grow" />
         <div className="sx-om-stat">
-          <span className="sx-om-pill"><b>{graph.nodes.length}</b> классов</span>
-          <span className="sx-om-pill"><b>{graph.edges.length}</b> связей</span>
-          <span className="sx-om-pill"><b>{axioms.length}</b> аксиом</span>
+          <span className="sx-om-pill"><b>{model ? graph.nodes.length : '…'}</b> классов</span>
+          <span className="sx-om-pill"><b>{model ? graph.edges.length : '…'}</b> связей</span>
+          <span className="sx-om-pill"><b>{model ? axioms.length : '…'}</b> аксиом</span>
           {model && !error && <span className={'sx-om-pill ' + (violations.length || model.registryWarning ? 'bad' : 'ok')}>
             {violations.length ? 'нарушений: ' + violations.length : model.registryWarning ? 'Профиль прав недоступен' : 'соответствует'}
           </span>}
@@ -200,6 +201,17 @@ export default function OntologyModel() {
         <div className="sx-om-btn primary" onClick={function () { setFull(!full); }}>{full ? 'Свернуть · Esc' : 'На весь экран'}</div>
       </header>
 
+      <details className="sx-topology">
+        <summary>Карта интерфейса</summary>
+        {groups.map(group=><details key={group.id}>
+          <summary>{group.label}</summary>
+          <ul>{destinations.filter(view=>view.group===group.id && !view.redirect).map(view=><li key={view.id}>
+            <button onClick={()=>onNavigate(view.id)}>{view.label}</button>
+            {destinations.some(child=>child.parent===view.id) && <ul>{destinations.filter(child=>child.parent===view.id).map(child=>
+              <li key={child.id}><button onClick={()=>onNavigate(child.id)}>{child.label}</button></li>)}</ul>}
+          </li>)}</ul>
+        </details>)}
+      </details>
       {model?.registryWarning && !error && <p role="status">Шлюз использует заводские права. {model.registryWarning}</p>}
       {error ? (
         <div className="sx-om-err">

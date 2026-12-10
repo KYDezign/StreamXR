@@ -153,6 +153,11 @@ export function buildUiCatalog(root, watch = () => {}) {
   }
   const revision = createHash('sha256');
   for (const [path, text] of sources) revision.update(fileName(path)).update('\0').update(text).update('\0');
+  const topologyPath = resolve(root, '../core/ui_topology.json');
+  watch(topologyPath);
+  const topologyText = readFileSync(topologyPath, 'utf8');
+  revision.update(fileName(topologyPath)).update(topologyText);
+  const topology = JSON.parse(topologyText);
   const rustCommands = {};
   const rustDir = resolve(root, 'src-tauri/src');
   function indexRust(dir) {
@@ -169,6 +174,9 @@ export function buildUiCatalog(root, watch = () => {}) {
     }
   }
   indexRust(rustDir);
+  for (const form of topology.forms) {
+    if (!rustCommands[form.command]) throw new Error('Неизвестная команда формы: ' + form.command);
+  }
   return { rustCommands, revision: revision.digest('hex').slice(0, 16), components, styles };
 }
 
