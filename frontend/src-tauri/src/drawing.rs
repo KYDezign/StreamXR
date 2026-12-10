@@ -149,6 +149,7 @@ pub async fn drawing_build(
     let adapter = adapter.to_str().ok_or("Некорректный путь")?;
     let started = Instant::now();
     let exists = dest.try_exists().map_err(ext_error)?;
+    crate::core_gate::authorize(&app, "app-agent", "blender_object_info", None)?;
     if !exists {
         let job = crate::editor_bridge::BlenderJob::enqueue(
             &app,
@@ -213,6 +214,13 @@ pub async fn drawing_build(
     if !exists {
         std::fs::hard_link(&scene, &dest).map_err(ext_error)?;
     }
+    let label = format!("Blender · проверено повторным открытием: {:.2} × {:.2} × {:.2} мм", actual[0], actual[1], actual[2]);
+    crate::journal_append(app.clone(), json!({
+        "t":crate::now_ms(), "type":"practice_verified", "actor":"app-agent",
+        "taskId":ticket, "eventId":uuid::Uuid::new_v4().to_string(), "status":"ok",
+        "label":label, "tool":"blender_object_info", "expectedMm":mm, "actualMm":actual,
+        "artifact":crate::files::shown(&dest), "created":!exists
+    }))?;
     Ok(
         json!({"path":crate::files::shown(&dest),"locateMs":locate_ms,"actual":actual,"expected":mm,"saveMs":save_ms,"verifyMs":measured.elapsed().as_millis()}),
     )

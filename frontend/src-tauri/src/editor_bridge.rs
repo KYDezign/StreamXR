@@ -581,7 +581,7 @@ pub(crate) struct BlenderJob { pub sid:String, id:String, pub port:u16 }
 impl BlenderJob {
     pub fn enqueue(app:&tauri::AppHandle,tool:&str,args:Value)->Result<Self,String>{
         if !declares("blender",tool) { return Err(format!("Инструмент не объявлен: {tool}")); }
-        crate::core_gate::authorize(app,"operator",tool,if is_write("blender",tool){Some("write")}else{None})?;
+        authorize_editor_tool(app, "blender", tool, "app-agent")?;
         let port=blender_job_port()?;
         let hello=route("blender","POST","/hello",&json!({"token":relay_secret(),"editor":"blender","tools":[tool],"dedicated":true}).to_string());
         let hello:Value=serde_json::from_str(&hello).map_err(|e|e.to_string())?;
@@ -691,8 +691,12 @@ pub fn sync_registry() -> Result<Value, String> {
 }
 
 fn session_of(editor: &str) -> Option<String> {
+    freshest_session(&store(), editor)
+}
+
+fn freshest_session(sessions: &BTreeMap<String, Session>, editor: &str) -> Option<String> {
     let now = now_ms();
-    store().iter()
+    sessions.iter()
         .filter(|(_, s)| !s.dedicated && s.editor == editor && now.saturating_sub(s.last_seen) < 30000)
         .max_by_key(|(_, s)| s.last_seen)
         .map(|(id, _)| id.clone())
@@ -746,19 +750,74 @@ pub async fn editor_probe(editor: String) -> Result<Value, String> {
 }
 
 /// Исполнение инструмента редактора: право проверяет шлюз, ответ читает ядро.
-#[tauri::command]
-pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value) -> Result<Value, String> {
-    if !declares(&editor, &tool) {
+fn authorize_editor_tool(app: &tauri::AppHandle, editor: &str, tool: &str, actor: &str) -> Result<(), String> {
+    if !declares(editor, tool) {
         return Err(format!("Редактор {editor} не объявляет инструмент {tool}"));
     }
-    let actor = crate::core_gate::resolve_actor(Some("operator"));
-    let action = if is_write(&editor, &tool) { Some("write") } else { None };
-    crate::core_gate::authorize(&app, &actor, &tool, action)?;
+    let action = if is_write(editor, tool) { Some("write") } else { None };
+    crate::core_gate::authorize(app, actor, tool, action)
+}
+
+fn planned_session<'a>(sessions: &'a BTreeMap<String, Session>, editor: &str, tool: &str, expected: Option<&str>, now: u64) -> Result<&'a str, String> {
+    let mut live = sessions.iter().filter(|(_, s)| !s.dedicated && s.editor == editor && now.saturating_sub(s.last_seen) < 30000);
+    let (id, session) = live.next().ok_or_else(|| format!("Нет активной сессии {editor}. Сначала выполните подключение отдельным шагом."))?;
+    if live.next().is_some() {
+        return Err(format!("Открыто несколько сессий {editor}. Оставьте одну для этого поручения."));
+    }
+    if expected.is_some_and(|planned| planned != id) {
+        return Err(format!("Сессия {editor} изменилась после проверки плана. Повторно проверьте проект и план."));
+    }
+    if !session.tools.iter().any(|name| name == tool) {
+        return Err(format!("Активная сессия {editor} не предоставляет {tool}"));
+    }
+    Ok(id)
+}
+
+#[derive(serde::Deserialize)]
+pub struct EditorStep { editor: String, tool: String }
+
+#[tauri::command]
+pub fn editor_plan_sessions(app: tauri::AppHandle, steps: Vec<EditorStep>) -> Result<BTreeMap<String, String>, String> {
+    for step in &steps {
+        authorize_editor_tool(&app, &step.editor, &step.tool, "app-agent")?;
+    }
+    let sessions = store();
+    let now = now_ms();
+    let mut bindings = BTreeMap::new();
+    for step in steps {
+        let id = planned_session(&sessions, &step.editor, &step.tool, None, now)?;
+        bindings.insert(step.editor, id.to_owned());
+    }
+    Ok(bindings)
+}
+
+#[tauri::command]
+pub async fn editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value) -> Result<Value, String> {
+    dispatch_editor_call(app, editor, tool, arguments, None).await
+}
+
+#[tauri::command]
+pub async fn editor_call_planned(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, session: String) -> Result<Value, String> {
+    dispatch_editor_call(app, editor, tool, arguments, Some(session)).await
+}
+
+async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, expected: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let sid = session_of(&editor).ok_or_else(|| format!("Плагин {editor} не подключён к реле"))?;
-        let id = format!("call-{}", now_ms());
-        let request = json!({"token": relay_secret(), "session": sid, "id": id, "tool": tool, "arguments": arguments}).to_string();
-        route(&editor, "POST", "/enqueue", &request);
+        let actor = if expected.is_some() { "app-agent" } else { "operator" };
+        authorize_editor_tool(&app, &editor, &tool, actor)?;
+        let id = format!("call-{}", uuid::Uuid::new_v4());
+        let sid = {
+            let mut sessions = store();
+            let sid = if let Some(planned) = expected.as_deref() {
+                planned_session(&sessions, &editor, &tool, Some(planned), now_ms())?.to_owned()
+            } else {
+                freshest_session(&sessions, &editor)
+                    .ok_or_else(|| format!("Плагин {editor} не подключён к реле"))?
+            };
+            let target = sessions.get_mut(&sid).ok_or("Сессия закрыта")?;
+            target.queue.push(json!({"session":sid,"id":id,"tool":tool,"arguments":arguments}));
+            sid
+        };
         let answer = await_answer(&sid, &id, 100)
             .ok_or_else(|| format!("Плагин {editor} не ответил за 20 секунд"))?;
         if answer.get("ok").and_then(|v| v.as_bool()) == Some(true) {
@@ -1558,6 +1617,23 @@ mod discover_tests {
         let call = tools.iter().find(|t| t["name"] == "editor_call").expect("агент обязан видеть editor_call");
         assert_eq!(call["inputSchema"]["required"].as_array().unwrap().len(), 2);
         assert!(call["description"].as_str().unwrap().contains("blender_create"));
+    }
+
+    #[test]
+    fn planned_call_requires_same_live_session_and_advertised_tool() {
+        use super::{planned_session, Session};
+        let tool = "blender_tree";
+        let live = || Session { editor: "blender".into(), last_seen: 90, tools: vec![tool.into()], ..Default::default() };
+        let mut sessions = std::collections::BTreeMap::from([("A".into(), live())]);
+        assert_eq!(planned_session(&sessions, "blender", tool, None, 100).unwrap(), "A");
+        assert!(planned_session(&sessions, "blender", tool, Some("A"), 100).is_ok());
+        assert!(planned_session(&sessions, "blender", "blender_create", None, 100).is_err());
+        sessions.insert("B".into(), live());
+        assert!(planned_session(&sessions, "blender", tool, Some("A"), 100).is_err());
+        sessions.remove("A");
+        assert!(planned_session(&sessions, "blender", tool, Some("A"), 100).is_err());
+        assert!(planned_session(&sessions, "blender", tool, None, 31000).is_err());
+        assert!(sessions["B"].queue.is_empty());
     }
 
     #[test]

@@ -70,9 +70,9 @@ fn audit(app: &AppHandle, entry: &Value) {
 
 #[tauri::command]
 pub(crate) fn core_gate_check(app: AppHandle, actor: String, capability: String) -> Result<Value, String> {
-    let registry = harden_registry(load_registry(&app)?);
+    let (registry, fallback) = effective_registry(&app);
     let (allowed, reason) = decide_in(&registry, &actor, &capability);
-    let entry = json!({"at": stamp(), "actor": actor, "capability": capability, "allowed": allowed, "reason": reason});
+    let entry = json!({"at": stamp(), "actor": actor, "capability": capability, "allowed": allowed, "reason": reason, "fallback": fallback});
     audit(&app, &entry);
     Ok(entry)
 }
@@ -83,8 +83,15 @@ pub(crate) fn core_gate_registry(app: AppHandle) -> Result<Value, String> {
 }
 
 pub fn capability_of(tool: &str, action: Option<&str>) -> String {
-    if tool == "blender_object_info" { return String::from("blender.read"); }
-    if tool == "blender_create" { return String::from("blender.write.scoped"); }
+    let editor = if tool.starts_with("blender_") { Some("blender") }
+        else if tool.starts_with("ue_") { Some("unreal") } else { None };
+    if let Some(editor) = editor {
+        if !crate::editor_bridge::declares(editor, tool) {
+            return format!("{editor}.unknown");
+        }
+        let access = if crate::editor_bridge::is_write(editor, tool) || action == Some("write") { "write.scoped" } else { "read" };
+        return format!("{editor}.{access}");
+    }
     if tool == "figma_eval" { return String::from("figma.eval"); }
     if matches!(tool, "figma_exam_apply" | "figma_exam_resize" | "figma_exam_update_variable") {
         return String::from("figma.exam.apply");
@@ -308,6 +315,42 @@ const DEFAULT_REGISTRY: &str = r##"{
 
 pub fn default_registry() -> Value {
     serde_json::from_str(DEFAULT_REGISTRY).expect("встроенный реестр прав повреждён")
+}
+
+/// Local release administration. Deliberately outside the model and WebView command catalogs.
+pub fn apply_profile_editor_access(expected_sha256: &str) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    use std::fs;
+    let home = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA отсутствует")?;
+    let dir = PathBuf::from(home).join("Programs/StreamXR/data/profile/stream-core/core");
+    let path = dir.join("capabilities.json");
+    let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false)
+        .open(dir.join("capabilities.owner.lock")).map_err(|e| e.to_string())?;
+    lock.try_lock().map_err(|e| format!("Реестр уже открыт для администрирования: {e}"))?;
+    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+    let revision = format!("{:x}", Sha256::digest(&bytes));
+    if !revision.eq_ignore_ascii_case(expected_sha256) { return Err("Ревизия реестра изменилась".into()); }
+    let mut registry: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    let caps = ["blender.read", "blender.write.scoped", "unreal.read", "unreal.write.scoped"];
+    let actor = registry["actors"].as_array_mut().and_then(|actors| actors.iter_mut().find(|r| r["id"] == "app-agent"))
+        .ok_or("Актор app-agent отсутствует")?;
+    let grants = actor["grants"].as_array_mut().ok_or("Список прав повреждён")?;
+    let mut changed = false;
+    for cap in caps {
+        if !grants.iter().any(|v| v == cap) { grants.push(json!(cap)); changed = true; }
+    }
+    let effective = harden_registry(registry.clone());
+    for cap in caps {
+        let (allowed, reason) = decide_in(&effective, "app-agent", cap);
+        if !allowed { return Err(format!("{cap}: {reason}")); }
+    }
+    if changed {
+        let backup = dir.join(format!("capabilities.before-{revision}.json"));
+        crate::core_store::atomic(&backup, &bytes)?;
+        if fs::read(&path).map_err(|e| e.to_string())? != bytes { return Err("Реестр изменён во время применения".into()); }
+        crate::core_store::atomic(&path, &serde_json::to_vec_pretty(&registry).map_err(|e| e.to_string())?)?;
+    }
+    Ok(())
 }
 
 /// Пол политики: реестр из файла может расширять права, но не ослаблять встроенные запреты.

@@ -5,9 +5,24 @@ import unittest
 from unittest.mock import patch
 
 import auto_builder
+import sx_delivery
 
 
 class ReleaseSourcesTest(unittest.TestCase):
+    def test_missing_other_channel_package_preserves_archive_after_publication(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sx_delivery, "installed_version", return_value=None):
+            directory = Path(tmp) / "updates"
+            directory.mkdir()
+            (directory / "LATEST.json").write_text('{"version":"0.2.4"}', encoding="utf-8")
+            old = directory / "StreamXR_0.1.0_x64-setup.exe"
+            old.write_bytes(b"archived package")
+            build = Path(tmp) / "StreamXR_0.54.4_x64-setup.exe"
+            build.write_bytes(b"new package")
+            sx_delivery.publish_verified_release(directory, build, "0.54.4", scope="currentUser")
+            current = json.loads((directory / "LATEST_USER.json").read_text(encoding="utf-8"))
+            self.assertEqual((directory / current["file"]).read_bytes(), build.read_bytes())
+            self.assertTrue(old.is_file())
+
     def test_setup_preserves_native_and_frontend_configuration(self):
         with tempfile.TemporaryDirectory() as root:
             front = Path(root) / "frontend"

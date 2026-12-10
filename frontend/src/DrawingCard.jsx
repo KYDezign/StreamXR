@@ -24,7 +24,7 @@ export function DrawingCard({ card, project, image, update, log }) {
         update({ read });
       } else if (!card.result) {
         setStatus('Сохраняю сцену и сверяю размеры…');
-        await event('work_phase', { label: 'Строю блок и проверяю файл' });
+        await event('work_phase', { label: 'Строю блок и проверяю файл', actor: 'app-agent' });
         const result = await invoke('drawing_build', { project, ticket: card.ticket, mm: card.read.mm });
         update({ result });
         await event('exec', { connector: 'editors', tool: 'blender_object_info', status: 'ok', changed: false, result: 'Размеры подтверждены повторным открытием файла' });

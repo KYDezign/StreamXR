@@ -52,13 +52,14 @@ function Series({points, inventory}) {
 }
 
 function Feed({feed, full=false}) {
+  const actorName = id => id === 'app-agent' ? 'СТРИМ' : id;
   const [actor,setActor]=useState('');
   const options=[...new Set(feed.map(e=>e.actor).filter(Boolean))];
   const shown=feed.filter(e=>!full || !actor || actor===e.actor).slice(0,full?40:3);
-  return <section className="ldash-box"><header><h3>{full?'Журнал поручений':'Последние события'}</h3>{full&&<select aria-label="Исполнитель" value={actor} onChange={e=>setActor(e.target.value)}><option value="">Все исполнители</option>{options.map(x=><option key={x}>{x}</option>)}</select>}</header>
+  return <section className="ldash-box"><header><h3>{full?'Журнал поручений':'Последние события'}</h3>{full&&<select aria-label="Исполнитель" value={actor} onChange={e=>setActor(e.target.value)}><option value="">Все исполнители</option>{options.map(x=><option key={x} value={x}>{actorName(x)}</option>)}</select>}</header>
     {!shown.length && <p>Событий пока нет.</p>}
-    {shown.map((e,i)=><details className="ldash-event" key={(e.id||e.at)+'-'+i}><summary><time>{stamp(e.at)}</time><span>{e.actor ? e.actor+' · ' : ''}{e.label || kinds[e.kind] || e.kind}</span></summary>
-      <p>{[kinds[e.kind]||e.kind,e.actor || 'Исполнитель не указан',e.status,e.task].filter(Boolean).join(' · ')}</p></details>)}</section>;
+    {shown.map((e,i)=><details className="ldash-event" key={(e.id||e.at)+'-'+i}><summary><time>{stamp(e.at)}</time><span>{e.actor ? actorName(e.actor)+' · ' : ''}{e.label || kinds[e.kind] || e.kind}</span></summary>
+      <p>{[e.kind==='practice_verified'?'Практика подтверждена':kinds[e.kind]||e.kind,actorName(e.actor) || 'Исполнитель не указан',e.status,e.task].filter(Boolean).join(' · ')}</p></details>)}</section>;
 }
 
 function Activity({data,git,onOpen}){

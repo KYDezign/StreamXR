@@ -429,6 +429,7 @@ async function log(taskId, type, data, required = false) {
   let requestedReadPaths = [];
   let restrictions = {};
   const checkedCompletions = new WeakMap();
+  const plannedEditorSessions = new WeakMap();
   async function invokeCall(call, toolsBy) {
     const activeProject = typeof window !== 'undefined' ? window.__sxMcpContext?.project : undefined;
     if (activeProject !== undefined && activeProject !== (projectName || '') && call.connector !== 'ui') {
@@ -495,7 +496,14 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       }
       return invoke('shell_run', { command: String(call.arguments?.command || '') });
     }
-    if (call.connector === 'editors') return invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
+    if (call.connector === 'editors') {
+      if (call.tool === 'editor_call') {
+        if (!plannedEditorSessions.has(call)) throw new Error('Сессия редактора ещё не проверена для этого вызова.');
+        const { editor, tool, arguments: args } = call.arguments;
+        return invoke('editor_call_planned', { editor, tool, arguments: args || {}, session: plannedEditorSessions.get(call) });
+      }
+      return invoke('editor_tool', { tool: call.tool, arguments: call.arguments });
+    }
     return call.connector === 'files'
       ? invoke('fs_call', { tool: call.tool, arguments: call.arguments })
       : invoke('mcp_call', { id: call.connector, tool: call.tool, arguments: call.arguments });
@@ -508,6 +516,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const callId = crypto.randomUUID();
     const started = Date.now();
     const operation = { callId, connector: call.connector, editorConnector: call.editorConnector,
+      ...(plannedEditorSessions.has(call) ? { actor: 'app-agent', session: plannedEditorSessions.get(call) } : {}),
       tool: call.tool, roles: currentTurnRoles, criterion: call.criterion || undefined };
     await log(turnId, 'work_call_start', { ...operation, target: callPreview(call), status: 'running' });
     try {
@@ -2680,6 +2689,14 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           try {
             const result = await invoke('ontology_check_plan', { plan: { steps: editorCalls } });
             if (!result.conforms) issue = result.violations.map(v => v.detail).join(' ');
+            else {
+              const sessions = await invoke('editor_plan_sessions', { steps: editorCalls });
+              for (const call of parsed.calls) {
+                if (call.connector === 'editors' && call.tool === 'editor_call') {
+                  plannedEditorSessions.set(call, sessions[call.arguments.editor]);
+                }
+              }
+            }
           } catch (error) {
             issue = 'Не удалось проверить инструменты редактора. ' + String(error);
           }

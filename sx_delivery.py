@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -34,6 +35,10 @@ def installed_version():
         env=dict(os.environ, SX_INSTALLED_BINARY=str(exe)), text=True).strip()
 
 
+class MissingPublishedPackage(ValueError):
+    """Retention requires a complete archive of both installation channels."""
+
+
 def obsolete(directory, installed):
     published = {
         version_tuple(json.loads(manifest.read_text(encoding="utf-8-sig"))["version"])
@@ -45,8 +50,12 @@ def obsolete(directory, installed):
         m = re.fullmatch(r"StreamXR_(\d+\.\d+\.\d+)_x64-setup\.exe", path.name, re.I)
         if m and path.is_file() and not path.is_symlink():
             packages[version_tuple(m[1])] = path
-    if not published or not published.issubset(packages):
+    if not published:
         raise ValueError("Нет установщика из манифеста выпуска")
+    missing = published.difference(packages)
+    if missing:
+        versions = ", ".join(".".join(map(str, version)) for version in sorted(missing))
+        raise MissingPublishedPackage(f"Нет установщика из манифеста выпуска: {versions} ({directory})")
     keep = set(published)
     if installed:
         keep.add(version_tuple(installed))
@@ -114,7 +123,12 @@ def publish_verified_release(directory, installer, version, scope="perMachine"):
         manifest.replace(manifest_path)
     finally:
         manifest.unlink(missing_ok=True)
-    for old in obsolete(directory, installed):
+    try:
+        expired = obsolete(directory, installed)
+    except MissingPublishedPackage as error:
+        print(f"Пакет {version} опубликован. Очистка архива пропущена. {error}", file=sys.stderr)
+        return note
+    for old in expired:
         old.unlink()
     return note
 

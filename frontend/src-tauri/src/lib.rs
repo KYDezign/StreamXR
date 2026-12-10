@@ -11,6 +11,7 @@ mod learning_dashboard;
 mod study_runtime;
 mod figma_course;
 mod core_gate;
+pub use core_gate::apply_profile_editor_access;
 mod learning_nav;
 mod core_db;
 mod learning_view;
@@ -2197,6 +2198,7 @@ pub fn run() {
             figma_course::lesson_report,
             figma_course::lesson_accept,
             figma_course::lesson_review,
+            editor_bridge::editor_plan_sessions, editor_bridge::editor_call_planned,
             figma_course::learning_kickstart, figma_course::learning_trace,
             editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_connect, editor_bridge::editor_selftest, editor_bridge::editor_projects, editor_bridge::editor_tools, editor_bridge::editor_tool, editor_bridge::editor_new_project, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions, editor_bridge::plugin_state, editor_bridge::core_pulse, core_policy::core_policy_report, core_ontology::core_ontology, cloud_connectors::cloud_list, cloud_connectors::cloud_save, cloud_connectors::cloud_remove, cloud_connectors::cloud_probe, cloud_connectors::cloud_chat, cloud_connectors::cloud_presets, cloud_connectors::cloud_detect_local, model_trace::model_trace_record, model_trace::model_trace_read, model_trace::model_learn, drawing::drawing_read, drawing::drawing_build, drawing::drawing_open, core_ontology::ontology_skill, core_ontology::ontology_check_plan, core_graph::core_graph, editor_bridge::plugin_refresh,
             figma_course::learning_promote_targets, figma_course::learning_route_passages,
