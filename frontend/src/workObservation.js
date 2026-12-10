@@ -124,7 +124,7 @@ export function runRows(events, turn, active = true) {
   const checks = new Map();
   for (const event of list) {
     if (event.type === 'work_call_start') started.set(event.callId, event);
-    if (event.type === 'work_call_finish') finished.set(event.callId, event);
+    if (event.type === 'work_call_finish' || (event.type === 'practice_verified' && event.callId)) finished.set(event.callId, event);
     if (event.type === 'verification') {
       const callId = event.callId || event.observationId;
       if (callId) checks.set(callId, event);

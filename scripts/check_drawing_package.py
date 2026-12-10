@@ -168,12 +168,44 @@ def check(program, drawing, output, vision_model, blender_access=False, compare_
                     row = next(e for e in day if e["id"] == receipt["eventId"])
                     assert row["call"] == receipt["callId"] and row["session"] == receipt["session"]
                     assert row["scene"] == {"actualMm":receipt["actualMm"], "path":receipt["artifact"], "sha256":receipt["sha256"]}
+                for image, model, reason in [
+                    ("", vision_model or "qwen3-vl:8b", "размер изображения"),
+                    (base64.b64encode(drawing.read_bytes()).decode(), "streamxr-absent-" + uuid4().hex + ":test", "404"),
+                ]:
+                    try:
+                        ui.native("drawing_read", ticket=ticket, model=model, image=image)
+                    except RuntimeError as error:
+                        assert reason in str(error), str(error)
+                    else:
+                        raise AssertionError("Vision check unexpectedly succeeded")
                 runs = ui.native("sx_execution_trace", project="Проверка чертежа", projectId="drawing")["runs"]
                 steps = next(run["steps"] for run in runs if run["turn"] == ticket)
                 for receipt in receipts:
                     matches = [s for s in steps if s["callId"] == receipt["callId"]]
                     assert len(matches) == 1 and matches[0]["observationId"] == receipt["eventId"]
                     assert matches[0]["scene"]["sha256"] == receipt["sha256"]
+                method = ui.native("ontology_skill", text="Прочти чертёж для Blender")["skill"]
+                declared = {s["id"]:s["tool"] for s in method["steps"]}
+                assert len(declared) == len(method["steps"])
+                calls = [s for s in steps if s.get("skill") == method["id"]]
+                assert all(declared[s["methodStep"]] == s["tool"] for s in calls)
+                assert any(s["methodStep"] == "read_image" and s["status"] == "ok" for s in calls)
+                assert any(s["methodStep"] == "read_image" and s["status"] == "error" and s["callId"] for s in calls)
+                assert any(s["methodStep"] == "read_image" and s["type"] == "preflight_reject" and not s["callId"] for s in calls)
+                assert any(s["methodStep"] == "blender_create" and s["status"] == "ok" for s in calls)
+                assert any(s["methodStep"] == "blender_object_info" and s["status"] == "error" and s["callId"] for s in calls)
+                assert any(s["type"] == "preflight_reject" and not s["callId"] for s in calls)
+                starts = {e["callId"] for e in ui.native("journal_read", limit=1000)
+                          if e.get("type") == "work_call_start" and e.get("taskId") == ticket}
+                assert all(s["callId"] in starts for s in calls if s["callId"])
+                vision = [e for e in ui.native("journal_read", limit=1000)
+                          if e.get("taskId") == ticket and e.get("type") == "work_call_finish" and e.get("methodStep") == "read_image"]
+                for finished in vision:
+                    entries = ui.native("model_trace_read", model=finished["model"], limit=100)["entries"]
+                    assert any(e.get("callId") == finished["callId"] and e.get("verdict") == finished["status"]
+                               and e.get("methodStep") == finished["methodStep"] and e.get("taskId") == ticket for e in entries)
+                assert {e["status"] for e in vision} == {"ok", "error"}
+                record("method_calls", [(s["methodStep"], s["type"], s["status"], s["callId"]) for s in calls])
                 record("changed_scene_verified", {"original": original_hash, "replacement": replacement_hash})
             def click_label(label):
                 return ui.js("(()=>{const button=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="

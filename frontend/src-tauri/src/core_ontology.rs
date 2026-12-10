@@ -260,6 +260,11 @@ pub async fn ontology_check_plan(plan: Value) -> Result<Value, String> {
 
 /// Навык — детерминированная цепочка, выведенная из онтологии.
 /// Модель не изобретает порядок: он задан классами Request-Plan-Step-Tool-Editor.
+pub(crate) const DRAWING_METHOD: &str = "drawing_to_blender";
+pub(crate) const READ_DRAWING: &str = "read_image";
+pub(crate) const CREATE_BLOCK: &str = "blender_create";
+pub(crate) const MEASURE_BLOCK: &str = "blender_object_info";
+
 pub fn skills() -> Vec<Value> {
     vec![
         json!({
@@ -276,18 +281,18 @@ pub fn skills() -> Vec<Value> {
             "rule":"Сначала сверь проект и сессию. Инструменты плагина вызывай через editors.editor_call. Остальную проверку веди по навыку ue-qa с доступными средствами. При отсутствии объекта остановись до действия."
         }),
         json!({
-            "id":"drawing_to_blender",
+            "id":DRAWING_METHOD,
             "label":"Чертёж в объект Blender",
             "intent":["чертёж","чертеж","эскиз","drawing"],
             "target":"blender",
             "steps":[
-                {"connector":"vision","tool":"read_image","purpose":"извлечь числовые размеры с чертежа",
+                {"connector":"vision","id":READ_DRAWING,"tool":READ_DRAWING,"purpose":"извлечь числовые размеры с чертежа",
                  "arguments":{"max_side":1280}},
-                {"connector":"editors","tool":"editor_connect","purpose":"поднять Blender с мостом",
+                {"connector":"editors","id":"editor_connect","tool":"editor_connect","purpose":"поднять Blender с мостом",
                  "arguments":{"editor":"blender"}},
-                {"connector":"editors","tool":"blender_create","purpose":"построить объект по извлечённым размерам",
+                {"connector":"editors","id":CREATE_BLOCK,"tool":CREATE_BLOCK,"purpose":"построить объект по извлечённым размерам",
                  "arguments":{"from":"dimensions"}},
-                {"connector":"editors","tool":"blender_object_info","purpose":"измерить созданный объект по имени из результата построения",
+                {"connector":"editors","id":MEASURE_BLOCK,"tool":MEASURE_BLOCK,"purpose":"измерить созданный объект по имени из результата построения",
                  "arguments":{"name":"<имя созданного объекта>"}}
             ],
             "criterion":"Число объектов и габариты в сцене совпадают с размерами чертежа.",

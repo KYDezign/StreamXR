@@ -48,3 +48,16 @@ test('a rejected step has no call and repeated attempts retain distinct evidence
   assert.equal(rows[2].verification, 'Unreal confirmed');
   assert.equal(rows[3].workTask, undefined);
 });
+
+test('Blender measurement completes its own attempt once and keeps the observed scene', () => {
+  const base = { taskId: 'drawing', callId: 'measure', tool: 'blender_object_info', methodStep: 'blender_object_info' };
+  const rows = runRows([
+    { ...base, type: 'work_call_start', status: 'running', t: 100 },
+    { ...base, type: 'practice_verified', status: 'ok', t: 200, artifact: 'Block.blend', actualMm: [80, 40, 20] },
+    { ...base, type: 'exec', status: 'ok', t: 201 },
+  ], 'drawing', false);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'ok');
+  assert.equal(rows[0].artifact, 'Block.blend');
+  assert.deepEqual(rows[0].actualMm, [80, 40, 20]);
+});

@@ -1,3 +1,4 @@
+use crate::core_ontology::{CREATE_BLOCK, DRAWING_METHOD, MEASURE_BLOCK, READ_DRAWING};
 use serde_json::{json, Value};
 use std::{
     path::Path,
@@ -11,7 +12,7 @@ fn ext_error(e: impl std::fmt::Display) -> String {
 
 /// Decode saved-scene receipts, including historical receipts without a file digest.
 pub(crate) fn measured_scene(event: &Value) -> Option<Value> {
-    if event["type"] != "practice_verified" || event["status"] != "ok" || event["tool"] != "blender_object_info" {
+    if event["type"] != "practice_verified" || event["status"] != "ok" || event["tool"] != MEASURE_BLOCK {
         return None;
     }
     let path = event["artifact"].as_str().filter(|p| !p.is_empty())?;
@@ -23,14 +24,69 @@ pub(crate) fn measured_scene(event: &Value) -> Option<Value> {
     Some(json!({"path":path, "sha256":digest, "actualMm":actual}))
 }
 
+fn step_preflight<T>(app: &AppHandle, ticket: &str, tool: &str, result: Result<T, String>) -> Result<T, String> {
+    if let Err(error) = &result {
+        crate::journal_append(app.clone(), json!({
+            "t":crate::now_ms(), "eventId":uuid::Uuid::new_v4().to_string(), "taskId":ticket,
+            "type":"preflight_reject", "skill":DRAWING_METHOD, "methodStep":tool, "tool":tool,
+            "actor":"app-agent", "connector":if tool == READ_DRAWING {"vision"} else {"editors"},
+            "status":"error", "result":error
+        }))?;
+    }
+    result
+}
+
+struct DrawingAttempt<'a> {
+    app: &'a AppHandle,
+    identity: Value,
+    started: Instant,
+}
+
+impl<'a> DrawingAttempt<'a> {
+    fn begin(app: &'a AppHandle, ticket: &str, tool: &str, call: &str, session: Option<&str>, model: Option<&str>) -> Result<Self, String> {
+        let attempt = Self { app, started: Instant::now(), identity: json!({
+            "taskId":ticket, "skill":DRAWING_METHOD, "methodStep":tool, "tool":tool,
+            "actor":"app-agent", "connector":if model.is_some() {"vision"} else {"editors"},
+            "callId":call, "session":session, "model":model
+        }) };
+        attempt.record("work_call_start", "running", None)?;
+        Ok(attempt)
+    }
+
+    fn record(&self, kind: &str, status: &str, error: Option<&str>) -> Result<(), String> {
+        let mut event = self.identity.clone();
+        event["t"] = json!(crate::now_ms());
+        event["eventId"] = json!(uuid::Uuid::new_v4().to_string());
+        event["type"] = json!(kind);
+        event["status"] = json!(status);
+        if kind == "work_call_finish" {
+            event["ms"] = json!(self.started.elapsed().as_millis());
+        }
+        if let Some(error) = error { event["result"] = json!(error); }
+        crate::journal_append(self.app.clone(), event)
+    }
+
+    fn finish<T>(&self, result: Result<T, String>) -> Result<T, String> {
+        let error = result.as_ref().err().map(String::as_str);
+        self.record("work_call_finish", if error.is_some() { "error" } else { "ok" }, error)?;
+        result
+    }
+}
+
 #[tauri::command]
-pub async fn drawing_read(image: String, model: String, ticket: String) -> Result<Value, String> {
+pub async fn drawing_read(app: AppHandle, image: String, model: String, ticket: String) -> Result<Value, String> {
     uuid::Uuid::parse_str(&ticket).map_err(ext_error)?;
     let started = Instant::now();
-    let result = read_dimensions(image, &model).await;
-    let trace = json!({"taskId":ticket,"phase":"vision","skill":"drawing_to_blender","verdict":if result.is_ok() {"ok"} else {"error"},"ms":started.elapsed().as_millis(),"tools":[]});
+    if image.is_empty() || image.len() > 12_000_000 {
+        return step_preflight(&app, &ticket, READ_DRAWING, Err("Недопустимый размер изображения.".into()));
+    }
+    let call = uuid::Uuid::new_v4().to_string();
+    let attempt = DrawingAttempt::begin(&app, &ticket, READ_DRAWING, &call, None, Some(&model))?;
+    let result = attempt.finish(read_dimensions(image, &model).await);
+    let trace = json!({"taskId":ticket,"phase":"vision","skill":DRAWING_METHOD,"methodStep":READ_DRAWING,"callId":call,"verdict":if result.is_ok() {"ok"} else {"error"},"ms":started.elapsed().as_millis(),"tools":[]});
     let logged = crate::model_trace::model_trace_record(model, trace).await;
     let mut read = result?;
+    read["callId"] = json!(call);
     if let Err(error) = logged {
         read["traceError"] = json!(error);
     }
@@ -38,9 +94,6 @@ pub async fn drawing_read(image: String, model: String, ticket: String) -> Resul
 }
 
 async fn read_dimensions(image: String, model: &str) -> Result<Value, String> {
-    if image.is_empty() || image.len() > 12_000_000 {
-        return Err("Недопустимый размер изображения.".into());
-    }
     let start = Instant::now();
     let body = json!({"model":model, "stream":false, "think":false,
         "format":{"type":"object","properties":{"mm":{"anyOf":[{"type":"null"},{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}}]}},"required":["mm"]},
@@ -173,32 +226,37 @@ pub async fn drawing_build(
     let started = Instant::now();
     let exists = dest.try_exists().map_err(ext_error)?;
     if !exists && existing_only == Some(true) {
-        return Err("Сохранённая сцена отсутствует в папке проекта.".into());
+        return step_preflight(&app, &ticket, MEASURE_BLOCK, Err("Сохранённая сцена отсутствует в папке проекта.".into()));
     }
-    crate::core_gate::authorize(&app, "app-agent", "blender_object_info", None)?;
+    step_preflight(&app, &ticket, MEASURE_BLOCK, crate::core_gate::authorize(&app, "app-agent", MEASURE_BLOCK, None))?;
     if !exists {
-        let job = crate::editor_bridge::BlenderJob::enqueue(
+        let job = step_preflight(&app, &ticket, CREATE_BLOCK, crate::editor_bridge::BlenderJob::enqueue(
             &app,
-            "blender_create",
+            CREATE_BLOCK,
             json!({"kind":"cube","name":"Block","scale":mm.map(|n|n/2000.)}),
-        )?;
-        blender(
-            &exe,
-            &[
-                "--python",
-                adapter,
-                "--",
-                addon,
-                scene.to_str().ok_or("Некорректный путь")?,
-                "blender_create",
-            ],
-            &job,
-        )
-        .await?;
-        let created = job.result()?;
-        if created["created"][0]["name"] != "Block" {
-            return Err("Плагин не подтвердил создание Block.".into());
-        }
+        ))?;
+        let attempt = DrawingAttempt::begin(&app, &ticket, CREATE_BLOCK, &job.id, Some(&job.sid), None)?;
+        let result = async {
+            blender(
+                &exe,
+                &[
+                    "--python",
+                    adapter,
+                    "--",
+                    addon,
+                    scene.to_str().ok_or("Некорректный путь")?,
+                    CREATE_BLOCK,
+                ],
+                &job,
+            )
+            .await?;
+            let created = job.result()?;
+            if created["created"][0]["name"] != "Block" {
+                return Err("Плагин не подтвердил создание Block.".into());
+            }
+            Ok(())
+        }.await;
+        attempt.finish(result)?;
     }
     let save_ms = started.elapsed().as_millis();
     let measured = Instant::now();
@@ -206,56 +264,64 @@ pub async fn drawing_build(
     if std::fs::canonicalize(source).map_err(ext_error)? != *source {
         return Err("Недопустимая ссылка на сцену.".into());
     }
-    let job = crate::editor_bridge::BlenderJob::enqueue(
+    let job = step_preflight(&app, &ticket, MEASURE_BLOCK, crate::editor_bridge::BlenderJob::enqueue(
         &app,
-        "blender_object_info",
+        MEASURE_BLOCK,
         json!({"name":"Block"}),
-    )?;
-    let digest = scene_digest(source)?;
-    let file = source.to_str().ok_or("Некорректный путь")?;
-    blender(
-        &exe,
-        &[
-            file,
-            "--python",
-            adapter,
-            "--",
-            addon,
-            file,
-            "blender_object_info",
-        ],
-        &job,
-    )
-    .await?;
-    let actual: [f64; 3] =
-        serde_json::from_value(job.result()?["mm"].clone()).map_err(ext_error)?;
-    if actual
-        .iter()
-        .zip(mm)
-        .any(|(a, b)| !a.is_finite() || (a - b).abs() > 0.00001_f64.max(b * 1e-6))
-    {
-        return Err(format!(
-            "Размеры в сцене расходятся с заданием: {actual:?} мм."
-        ));
-    }
-    if scene_digest(source)? != digest {
-        return Err("Файл сцены изменился во время измерения. Повторите проверку.".into());
-    }
-    // Rendering and readback run in separate processes. Recheck the current profile at publication.
-    if crate::files::drawing_directory(&app, &project)? != dir {
-        return Err("Рабочая папка изменилась во время проверки сцены.".into());
-    }
-    crate::core_gate::authorize(&app, "app-agent", "blender_object_info", None)?;
-    if !exists {
-        crate::core_gate::authorize(&app, "app-agent", "blender_create", Some("write"))?;
-        std::fs::hard_link(&scene, &dest).map_err(ext_error)?;
-    }
+    ))?;
+    let attempt = DrawingAttempt::begin(&app, &ticket, MEASURE_BLOCK, &job.id, Some(&job.sid), None)?;
+    let measurement = async {
+        let digest = scene_digest(source)?;
+        let file = source.to_str().ok_or("Некорректный путь")?;
+        blender(
+            &exe,
+            &[
+                file,
+                "--python",
+                adapter,
+                "--",
+                addon,
+                file,
+                MEASURE_BLOCK,
+            ],
+            &job,
+        )
+        .await?;
+        let actual: [f64; 3] =
+            serde_json::from_value(job.result()?["mm"].clone()).map_err(ext_error)?;
+        if actual
+            .iter()
+            .zip(mm)
+            .any(|(a, b)| !a.is_finite() || (a - b).abs() > 0.00001_f64.max(b * 1e-6))
+        {
+            return Err(format!(
+                "Размеры в сцене расходятся с заданием: {actual:?} мм."
+            ));
+        }
+        if scene_digest(source)? != digest {
+            return Err("Файл сцены изменился во время измерения. Повторите проверку.".into());
+        }
+        // Rendering and readback run in separate processes. Recheck the current profile at publication.
+        if crate::files::drawing_directory(&app, &project)? != dir {
+            return Err("Рабочая папка изменилась во время проверки сцены.".into());
+        }
+        crate::core_gate::authorize(&app, "app-agent", MEASURE_BLOCK, None)?;
+        if !exists {
+            crate::core_gate::authorize(&app, "app-agent", CREATE_BLOCK, Some("write"))?;
+            std::fs::hard_link(&scene, &dest).map_err(ext_error)?;
+        }
+        Ok((actual, digest))
+    }.await;
+    let (actual, digest) = match measurement {
+        Ok(result) => result,
+        Err(error) => return attempt.finish(Err(error)),
+    };
     let label = format!("Blender · проверено повторным открытием: {:.2} × {:.2} × {:.2} мм", actual[0], actual[1], actual[2]);
     let observation_id = uuid::Uuid::new_v4().to_string();
     crate::journal_append(app.clone(), json!({
         "t":crate::now_ms(), "type":"practice_verified", "actor":"app-agent",
         "taskId":ticket, "eventId":observation_id, "callId":job.id, "session":job.sid, "status":"ok",
-        "label":label, "connector":"editors", "tool":"blender_object_info", "expectedMm":mm, "actualMm":actual,
+        "label":label, "connector":"editors", "tool":MEASURE_BLOCK, "skill":DRAWING_METHOD, "methodStep":MEASURE_BLOCK, "ms":measured.elapsed().as_millis(), "expectedMm":mm, "actualMm":actual,
         "artifact":crate::files::shown(&dest), "created":!exists, "sha256":digest
     }))?;
     Ok(
