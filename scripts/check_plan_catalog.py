@@ -107,7 +107,18 @@ def check(program, root):
         data.write_text("{", encoding="utf8")
         compare_access()
         fallback = ui.native("core_ontology")
+        for table in ("layers", "classes", "axioms"):
+            identifiers = [item["id"] for item in fallback[table]]
+            assert all(isinstance(key, str) and key.strip() for key in identifiers), table
+            assert len(set(identifiers)) == len(identifiers), ("non-unique ID", table)
+        layers = {item["id"] for item in fallback["layers"]}
+        classes = {item["id"] for item in fallback["classes"]}
+        assert all(item["layer"] in layers for item in fallback["classes"])
+        assert {node["id"] for node in fallback["graph"]["nodes"]} == classes
         relations = fallback["relations"]
+        assert all(edge["from"] in classes and edge["to"] in classes for edge in relations)
+        triples = [(edge["from"], edge["predicate"], edge["to"]) for edge in relations]
+        assert len(set(triples)) == len(triples), "duplicate ontology relation"
         assert [(e["from"],e["label"],e["to"],e["cardinality"]) for e in fallback["graph"]["edges"]] == [
             (r["from"],r["predicate"],r["to"],r["cardinality"]) for r in relations]
         assert "повреждён" in fallback["registryWarning"]

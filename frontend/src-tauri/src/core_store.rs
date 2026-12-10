@@ -910,8 +910,8 @@ mod execution_trace_tests {
     fn traces_local_runs_without_mcp_or_source_files_and_keeps_projects_separate() {
         let events = vec![
             json!({"type":"request","taskId":"a","project":"Test","projectId":"p1","text":"Inspect"}),
-            json!({"type":"work_call_finish","taskId":"a","tool":"read","status":"ok","callId":"op"}),
-            json!({"type":"exec","taskId":"a","tool":"read","status":"ok","callId":"op","workTask":"B01","planId":"plan"}),
+            json!({"type":"work_call_finish","taskId":"a","tool":"read","status":"ok","callId":"op","workTask":"B01","planId":"plan"}),
+            json!({"type":"exec","taskId":"a","tool":"read","status":"ok","callId":"op"}),
             json!({"type":"preflight_reject","taskId":"a","tool":"write","status":"error","workTask":"B02","planId":"plan"}),
             json!({"type":"checkpoint","taskId":"a","status":"answered"}),
             json!({"type":"request","taskId":"b","project":"Test","projectId":"p2","text":"Other project"}),
@@ -944,6 +944,9 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
         if Some(turn) == exclude || !seen.insert(turn) { continue; }
         let events: Vec<_> = journal.iter().filter(|e| e["taskId"] == turn).collect();
         let rich: BTreeSet<_> = events.iter().filter(|e| e["type"] == "exec").filter_map(|e| e["callId"].as_str()).collect();
+        let call_steps: BTreeMap<_, _> = events.iter().filter(|e| e["type"] == "work_call_finish")
+            .filter_map(|e| Some((e["callId"].as_str()?, (e["planId"].as_str()?, e["workTask"].as_str()?))))
+            .collect();
         let measured_calls: BTreeSet<_> = events.iter().filter(|e| e["type"] == "practice_verified")
             .filter(|e| crate::drawing::measured_scene(e).is_some()).filter_map(|e| e["callId"].as_str()).collect();
         let mut steps: Vec<_> = events.iter().rev().filter_map(|e| {
@@ -959,6 +962,12 @@ fn recent_trace(journal: &[Value], project: &str, project_id: Option<&str>, proj
             if !include { return None; }
             let mut step = json!({"type":e["type"],"connector":e["connector"],"tool":e["tool"],"status":e["status"],
                 "planId":e["planId"],"workTask":e["workTask"],"callId":e["callId"]});
+            if e["type"] == "exec" && e["planId"].is_null() && e["workTask"].is_null() {
+                if let Some((plan, task)) = call.and_then(|id| call_steps.get(id)) {
+                    step["planId"] = json!(plan);
+                    step["workTask"] = json!(task);
+                }
+            }
             if let Some(scene) = scene {
                 step["scene"] = scene;
                 step["observationId"] = e["eventId"].clone();

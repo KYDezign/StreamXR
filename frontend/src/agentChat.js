@@ -705,10 +705,19 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   /** Один запрос пользователя: цикл «модель → инструменты → модель», пока не будет обычного ответа. */
   const backlogRoot = projectPath || (projectName ? 'project:' + projectName : undefined);
 
+  function stepIdentity(planId, workTask) {
+    if (planId && workTask) return { projectId, project: projectName || '', projectPath: projectPath || '', planId, workTask };
+  }
+
   async function runCore({ payload, text, origin, append, turnId, mentorTrial, presearch, responseInstruction = '' }) {
+    let preparationStep;
+    function runPreparedCall(call, toolsBy, readOnly) {
+      return runCall(call, toolsBy, append, turnId, readOnly, preparationStep);
+    }
+
     async function observed(connector, tool, args, dispatch, editorConnector) {
       const { result } = await observeCall(turnId, { connector, tool, arguments: args, editorConnector }, dispatch,
-        (value) => ({ ok: value?.ok !== false, text: typeof value === 'string' ? value : JSON.stringify(value) }));
+        (value) => ({ ok: value?.ok !== false, text: typeof value === 'string' ? value : JSON.stringify(value) }), preparationStep);
       return result;
     }
 
@@ -779,6 +788,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         append({ role: 'assistant', content: 'В очереди программы нет доступного шага.', turnId });
         return;
       }
+      preparationStep = stepIdentity(currentWork.receipt.key, programStep.id);
       request = { ...request, clean: programStep.title + '\n' + programStep.note };
     }
     const { clean, redacted, resumed } = request;
@@ -1322,10 +1332,10 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     if (requestedReadPaths.length && toolsBy.files && /изуч|осмотр|посмотр|проверь|открой|прочит|проанализ|read|inspect/iu.test(clean)) {
       const inspect = async (path, tool, extra = {}) => {
         const call = { connector: 'files', tool, arguments: { path, ...extra } };
-        const result = await runCall(call, toolsBy, append, turnId, true);
+        const result = await runPreparedCall(call, toolsBy, true);
         append({ role: 'tool', content: result.label + ' — ' + (result.ok ? 'готово' : 'ошибка'), failed: !result.ok });
       try { sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, result.label, result.text, call.connector); } catch { /* msgs вне области */ }
-        await log(turnId, 'exec', { connector: 'files', tool, status: result.ok ? 'ok' : 'error',
+        await log(turnId, 'exec', { ...preparationStep, connector: 'files', tool, status: result.ok ? 'ok' : 'error',
           callId: result.observationId, label: result.label, changed: false });
         return result;
       };
@@ -1497,7 +1507,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       }
       if (!toolsBy[editor]?.length) {
         const call = { connector: 'connectors', tool: 'connect_connector', arguments: { id: editor } };
-        const result = toolsBy.connectors ? await runCall(call, toolsBy, append, turnId, false) : { ok: false, text: 'Каталог коннекторов недоступен.' };
+        const result = toolsBy.connectors ? await runPreparedCall(call, toolsBy, false) : { ok: false, text: 'Каталог коннекторов недоступен.' };
         live.workflow('editor', result.ok ? 'ok' : 'fail', result.text.slice(0, 240));
         if (!result.ok) {
           append({ role: 'assistant', content: 'Редактор ' + editor + ': ' + result.text, meta: providerLabel, turnId });
@@ -1531,7 +1541,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       live.phase('Составляю карту страниц Figma');
       const researchRead = async (args) => {
         const call = { connector: 'figma_bridge', tool: 'figma_tree', arguments: args };
-        const result = await runCall(call, toolsBy, append, turnId, true);
+        const result = await runPreparedCall(call, toolsBy, true);
         await log(turnId, 'exec', { connector: call.connector, tool: call.tool, label: result.label,
           status: result.ok ? 'ok' : 'error', result: result.text.slice(0, 2500), changed: false });
         const tree = result.ok && tryJsonLoose(result.text);
@@ -1593,7 +1603,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         const call = { connector: item.connector, tool: item.tool, arguments: item.arguments || {} };
         if (call.connector === 'backlog' && call.tool === 'set_status') continue; // PATCH4_RESEARCH_GUARD
         if (!allowsReadOnlyCall(call, riskOf(call.connector, call.tool, call.arguments))) continue;
-        const result = await runCall(call, toolsBy, append, turnId, true);
+        const result = await runPreparedCall(call, toolsBy, true);
         researchFacts.push({ source: result.label, ok: result.ok, result: result.text.slice(0, 2000) });
         await log(turnId, 'exec', { connector: call.connector, tool: call.tool, label: result.label,
           status: result.ok ? 'ok' : 'error', result: result.text.slice(0, 1400), changed: false });
@@ -1717,7 +1727,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     if (outputScope && toolsBy.figma_bridge?.some(({ name }) => name === 'figma_components')) {
       const library = tryJsonLoose(figmaResearch)?.pages?.filter(({ id }) => outputScope.source_pages.includes(id));
       if (library?.length === 1) {
-        const list = await runCall(figmaReadCall('figma_components', { page_id: library[0].id }), toolsBy, append, turnId, true);
+        const list = await runPreparedCall(figmaReadCall('figma_components', { page_id: library[0].id }), toolsBy, true);
         if (list.ok) componentCatalog = list.text;
       }
     }
@@ -1732,7 +1742,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         call: async (connector, tool, args) => {
           const call = { connector, tool, arguments: args };
           const step = live.stepStart(callLabel(call));
-          const result = await runCall(call, toolsBy, append, turnId, false);
+          const result = await runPreparedCall(call, toolsBy, false);
           live.stepEnd(step, result.ok, result.ms);
           append({ role: 'tool', content: result.label + ' — ' + (result.ok ? 'готово' : 'ошибка'), failed: !result.ok });
       try { sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, result.label, result.text, call.connector); } catch { /* msgs вне области */ }
@@ -1776,7 +1786,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       call: async (connector, tool, args) => {
         const call = { connector, tool, arguments: args };
         const step = live.stepStart(callLabel(call));
-        const r = await runCall(call, toolsBy, append, turnId, false);
+        const r = await runPreparedCall(call, toolsBy, false);
         live.stepEnd(step, r.ok, r.ms);
         append({ role: 'tool', content: `${r.label} — ${r.ok ? 'готово' : 'ошибка'}`, failed: !r.ok });
       try { sxFactFromTool(typeof msgs !== 'undefined' ? msgs : null, r.label, r.text, connector); } catch { /* msgs вне области */ }
@@ -1902,7 +1912,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       if (outputScope) {
         for (const id of priorIds) {
           if (takeStop()) return;
-          const result = await runCall(figmaReadCall('figma_tree', { node_id: id, depth: 1 }), toolsBy, append, turnId, true);
+          const result = await runPreparedCall(figmaReadCall('figma_tree', { node_id: id, depth: 1 }), toolsBy, true);
           const tree = result.ok ? tryJsonLoose(result.text) : null;
           const page = tree?.rootPage;
           const confirmed = tree?.node?.id === id && sameFigmaDocumentName(verifiedEditor.file, tree.file)
@@ -2000,7 +2010,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     }
     const readFigma = async (id, depth = 1) => {
       const args = { ...(id ? { node_id: id } : {}), depth };
-      const result = await runCall(figmaReadCall('figma_tree', args), toolsBy, append, turnId, true);
+      const result = await runPreparedCall(figmaReadCall('figma_tree', args), toolsBy, true);
       await log(turnId, 'exec', { connector: 'figma_bridge', tool: 'figma_tree', label: `Проверка дерева${id ? ' ' + id : ''}`,
         status: result.ok ? 'ok' : 'error', result: String(result.text).slice(0, 1200), changed: false });
       const tree = result.ok && jsonObject(result.text);
@@ -2758,9 +2768,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           ? tasks.filter(({ id }) => !pausedFigmaSteps.has(id)) : tasks;
         const step = effectiveTask(eligibleTasks, closing ? publicArgs.id : requestedTask);
         const taskId = step?.id;
-        const stepContext = taskId && approvedReceipt?.key ? {
-          projectId, project: projectName || '', projectPath: projectPath || '', planId: approvedReceipt.key, workTask: taskId,
-        } : undefined;
+        const stepContext = stepIdentity(approvedReceipt?.key, taskId);
         if (step) call.criterion = workText(stepCriterion(approvedReceipt, step).split('Проверка:').at(-1).split('\n')[0].trim() || step.note || step.title, 400);
         let figmaGuard = '';
         let completionGuard = '';
