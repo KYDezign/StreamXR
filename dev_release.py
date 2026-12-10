@@ -139,6 +139,17 @@ def smoke_test():
         bridge.mkdir(parents=True)
         env = dict(os.environ, WEBVIEW2_USER_DATA_FOLDER=str(webview),
                    STREAMXR_PROFILE="devtest", STREAMXR_DATA_DIR=str(Path(tmp) / "data"))
+        server = EXE.parent / "resources" / "mcp" / "streamxr_mcp_server.js"
+        request = {"jsonrpc":"2.0", "id":1, "method":"tools/list"}
+        reply = subprocess.run(["node", str(server)], input=json.dumps(request) + "\n", env=env,
+                               capture_output=True, encoding="utf8", timeout=15, creationflags=NO_CONSOLE)
+        if reply.returncode:
+            print("СТОП: комплектный сервер MCP не запустился. " + reply.stderr[:600], flush=True)
+            return False
+        catalog = json.loads(reply.stdout).get("result", {}).get("tools", [])
+        if not {"sx_submit", "sx_result"} <= {tool.get("name") for tool in catalog}:
+            print("СТОП: сервер MCP не подтвердил команды отправки и получения поручений.", flush=True)
+            return False
         print(">>> тест-запуск " + str(EXE), flush=True)
         proc = subprocess.Popen([str(EXE)], env=env, cwd=EXE.parent, creationflags=NO_CONSOLE)
         try:
