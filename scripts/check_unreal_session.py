@@ -149,6 +149,25 @@ def check(program, output):
         note("old_plan_refused", old)
         assert Path(read(new)["project"]).samefile(project)
         note("replanned_read", new)
+        deadline = time.time_ns() // 1_000_000 + 6000
+        agent["grants"] = [{"capability":"unreal.read","expiresAtMs":deadline}]
+        temp_policy.write_text(json.dumps(registry), encoding="utf8")
+        temp_policy.replace(policy)
+        timed = prepare()
+        assert timed["sessions"]["unreal"] == new
+        assert Path(pinned_read(timed)["project"]).samefile(project)
+        time.sleep(max(0, deadline / 1000 - time.time()))
+        try:
+            pinned_read(timed)
+        except RuntimeError as error:
+            assert "Срок разрешения истёк" in str(error), error
+        else:
+            raise AssertionError("Expired read in the same live session was accepted")
+        assert ui.native("core_policy_revision") == timed["policyRevision"]
+        audit = [json.loads(line) for line in (policy.parent/"gate-audit.jsonl").read_text(encoding="utf8").splitlines()]
+        assert any(not row["allowed"] and row.get("plannedRevision")==timed["policyRevision"] and
+                   row["reason"]=="Срок разрешения истёк" for row in audit)
+        note("same_session_expiry", {"session":new,"policyRevision":timed["policyRevision"],"expiresAtMs":deadline})
     finally:
         (run / "finish").touch()
         ui.close()

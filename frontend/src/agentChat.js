@@ -430,6 +430,7 @@ async function log(taskId, type, data, required = false) {
   let requestedReadPaths = [];
   let restrictions = {};
   const checkedCompletions = new WeakMap();
+  const refusedFolders = new Map();
   const plannedEditorSessions = new WeakMap();
   async function invokeCall(call, toolsBy) {
     const active = typeof window !== 'undefined' && window.__sxMcpContext;
@@ -668,6 +669,9 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       if (/вне разрешённых|не выдан/.test(res.text)) {
         const folder = guessFolder(call.arguments.path);
         if (!folder) return { label, ok: false, text: `${res.text} Укажите полный путь вида D:/папка.` };
+        const prior = refusedFolders.get(turnId) || [];
+        const refusal = { label, ok:false, accessDenied:true, text:'Пользователь отказал в доступе к папке ' + folder + '.' };
+        if (rootFor(folder, prior) || prior.some(row => rootFor(row.path, [{path:folder}]))) return refusal;
         const forWrite = risk !== 'read';
         const choice = await askUser({
           title: forWrite ? 'Разрешить запись в папку?' : 'Разрешить изучить папку?',
@@ -676,19 +680,23 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
             ? [{ id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }]
             : [{ id: 'read', label: 'Только читать' }, { id: 'write', label: 'Читать и править' }, { id: 'no', label: 'Отказать' }],
         }, append, turnId);
-        await log(turnId, 'decision', { kind: choice === 'no' ? 'reject' : 'approve', note: `доступ к папке` });
-        if (choice === 'no') return { label, ok: false, text: 'Пользователь не разрешил доступ к этой папке.' };
+        const granted = choice === 'write' || (!forWrite && choice === 'read');
+        await log(turnId, 'decision', { kind: granted ? 'approve' : 'reject', note: 'доступ к папке' });
+        if (!granted) {
+          refusedFolders.set(turnId, [...prior, {path:folder}]);
+          return refusal;
+        }
         try {
           await invoke('fs_root_add', { path: folder, write: choice === 'write' });
           res = await attempt();
         } catch (e) {
           res = { ok: false, text: String(e) };
         }
-      } else if (/только для чтения/.test(res.text) && risk !== 'read') {
+      } else if (/только для чтения/.test(res.text) && risk !== 'read' && policy.ask && rootNow && !rootNow.write) {
         try {
           const roots = await invoke('fs_roots_get');
           const root = rootFor(call.arguments.path, roots);
-          if (root) {
+          if (root && root.path === rootNow.path && !root.write) {
             await invoke('fs_root_set_write', { path: root.path, write: true });
             res = await attempt();
           }
@@ -1347,6 +1355,10 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
       for (const path of requestedReadPaths.slice(0, 8)) {
         if (takeStop()) return;
         const stat = await inspect(path, 'fs_stat');
+        if (stat.accessDenied) {
+          append({role:'assistant', turnStatus:'blocked', content:stat.text, turnId});
+          return;
+        }
         const lines = [path, stat.ok ? stat.text : 'fs_stat: ' + stat.text];
         if (/\bfs_read\b/iu.test(clean)) {
           const read = await inspect(path, 'fs_read');
@@ -3314,6 +3326,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
         await log(turnId, 'checkpoint', { status, summary });
       } finally {
         training.current.delete(turnId);
+        refusedFolders.delete(turnId);
         stopPhase();
         live.end();
       }
