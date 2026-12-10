@@ -597,7 +597,11 @@ fn initialize_dir(dir: &Path) -> Result<(), String> {
     validate_snapshot(&bundle["snapshot"])?;
     if dir.join("skills.json").exists() {
         let backup = export_data(&dir)?;
-        write_json(&dir.join("exports").join(format!("before-update-{}.json", uuid::Uuid::new_v4())), &backup)?;
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(3));
+        serde_json::to_writer(&mut encoder, &backup).map_err(|error| error.to_string())?;
+        let compressed = encoder.finish().map_err(|error| error.to_string())?;
+        let name = format!("before-update-{}.json.gz", uuid::Uuid::new_v4());
+        atomic(&dir.join("exports").join(name), &compressed)?;
     }
     let knowledge = dir.join("knowledge");
     std::fs::create_dir_all(&knowledge).map_err(|error| error.to_string())?;

@@ -33,10 +33,20 @@ export default function KnowledgeLibrary({ onImported }) {
         const result = await invoke('sx_knowledge_export', { includeSnapshot: false });
         setMessage('Снимок сохранён: ' + result.path);
       })}>Сохранить копию профиля</button>
-      <label className="sc-btn">Объединить с копией профиля<input type="file" accept=".json,application/json" disabled={busy} style={{ display: 'none' }} onChange={(event) => {
+      <label className="sc-btn">Объединить с копией профиля<input type="file" accept=".json,.json.gz,application/json,application/gzip" aria-label="Копия профиля" disabled={busy} style={{ display: 'none' }} onChange={(event) => {
         const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
         run(async () => {
-          const snapshot = JSON.parse(await file.text());
+          let snapshot;
+          if (file.name.toLowerCase().endsWith('.gz')) {
+            const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
+            try {
+              snapshot = await new Response(stream).json();
+            } catch {
+              throw new Error('Не удалось прочитать сжатую копию профиля. Проверьте целостность файла.');
+            }
+          } else {
+            snapshot = JSON.parse(await file.text());
+          }
           const result = await invoke('sx_knowledge_import', { snapshot });
           sxInvalidate(); await refresh(); await onImported?.();
           setMessage('Снимок объединён. Резервная копия: ' + result.backup + (result.conflicts ? '. Расхождения сохранены в папке conflicts профиля.' : ''));
@@ -46,7 +56,7 @@ export default function KnowledgeLibrary({ onImported }) {
     <details className="arsenal-scenarios"><summary>Перенос на другой компьютер</summary>
       <ol><li>Нажмите «Сохранить копию профиля». Возьмите JSON по пути, указанному в результате.</li>
         <li>Перенесите копию и установщик СТРИМа той же версии на другой компьютер. Установите приложение и откройте «Ядро и обучение → Навыки и знания → Знания и перенос».</li>
-        <li>Нажмите «Объединить с копией профиля» и выберите JSON. Затем снова откройте два знакомых навыка и сверьте их инструкции.</li></ol>
+        <li>Нажмите «Объединить с копией профиля» и выберите JSON или автоматическую копию .json.gz. Затем снова откройте два знакомых навыка и сверьте их инструкции.</li></ol>
       <p>В штатной установке СТРИМ сохраняет новые знания рядом с программой, в data/profile/stream-core. Фактический путь указан выше. Для следующего переноса создайте свежую копию. Файлы проектов, редакторы, веса моделей и входы в сервисы переносятся отдельно.</p>
     </details>
     <SkillExchange onImported={onImported} />

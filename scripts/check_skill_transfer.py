@@ -1,5 +1,6 @@
 """Exercise skill editing, cold restart and snapshot transfer between disposable profiles."""
 import argparse
+import gzip
 import json
 from contextlib import contextmanager
 from pathlib import Path
@@ -99,6 +100,11 @@ def check(program, temp):
         material = "transfer-fixture.md"
         (Path(info["knowledgePath"]) / material).write_text("Проверка переноса материала.", encoding="utf8")
 
+    marker = Path(info["root"]) / "knowledge_manifest.json"
+    manifest = json.loads(marker.read_bytes())
+    manifest["version"] = "0.0.0"
+    marker.write_text(json.dumps(manifest), encoding="utf8")
+
     with launched(program, source) as ui:
         skill_tab(ui)
         for name, body in texts.items():
@@ -114,6 +120,11 @@ def check(program, temp):
         data = json.loads(snapshot.read_text(encoding="utf8"))
         assert data["live"]["skills/" + live_id] == live_body
         assert all(data["skillBodies"][ids[n]] == body for n, body in texts.items())
+        compressed, = export_dir.glob("before-update-*.json.gz")
+        with gzip.open(compressed, "rt", encoding="utf8") as f:
+            before_update = json.load(f)
+        assert before_update["skillBodies"] == data["skillBodies"]
+        assert before_update["live"] == data["live"]
         verified = ui.native("sx_verify_restore")
         assert verified["allMatched"], [s["section"] for s in verified["sections"] if not s["matches"]]
         assert any(s["section"] == "live" and s["count"] == 1 for s in verified["sections"])
@@ -124,11 +135,16 @@ def check(program, temp):
         assert all(item["id"] != live_id for item in ui.native("sx_live_arsenal")["live"])
         assert not set(ids.values()).intersection(s["id"] for s in ui.native("sx_skills"))
         core_view(ui, "Навыки и знания", "knowledge")
-        selector = "input[type=file][accept='.json,application/json']"
+        selector = "input[type=file][aria-label='Копия профиля']"
         wait("import control", lambda: ui.js("!!document.querySelector(" + json.dumps(selector) + ")"))
         root = ui.call("DOM.getDocument")["root"]["nodeId"]
         node = ui.call("DOM.querySelector", nodeId=root, selector=selector)["nodeId"]
-        ui.call("DOM.setFileInputFiles", files=[str(snapshot)], nodeId=node)
+        broken = temp / "damaged.json.gz"
+        broken.write_bytes(compressed.read_bytes()[:-8])
+        ui.call("DOM.setFileInputFiles", files=[str(broken)], nodeId=node)
+        wait("damaged gzip reported", lambda: ui.js("document.body.innerText.includes('Проверьте целостность файла')"))
+        assert not any(s["id"] in ids.values() for s in ui.native("sx_skills"))
+        ui.call("DOM.setFileInputFiles", files=[str(compressed)], nodeId=node)
         wait("successful import", lambda: ui.js("document.body.innerText.includes('Снимок объединён')"), 90)
         target_info = ui.native("sx_knowledge_info")
         assert len(list(Path(target_info["exportsPath"]).glob("before-import-*.json"))) == 1
