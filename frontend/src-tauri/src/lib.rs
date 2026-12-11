@@ -2231,7 +2231,7 @@ pub fn run() {
             core_store::sx_project_write,
             core_store::sx_workspace_history, core_store::sx_workspace_version,
             core_store::sx_workspace_identity, core_store::sx_workspace_set_editors,
-            core_store::sx_mcp_profiles, core_store::sx_mcp_poll, core_store::sx_mcp_waiting, core_store::sx_codex_models, sx_cancel_chat, sx_local_turn, codex_chat::codex_reply, codex_chat::cancel_codex_reply,
+            core_store::sx_mcp_profiles, core_store::sx_mcp_poll, core_store::sx_mcp_waiting, core_store::sx_codex_models, sx_cancel_chat, sx_local_turn, codex_chat::sx_qwen_login, codex_chat::codex_reply, codex_chat::cancel_codex_reply,
             core_store::sx_mcp_finish, core_store::sx_execution_trace, core_store::sx_verify_restore, core_store::sx_backlog_compare,
             stream_core::sx_agents,
             stream_core::sx_agent_save,

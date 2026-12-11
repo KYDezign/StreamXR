@@ -19,7 +19,7 @@ import { acceptVerdict, checkWithModel, finishReview, openAnswerReview, reviewRe
 import { attachmentPrompt, chatScope, readChatFiles, sessionRows } from './chatSessions';
 import ChatCommands from './ChatCommands';
 import { chatBlocks, revealMessage } from './chatActivity';
-import React from 'react';
+import React, {useLayoutEffect} from 'react';
 import { WorkSummary } from './LivePreloader';
 import LivePreloader from './LivePreloader';
 import LocalSetup from './LocalSetup';
@@ -800,13 +800,13 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
     speech.onerror = e => { if (!['interrupted','canceled'].includes(e.error)) setNotice('Не удалось озвучить ответ.'); setSpeaking(id => id === message.id ? null : id); };
     setSpeaking(message.id); window.speechSynthesis.speak(speech);
   }
-  const endRef = useRef(null);
+  const followTail = useRef(true);
   const areaRef = useRef(null);
   const historyRef = useRef(null);
   const [responseMode, setResponseMode] = useState('Обычный');
   const [findOpen, setFindOpen] = useState(false);
   const [projectView, setProjectView] = useState(null);
-  const overview = project && !busy && !targetMessage && !findOpen && (projectView === 'overview' || (projectView === null && !messages.length));
+  const overview = project && !(busy && activeWork) && !targetMessage && !findOpen && (projectView === 'overview' || (projectView === null && !messages.length));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [notice, setNotice] = useState('');
@@ -836,11 +836,14 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
     el.style.height = Math.min(el.scrollHeight, 200) + 'px';
   }
 
-  useEffect(() => { fitArea(); }, [text]);
+  useLayoutEffect(() => { fitArea(); }, [text]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, busy]);
+  // Keep the reader's position while background turns and delivery states change.
+  useLayoutEffect(() => {
+    const list = historyRef.current;
+    if (!list || overview || findOpen || targetMessage) return;
+    if (followTail.current) list.scrollTop = list.scrollHeight;
+  }, [messages.length, activeWork, busy, overview, text.length === 0]);
 
   useEffect(() => {
     if (!targetMessage) return;
@@ -912,7 +915,10 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
         <span aria-live="polite">{needle && (matches.length ? (selectedIndex + 1) + ' из ' + matches.length : 'Совпадений нет')}</span>
         <button disabled={!matches.length}>Далее</button><button type="button" onClick={() => setFindOpen(false)}>Закрыть</button>
       </form>}
-      <div className="messages" ref={historyRef}>
+      <div className="messages" ref={historyRef} onScroll={event=>{
+        const list=event.currentTarget;
+        followTail.current=list.scrollHeight-list.scrollTop-list.clientHeight<32;
+      }}>
         {overview && <ProjectOverview project={project} onOpen={onProjectTab} />}
         {!overview && messages.length === 0 && (
           <div className="empty">
@@ -968,7 +974,7 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
           );
         })}
         {busy && activeWork && !working && <LivePreloader />}
-        <div ref={endRef} />
+
       </div>
       <div className="composer">
         <div className="compose-box">

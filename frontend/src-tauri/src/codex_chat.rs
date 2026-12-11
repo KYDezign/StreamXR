@@ -7,6 +7,64 @@ use std::{
 };
 use tokio::{io::AsyncWriteExt, process::Command};
 
+const QWEN_AUTH: &str = "qwen-subscription";
+
+fn qwen_paths() -> Result<(PathBuf, PathBuf), String> {
+    let node = PathBuf::from(std::env::var_os("ProgramFiles").ok_or("Не найден Node.js")?)
+        .join("nodejs/node.exe");
+    let entry = PathBuf::from(
+        std::env::var_os("APPDATA").ok_or("Не найден каталог программ пользователя")?,
+    )
+    .join("npm/node_modules/@qwen-code/qwen-code/cli-entry.js");
+    if !node.is_absolute() || !node.is_file() {
+        return Err("Установите Node.js в стандартную папку Windows.".into());
+    }
+    if !entry.is_absolute() || !entry.is_file() {
+        return Err("Установите Qwen Code для текущего пользователя через npm install -g @qwen-code/qwen-code.".into());
+    }
+    Ok((node, entry))
+}
+
+#[tauri::command]
+pub fn sx_qwen_login(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    launch: bool,
+) -> Result<Value, String> {
+    if window.label() != "main" {
+        return Err("Откройте настройки СТРИМа.".into());
+    }
+    let profiles = crate::core_store::sx_mcp_profiles(app, None, None)?;
+    if !profiles["profiles"].as_array().is_some_and(|rows| {
+        rows.iter()
+            .any(|p| p["enabled"] == true && p["name"] == "Qwen Code")
+    }) {
+        return Err("Сначала включите профиль Qwen Code.".into());
+    }
+    let (node, entry) = qwen_paths()?;
+    if launch {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let dir = std::env::temp_dir().join("StreamXR-Qwen-Login");
+            std::fs::create_dir_all(&dir).map_err(|_| "Не удалось подготовить папку входа.")?;
+            // First run opens the provider chooser. Never import the user's OAuth data.
+            let mut child = std::process::Command::new(node)
+                .arg(entry)
+                .current_dir(dir)
+                .creation_flags(0x00000010)
+                .spawn()
+                .map_err(|_| "Не удалось открыть окно Qwen Code.")?;
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+        }
+        #[cfg(not(windows))]
+        return Err("Откройте qwen в терминале и введите /auth.".into());
+    }
+    Ok(json!({"method":QWEN_AUTH,"launched":launch}))
+}
+
 fn binary() -> Result<PathBuf, String> {
     static PATH: OnceLock<PathBuf> = OnceLock::new();
     if let Some(p) = PATH.get().filter(|p| p.is_file()) {
@@ -153,18 +211,15 @@ pub async fn codex_reply(
     };
     event("start")?;
     let result=async {
-        let exe=if qwen {
-            let node=PathBuf::from(std::env::var_os("ProgramFiles").ok_or("Не найден Node.js")?).join("nodejs/node.exe");
-            if !node.is_absolute() || !node.is_file(){return Err("Для Qwen Code нужен Node.js.".into());}
-            node
-        } else {tokio::task::spawn_blocking(binary).await.map_err(|e|e.to_string())??};
+        let (exe,qwen_entry)=if qwen {
+            let (node,entry)=qwen_paths()?;
+            (node,Some(entry))
+        } else {(tokio::task::spawn_blocking(binary).await.map_err(|e|e.to_string())??,None)};
         let dir=tempfile::tempdir().map_err(|e|e.to_string())?;
         let mut cmd=Command::new(exe);
         #[cfg(windows)] cmd.creation_flags(0x08000000);
-        if qwen {
-            let entry=PathBuf::from(std::env::var_os("APPDATA").ok_or("Не установлен Qwen Code")?).join("npm/node_modules/@qwen-code/qwen-code/cli-entry.js");
-            if !entry.is_absolute() || !entry.is_file(){return Err("Установите Qwen Code и войдите через /auth.".into());}
-            cmd.arg(entry).args(["--safe-mode","--approval-mode","plan","--auth-type","qwen-subscription","--model",&slug,"--output-format","json","--max-session-turns","1","-p","Ответь на сообщение из stdin без инструментов."]);
+        if let Some(entry)=qwen_entry {
+            cmd.arg(entry).args(["--safe-mode","--approval-mode","plan","--auth-type",QWEN_AUTH,"--model",&slug,"--output-format","json","--max-session-turns","1","-p","Ответь на сообщение из stdin без инструментов."]);
         } else {cmd.args(["exec","--ephemeral","--ignore-user-config","--disable","shell_tool","--skip-git-repo-check","--sandbox","read-only","--model",&slug,"-c","model_reasoning_effort=\"low\"","--json","-"]);}
         let mut child=cmd
             .current_dir(dir.path()).kill_on_drop(true).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())

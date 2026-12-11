@@ -3,6 +3,27 @@ import { invoke } from '@tauri-apps/api/core';
 import ObjectForm from './ObjectForm';
 import { configFor, transportFromJson } from './mcpProfile.js';
 
+function QwenLogin() {
+  const [status,setStatus]=useState(null);
+  const [pending,setPending]=useState(false);
+  async function check(launch){
+    setPending(true);
+    try {setStatus(await invoke('sx_qwen_login',{launch}));}
+    catch(error){setStatus({error:String(error)});}
+    finally{setPending(false);}
+  }
+  return <div>
+    <strong>Вход по подписке Qwen</strong>
+    <p className="hint">На новом компьютере откройте Qwen Code и выберите Qwen Account with Subscription. Если видите строку чата, введите /auth. Подтвердите вход в браузере. Доступные модели можно проверить через /model.</p>
+    <p className="hint">Для чата выберите MCP → Qwen Code → модель. Вход сохраняет Qwen Code на этом компьютере.</p>
+    <div className="conn-row">
+      <button disabled={pending} onClick={()=>check(false)}>Проверить установку</button>
+      <button disabled={pending} onClick={()=>check(true)}>Открыть Qwen Code для входа</button>
+    </div>
+    {status?.error ? <p role="alert">{status.error}</p> : status && <p role="status">{status.launched?'Запущен Qwen Code. Завершите вход в его окне.':'Node.js и Qwen Code найдены. Для проверки входа отправьте вопрос в чате.'}</p>}
+  </div>;
+}
+
 export default function McpProfiles({copy}) {
   const [data,setData] = useState(null);
   const [draft,setDraft] = useState(null);
@@ -50,6 +71,7 @@ export default function McpProfiles({copy}) {
       return <details key={row.name} style={{paddingBlock:6}}>
         <summary>{row.name} · {row.transport} · {row.enabled ? 'Профиль включён' : 'Черновик'}</summary>
         <p className="hint">{row.description}</p>
+        {row.enabled && row.name==='Qwen Code' && <QwenLogin/>}
         {row.enabled && <pre className="sx-pre">{config || 'Скрипт STDIO отсутствует'}</pre>}
         {row.name === 'Codex' && row.transport === 'streamableHttp' && row.enabled && <code>codex mcp add streamxr --url http://127.0.0.1:8766/mcp</code>}
         <div className="conn-row" style={{flexWrap:'wrap'}}>
