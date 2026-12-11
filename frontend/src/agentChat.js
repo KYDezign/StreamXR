@@ -1898,7 +1898,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const sum = summarizeTools(toolsBy, [...(uiSubject || uiNavigation ? ['ui'] : []), ...(figmaTask || figmaBridgeAlive || pendingFigmaWork ? ['figma_bridge'] : []), 'core', ...detectTargets(clean)], { perConnector: 12, maxChars: 3500 });
     const known = foldJournal(events).filter((item) => item.id !== turnId);
     const prep = await prepareWithStream({ text: clean, cases: known, lexical: findSimilar(clean, known) });
-    if (prep.notes.length) append({ role: 'system', content: `СТРИМ: ${prep.notes.join('; ')}.` });
+    if (prep.notes.length) append({ role: 'system', diagnostic: 'context', content: `СТРИМ: ${prep.notes.join('; ')}.` });
 
   const roleText = figmaTask || sxPlanRef.agents.some((a) => a.instruction) ? '' : prep.roleText;
   const system = buildSystem({ toolsText: sum.text, experience: prep.experience, roleText, project: projectName, mode: modeLabel, roots, request: clean }) + (responseInstruction ? '\nФормат ответа: ' + responseInstruction : '');

@@ -179,7 +179,7 @@ export async function sxOrchestrate({ text, provider, model, internalOnly = fals
       if (body) bodies.push({ id: s.id, name: s.name, body });
     } catch (e) { void e; }
   }
-  if (typeof append === 'function') append({ role: 'system', content: sxPlanLine(plan) });
+  if (typeof append === 'function') append({ role: 'system', diagnostic: 'route', content: sxPlanLine(plan) });
   const figmaSkill = bodies.find((s) => s.id === 'figma-spektr');
   return { plan, context: sxWorkerContext(plan, (bodies || []).filter((s) => s !== figmaSkill)), figmaSkill };
 }

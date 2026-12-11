@@ -52,7 +52,7 @@ export function ChatRoute({route,change,linked,disabled,provider,onProvider}) {
         maxLength={120} placeholder="Название модели" onChange={e=>change({...route,model:e.target.value})}/>}
       <small>{error || (!linked ? 'Включите приём MCP в разделе «Связь с ИИ».' : !found ?
         'Проверьте профиль в разделе «Связь с ИИ».' :
-        codex?'Модели из списка отвечают автоматически через Codex. В облако уходят вопрос и до четырёх прошлых обменов этой модели в сессии. Только диалог.':'Для ответа клиент должен получить вопрос через MCP.')}</small>
+        codex?'Модели из списка отвечают автоматически через Codex. В облако уходят вопрос и до четырёх прошлых обменов этой модели в сессии. Только диалог.':route.client==='Qwen Code'?'Автоответ по подписке Qwen Code. В облако передаются вопрос и до четырёх предыдущих обменов выбранной модели. Вход через /auth, выбор доступной модели через /model.':route.client==='Qwen'?'Qwen Desktop получает вопрос вручную. Для автоответа выберите Qwen Code.':'Для ответа клиент должен получить вопрос через MCP.')}</small>
     </>}
   </div>;
 }
@@ -65,21 +65,4 @@ export function ChatActions({project,message,copy,cancel}){
     {!t.auto && project?.path && project.id!=null && <button type="button" className="ds-copy-msg" onClick={()=>copy(transferPrompt(message,project))}>Копировать поручение для редактора</button>}
     <button type="button" className="ds-copy-msg" onClick={cancel}>{t.auto?'Остановить':'Отменить'}</button>
   </>;
-}
-
-export function ChatDelivery({message}){
-  const [now,setNow]=useState(Date.now);
-  const t=message.mcpChat;
-  const active=t.status==='pending' && now<t.expires;
-  useEffect(()=>{
-    if(!active)return;
-    const timer=setInterval(()=>setNow(Date.now()),1000);
-    return ()=>clearInterval(timer);
-  },[active]);
-  const status=t.status==='answered'?'Ответ получен':t.status==='cancelled'?'Отменено':t.status==='failed'?'Ошибка':
-    !active?'Время вышло':!t.auto?'Ожидает клиента':t.responded?'Доставка ответа':t.received?'Модель отвечает…':'Передача через MCP…';
-  const end=t.ended || (t.status==='pending'?Math.min(t.expires,now):null);
-  return <div className="chat-route"><small><span role="status">{status}</span>
-    {end && message.time?' · '+(Math.max(0,end-message.time)/1000).toFixed(1)+' с':''} · {t.model}
-    {t.error && ' · '+t.error}</small></div>;
 }

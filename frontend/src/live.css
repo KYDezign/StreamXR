@@ -95,3 +95,8 @@ button.sx-chip{cursor:pointer}
 .chat-work li small{display:block}
 .chat-work li[data-found=true]{outline:1px solid var(--sx-accent,#5ed3e9)}
 .chat-work.sx-live{padding:4px 8px}
+
+.chat-progress { align-self:flex-start; max-width:min(100%,680px); color:var(--ds-muted); overflow-wrap:anywhere; }
+.chat-progress small { font-variant-numeric:tabular-nums; }
+.chat-progress [role=alert] { color:var(--sx-danger,#ff9393); }
+@media(prefers-reduced-motion:reduce){.chat-progress .sx-shimmer,.sx-live .sx-shimmer{animation:none;color:inherit}}

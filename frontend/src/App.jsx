@@ -1,5 +1,5 @@
 import {qwenRequest} from './cloudActivity';
-import {ChatRoute,ChatDelivery,ChatActions} from './McpChat.jsx';
+import {ChatRoute,ChatActions} from './McpChat.jsx';
 import {chatExchange} from './mcpChat.js';
 import McpProfiles from './McpProfiles';
 import {endpoint as localEndpoint} from './mcpProfile.js';
@@ -19,6 +19,8 @@ import { acceptVerdict, checkWithModel, finishReview, openAnswerReview, reviewRe
 import { attachmentPrompt, chatScope, readChatFiles, sessionRows } from './chatSessions';
 import ChatCommands from './ChatCommands';
 import { chatBlocks, revealMessage } from './chatActivity';
+import React from 'react';
+import { WorkSummary } from './LivePreloader';
 import LivePreloader from './LivePreloader';
 import LocalSetup from './LocalSetup';
 import LocalMap from './LocalMap';
@@ -811,6 +813,8 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
   const [confirmClear, setConfirmClear] = useState(false);
   const needle = query.trim().toLocaleLowerCase();
   const blocks = useMemo(() => chatBlocks(messages), [messages]);
+  const lastQuestion = messages.findLast(row=>row.role==='user');
+  const working = busy && activeWork && blocks.findLast(b=>b.notes && !b.answer && b.question===lastQuestion);
   const matches = needle ? messages.flatMap((m, i) => m.role !== 'ask' && typeof m.content === 'string' && m.content.toLocaleLowerCase().includes(needle) ? [i] : []) : [];
   const selectedIndex = matches.length ? cursor % matches.length : 0;
   const currentMatch = matches[selectedIndex];
@@ -915,15 +919,17 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
             <h2>{project ? 'Что сделаем в ' + project.name + '?' : 'Чем могу помочь?'}</h2>
           </div>
         )}
-        {!overview && blocks.map(({ message: m, index: i, commands }) => {
+        {!overview && blocks.map(({ message: m, index: i, commands, notes, question, answer }) => {
+          if (notes) return <WorkSummary key={'work-'+i} notes={notes} question={question} answer={answer}
+            active={working?.notes===notes}
+            match={findOpen ? currentMatch : undefined}/>;
           if (commands) return <ChatCommands key={commands[0].id || i} commands={commands} start={i} match={findOpen ? currentMatch : undefined} />;
           if (m.role === 'ask') return <AskCard key={i} ask={agent.asks[m.askId]} onAnswer={agent.answer} />;
 
           return (
-            <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
+            <React.Fragment key={m.id || i}>
+            <div data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
               {m.noticeClient && <div className="muted">{m.noticeClient} · MCP · {new Date(m.time).toLocaleTimeString()}</div>}
-              {m.phases?.length > 0 && <details className="chat-work"><summary>Этапы работы <small>{m.phases.length}</small></summary>
-                <ol>{m.phases.map((label, n) => <li key={n}>{label}</li>)}</ol></details>}
               {m.drawing ? <DrawingCard log={agent.logDrawing} card={m.drawing} project={project?.path} image={messages.find(row => row.id === m.drawing.source)?.images?.[0]} update={patch => updateDrawing(m.id, patch)} /> : m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
               {(m.role === 'assistant' || m.role === 'user') && <div className="ds-message-actions" role="group" aria-label="Действия сообщения">
                 <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>
@@ -938,15 +944,15 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
               }}>Повторить</button>}
                 </details>
               </div>}
-              {m.mcpChat && <ChatDelivery message={m}/>}
+
               {m.review && <details><summary>{m.review.label}</summary><p>{m.review.model} {m.review.note}</p>{m.review.correctionReason && <p>{m.review.correctionReason}</p>}{m.review.round === 2 && <p>Первый ответ: {m.review.original}</p>}
                 {m.review.status === 'accepted' && m.review.round === 2 && m.turnId && <button onClick={async () => {
                   try { await onSaveLesson(m); setNotice('Урок сохранён в ядре и ждёт практической проверки.'); }
                   catch (error) { setNotice(String(error.message || error)); }
                 }}>Сохранить урок</button>}</details>}
-              {m.role === 'assistant' && m.meta && (
+              {m.role === 'assistant' && m.meta && !m.mcpSource && (
                 <div className="meta">
-                  {m.meta}
+                  {!m.phases?.length && !m.turnId && !lastQuestion && m.meta}
                   {m.turnId && !m.rated && (
                     <span className="rate">
                       <button title="Получилось" onClick={() => onRate(i, m.turnId, 'ok')}>👍</button>
@@ -957,9 +963,11 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
                 </div>
               )}
             </div>
+            {m.mcpChat && <WorkSummary question={m}/>}
+            </React.Fragment>
           );
         })}
-        {busy && activeWork && <LivePreloader />}
+        {busy && activeWork && !working && <LivePreloader />}
         <div ref={endRef} />
       </div>
       <div className="composer">
@@ -3516,8 +3524,8 @@ function StreamApp({ archive }) {
     if(rpc?.error || rpc?.result?.isError || !raw)throw Error('СТРИМ не подтвердил обмен MCP.');
     return JSON.parse(raw);
   }
-  async function runCodex(id,model,history){
-    const ticket={id,client:'Codex',model};
+  async function runExternal(id,client,model,history){
+    const ticket={id,client,model};
     const update=patch=>setChats(all=>({...all,[chatKey]:(all[chatKey]||[]).map(m=>m.id===id && m.mcpChat?.status==='pending'?
       {...m,mcpChat:{...m.mcpChat,...patch}}:m)}));
     autoReplies.current.set(id,chatKey);
@@ -3525,7 +3533,7 @@ function StreamApp({ archive }) {
       const incoming=await exchangeTicket(ticket);
       if(incoming.id!==id || !incoming.question || !autoReplies.current.has(id))throw Error('Вопрос не получен.');
       update({received:Date.now()});
-      const reply=await invoke('codex_reply',{id,model,question:incoming.question,history});
+      const reply=await invoke('codex_reply',{id,client,model,question:incoming.question,history});
       if(!autoReplies.current.has(id))return;
       update({responded:Date.now()});
       const result=await exchangeTicket({...ticket,reply});
@@ -3541,13 +3549,13 @@ function StreamApp({ archive }) {
     if(!profiles.some(p=>p.enabled && p.name===route.client)) throw Error('Выберите включённый профиль MCP.');
     const health=await invoke('local_bridge_request',{operation:'health'});
     if(!health?.ok || !health.names?.includes('sx_chat') || activeChat.current!==chatKey) throw Error('Проверьте мост и активный чат.');
-    const automatic=route.client==='Codex' && (await invoke('sx_codex_models')).includes(selected);
+    const automatic=route.client==='Qwen Code' || route.client==='Codex' && (await invoke('sx_codex_models')).includes(selected);
     const id=crypto.randomUUID();
     if(activeChat.current!==chatKey)throw Error('Чат изменился.');
-    const past=messages.filter(m=>m.mcpChat?.auto && m.mcpChat.status==='answered' && m.mcpChat.model===selected)
+    const past=messages.filter(m=>m.mcpChat?.auto && m.mcpChat.status==='answered' && m.mcpChat.client===route.client && m.mcpChat.model===selected)
       .slice(-4).map(m=>({question:m.content.slice(0,1200),reply:messages.find(r=>r.mcpSource===m.id)?.content?.slice(0,1800)||''}));
     flushSync(()=>append(chatKey,{id,role:'user',content,mcpChat:{client:route.client,model:selected,auto:automatic,status:'pending',expires:Date.now()+(automatic?210000:900000)}}));
-    if(automatic)void runCodex(id,selected,past);
+    if(automatic)void runExternal(id,route.client,selected,past);
   }
   function cancelExternal(id) {
     if(autoReplies.current.delete(id))void invoke('cancel_codex_reply',{id}).catch(console.warn);

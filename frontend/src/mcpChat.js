@@ -1,4 +1,5 @@
 export const recommendedModels = client => {
+  if (client === 'Qwen Code') return ['qwen3.8-max','qwen3.7-max','qwen4-max'];
   if (client === 'Qwen') return ['Qwen3.8-Max','Qwen3.7','Qwen4-Max'];
   return [];
 };

@@ -77,6 +77,7 @@ pub async fn codex_reply(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     id: String,
+    client: String,
     model: String,
     question: String,
     history: Value,
@@ -89,44 +90,56 @@ pub async fn codex_reply(
     {
         return Err("Проверьте вопрос и размер контекста.".into());
     }
+    let qwen = client == "Qwen Code";
+    if !qwen && client != "Codex" {
+        return Err("Нет автоматического клиента.".into());
+    }
     let profiles = crate::core_store::sx_mcp_profiles(app.clone(), None, None)?;
     if !profiles["profiles"].as_array().is_some_and(|a| {
         a.iter()
-            .any(|p| p["enabled"] == true && p["name"] == "Codex")
+            .any(|p| p["enabled"] == true && p["name"] == client)
     }) {
-        return Err("Профиль Codex отключён.".into());
+        return Err("Профиль MCP отключён.".into());
     }
-    let home = std::env::var_os("CODEX_HOME")
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            use tauri::Manager;
-            app.path().home_dir().ok().map(|p| p.join(".codex"))
-        })
-        .ok_or("Нет каталога Codex")?;
-    let catalog: Value = serde_json::from_slice(
-        &std::fs::read(home.join("models_cache.json")).map_err(|_| "Обновите каталог Codex.")?,
-    )
-    .map_err(|_| "Ошибка каталога Codex.")?;
-    let slug = catalog["models"]
-        .as_array()
-        .and_then(|a| {
-            a.iter()
-                .find(|m| m["visibility"] == "list" && m["display_name"] == model)
-        })
-        .and_then(|m| m["slug"].as_str())
-        .filter(|s| {
-            s.starts_with("gpt-")
-                && s.len() < 100
-                && s.bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-        })
-        .ok_or("Выберите доступную облачную модель Codex.")?
-        .to_owned();
+    let slug = if qwen {
+        if !valid_qwen_model(&model) {
+            return Err("Выберите ID модели из /model в Qwen Code.".into());
+        }
+        model
+    } else {
+        let home = std::env::var_os("CODEX_HOME")
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                use tauri::Manager;
+                app.path().home_dir().ok().map(|p| p.join(".codex"))
+            })
+            .ok_or("Нет каталога Codex")?;
+        let catalog: Value = serde_json::from_slice(
+            &std::fs::read(home.join("models_cache.json"))
+                .map_err(|_| "Обновите каталог Codex.")?,
+        )
+        .map_err(|_| "Ошибка каталога Codex.")?;
+        catalog["models"]
+            .as_array()
+            .and_then(|a| {
+                a.iter()
+                    .find(|m| m["visibility"] == "list" && m["display_name"] == model)
+            })
+            .and_then(|m| m["slug"].as_str())
+            .filter(|s| {
+                s.starts_with("gpt-")
+                    && s.len() < 100
+                    && s.bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+            })
+            .ok_or("Выберите доступную облачную модель Codex.")?
+            .to_owned()
+    };
     {
         let mut jobs = ACTIVE.lock().map_err(|e| e.to_string())?;
         if jobs.contains(&id) || jobs.len() >= 3 {
-            return Err("Дождитесь предыдущего ответа Codex.".into());
+            return Err("Дождитесь предыдущего ответа.".into());
         }
         jobs.push(id.clone());
     }
@@ -135,26 +148,36 @@ pub async fn codex_reply(
     let event = |phase: &str| {
         crate::journal_append(
             app.clone(),
-            json!({"type":"cloud_mcp","tool":"codex_reply","taskId":id,"eventId":uuid::Uuid::new_v4().to_string(),"client":"Codex","model":slug,"phase":phase,"t":crate::now_ms(),"ms":started.elapsed().as_millis() as u64}),
+            json!({"type":"cloud_mcp","tool":if qwen {"qwen_reply"}else{"codex_reply"},"taskId":id,"eventId":uuid::Uuid::new_v4().to_string(),"client":client,"model":slug,"phase":phase,"t":crate::now_ms(),"ms":started.elapsed().as_millis() as u64}),
         )
     };
     event("start")?;
     let result=async {
-        let exe=tokio::task::spawn_blocking(binary).await.map_err(|e|e.to_string())??;
+        let exe=if qwen {
+            let node=PathBuf::from(std::env::var_os("ProgramFiles").ok_or("Не найден Node.js")?).join("nodejs/node.exe");
+            if !node.is_absolute() || !node.is_file(){return Err("Для Qwen Code нужен Node.js.".into());}
+            node
+        } else {tokio::task::spawn_blocking(binary).await.map_err(|e|e.to_string())??};
         let dir=tempfile::tempdir().map_err(|e|e.to_string())?;
         let mut cmd=Command::new(exe);
         #[cfg(windows)] cmd.creation_flags(0x08000000);
-        let mut child=cmd.args(["exec","--ephemeral","--ignore-user-config","--disable","shell_tool","--skip-git-repo-check","--sandbox","read-only","--model",&slug,"-c","model_reasoning_effort=\"low\"","--json","-"])
+        if qwen {
+            let entry=PathBuf::from(std::env::var_os("APPDATA").ok_or("Не установлен Qwen Code")?).join("npm/node_modules/@qwen-code/qwen-code/cli-entry.js");
+            if !entry.is_absolute() || !entry.is_file(){return Err("Установите Qwen Code и войдите через /auth.".into());}
+            cmd.arg(entry).args(["--safe-mode","--approval-mode","plan","--auth-type","qwen-subscription","--model",&slug,"--output-format","json","--max-session-turns","1","-p","Ответь на сообщение из stdin без инструментов."]);
+        } else {cmd.args(["exec","--ephemeral","--ignore-user-config","--disable","shell_tool","--skip-git-repo-check","--sandbox","read-only","--model",&slug,"-c","model_reasoning_effort=\"low\"","--json","-"]);}
+        let mut child=cmd
             .current_dir(dir.path()).kill_on_drop(true).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null())
-            .spawn().map_err(|_|"Не удалось запустить Codex.".to_string())?;
+            .spawn().map_err(|_|"Не удалось запустить клиент MCP.".to_string())?;
         let prompt=format!("Ты отвечаешь в чате СТРИМа. Отвечай на языке пользователя. Режим диалога, без инструментов и действий на компьютере. Не утверждай, что выполнял действия. История этого разговора в JSON: {history}\nНовое сообщение:\n{question}");
-        child.stdin.take().ok_or("Нет входа Codex")?.write_all(prompt.as_bytes()).await.map_err(|_|"Не удалось передать вопрос.")?;
+        child.stdin.take().ok_or("Нет входа клиента")?.write_all(prompt.as_bytes()).await.map_err(|_|"Не удалось передать вопрос.")?;
         let mut pending=Box::pin(child.wait_with_output());
         loop{
             if !ACTIVE.lock().map_err(|e|e.to_string())?.contains(&id){return Err("Отменено.".to_string());}
-            if started.elapsed()>Duration::from_secs(180){return Err("Codex не ответил за 3 минуты.".to_string());}
+            if started.elapsed()>Duration::from_secs(180){return Err("Клиент не ответил за 3 минуты.".to_string());}
             if let Ok(out)=tokio::time::timeout(Duration::from_millis(100),pending.as_mut()).await{
-                let out=out.map_err(|_|"Нет ответа Codex.")?;
+                let out=out.map_err(|_|"Нет ответа клиента.")?;
+                if qwen {break parse_qwen(&out.stdout,out.status.success());}
                 if !out.status.success(){return Err("Codex не завершил запрос. Проверьте вход в аккаунт и доступность модели.".to_string());}
                 break parse_output(&out.stdout);
             }
@@ -163,8 +186,58 @@ pub async fn codex_reply(
     event(if result.is_ok() { "reply" } else { "error" })?;
     result
 }
+fn valid_qwen_model(name: &str) -> bool {
+    name.starts_with("qwen")
+        && name.len() > 4
+        && name.len() <= 100
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+}
+fn parse_qwen(data: &[u8], ok: bool) -> Result<String, String> {
+    let rows: Value = serde_json::from_slice(data).unwrap_or(Value::Null);
+    let result = rows
+        .as_array()
+        .and_then(|a| a.iter().rev().find(|r| r["type"] == "result"))
+        .unwrap_or(&rows);
+    let error = result["error"]["message"]
+        .as_str()
+        .or_else(|| result["error"].as_str())
+        .unwrap_or("");
+    if error.contains("no longer available") {
+        return Err("Qwen Code отклонил модель до ответа. Проверьте вход через /auth и выберите модель из /model по подписке.".into());
+    }
+    if ok
+        && result["type"] == "result"
+        && result["subtype"] == "success"
+        && result["is_error"] != true
+    {
+        if let Some(s) = result["result"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.encode_utf16().count() <= 16000)
+        {
+            return Ok(s.to_owned());
+        }
+    }
+    Err("Qwen Code не вернул ответ. Проверьте /auth, подписку и соединение.".into())
+}
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn qwen_subscription_reports_only_completed_answers() {
+        assert!(super::valid_qwen_model("qwen3.8-max"));
+        assert!(!super::valid_qwen_model("qwen --model"));
+        assert!(super::parse_qwen(
+            br#"[{"type":"result","error":{"message":"model is no longer available"}}]"#,
+            false
+        )
+        .unwrap_err()
+        .contains("/model"));
+        let ok = br#"[{"type":"result","subtype":"success","result":"OK"}]"#;
+        assert_eq!(super::parse_qwen(ok, true).unwrap(), "OK");
+        assert!(super::parse_qwen(ok, false).is_err());
+    }
     #[test]
     fn only_final_answers_are_forwarded() {
         assert!(super::parse_output(br#"{"type":"item.completed","item":{"type":"agent_message","phase":"commentary","text":"wait"}}"#).is_err());
