@@ -68,6 +68,11 @@ function writeJob(job) {
  fs.renameSync(tmp, final);
  return final;
 }
+function jobRunning(id,hb,now=Date.now()/1000) {
+ const age=now-Number(hb?.seen);
+ const ids=hb?.interface?.activeJobIds;
+ return age>=0 && age<20 && Array.isArray(ids) && ids.includes(id);
+}
 function listDir(sub) {
  try {
  return fs.readdirSync(path.join(BRIDGE, sub)).filter((n) => /^[0-9a-f]{32}\.json$/.test(n));
@@ -334,7 +339,12 @@ async function dispatch(name, args) {
  const inbox = listDir('inbox');
  const active = listDir('active');
  const results = listDir('results');
+ const hb=heartbeat(), receipts=new Set(results);
+ const pending=active.filter(n=>!receipts.has(n)).map(n=>n.slice(0,-5));
+ const running=pending.filter(id=>jobRunning(id,hb));
  return ['inbox: ' + inbox.length, 'active: ' + active.length, 'results: ' + results.length,
+ 'выполняется: '+running.length+', без подтверждения: '+(pending.length-running.length),
+ ...pending.slice(0,30).map(id=>id+' · '+(running.includes(id)?'выполняется':'нет подтверждения выполнения')),
  'последние результаты: ' + results.slice(-8).join(', ')].join('\n');
  }
  if (name === 'sx_submit') {
@@ -392,7 +402,7 @@ async function dispatch(name, args) {
  }
  const inInbox = fs.existsSync(path.join(BRIDGE, 'inbox', id + '.json'));
  const inActive = fs.existsSync(path.join(BRIDGE, 'active', id + '.json'));
- const state = inActive ? 'принято приложением, выполняется'
+ const state = inActive ? (jobRunning(id,heartbeat()) ? 'принято приложением, выполняется' : 'выполнение не подтверждено, перед повтором проверьте результат')
  : inInbox ? 'в очереди, приложение ещё не забрало' : 'не найдено ни в очереди, ни в результатах';
  const hb = heartbeat();
  return 'результата пока нет: ' + state +

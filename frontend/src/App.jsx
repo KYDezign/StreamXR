@@ -2805,6 +2805,7 @@ function StreamApp({ archive }) {
   const runningSession = useRef(null);
   const mentorResume = useRef(null);
   const mentorResumeTick = useRef(null);
+  const executingJobs = useRef(new Set());
   const mcpPolling = useRef(false);
   const providers = [
     { id: 'gigachat', label: 'GigaChat', configured: Boolean(keys.gigachat), models: GIGACHAT_MODELS.map(({ id }) => id) },
@@ -3522,6 +3523,8 @@ function StreamApp({ archive }) {
     projectPath: project ? (project.path || '') : undefined, modeLabel: mode.label,
   });
   const messages = chats[chatKey] || [];
+  const lastQuestion=messages.findLast(m=>m.role==='user');
+  const externalRun=lastQuestion?.mcpChat;
   const activeChat=useRef(chatKey); activeChat.current=chatKey;
   const autoReplies=useRef(new Map());
   async function exchangeTicket(args){
@@ -3539,7 +3542,7 @@ function StreamApp({ archive }) {
       const incoming=await exchangeTicket(ticket);
       if(incoming.id!==id || !incoming.question || !autoReplies.current.has(id))throw Error('Вопрос не получен.');
       update({received:Date.now()});
-      const reply=await invoke('codex_reply',{id,client,model,question:incoming.question,history});
+      const reply=await invoke('codex_reply',{id,client,model,question:incoming.question,history,projectPath:project?.path||null});
       if(!autoReplies.current.has(id))return;
       update({responded:Date.now()});
       const result=await exchangeTicket({...ticket,reply});
@@ -3816,7 +3819,7 @@ chatInFlight.current = true;
     let job;
     try {
       job = await invoke('sx_mcp_poll', { project: project?.name || '',
-        ready: Boolean(project?.name && model && configured && reserved), actionsReady: true, busyChat: !reserved, interfaceState: uiStateRef.current });
+        ready: Boolean(project?.name && model && configured && reserved), actionsReady: true, busyChat: !reserved, interfaceState: {...uiStateRef.current,activeJobIds:[...executingJobs.current]} });
     } catch (error) {
       console.warn('StreamXR MCP:', error);
       setMcpStats((s) => ({ ...s, error: String(error).slice(0, 200) }));
@@ -3841,6 +3844,8 @@ chatInFlight.current = true;
       }
     }
     if (!job) return;
+    executingJobs.current.add(job.id);
+    try {
     setMcpStats((s) => ({ ...s, jobs: s.jobs + 1,
       last: (job.action || 'поручение') + ' · ' + String(job.id).slice(0, 8) }));
     let result;
@@ -3873,6 +3878,8 @@ chatInFlight.current = true;
       append(chatKey, { role: 'system', content: `Не удалось записать результат MCP ${job.id}: ${String(error)}` });
     } finally {
       setMcpStats((s) => ({ ...s, done: s.done + 1 }));
+    }
+    } finally { executingJobs.current.delete(job.id);
     }
   };
   useEffect(() => {
@@ -4071,7 +4078,13 @@ chatInFlight.current = true;
                 {project && <button aria-pressed={sideTab === 'project'} onClick={() => setSideTab('project')}>Проект</button>}
               </div>}
               {sideTab === 'activity' || !project
-                ? <SxBoundary><WorkObserver compact embeddedScope={workScope} /></SxBoundary>
+                ? externalRun ? <section style={{padding:16,overflow:'auto',overflowWrap:'anywhere'}} aria-live="polite">
+                  <h3>{externalRun.client} · {externalRun.model}</h3>
+                  <p>{lastQuestion.content}</p>
+                  <strong>{{pending:externalRun.received?'Обработка запроса':'Передача вопроса',answered:'Ответ получен',failed:'Ошибка',cancelled:'Отменено',expired:'Время истекло'}[externalRun.status]||externalRun.status}</strong>
+                  <p>{externalRun.error||messages.find(m=>m.mcpSource===lastQuestion.id)?.content}</p>
+                  <button onClick={openWorkObserver}>Журнал поручений</button>
+                </section> : <SxBoundary><WorkObserver compact embeddedScope={workScope} /></SxBoundary>
                 : <ProjectPanel ppTab={projectTab} setPpTab={setProjectTab} onOrigin={jumpToOrigin} project={project} onPatch={patchProject} providerLabel={providerLabel} model={model} routerModels={routerModels} />}
             </aside>
           )}

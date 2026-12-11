@@ -183,7 +183,8 @@ export default function LearningDashboard({embedded=false,onNavigate}){
   const windowOpen=async()=>{try{await invoke('learning_dashboard_open');}catch(e){setOpenError(String(e));}};
   return <main className={'ldash'+(embedded?' embedded':'')} aria-label="Дашборд обучения ядра"><div className="ldash-heading"><div><h2>Обучение ядра</h2><small className={snapshot.error?'issue':''}><i/>{snapshot.error?'Нет связи с источником':snapshot.at?'Обновлено '+stamp(snapshot.at):'Подключение…'}</small></div>{embedded&&<button onClick={windowOpen}>Отдельное окно ↗</button>}</div>
     {(snapshot.error||openError)&&<p className="ldash-error" role="alert">{snapshot.error||openError}</p>}
-    <nav aria-label="Представление дашборда">{[['overview','Сегодня'],['catalog','Состав и практика'],['atlas','UML и связи'],['events','Журнал']].map(([k,n])=><button key={k} aria-pressed={tab===k} onClick={()=>{setHour(null);setFocusId(null);setTab(k);}}>{n}</button>)}</nav>
+    <nav aria-label="Представление дашборда">{[['overview','Сегодня'],['lessons','Чему научили'],['catalog','Состав и практика'],['atlas','UML и связи'],['events','Журнал']].map(([k,n])=><button key={k} aria-pressed={tab===k} onClick={()=>{setHour(null);setFocusId(null);setTab(k);}}>{n}</button>)}</nav>
+    {tab==='lessons' && <CoreLessons/>}
     {tab==='overview' && (daily.error?<p role="alert" className="ldash-error">{daily.error}</p>:daily.value?<><Today rows={rows} start={start} end={end} observedAt={daily.at} showEvents={showEvents}/><Feed feed={rows}/></>:<p role="status">Загружается журнал за сегодня…</p>)}
     {data&&tab==='catalog'&&<><div className="ldash-counts">{Object.entries(groups).map(([k,n])=><button key={k} aria-pressed={metric===k} onClick={()=>setMetric(k)}><span>{n}</span><b>{data.counts[k]}</b></button>)}</div>
     <section className="ldash-box"><header><h3>{inventory?groups[metric]+' · динамика':'Результаты практики'}</h3><select aria-label="Период" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(n=><option key={n} value={n}>{n} дней</option>)}</select></header>
@@ -195,4 +196,27 @@ export default function LearningDashboard({embedded=false,onNavigate}){
     {(focusId||hour!=null)&&<button onClick={()=>showEvents(null)}>Все события за день</button>}{hour!=null&&<span>Ответы инструментов · {new Date(hour).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}–{new Date(hour+3600000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span>}</div>
     {scope==='today' && (daily.error || !daily.value)?<p role="status">{daily.error||'Загружается журнал…'}</p>:<Feed key={scope+'-'+hour+'-'+focusId} feed={journal} full focusId={focusId}/>}<section className="ldash-box"><header><h3>Разработка СТРИМа</h3></header>{git.error?<p role="alert">{git.error}</p>:git.value?<><p>Последний коммит · {git.value.commit}</p><details><summary>Рабочие изменения · {git.value.files.length}</summary><pre>{git.value.files.join('\n')||'Рабочие каталоги чисты'}</pre></details></>:<p>Рабочий репозиторий не подключён.</p>}</section></>}
   </main>;
+}
+
+function CoreLessons(){
+  const [rows,setRows]=useState(null),[error,setError]=useState('');
+  useEffect(()=>{
+    let revision=0;
+    async function refresh(){
+      const current=++revision;
+      try {
+        const items=(await invoke('sx_skills')).filter(s=>['stream-evidence','stream-queue','web-research'].includes(s.id)||s.source==='journal-candidate'||s.source==='mentor');
+        const loaded=await Promise.all(items.map(async s=>({...s,body:await invoke('sx_skill_get',{id:s.id})})));
+        if(current===revision){setRows(loaded);setError('');}
+      } catch(e){if(current===revision)setError(String(e));}
+    }
+    refresh();window.addEventListener('sx-core-reload',refresh);
+    return ()=>{revision++;window.removeEventListener('sx-core-reload',refresh);};
+  },[]);
+  return <section><h3>Чему научили СТРИМ</h3>
+    {error?<p role="alert">{error}</p>:!rows?'Загрузка…':!rows.length?'Правил пока нет':rows.map(s=>
+      <details key={s.id} style={{padding:'12px 0'}}>
+        <summary>{s.name} · {s.enabled?'Включено':s.source==='journal-candidate'?'Ждёт проверки':'Отключено'}</summary>
+        <p style={{whiteSpace:'pre-wrap',lineHeight:1.6}}>{String(s.body)}</p>
+      </details>)}</section>;
 }
