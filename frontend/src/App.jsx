@@ -1,6 +1,6 @@
 import {qwenRequest} from './cloudActivity';
 import {ChatRoute,ChatActions} from './McpChat.jsx';
-import {runQueue,wantsRun,sessionEvidence} from './continuation.js';
+import {backgroundRequest,runQueue,wantsRun,sessionEvidence} from './continuation.js';
 import {chatExchange} from './mcpChat.js';
 import McpProfiles from './McpProfiles';
 import {endpoint as localEndpoint} from './mcpProfile.js';
@@ -3120,7 +3120,10 @@ function StreamApp({ archive }) {
         regions:difference.byRegion.map(({region,changed,pixels})=>({region,changed,pixels})),missingCount:missing.length,missingExamples:missing.slice(0,3),
         reference:reference.file,candidate};
     })();
-    if(external && tool==='figma_status')return invoke('figma_bridge_status',{expectedFile:null});
+    if (external && tool === 'figma_status') {
+      const expectedFile = typeof args.file === 'string' ? args.file.trim() || null : null;
+      return invoke('figma_bridge_status', {expectedFile});
+    }
     if(external && tool==='figma_update')tool='figma_link_approved';
     if(external && tool==='files.fs_read'){
       const root=project?.path?.replaceAll('\\','/').replace(/\/$/,'');
@@ -3556,6 +3559,7 @@ function StreamApp({ archive }) {
   const externalRun=lastQuestion?.mcpChat;
   const activeChat=useRef(chatKey); activeChat.current=chatKey;
   const autoReplies=useRef(new Map());
+  const waitingForEditor = useRef(new Set());
   const pendingReads=useRef(new Map());
   async function readCheckpoint(root){
     const raw=await invoke('fs_call',{tool:'fs_read',arguments:{path:root.replace(/[\\/]$/,'')+'/SESSION.md'},projectRoot:root});
@@ -3592,14 +3596,43 @@ function StreamApp({ archive }) {
       const incoming=await exchangeTicket(ticket);
       if(incoming.id!==id || !incoming.question || !autoReplies.current.has(id))throw Error('Вопрос не получен.');
       update({received:Date.now()});
-      const backlog=client==='Qwen Code' && project?.name==='StreamXR' && project.path && !/\bB\d+\b/i.test(incoming.question) && /^(?:пожалуйста[, ]+)?(?:продолж|выполн|делай|сделай|приступ|начни|повтори)/i.test(incoming.question.trim()) && /б[эе]клог|очеред|задач|^продолж(ай|и)[.! ]*$|^повтори[.! ]*$/i.test(incoming.question.trim());
-      const continuous=backlog && wantsRun(incoming.question);
+      const backgroundIds = client === 'Qwen Code' && project?.name === 'StreamXR' && project.path
+        ? backgroundRequest(incoming.question) : null;
+      const backlog=backgroundIds !== null || client==='Qwen Code' && project?.name==='StreamXR' && project.path && !/\bB\d+\b/i.test(incoming.question) && /^(?:пожалуйста[, ]+)?(?:продолж|выполн|делай|сделай|приступ|начни|повтори)/i.test(incoming.question.trim()) && /б[эе]клог|очеред|задач|^продолж(ай|и)[.! ]*$|^повтори[.! ]*$/i.test(incoming.question.trim());
+      const continuous=backgroundIds !== null || (backlog && wantsRun(incoming.question));
       const progress=[];
       const active=()=>autoReplies.current.get(id)===chatKey && (!backlog||activeChat.current===chatKey);
       const snapshot=async()=> (await readDb(project.path)).db;
       const ask=queue=>invoke('codex_reply',{id,client,model,question:incoming.question,history,queue,projectPath:project?.path||null});
       const reply=!backlog?await ask(null):await runQueue({
         snapshot,continuous,active,
+        background: backgroundIds === null ? null : {
+          ids: backgroundIds,
+          connected: async file => {
+            const expectedFile = file === 'Figma' ? null : file;
+            const status = await invoke('figma_bridge_status', {expectedFile});
+            if (!status.running || !status.plugin) return false;
+            if (!expectedFile) return true;
+            try {
+              const session = await runFigmaAction('figma_read',
+                {file, tool:'figma_session', arguments:{}}, project);
+              return file !== 'Stream DS' || session.canonicalStreamDS === true;
+            } catch {
+              return false;
+            }
+          },
+          wait: async label => {
+            waitingForEditor.current.add(id);
+            try {
+              do {
+                update({stage:'Ожидание подключения · ' + label, expires:Date.now()+510000});
+                await new Promise(resolve => setTimeout(resolve, 15000));
+              } while (active() && [...autoReplies.current].some(([other,key]) => key === chatKey && other !== id));
+            } finally {
+              waitingForEditor.current.delete(id);
+            }
+          }
+        },
         onResult:async step=>{
           if(!active())return;
           progress.push({...step,summary:maskHistoryText('assistant',step.summary)});
@@ -3652,7 +3685,12 @@ function StreamApp({ archive }) {
     const automatic=route.client==='Qwen Code' || route.client==='Codex' && (await invoke('sx_codex_models')).includes(selected);
     const id=crypto.randomUUID();
     if(activeChat.current!==chatKey)throw Error('Чат изменился.');
-    if(automatic && [...autoReplies.current.values()].includes(chatKey)) throw Error('В этом чате уже идёт запрос. Дождитесь ответа или отмените его через меню сообщения.');
+    if (automatic) {
+      const startsQueue = backgroundRequest(content) !== null || /б[эе]клог|очеред|задач|^продолж|^повтори/iu.test(content);
+      const busyHere = [...autoReplies.current].some(([other,key]) =>
+        key === chatKey && (startsQueue || !waitingForEditor.current.has(other)));
+      if (busyHere) throw Error('В этом чате уже идёт запрос. Дождитесь ответа или отмените его через меню сообщения.');
+    }
     const past=messages.filter(m=>m.mcpChat?.auto && ['answered','failed'].includes(m.mcpChat.status) && m.mcpChat.client===route.client && m.mcpChat.model===selected)
       .slice(-4).map(m=>({question:m.content.slice(0,1200),reply:m.mcpChat.status==='failed'?'Запрос прерван. Сверь результаты перед повтором.':messages.find(r=>r.mcpSource===m.id)?.content?.slice(0,1800)||''}));
     flushSync(()=>append(chatKey,{id,role:'user',content,mcpChat:{client:route.client,model:selected,auto:automatic,status:'pending',expires:Date.now()+(automatic?210000:900000)}}));

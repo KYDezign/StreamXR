@@ -85,3 +85,38 @@ test('a pass ignores tasks created by the executor itself',async()=>{
    onStage:ids=>seen.push(...ids),execute:async()=>{db.tasks.push(task('new'));return 'no change'}});
  assert.deepEqual(seen,['A']);
 });
+
+import {backgroundRequest} from './src/continuation.js';
+
+test('background scope requires an instruction and retains explicit card IDs', () => {
+  assert.deepEqual(backgroundRequest('Выполняй задачи в фоне B433, B387, B433'), ['B433','B387']);
+  assert.equal(backgroundRequest('Как выполняются задачи в фоне?'), null);
+  assert.equal(backgroundRequest('Продолжи B433'), null);
+});
+
+test('offline document defers a card until reconnect, without replaying other work', async () => {
+  const tasks = [task('B433',{title:'Figma',pri:'P0',status:'todo'}), task('B387',{title:'Read status',pri:'P1'}),
+    task('B999',{title:'Outside scope'}),task('B434',{deps:['B433']})];
+  const calls = [], records = [];
+  let online = false;
+  await runQueue({
+    snapshot:async () => ({tasks}), continuous:true, active:() => true, onStage:() => {},
+    background:{ids:['B433','B387','B434'], connected:async file => {
+      assert.equal(file,'Stream DS');
+      return online;
+    }, wait:async () => { assert.deepEqual(calls,['B387']); online = true; }},
+    execute:async queue => { calls.push(queue.tasks[0].id); return 'review'; },
+    onResult:step => records.push(step.states[0])
+  });
+  assert.deepEqual(calls,['B387','B433']);
+  assert.deepEqual(records,['waiting_editor','doing','todo']);
+});
+
+test('cancellation while waiting respects mandatory plan and stops all dispatch', async () => {
+  const db = {tasks:[task('B433'),task('B387')],execution:{current:'B433'}};
+  let active = true;
+  const report = await runQueue({snapshot:async () => db, continuous:true, active:() => active,
+    background:{ids:[],connected:async () => false,wait:async () => {active=false;}},
+    execute:assert.fail, onStage:assert.fail});
+  assert.equal(report,'');
+});

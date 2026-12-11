@@ -45,13 +45,81 @@ export function sessionEvidence(task,content,reply,db){
   return '';
 }
 
-export async function runQueue({snapshot,execute,active,continuous,onStage,onResult=()=>{}}){
+export function backgroundRequest(text) {
+  if (!/^(?:продолж|выполн|делай|сделай|запусти|работай)/iu.test(text.trim()) ||
+      !/(?:в фоне|в фоновом режиме|при заблокированном экране)/iu.test(text) ||
+      !/(?:б[эе]клог|задач|очеред)/iu.test(text)) return null;
+  return [...new Set((text.match(/\bB\d+\b/gi) || []).map(id => id.toUpperCase()))];
+}
+
+function requiredDocument(task) {
+  if (task.id === 'B433') return 'Stream DS';
+  const description = [task.title, task.zone, task.note].join(' ');
+  if (!/figma|фигм/iu.test(description)) return '';
+  if (/stream design/iu.test(description)) return 'Stream Design';
+  if (/stream\s*ds\b/iu.test(description)) return 'Stream DS';
+  return 'Figma';
+}
+
+// Only defer work before dispatch. A lost receipt after dispatch always requires verification.
+async function nextBackground(db, attempts, background) {
+  const excluded = new Set(attempts);
+  const requested = background.ids;
+  if (requested.length) {
+    for (const task of db.tasks) {
+      if (!requested.includes(task.id)) excluded.add(task.id);
+    }
+    if (db.execution?.current && excluded.has(db.execution.current)) {
+      return {blocked: db.execution.current};
+    }
+  }
+  const unavailable = new Set();
+  const waiting = [];
+  while (background.active()) {
+    const queue = continuation(db, excluded);
+    if (queue.blocked) return queue;
+    if (queue.empty) return waiting.length ? {waiting} : queue;
+    const id = queue.tasks[0].id;
+    if (attempts.has(id)) return queue;
+    const task = db.tasks.find(t => t.id === id);
+    const file = requiredDocument(task);
+    if (!file || (!unavailable.has(file) && await background.connected(file))) {
+      return {...queue, file, deferred: waiting};
+    }
+    unavailable.add(file);
+    waiting.push({id, file});
+    if (db.execution?.current) return {waiting};
+    excluded.add(id);
+  }
+  return {empty:true};
+}
+
+export async function runQueue({snapshot,execute,active,continuous,onStage,onResult=()=>{},background}){
+  let previousWait = '';
   const attempts=new Set(), reports=[], waiting=[], done=[], blocked=[];
   const initial=await snapshot();
   const scope=new Set(initial.tasks.map(t=>t.id));
   while(active()){
     const db=await snapshot();
-    const q=continuation({...db,tasks:db.tasks.filter(t=>scope.has(t.id))},attempts);
+    const scoped = {...db, tasks:db.tasks.filter(t => scope.has(t.id))};
+    const q = background
+      ? await nextBackground(scoped, attempts, {...background, active})
+      : continuation(scoped, attempts);
+    if (!active()) break;
+    const deferred = q.waiting || q.deferred || [];
+    if (deferred.length) {
+      const label = deferred.map(({id,file}) => id + ' · ' + file).join(', ');
+      if (label !== previousWait) {
+        await onResult({ids:deferred.map(t => t.id), states:deferred.map(() => 'waiting_editor'),
+          summary:'Ожидание подключения · ' + label});
+        previousWait = label;
+      }
+      if (q.waiting) {
+        await background.wait(label);
+        continue;
+      }
+    } else previousWait = '';
+    if (!active()) break;
     if(q.blocked||q.empty){
       reports.push(q.blocked?'Требуется проверка зависимостей '+q.blocked+'.':'Доступных задач в этом проходе больше нет.');
       break;
@@ -62,6 +130,9 @@ export async function runQueue({snapshot,execute,active,continuous,onStage,onRes
     const ids=q.tasks.map(t=>t.id);
     ids.forEach(id=>attempts.add(id));
     onStage(ids);
+    if (background && q.file) q.document = q.file;
+    delete q.deferred;
+    delete q.file;
     try {
       const result=await execute(q,db);
       if(!active())break;

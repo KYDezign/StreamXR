@@ -1,6 +1,6 @@
 {
   "name": "streamxr-frontend",
-  "version": "0.54.58",
+  "version": "0.54.60",
   "description": "",
   "main": "index.js",
   "scripts": {
