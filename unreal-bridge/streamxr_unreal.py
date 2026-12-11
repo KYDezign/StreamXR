@@ -11,7 +11,7 @@ import unreal
 if "disconnect" in globals():
     disconnect()
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 EDITOR = "unreal"
 STATE = {"session": None, "handle": None, "count": 0, "last": "", "next_poll": 0.0, "shutdown": None,
          "link_ok": False, "last_ok": None, "current": "", "menu": False, "menu_attempted": False}
@@ -103,6 +103,7 @@ def t_session(a):
     world = play or subsystem.get_editor_world()
     return {
         "playing": bool(play),
+        "diagnostics": getattr(getattr(unreal, "StreamXRActivity", None), "diagnostics", lambda: "")(),
         "project": unreal.Paths.convert_relative_path_to_full(unreal.Paths.get_project_file_path()),
         "engine": unreal.SystemLibrary.get_engine_version(),
         "level": world.get_path_name().split(".")[0] if world else None,
@@ -586,6 +587,24 @@ def tick(delta):
                 register_status_menu()
             except Exception as exc:
                 unreal.log_warning("StreamXR status menu: " + str(exc))
+        panel = getattr(unreal, "StreamXRActivity", None)
+        request = getattr(panel, "take_request", lambda: "")()
+        if request == "reconnect":
+            previous = STATE["session"]
+            STATE.update(session=None, link_ok=False, current="")
+            monitor("offline")
+            if previous:
+                try:
+                    post("/disconnect", {"session": previous})
+                except (OSError, ValueError, http.client.HTTPException):
+                    pass
+        if request == "check":
+            started = time.perf_counter()
+            try:
+                info = t_session({})
+                monitor("ok", "ue_session · " + str(info["actors"]) + " объектов · выбрано " + str(info["selected"]), (time.perf_counter()-started)*1000)
+            except Exception:
+                monitor("error", "ue_session")
         if not STATE["session"]:
             if read_token():
                 connect()
@@ -611,9 +630,9 @@ def tick(delta):
             except Exception as exc:
                 result = {"ok": False, "error": str(exc)[:400]}
             result.update(session=STATE["session"], id=command["id"], ms=int((time.time()-started)*1000))
+            post("/result", result)
             if visible:
                 monitor("ok" if result["ok"] else "error", tool, result["ms"])
-            post("/result", result)
             STATE["count"] += 1
             if visible:
                 STATE.update(last=tool, last_ok=result["ok"])

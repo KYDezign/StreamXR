@@ -73,3 +73,21 @@ class UnrealResultTest(unittest.TestCase):
             poll.assert_called_once_with("/poll?session=fresh")
             self.assertEqual([call.args[0] for call in relay.call_args_list], ["/heartbeat", "/hello", "/heartbeat"])
         self.unreal.register_slate_post_tick_callback.assert_called_once()
+
+    def test_local_scene_check_keeps_polling(self):
+        bridge = self.bridge
+        bridge.STATE["session"] = "active"
+        self.unreal.StreamXRActivity.take_request.return_value = "check"
+        with patch.object(bridge, "t_session", return_value={"actors": 17, "selected": 2}), patch.object(bridge, "post"), patch.object(bridge, "get", return_value={"commands": []}) as poll:
+            bridge.tick(0)
+        poll.assert_called_once_with("/poll?session=active")
+        self.assertIn("17 объектов", self.unreal.StreamXRActivity.publish.call_args_list[0].args[1])
+
+    def test_reconnect_uses_new_session(self):
+        bridge = self.bridge
+        bridge.STATE["session"] = "previous"
+        self.unreal.StreamXRActivity.take_request.return_value = "reconnect"
+        with patch.object(bridge, "read_token", return_value="fixture"), patch.object(bridge, "t_session", return_value={"project":"Fixture.uproject"}), patch.object(bridge, "post", side_effect=[{}, {"session":"new"}]) as relay:
+            bridge.tick(0)
+        self.assertEqual(bridge.STATE["session"], "new")
+        self.assertEqual([call.args[0] for call in relay.call_args_list], ["/disconnect", "/hello"])
