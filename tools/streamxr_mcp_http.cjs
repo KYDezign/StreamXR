@@ -78,6 +78,7 @@ async function handle(msg) {
  if (m.method && m.method.startsWith('notifications/')) continue;
  if (m.method === 'initialize') { out.push({ jsonrpc: '2.0', id: m.id, result: initResult || fallbackInit() }); continue; }
  if (m.method === 'ping') { out.push({ jsonrpc: '2.0', id: m.id, result: {} }); continue; }
+ if (m.method === 'tools/call' && tools.some(tool => tool.name === m.params?.name)) log('CALL ' + m.params.name);
  const watching = m.method === 'tools/call' && m.params?.name === 'sx_watch';
     const limit = Number(m.params?.arguments?.deadline_seconds ?? 900);
     const r = await ask(m.method, m.params, watching && Number.isInteger(limit) && limit > 0 && limit <= 86400 ? (limit + 10) * 1000 : undefined);

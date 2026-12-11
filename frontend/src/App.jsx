@@ -1,3 +1,5 @@
+import McpProfiles from './McpProfiles';
+import {endpoint as localEndpoint} from './mcpProfile.js';
 import OntologyModel from './OntologyModel.jsx';
 import PluginsPanel from './PluginsPanel.jsx';
 import StreamCorePanel from './StreamCorePanel';
@@ -52,11 +54,6 @@ import { describeUi, screenMap, uiArchitecture } from './uiKnowledge';
 import { live } from './liveStatus';
 import { checkFigmaAction, atlasFrameInventory, migrateAsIsGradients, pruneAsIsCopies, refineToolbar, ownedAsIsPage, exportAsIsFrame, findAsIsFrame, runFigmaAction } from './figmaMcp';
 
-
-// SX_LAUNCH_FIX: конфигурация внешнего MCP-клиента
-const MCP_CLIENT_CONFIG = JSON.stringify({
-  mcpServers: { streamxr: { type: 'streamableHttp', url: 'http://127.0.0.1:8766/mcp' } },
-}, null, 2);
 
 const INSPECTED_UI = [
   ['sidebar', '.sidebar', '.logo-mark, .logo-text, .cat-head, .item'],
@@ -1624,9 +1621,9 @@ function WorkLogPanel({ events, projectName }) {
   );
 }
 
-function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, jobs: 0, done: 0, last: '', error: '' }, project = null, model = '', configured = false, onAuto = () => {}, config = '', onNavigate = () => {} }) {
+function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, jobs: 0, done: 0, last: '', error: '' }, project = null, model = '', configured = false, onAuto = () => {}, onNavigate = () => {} }) {
   const [copied, setCopied] = useState('');
-  const [endpoint, setEndpoint] = useState(() => load('streamxr.mcpUrl', 'http://127.0.0.1:8766/mcp'));
+  const [endpoint, setEndpoint] = useState(() => String(load('streamxr.mcpUrl', localEndpoint) || localEndpoint).replace(/^http:\/\/(localhost|127\.0\.0\.1):8766\/msp\/?$/, localEndpoint));
   const [health, setHealth] = useState(undefined);
   const [tools, setTools] = useState([]);
   const [picked, setPicked] = useState('');
@@ -1699,7 +1696,10 @@ function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, j
     } catch (e) { setCallState({ ok: false, ms: 0, text: String(e) }); }
   }
 
-  useEffect(() => { if (up) loadTools(); }, [up]);
+  useEffect(() => {
+    setTools([]); setPicked(''); setCallState(null); setJournal([]); setHealth(undefined);
+  }, [endpoint]);
+  useEffect(() => { if (up) loadTools(); else setTools([]); }, [up]);
 
   function showResult(d, ms) {
     if (d.error) { setCallState({ ok: false, ms, text: JSON.stringify(d.error, null, 2) }); return; }
@@ -1738,6 +1738,7 @@ function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, j
 
   return (
     <div className="ds-connections">
+      <McpProfiles copy={copy} />
 
       <div className="conn">
         <div className="conn-head">
@@ -1748,6 +1749,7 @@ function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, j
         <div className="conn-row">
           <input value={endpoint} onChange={(e) => setEndpoint(e.target.value.trim())} aria-label="Адрес MCP" spellCheck={false} />
           <button onClick={() => copy(clientJson, 'JSON скопирован')}>Скопировать JSON</button>
+          {endpoint !== localEndpoint && <button onClick={() => setEndpoint(localEndpoint)}>Локальный мост</button>}
           <button className="ghost" onClick={loadTools} disabled={!up}>Обновить</button>
         </div>
         <label className="auto-conn" style={{ marginTop: 10 }}>
@@ -1823,17 +1825,6 @@ function McpLinkPanel({ link = false, onToggle = () => {}, stats = { polls: 0, j
         <pre className="sx-pre" style={{ maxHeight: 200, overflow: 'auto' }}>{journal.length ? journal.join(String.fromCharCode(10)) : 'Обращений пока нет.'}</pre>
       </div>
 
-      <div className="conn" style={{ marginTop: 12 }}>
-        <div className="conn-head"><span className="dot">Подключение клиента</span></div>
-        <p className="hint">Qwen: Настройки → MCP → Добавить с использованием JSON.</p>
-        <pre className="sx-pre">{clientJson}</pre>
-        {config && config !== clientJson && (
-          <details style={{ marginTop: 10 }}>
-            <summary>Запасной вариант (stdio)</summary>
-            <pre className="sx-pre">{config}</pre>
-          </details>
-        )}
-      </div>
     </div>
   );
 }
@@ -3885,7 +3876,7 @@ chatInFlight.current = true;
         <SxBoundary><Section onOrigin={jumpToOrigin} item={section} agent={agent} project={project} update={update} onNavigate={navigateRoute}
           scope={workScope} onOpenWork={openWorkObserver}
           mcp={{ link: mcpLink, onToggle: setMcpLink, stats: mcpStats, model, configured,
-  config: MCP_CLIENT_CONFIG, onAuto: () => { setMcpLink(true); if (!project) { const item = projects.find(p => p.path); if (item) openProject(item.id); else setProjectDialogOpen(true); } },
+  onAuto: () => { setMcpLink(true); if (!project) { const item = projects.find(p => p.path); if (item) openProject(item.id); else setProjectDialogOpen(true); } },
   onNavigate: (id) => setSectionId(id === 'workspace' ? null : id) }} /></SxBoundary>
       ) : (
         <div className="ds-workplace">

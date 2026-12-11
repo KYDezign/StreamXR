@@ -238,6 +238,53 @@
   ],
   "forms": [
     {
+      "object": "Session",
+      "route": "mcp",
+      "create": "Новый клиент MCP",
+      "edit": "Профиль клиента MCP",
+      "submit": "Сохранить",
+      "command": "sx_mcp_profiles",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Имя клиента",
+          "control": "text",
+          "required": true
+        },
+        {
+          "key": "description",
+          "label": "Описание",
+          "control": "text"
+        },
+        {
+          "key": "transport",
+          "label": "Транспорт",
+          "control": "select",
+          "required": true,
+          "options": [
+            [
+              "streamableHttp",
+              "Streamable HTTP"
+            ],
+            [
+              "sse",
+              "SSE"
+            ],
+            [
+              "stdio",
+              "STDIO · Node.js"
+            ]
+          ]
+        },
+        {
+          "key": "json",
+          "label": "Импорт JSON · при заполнении определяет транспорт",
+          "control": "textarea",
+          "rows": 4
+        }
+      ]
+    },
+    {
       "object": "Agent",
       "route": "core-agents",
       "create": "Новый агент",

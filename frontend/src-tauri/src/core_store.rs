@@ -86,6 +86,55 @@ fn write_json(path: &Path, value: &Value) -> Result<(), String> {
     atomic(path, &serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?)
 }
 
+fn validate_clients(value: &Value) -> Result<(), String> {
+    let rows = value.as_array().filter(|r| r.len() <= 128).ok_or("Ожидается список до 128 профилей MCP.")?;
+    let mut names = BTreeSet::new();
+    for row in rows {
+        let name = row["name"].as_str().unwrap_or("").trim();
+        if name.is_empty() || name.len() > 160 || name.chars().any(char::is_control)
+            || !names.insert(name.to_lowercase()) {
+            return Err("Проверьте имя клиента MCP. Имена должны быть уникальными.".into());
+        }
+        if row.as_object().map(|obj| obj.len()) != Some(4)
+            || !matches!(row["transport"].as_str(), Some("streamableHttp" | "sse" | "stdio"))
+            || !row["enabled"].is_boolean()
+            || !row["description"].as_str().is_some_and(|s| s.len() <= 2048) {
+            return Err("Неверные поля профиля MCP.".into());
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn sx_mcp_profiles(app: tauri::AppHandle, expected: Option<Value>, profiles: Option<Value>) -> Result<Value,String> {
+    let _guard = STORE_LOCK.lock().map_err(|e| e.to_string())?;
+    let path = inside(&root(&app)?, "mcp/clients.json")?;
+    let mut current = read_json(&path, json!([
+        {"name":"Codex","description":"Codex MCP","transport":"streamableHttp","enabled":true},
+        {"name":"Qwen","description":"Qwen Desktop","transport":"sse","enabled":true},
+        {"name":"Qwen Code","description":"Qwen CLI","transport":"streamableHttp","enabled":true}
+    ]))?;
+    validate_clients(&current)?;
+    if let Some(next) = profiles {
+        if expected.as_ref() != Some(&current) {return Err("Список уже изменился. Обновите профили.".into());}
+        validate_clients(&next)?;
+        write_json(&path,&next)?;
+        current = next;
+    }
+    let script = app.path().resource_dir().map_err(|e| e.to_string())?.join("resources/mcp/streamxr_mcp_server.js");
+    Ok(json!({"profiles":current,"script":script.is_file().then_some(script)}))
+}
+
+#[test]
+fn mcp_profile_schema() {
+    let row = json!({"name":"Qwen","description":"","transport":"sse","enabled":true});
+    assert!(validate_clients(&json!([row])).is_ok());
+    assert!(validate_clients(&json!([row,row])).is_err());
+    let mut extended = row;
+    extended["command"] = json!("other");
+    assert!(validate_clients(&json!([extended])).is_err());
+}
+
 pub(crate) fn read_learning_state(app: &tauri::AppHandle, key: &str) -> Result<Value, String> {
     read_json(&inside(&root(app)?, key)?, Value::Null)
 }
