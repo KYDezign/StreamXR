@@ -33,8 +33,8 @@ pub fn known_editors() -> Vec<Value> {
        "write_tools":["figma_create","figma_update"]},
       {"id":"blender","name":"Blender","exe_names":["blender.exe"],"exe_rel":[],"launch":["--python","{bridge}"],"bridge":"blender-bridge/init_blender.py","port":8767,
        "download":"https://www.blender.org/download/","vendor":"Blender Foundation",
-       "tools":["blender_session","blender_tree","blender_object_info","blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_stats","blender_select"],
-       "write_tools":["blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_select"]},
+       "tools":["blender_session","blender_tree","blender_object_info","blender_create","blender_assembly","blender_save_copy","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_stats","blender_select"],
+       "write_tools":["blender_create","blender_assembly","blender_save_copy","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_select"]},
       {"id":"unreal","name":"Unreal Engine","exe_names":["UnrealEditor.exe"],"exe_rel":["Engine/Binaries/Win64/UnrealEditor.exe"],"launch":["-ExecutePythonScript={bridge}"],"bridge":"unreal-bridge/init_unreal.py","port":8768,
        "download":"https://www.unrealengine.com/download","vendor":"Epic Games",
        "tools":["ue_create_widget","ue_guide","ue_api","ue_blueprint","ue_dependencies","ue_play_state","ue_session","ue_tree","ue_actor_info","ue_spawn","ue_update","ue_delete","ue_asset_list","ue_asset_import","ue_material","ue_mesh_info","ue_level","ue_sequence","ue_render","ue_lighting","ue_telemetry","ue_pie","ue_select"],
@@ -910,6 +910,12 @@ async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: Strin
         } else {
             authorize_editor_tool(&app, &editor, &tool, actor)?;
         }
+        let arguments = if editor == "blender" && tool == "blender_save_copy" {
+            let project = arguments["project"].as_str().ok_or("Не указана папка проекта.")?;
+            let directory = crate::files::drawing_directory(&app, project)?;
+            let path = directory.join(format!("Assembly-{}.blend", uuid::Uuid::new_v4()));
+            json!({"path":path})
+        } else { arguments };
         let id = format!("call-{}", uuid::Uuid::new_v4());
         let sid = {
             let mut sessions = store();

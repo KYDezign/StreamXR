@@ -123,6 +123,24 @@ def t_tool_add(a):
     addon_log("TOOL ADDED " + name + " total=" + str(len(TOOLS)))
     return {"added": name, "tools": len(TOOLS), "rebuild": False}
 
+def t_save_copy(a):
+    """Save to a new project file and read its object directory from disk."""
+    path = a["path"]
+    if not path.endswith(".blend") or os.path.exists(path):
+        raise ValueError("Нужен новый файл .blend")
+    expected = {obj.name for obj in bpy.context.scene.objects}
+    if not expected:
+        raise ValueError("Сцена пуста")
+    result = bpy.ops.wm.save_as_mainfile(filepath=path, copy=True, check_existing=True)
+    if "FINISHED" not in result or not os.path.isfile(path):
+        raise RuntimeError("Копия не сохранена")
+    with bpy.data.libraries.load(path, link=False) as (source, target):
+        saved = set(source.objects)
+    if not expected.issubset(saved):
+        raise RuntimeError("Состав копии не совпал со сценой")
+    return {"file":path, "verified":True, "count":len(saved), "objects":sorted(saved)[:80]}
+
+
 def t_assembly(a):
     """Любой объект из частей. Резервуар — частный случай."""
     name = a.get("name") or "Assembly"
@@ -491,6 +509,7 @@ def t_select(a):
 
 TOOLS = {
     "blender_tool_add": t_tool_add,
+    "blender_save_copy": t_save_copy,
     "blender_assembly": t_assembly,
     "blender_tank": t_tank,
     "blender_clear": t_clear,
@@ -501,7 +520,7 @@ TOOLS = {
     "blender_shade": t_shade, "blender_apply": t_apply, "blender_stats": t_stats,
     "blender_select": t_select,
 }
-WRITE_TOOLS = {"blender_tool_add", "blender_assembly", "blender_tank", "blender_create", "blender_update", "blender_delete", "blender_material",
+WRITE_TOOLS = {"blender_save_copy", "blender_tool_add", "blender_assembly", "blender_tank", "blender_create", "blender_update", "blender_delete", "blender_material",
                "blender_modifier", "blender_animation", "blender_render", "blender_export",
                "blender_collection", "blender_shade", "blender_apply", "blender_select"}
 

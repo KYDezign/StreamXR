@@ -661,6 +661,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     }
 
     const attempt = async () => {
+      if (call.isCurrent && !call.isCurrent()) return {ok:false,text:'Выбранный чат изменился.'};
       try { return { ok: true, text: await invokeCall(call, toolsBy) }; } catch (e) { return { ok: false, text: String(e) }; }
     };
     const t0call = Date.now();
@@ -3397,6 +3398,50 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     }
   }
 
+  async function directEditor(args,origin,append,stillCurrent) {
+    const turnId='t-'+crypto.randomUUID();
+    const {editor,tool}=args;
+    const label=editor+' · '+tool;
+    const start=Date.now();
+    const connect=tool==='editor_connect';
+    const call={isCurrent:stillCurrent,connector:'editors',tool:connect?'editor_connect':'editor_call',
+      arguments:connect?{editor}:{editor,tool,arguments:tool==='blender_save_copy'?{project:projectPath}:args.arguments || {}}};
+    currentTurnRoles=[editor];
+    await log(turnId,'request',{origin,text:label,projectId,project:projectName,projectPath});
+    let status='blocked', summary='Нет подтверждения';
+    try {
+      if(!stillCurrent()) throw Error('Проект или чат изменился.');
+      const toolsBy={editors:await invoke('editor_tools')};
+      const issue=batchIssue([call],toolsBy);
+      if(issue)throw Error(issue);
+      if(!connect){
+        const steps=[{editor,tool}];
+        const check=await invoke('ontology_check_plan',{plan:{steps}});
+        if(!check.conforms)throw Error('Операция не согласована с онтологией.');
+        const {sessions,policyRevision}=await invoke('editor_plan_sessions',{steps,includeRevision:true});
+        if(!sessions?.[editor] || !policyRevision)throw Error('Нет сессии редактора или редакции прав.');
+        plannedEditorSessions.set(call,{session:sessions[editor],policyRevision});
+      }
+      if(!stillCurrent())throw Error('Выбранный проект изменился.');
+      await log(turnId,'plan',{steps:[{connector:'editors',tool:call.tool,operation:tool}]});
+      const result=await runCall(call,toolsBy,append,turnId,false);
+      summary=result.text;
+      if(!result.ok) throw Error(summary);
+      status='answered';
+      return {turnId,operation:tool,result:tryJsonLoose(summary) ?? summary};
+    } catch(e) {
+      summary=e.message || String(e);
+      throw e;
+    } finally {
+      const ms=Date.now()-start;
+      await log(turnId,'exec',{connector:'editors',tool:call.tool,operation:tool,roles:[editor],
+        status:status==='answered'?'ok':'error',ms,result:workText(summary,1800)},true);
+      await log(turnId,'checkpoint',{status,summary:workText(summary,1800)});
+      append({role:'tool',turnId,toolKey:tool,failed:status!=='answered',
+        content:'MCP · '+label+' · '+ms+' мс\n'+workText(summary,1400)});
+    }
+  }
+
   async function observeExchange(text, origin, exchange) {
     const turnId = 't-' + crypto.randomUUID();
     await log(turnId, 'request', { origin, text: sanitizeRequest(text).clean, projectId, project: projectName || '', projectPath: projectPath || '' });
@@ -3427,5 +3472,5 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     withTools: cases.filter((c) => c.steps.length > 0).length,
   };
 
-  return { asks, answer, run, observeExchange, logDrawing: log, rate, stats, journalPath, events };
+  return { asks, answer, run, directEditor, observeExchange, logDrawing: log, rate, stats, journalPath, events };
 }

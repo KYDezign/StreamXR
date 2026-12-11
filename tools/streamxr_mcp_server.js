@@ -156,6 +156,10 @@ const TOOLS = [
  inputSchema: { type: 'object', properties: {} } },
  { name: 'sx_desktop', description: 'Heartbeat приложения: проект, готовность, версия, интерфейс',
  inputSchema: { type: 'object', properties: {} } },
+ { name:'sx_editor',description:'Прямое действие в текущем проекте через СТРИМ без локальной модели. projectId из sx_desktop. Blender: editor_connect, blender_session, blender_assembly {name,parts:[{kind,name,location,dimensions,rotation}]}, blender_tree, blender_save_copy. Если ответ ожидается, используй sx_result, не повторяй запись.',
+ inputSchema:{type:'object',additionalProperties:false,properties:{projectId:{type:'string'},editor:{type:'string',enum:['blender','unreal']},tool:{type:'string'},arguments:{type:'object'}},required:['projectId','editor','tool']} },
+ { name:'sx_chat', description:'Вопрос из активного чата СТРИМа по ID. Без reply получить вопрос, с reply вернуть текст ответа той же модели.',
+ inputSchema:{type:'object',additionalProperties:false,properties:{id:{type:'string'},client:{type:'string'},model:{type:'string'},reply:{type:'string',maxLength:16000}},required:['id','client','model']} },
  { name: 'sx_jobs', description: 'Состояние очереди поручений: inbox, active, results',
  inputSchema: { type: 'object', properties: {} } },
  { name: 'sx_submit', description: 'Дать СТРИМу поручение текстом (выполнит агент приложения)',
@@ -167,6 +171,40 @@ const TOOLS = [
 ];
 
 async function dispatch(name, args) {
+ if (name === 'sx_editor') {
+   const hb=heartbeat();
+   if (!hb?.actionsReady || Date.now()/1000-hb.seen>15 || !args.projectId || String(hb.interface?.projectId)!==args.projectId)
+     throw Error('Не совпадает проект или СТРИМ недоступен.');
+   if (!['blender','unreal'].includes(args.editor) || !args.tool || JSON.stringify(args).length>24000)
+     throw Error('Проверьте редактор, операцию и размер запроса.');
+   const id=hex32();
+   writeJob({id,action:'editor_operation',arguments:args,submittedAt:Date.now()/1000});
+   for(let i=0;i<32;i++){
+     await sleep(300);
+     const receipt=readJson(path.join(BRIDGE,'results',id+'.json'),null);
+     if(!receipt)continue;
+     if(receipt.id!==id || receipt.status!=='answered')throw Error(receipt.summary || 'Операция не подтверждена.');
+     return JSON.stringify({id,status:receipt.status,data:receipt.data});
+   }
+   return JSON.stringify({id,status:'pending',next:'sx_result'});
+ }
+ if (name === 'sx_chat') {
+   if (!/^[a-f0-9-]{36}$/i.test(args.id) || !args.client || !args.model ||
+       (args.reply !== undefined && (typeof args.reply !== 'string' || args.reply.length > 16000)))
+     throw Error('Проверьте ID, клиента, модель и текст.');
+   const state=heartbeat();
+   if (!state?.actionsReady || Date.now()/1000-state.seen > 15) throw Error('Откройте СТРИМ и включите приём MCP.');
+   const id=hex32();
+   writeJob({id,action:'chat_exchange',arguments:args,submittedAt:Date.now()/1000});
+   for(let i=0;i<50;i++){
+     await sleep(300);
+     const receipt=readJson(path.join(BRIDGE,'results',id+'.json'),null);
+     if(!receipt) continue;
+     if(receipt.id!==id || receipt.status!=='answered') throw Error(receipt.summary || 'Вопрос недоступен.');
+     return JSON.stringify(receipt.data);
+   }
+   throw Error('СТРИМ не подтвердил обмен. Проверьте чат перед повтором.');
+ }
  if (name === 'sx_strategy') return strategySnapshot();
  if (name === 'sx_watch') return watchJob(String(args.id || ''), watchSettings(args));
  if (name === 'sx_brief') {
@@ -359,7 +397,9 @@ async function handle(msg) {
  const params = msg.params || {};
  let body;
  try { body = await dispatch(params.name, params.arguments || {}); }
- catch (e) { body = 'Ошибка: ' + String((e && e.message) || e); }
+ catch (e) { body = 'Ошибка: ' + String((e && e.message) || e);
+   if(['sx_chat','sx_editor'].includes(params.name)){send({jsonrpc:'2.0',id:msg.id,result:{isError:true,content:[{type:'text',text:body}]}});return;}
+ }
  send({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: String(body) }] } });
  return;
  }

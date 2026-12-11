@@ -1,3 +1,5 @@
+import {ChatRoute,ChatDelivery} from './McpChat.jsx';
+import {chatExchange} from './mcpChat.js';
 import McpProfiles from './McpProfiles';
 import {endpoint as localEndpoint} from './mcpProfile.js';
 import OntologyModel from './OntologyModel.jsx';
@@ -765,7 +767,7 @@ function ProjectOverview({ project, onOpen }) {
   </section>;
 }
 
-function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
+function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExternal, updateDrawing, mode, project, onProjectTab, onStop, messages, busy, onSend, onQueue, searchOn, onSearchOn, agent, onRate, onClear, sessions, sessionKey, onSession, onNewSession, onTransfer, targetMessage, onJumpDone, reviewMode, onReviewMode, onSaveLesson, activeWork }) {
   const [text, setText] = useState('');
   const [queuing, setQueuing] = useState(false);
   const [files, setFiles] = useState([]);
@@ -836,6 +838,17 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
 
   async function submit() {
     if (readingFile || (!text.trim() && !files.length)) return;
+    if (route) {
+      if (files.length) return setNotice('Для MCP доступен текст. Уберите вложения или выберите СТРИМ.');
+      if (busy || queuing) return setNotice('Дождитесь завершения текущего действия.');
+      setQueuing(true);
+      try {
+        await onExternal(text.trim());
+        setText(''); setNotice(''); setProjectView('chat');
+      } catch(e) {setNotice(e.message || String(e));}
+      finally {setQueuing(false);}
+      return;
+    }
     const value = files.length ? attachmentPrompt(text, files) : text.trim();
     if (!value || queuing || (busy && !canQueue)) return;
     if (busy) {
@@ -906,12 +919,13 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
                   <summary aria-label="Ещё действия с сообщением" title="Ещё действия с сообщением">•••</summary>
                   <button type="button" className="ds-copy-msg" onClick={() => onTransfer(m)}>В проект…</button>
               {m.role === 'assistant' && <button className="ds-copy-msg" type="button" onClick={() => readAloud(m)}>{speaking === m.id ? 'Остановить чтение' : 'Озвучить'}</button>}
-              {m.role === 'assistant' && !busy && <button type="button" className="ds-copy-msg" onClick={() => {
+              {m.role === 'assistant' && !route && !m.mcpSource && !busy && <button type="button" className="ds-copy-msg" onClick={() => {
                 const question = messages.slice(0, i).findLast(row => row.role === 'user');
                 if (question) onSend(question.content, null, RESPONSE_MODES[responseMode], reviewMode);
               }}>Повторить</button>}
                 </details>
               </div>}
+              {m.mcpChat && <ChatDelivery message={m} copy={copyMessage} cancel={()=>cancelExternal(m.id)}/>}
               {m.review && <details><summary>{m.review.label}</summary><p>{m.review.model} {m.review.note}</p>{m.review.correctionReason && <p>{m.review.correctionReason}</p>}{m.review.round === 2 && <p>Первый ответ: {m.review.original}</p>}
                 {m.review.status === 'accepted' && m.review.round === 2 && m.turnId && <button onClick={async () => {
                   try { await onSaveLesson(m); setNotice('Урок сохранён в ядре и ждёт практической проверки.'); }
@@ -941,7 +955,7 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
             ref={areaRef}
             value={text}
             aria-label="Сообщение"
-            placeholder={busy && canQueue ? 'Новое поручение в бэклог…' : project ? 'Поручить задачу проекту…' : 'Напишите сообщение…'}
+            placeholder={route ? 'Вопрос для '+route.client+'…' : busy && canQueue ? 'Новое поручение в бэклог…' : project ? 'Поручить задачу проекту…' : 'Напишите сообщение…'}
             rows={1}
             onChange={(e) => { setText(e.target.value); fitArea(); }}
             onKeyDown={(e) => {
@@ -959,16 +973,17 @@ function Workspace({ updateDrawing, mode, project, onProjectTab, onStop, message
             } catch(err) { setNotice(String(err.message || err)); } finally {setReadingFile(false);}
           }} />
           <div className="ds-compose-tools">
-            <button type="button" title="Прикрепить текст, код или CSV" aria-label="Прикрепить файл" disabled={readingFile} onClick={() => fileInput.current?.click()}><img src={paperclip} alt="" /></button>
-            <select aria-label="Режим ответа" value={responseMode} onChange={e => setResponseMode(e.target.value)}>{Object.keys(RESPONSE_MODES).map(m => <option key={m}>{m}</option>)}</select>
-            <button type="button" className="ds-mentor-switch" aria-pressed={reviewMode} title="Проверка ответа наставником" onClick={() => onReviewMode(!reviewMode)}>Наставник</button>
+            {controls}
+            <button type="button" title="Прикрепить текст, код или CSV" aria-label="Прикрепить файл" disabled={!!route || readingFile} onClick={() => fileInput.current?.click()}><img src={paperclip} alt="" /></button>
+            <select hidden={!!route} aria-label="Режим ответа" value={responseMode} onChange={e => setResponseMode(e.target.value)}>{Object.keys(RESPONSE_MODES).map(m => <option key={m}>{m}</option>)}</select>
+            <button type="button" hidden={!!route} className="ds-mentor-switch" aria-pressed={reviewMode} title="Проверка ответа наставником" onClick={() => onReviewMode(!reviewMode)}>Наставник</button>
             <span className="ds-compose-spacer" />
             <VoiceInput disabled={busy || readingFile} onNotice={setNotice} onText={phrase => { setText(current => (current.trimEnd() + ' ' + phrase).trimStart()); areaRef.current?.focus(); }} />
             {busy && activeWork && <button type="button" title="Остановить поручение" aria-label="Остановить поручение" onClick={onStop}>Стоп</button>}
           <button
             className="send"
             onClick={submit}
-            disabled={readingFile || queuing || (busy && !canQueue) || (!text.trim() && !files.length)}
+            disabled={readingFile || queuing || (busy && (route || !canQueue)) || (!text.trim() && !files.length)}
             aria-label={busy && canQueue ? 'Добавить поручение в бэклог' : 'Отправить'}
             title={busy && canQueue ? 'Добавить в бэклог (Enter)' : 'Отправить (Enter), Shift+Enter — новая строка'}
           >
@@ -2645,6 +2660,8 @@ function StreamApp({ archive }) {
     || (sectionId === 'conn-ollama' ? { id: 'conn-ollama', label: 'Локальные модели' } : null);
   const scopeKey = chatScope(projectId, modeId);
   const [activeSessions, setActiveSessions] = useState(() => load('streamxr.currentSessions', {}));
+  const [chatRoutes,setChatRoutes]=useState(()=>load('streamxr.chatRoutes',{}) || {});
+  useEffect(()=>save('streamxr.chatRoutes',chatRoutes),[chatRoutes]);
   const [reviewSessions, setReviewSessions] = useState(() => load('streamxr.reviewSessions', {}));
   const [jumpTo, setJumpTo] = useState(null);
   const historyNow = useRef(chats); historyNow.current = chats;
@@ -3340,6 +3357,36 @@ function StreamApp({ archive }) {
       }
       return invoke('sx_ollama_pull', { model }).then(() => ({ model, status: 'queued' }));
     }
+    if (tool === 'editor_operation') {
+      if (!external || !mcpLink || !project?.path || String(project.id)!==args.projectId)
+        throw Error('Откройте указанный проект в СТРИМе и включите MCP.');
+      if (chatInFlight.current || installingUpdate.current) throw Error('СТРИМ занят. Повторите после завершения операции.');
+      const route=chatRoutes[chatKey];
+      if(!route?.client || !route.model?.trim()) throw Error('Выберите клиента MCP и модель внизу чата проекта.');
+      if(args.tool==='editor_connect' && args.editor!=='blender')throw Error('Сначала подключите проект Unreal в СТРИМе.');
+      chatInFlight.current=true;
+      setBusy(true);
+      return (async()=>{
+        try {
+          const {profiles}=await invoke('sx_mcp_profiles');
+          if(!profiles.some(p=>p.enabled && p.name===route.client))throw Error('Профиль отключён.');
+          const origin={channel:'mcp',session:chatKey,reference:args.reference,client:route.client,model:route.model};
+          return await agent.directEditor(args,origin,message=>append(chatKey,message),()=>activeChat.current===chatKey);
+        } finally {chatInFlight.current=false;setBusy(false);}
+      })();
+    }
+    if (tool === 'chat_exchange') {
+      if(!external || !mcpLink) throw Error('Доступно только через MCP.');
+      return (async()=>{
+        const {profiles}=await invoke('sx_mcp_profiles');
+        if(!profiles.some(p=>p.enabled && p.name===args.client)) throw Error('Профиль отключён.');
+        if(activeChat.current!==chatKey) throw Error('Чат изменился.');
+        const rows=historyNow.current[chatKey] || [];
+        const result=chatExchange(rows,args,Date.now(),maskHistoryText);
+        if(result.rows) flushSync(()=>setChats(all=>({...all,[chatKey]:result.rows})));
+        return result.data;
+      })();
+    }
     if (tool === 'mentor_history') return mentorHistory();
     if (tool === 'mentor_request' || tool === 'mentor_reply') {
       if (!external) throw new Error('Этот инструмент предназначен для внешнего наставника.');
@@ -3428,6 +3475,21 @@ function StreamApp({ archive }) {
     projectPath: project ? (project.path || '') : undefined, modeLabel: mode.label,
   });
   const messages = chats[chatKey] || [];
+  const activeChat=useRef(chatKey); activeChat.current=chatKey;
+  async function submitExternal(content) {
+    const route=chatRoutes[chatKey], selected=route?.model.trim();
+    if (!mcpLink) throw Error('Включите приём MCP в разделе «Связь с ИИ».');
+    if (!selected || !content || content.length>12000) throw Error('Укажите модель и вопрос до 12 000 символов.');
+    const {profiles}=await invoke('sx_mcp_profiles');
+    if(!profiles.some(p=>p.enabled && p.name===route.client)) throw Error('Выберите включённый профиль MCP.');
+    const health=await invoke('local_bridge_request',{operation:'health'});
+    if(!health?.ok || !health.names?.includes('sx_chat') || activeChat.current!==chatKey) throw Error('Проверьте мост и активный чат.');
+    append(chatKey,{role:'user',content,mcpChat:{client:route.client,model:selected,status:'pending',expires:Date.now()+900000}});
+  }
+  function cancelExternal(id) {
+    setChats(all=>({...all,[chatKey]:(all[chatKey]||[]).map(m=>m.id===id && m.mcpChat?.status==='pending'?
+      {...m,mcpChat:{...m.mcpChat,status:'cancelled'}}:m)}));
+  }
 
   function addProject() {
     setProjectDialogOpen(true);
@@ -3521,7 +3583,7 @@ function append(key, msg) {
     }
     const continuationKey = 'streamxr.continue.' + key;
     save(continuationKey, null);
-    const history = [...(chats[key] || []), { role: 'user', content, images: pictures }];
+    const history = [...(chats[key] || []).filter(m=>!m.mcpChat && !m.mcpSource), { role: 'user', content, images: pictures }];
     const source = append(key, { role: 'user', content, images: pictures });
     const origin = { channel: mcpJob ? (mcpJob.queued ? 'queue' : 'mcp') : 'chat',
       session: key, message: source, ...(mcpJob ? { reference: mcpJob.id } : {}) };
@@ -3596,7 +3658,7 @@ chatInFlight.current = true;
         && !isFigmaWorkRequest(content) && !isTaskContinuation(content) && !isSystemCommand(content) && !isSelfAsk(content);
 
       const steps = [];
-      if (mcpJob) append(key, { role: 'system', content: mcpJob.queued ? 'Продолжаю согласованную очередь · ' + mcpJob.id : `Поручение из Codex MCP · ${mcpJob.id}` });
+      if (mcpJob) append(key, { role: 'system', content: mcpJob.queued ? 'Продолжаю согласованную очередь · ' + mcpJob.id : `Внешнее поручение MCP · ${mcpJob.id}` });
       const prior = isTaskContinuation(content) && project?.path && getMode() === 'auto' && ['local', 'ollama'].includes(provider)
         ? await readCurrentApprovedWork(project.path) : null;
       const result = await agent.run({ payload, text: content, origin, presearch, responseInstruction, append: (message) => {
@@ -3706,7 +3768,7 @@ chatInFlight.current = true;
     let result;
     if (job.action) {
       try {
-        const data = await uiCall(job.action, job.arguments, true);
+        const data = await uiCall(job.action, job.action==='editor_operation'?{...job.arguments,reference:job.id}:job.arguments, true);
         const unverifiedCapture = job.action === 'figma_capture_asis' && data?.ok !== true;
         result = { status: unverifiedCapture ? 'blocked' : 'answered', data,
           summary: unverifiedCapture ? (data?.detail || 'Фрейм не прошёл проверку.') : 'Проверено действие интерфейса ' + job.action + '.', steps: [job.action] };
@@ -3793,32 +3855,6 @@ chatInFlight.current = true;
           <button className="ds-search" onClick={() => setPalOpen(true)} title="Поиск по разделам и проектам (Ctrl K)" aria-label="Поиск">
             <NavIcon name="search" /><span>Поиск</span><kbd>Ctrl K</kbd></button>
           <button type="button" className="ds-theme-switch" title="Сменить тему" aria-label="Светлая тема" aria-pressed={theme === 'light'} onClick={() => setTheme(saveTheme(theme === 'dark' ? 'light' : 'dark'))}><img src={themeIcon} alt="" /><span>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</span></button>
-          <details className="ds-controls" onKeyDown={event => { if(event.key === 'Escape') event.currentTarget.open=false; }}>
-            <summary aria-label="Параметры сеанса" title="Параметры сеанса"><NavIcon name="sliders" /><span>Параметры сеанса</span></summary><div className="ds-controls-panel">
-          <nav className="modes">
-            {MODES.map((m) => (
-              <button
-                key={m.id} disabled={m.unavailable} title={m.hint}
-                className={m.id === modeId ? 'active' : ''}
-                onClick={() => { setModeId(m.id); setSectionId(null); }}
-              >
-                {m.label}
-              </button>
-            ))}
-          </nav>
-          <ModelBar
-            provider={provider}
-            model={model}
-            models={modelList}
-            configured={configured}
-            onProvider={pickProvider}
-            onModel={(id) => setSel({ provider, model: id, manual: true })}
-            error={ollamaErr}
-            onRetry={sxRefreshOllama}
-          />
-          {(!sectionId || !['stream-core', 'work-observer'].includes(sectionId)) && <><AgentBadge /><AutoModelBadge /></>}
-          <AutonomySwitch />
-            </div></details>
           <SxPalette searchMessages={searchMessages} open={palOpen} onClose={() => setPalOpen(false)} items={[
             ...MODES.filter(m => !m.unavailable).map((m) => ({ id: 'mode-' + m.id, label: 'Режим: ' + m.label, hint: m.hint || '', run: () => { setModeId(m.id); setSectionId(null); } })),
             ...destinations.map(s => ({ id:'sec-' + s.id, label:s.label, hint:s.object || 'Раздел', run:()=>navigateRoute(s.id) })),
@@ -3882,7 +3918,46 @@ chatInFlight.current = true;
         <div className="ds-workplace">
           {workConsoleOpen && <WorkLogPanel events={agent.events} projectName={project?.name || ''} />}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <Workspace updateDrawing={(id, patch) => setChats(all => ({ ...all, [chatKey]: (all[chatKey] || []).map(m =>
+            <Workspace controls={
+              <details className="ds-controls chat-controls" key={chatKey}
+                onKeyDown={e=>{if(e.key==='Escape') e.currentTarget.open=false;}}
+                onBlur={e=>{if(e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;}}>
+                <summary aria-label="Параметры сеанса" title="Канал, модель и автономность">
+                  <NavIcon name="sliders"/><span>{chatRoutes[chatKey] ?
+                    ['MCP',chatRoutes[chatKey].client,chatRoutes[chatKey].model||'Выберите модель'].join(' · '):
+                    providerLabel+' · '+(model||'Выберите модель')}</span>
+                </summary>
+                <div className="ds-controls-panel">
+                  <ChatRoute route={chatRoutes[chatKey]} change={route=>setChatRoutes(all=>({...all,[chatKey]:route}))} linked={mcpLink} disabled={busy}/>
+                  {!chatRoutes[chatKey] && <>
+          <ModelBar
+            provider={provider}
+            model={model}
+            models={modelList}
+            configured={configured}
+            onProvider={pickProvider}
+            onModel={(id) => setSel({ provider, model: id, manual: true })}
+            error={ollamaErr}
+            onRetry={sxRefreshOllama}
+          />
+                  <AgentBadge /><AutoModelBadge /></>}
+          <nav className="modes">
+            {MODES.map((m) => (
+              <button
+                key={m.id} disabled={m.unavailable} title={m.hint}
+                className={m.id === modeId ? 'active' : ''}
+                onClick={() => { setModeId(m.id); setSectionId(null); }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </nav>
+                  <AutonomySwitch />
+                  <button type="button" onClick={e=>{e.currentTarget.closest('details').open=false;}}>Готово</button>
+                </div>
+              </details>
+            } route={chatRoutes[chatKey]} linked={mcpLink} onExternal={submitExternal} cancelExternal={cancelExternal}
+              changeRoute={route=>setChatRoutes(all=>({...all,[chatKey]:route}))} updateDrawing={(id, patch) => setChats(all => ({ ...all, [chatKey]: (all[chatKey] || []).map(m =>
               m.id === id ? { ...m, drawing: { ...m.drawing, ...patch } } : m) }))} key={chatKey} onStop={requestStop} onProjectTab={tab => {
               if (tab === 'backlog') { setSectionId('backlog'); return; }
               setProjectTab(tab); setPanelOn(true); setSideTab('project');
