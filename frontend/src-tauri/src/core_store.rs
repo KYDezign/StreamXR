@@ -899,7 +899,7 @@ pub fn sx_mcp_poll(
         }
         if let Some(action) = job["action"].as_str() {
             if busy_chat == Some(true)
-                && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task" | "chat_notice")
+                && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task" | "chat_notice" | "chat_exchange")
                 && !crate::figma_course::background_exam_allowed(&app, action, &job["arguments"])
             {
                 continue;

@@ -1,5 +1,5 @@
 import {qwenRequest} from './cloudActivity';
-import {ChatRoute,ChatDelivery} from './McpChat.jsx';
+import {ChatRoute,ChatDelivery,ChatActions} from './McpChat.jsx';
 import {chatExchange} from './mcpChat.js';
 import McpProfiles from './McpProfiles';
 import {endpoint as localEndpoint} from './mcpProfile.js';
@@ -891,10 +891,11 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
       <header className="ds-chat-head">
         <strong>{project?.name || 'Свободный чат'}</strong>
         {project && <button type="button" aria-label={overview ? 'Открыть чат проекта' : 'Обзор проекта'} onClick={() => { setFindOpen(false); setProjectView(overview ? 'chat' : 'overview'); }}>{overview ? 'Чат' : 'Обзор'}</button>}
+        <button type="button" title="Начать отдельный разговор в этом проекте" aria-label="Новая сессия" onClick={onNewSession}>+ Сессия</button>
         <details className="ds-sessions" onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
           <summary>Сессии</summary><div className="ds-sessions-menu">
         <select aria-label="Сессии чата" value={sessionKey} onChange={e => onSession(e.target.value)}>{sessions.map(s => <option key={s.key} value={s.key}>{s.label}{s.time ? ' · ' + new Date(s.time).toLocaleDateString() : ''}</option>)}</select>
-        <button type="button" onClick={onNewSession} title="Создать сессию">Новая сессия</button></div></details>
+        </div></details>
         <button type="button" aria-expanded={findOpen} onClick={() => setFindOpen(v => !v)}>Поиск в чате</button>
         {messages.length > 0 && <details><summary aria-label="Действия чата">•••</summary><button type="button" onClick={() => setConfirmClear(true)}>Очистить историю…</button></details>}
       </header>
@@ -928,6 +929,7 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
                 <button type="button" className="ds-copy-msg" onClick={() => copyMessage(m.content)}>Копировать</button>
                 <details onKeyDown={e => { if (e.key === 'Escape') { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}>
                   <summary aria-label="Ещё действия с сообщением" title="Ещё действия с сообщением">•••</summary>
+                  {m.mcpChat && <ChatActions project={project} message={m} copy={copyMessage} cancel={()=>cancelExternal(m.id)}/>}
                   <button type="button" className="ds-copy-msg" onClick={() => onTransfer(m)}>В проект…</button>
               {m.role === 'assistant' && <button className="ds-copy-msg" type="button" onClick={() => readAloud(m)}>{speaking === m.id ? 'Остановить чтение' : 'Озвучить'}</button>}
               {m.role === 'assistant' && !route && !m.mcpSource && !busy && <button type="button" className="ds-copy-msg" onClick={() => {
@@ -936,7 +938,7 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
               }}>Повторить</button>}
                 </details>
               </div>}
-              {m.mcpChat && <ChatDelivery project={project} message={m} copy={copyMessage} cancel={()=>cancelExternal(m.id)}/>}
+              {m.mcpChat && <ChatDelivery message={m}/>}
               {m.review && <details><summary>{m.review.label}</summary><p>{m.review.model} {m.review.note}</p>{m.review.correctionReason && <p>{m.review.correctionReason}</p>}{m.review.round === 2 && <p>Первый ответ: {m.review.original}</p>}
                 {m.review.status === 'accepted' && m.review.round === 2 && m.turnId && <button onClick={async () => {
                   try { await onSaveLesson(m); setNotice('Урок сохранён в ядре и ждёт практической проверки.'); }
@@ -2538,7 +2540,7 @@ function StreamApp({ archive }) {
   }, []);
 
   async function acceptRelease(automatic = false) {
-    if (!updateInfo?.installer || installingUpdate.current || busy || chatInFlight.current || mcpPolling.current) return;
+    if (autoReplies.current.size || !updateInfo?.installer || installingUpdate.current || busy || chatInFlight.current || mcpPolling.current) return;
     if (automatic) {
       const mentor = mentorState();
       const cascade = mentor.cascade;
@@ -2749,6 +2751,7 @@ function StreamApp({ archive }) {
   function chooseSession(key) { setActiveSessions(all => ({ ...all, [scopeKey]: key })); }
   function newSession() {
     const key = scopeKey + ':' + crypto.randomUUID();
+    if(chatRoutes[chatKey])setChatRoutes(all=>({...all,[key]:{...chatRoutes[chatKey]}}));
     setChats(all => ({ ...all, [key]: [] })); chooseSession(key);
   }
   function jumpToOrigin(origin) {
@@ -3410,9 +3413,10 @@ function StreamApp({ archive }) {
         const {profiles}=await invoke('sx_mcp_profiles');
         if(!profiles.some(p=>p.enabled && p.name===args.client)) throw Error('Профиль отключён.');
         if(activeChat.current!==chatKey) throw Error('Чат изменился.');
-        const rows=historyNow.current[chatKey] || [];
+        const key=autoReplies.current.get(args.id) || chatKey;
+        const rows=historyNow.current[key] || [];
         const result=chatExchange(rows,args,Date.now(),maskHistoryText);
-        if(result.rows) flushSync(()=>setChats(all=>({...all,[chatKey]:result.rows})));
+        if(result.rows) flushSync(()=>setChats(all=>({...all,[key]:result.rows})));
         return result.data;
       })();
     }
@@ -3505,6 +3509,30 @@ function StreamApp({ archive }) {
   });
   const messages = chats[chatKey] || [];
   const activeChat=useRef(chatKey); activeChat.current=chatKey;
+  const autoReplies=useRef(new Map());
+  async function exchangeTicket(args){
+    const rpc=await invoke('local_bridge_request',{operation:'tools/call',params:{name:'sx_chat',arguments:args}});
+    const raw=rpc?.result?.content?.[0]?.text;
+    if(rpc?.error || rpc?.result?.isError || !raw)throw Error('СТРИМ не подтвердил обмен MCP.');
+    return JSON.parse(raw);
+  }
+  async function runCodex(id,model,history){
+    const ticket={id,client:'Codex',model};
+    const update=patch=>setChats(all=>({...all,[chatKey]:(all[chatKey]||[]).map(m=>m.id===id && m.mcpChat?.status==='pending'?
+      {...m,mcpChat:{...m.mcpChat,...patch}}:m)}));
+    autoReplies.current.set(id,chatKey);
+    try{
+      const incoming=await exchangeTicket(ticket);
+      if(incoming.id!==id || !incoming.question || !autoReplies.current.has(id))throw Error('Вопрос не получен.');
+      update({received:Date.now()});
+      const reply=await invoke('codex_reply',{id,model,question:incoming.question,history});
+      if(!autoReplies.current.has(id))return;
+      update({responded:Date.now()});
+      const result=await exchangeTicket({...ticket,reply});
+      if(result.status!=='answered')throw Error('Ответ не подтверждён.');
+    }catch(e){update({status:'failed',ended:Date.now(),error:String(e.message||e).slice(0,165)});}
+    finally{autoReplies.current.delete(id);}
+  }
   async function submitExternal(content) {
     const route=chatRoutes[chatKey], selected=route?.model?.trim();
     if (!mcpLink) throw Error('Включите приём MCP в разделе «Связь с ИИ».');
@@ -3513,11 +3541,18 @@ function StreamApp({ archive }) {
     if(!profiles.some(p=>p.enabled && p.name===route.client)) throw Error('Выберите включённый профиль MCP.');
     const health=await invoke('local_bridge_request',{operation:'health'});
     if(!health?.ok || !health.names?.includes('sx_chat') || activeChat.current!==chatKey) throw Error('Проверьте мост и активный чат.');
-    append(chatKey,{role:'user',content,mcpChat:{client:route.client,model:selected,status:'pending',expires:Date.now()+900000}});
+    const automatic=route.client==='Codex' && (await invoke('sx_codex_models')).includes(selected);
+    const id=crypto.randomUUID();
+    if(activeChat.current!==chatKey)throw Error('Чат изменился.');
+    const past=messages.filter(m=>m.mcpChat?.auto && m.mcpChat.status==='answered' && m.mcpChat.model===selected)
+      .slice(-4).map(m=>({question:m.content.slice(0,1200),reply:messages.find(r=>r.mcpSource===m.id)?.content?.slice(0,1800)||''}));
+    flushSync(()=>append(chatKey,{id,role:'user',content,mcpChat:{client:route.client,model:selected,auto:automatic,status:'pending',expires:Date.now()+(automatic?210000:900000)}}));
+    if(automatic)void runCodex(id,selected,past);
   }
   function cancelExternal(id) {
+    if(autoReplies.current.delete(id))void invoke('cancel_codex_reply',{id}).catch(console.warn);
     setChats(all=>({...all,[chatKey]:(all[chatKey]||[]).map(m=>m.id===id && m.mcpChat?.status==='pending'?
-      {...m,mcpChat:{...m.mcpChat,status:'cancelled'}}:m)}));
+      {...m,mcpChat:{...m.mcpChat,status:'cancelled',ended:Date.now()}}:m)}));
   }
 
   function addProject() {

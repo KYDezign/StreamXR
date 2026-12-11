@@ -52,28 +52,34 @@ export function ChatRoute({route,change,linked,disabled,provider,onProvider}) {
         maxLength={120} placeholder="Название модели" onChange={e=>change({...route,model:e.target.value})}/>}
       <small>{error || (!linked ? 'Включите приём MCP в разделе «Связь с ИИ».' : !found ?
         'Проверьте профиль в разделе «Связь с ИИ».' :
-        codex?'Облачные модели Codex. Выберите ту же модель в клиенте. Сообщения от Codex приходят прямо в чат.':'Для ответа клиент должен получить вопрос через MCP.')}</small>
+        codex?'Модели из списка отвечают автоматически через Codex. В облако уходят вопрос и до четырёх прошлых обменов этой модели в сессии. Только диалог.':'Для ответа клиент должен получить вопрос через MCP.')}</small>
     </>}
   </div>;
 }
 
-export function ChatDelivery({project,message,copy,cancel}) {
+export function ChatActions({project,message,copy,cancel}){
+  const t=message.mcpChat;
+  if(t.status!=='pending'||Date.now()>=t.expires)return null;
+  return <>
+    {!t.auto && <button type="button" className="ds-copy-msg" onClick={()=>copy(transferPrompt(message))}>Копировать команду для {t.client}</button>}
+    {!t.auto && project?.path && project.id!=null && <button type="button" className="ds-copy-msg" onClick={()=>copy(transferPrompt(message,project))}>Копировать поручение для редактора</button>}
+    <button type="button" className="ds-copy-msg" onClick={cancel}>{t.auto?'Остановить':'Отменить'}</button>
+  </>;
+}
+
+export function ChatDelivery({message}){
   const [now,setNow]=useState(Date.now);
   const t=message.mcpChat;
-  const pending=t.status==='pending' && now<t.expires;
+  const active=t.status==='pending' && now<t.expires;
   useEffect(()=>{
-    if(!pending)return;
-    const timer=setTimeout(()=>setNow(Date.now()),Math.max(0,t.expires-Date.now()+50));
-    return ()=>clearTimeout(timer);
-  },[pending,t.expires]);
-  return <div className="chat-route">
-    <small>MCP · {t.client} · {t.model} · {pending?'Передайте команду клиенту до '+new Date(t.expires).toLocaleTimeString():
-      t.status==='answered'?'Получен ответ':t.status==='cancelled'?'Отменено':'Время вышло'}</small>
-    {pending && <>
-      <button type="button" onClick={()=>copy(transferPrompt(message))}>Копировать команду для {t.client}</button>
-      {project?.path && project.id!=null && <button type="button" onClick={()=>copy(transferPrompt(message,project))}>Поручить в редакторе · копировать</button>}
-      <button type="button" onClick={cancel}>Отменить</button>
-    </>}
-  </div>;
+    if(!active)return;
+    const timer=setInterval(()=>setNow(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[active]);
+  const status=t.status==='answered'?'Ответ получен':t.status==='cancelled'?'Отменено':t.status==='failed'?'Ошибка':
+    !active?'Время вышло':!t.auto?'Ожидает клиента':t.responded?'Доставка ответа':t.received?'Модель отвечает…':'Передача через MCP…';
+  const end=t.ended || (t.status==='pending'?Math.min(t.expires,now):null);
+  return <div className="chat-route"><small><span role="status">{status}</span>
+    {end && message.time?' · '+(Math.max(0,end-message.time)/1000).toFixed(1)+' с':''} · {t.model}
+    {t.error && ' · '+t.error}</small></div>;
 }
-

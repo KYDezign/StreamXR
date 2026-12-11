@@ -16,7 +16,7 @@ export function chatExchange(rows, args, now, mask) {
   const answer = {id:crypto.randomUUID(),role:'assistant',content:text,time:now,
     meta:'MCP · '+ticket.client+' · '+ticket.model, mcpSource:source.id};
   return {data:{id:source.id,status:'answered'},rows:rows.flatMap(m=>m===source ?
-    [{...source,mcpChat:{...ticket,status:'answered'}},answer] : [m])};
+    [{...source,mcpChat:{...ticket,status:'answered',ended:now}},answer] : [m])};
 }
 
 export function transferPrompt(message,project) {
