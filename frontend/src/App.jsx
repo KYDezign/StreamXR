@@ -1,5 +1,6 @@
 import {qwenRequest} from './cloudActivity';
 import {ChatRoute,ChatActions} from './McpChat.jsx';
+import {runQueue,wantsRun,sessionEvidence} from './continuation.js';
 import {chatExchange} from './mcpChat.js';
 import McpProfiles from './McpProfiles';
 import {endpoint as localEndpoint} from './mcpProfile.js';
@@ -3119,6 +3120,22 @@ function StreamApp({ archive }) {
         regions:difference.byRegion.map(({region,changed,pixels})=>({region,changed,pixels})),missingCount:missing.length,missingExamples:missing.slice(0,3),
         reference:reference.file,candidate};
     })();
+    if(external && tool==='files.fs_read'){
+      const root=project?.path?.replaceAll('\\','/').replace(/\/$/,'');
+      const file=String(args.path||'').replaceAll('\\','/');
+      if(project?.name!=='StreamXR'|| !root || !['SESSION.md',root+'/SESSION.md'].includes(file))
+        throw Error('Для чтения точки продолжения укажите SESSION.md проекта StreamXR.');
+      return readCheckpoint(root).then(content=>{
+      const run=pendingReads.current.get(args.requestId);
+      if(run && run.key===chatKey && activeChat.current===chatKey)run.content=content;
+      return {path:file,content};
+      });
+    }
+    if(external && tool==='read_build'){
+      if(project?.name!=='StreamXR')throw Error('Требуется проект StreamXR.');
+      return invoke('read_build_info');
+
+    }
     if(external && (tool==='shell.shell_run'||tool==='shell_run')){
       if(args?.command!=='python -V'||Object.keys(args).length!==1||project?.name!=='StreamXR')
         throw Error('Для проверки окружения доступна только команда python -V в проекте StreamXR.');
@@ -3536,6 +3553,14 @@ function StreamApp({ archive }) {
   const externalRun=lastQuestion?.mcpChat;
   const activeChat=useRef(chatKey); activeChat.current=chatKey;
   const autoReplies=useRef(new Map());
+  const pendingReads=useRef(new Map());
+  async function readCheckpoint(root){
+    const raw=await invoke('fs_call',{tool:'fs_read',arguments:{path:root.replace(/[\\/]$/,'')+'/SESSION.md'},projectRoot:root});
+    const lines=raw.split('\n'), summary=lines.pop();
+    const count=summary.match(/^— строки 1–(\d+) из (\d+)$/);
+    if(!count||count[1]!==count[2]||lines.length!==Number(count[1]))throw Error('SESSION.md прочитан не полностью.');
+    return lines.map(line=>line.replace(/^\d+\| /,'')).join('\n');
+  }
   useEffect(()=>{
     function expire(){
       const now=Date.now();
@@ -3564,18 +3589,49 @@ function StreamApp({ archive }) {
       const incoming=await exchangeTicket(ticket);
       if(incoming.id!==id || !incoming.question || !autoReplies.current.has(id))throw Error('Вопрос не получен.');
       update({received:Date.now()});
-      let queue=null;
-      if(client==='Qwen Code' && project?.name==='StreamXR' && project.path && /б[эе]клог|очеред|продолж|повтори/i.test(incoming.question)){
-        const db=(await readDb(project.path)).db;
-        const task=db.tasks?.find(t=>t.id===db.execution?.current);
-        if(task && ['doing','todo'].includes(task.status)){
-          queue={id:task.id,title:task.title,status:task.status};
-          update({stage:'Текущая задача · '+task.id});
+      const backlog=client==='Qwen Code' && project?.name==='StreamXR' && project.path && !/\bB\d+\b/i.test(incoming.question) && /^(?:пожалуйста[, ]+)?(?:продолж|выполн|делай|сделай|приступ|начни|повтори)/i.test(incoming.question.trim()) && /б[эе]клог|очеред|задач|^продолж(ай|и)[.! ]*$|^повтори[.! ]*$/i.test(incoming.question.trim());
+      const continuous=backlog && wantsRun(incoming.question);
+      const progress=[];
+      const active=()=>autoReplies.current.get(id)===chatKey && (!backlog||activeChat.current===chatKey);
+      const snapshot=async()=> (await readDb(project.path)).db;
+      const ask=queue=>invoke('codex_reply',{id,client,model,question:incoming.question,history,queue,projectPath:project?.path||null});
+      const reply=!backlog?await ask(null):await runQueue({
+        snapshot,continuous,active,
+        onResult:async step=>{
+          if(!active())return;
+          progress.push({...step,summary:maskHistoryText('assistant',step.summary)});
+          update({progress:progress.slice(-50)});
+          await invoke('journal_append',{event:{type:'cloud_mcp',tool:'backlog_step',phase:'result',
+            client,model,taskId:id,projectId:project.id,session:chatKey,ids:step.ids,states:step.states,
+            eventId:crypto.randomUUID(),t:Date.now()}});
+        },
+        onStage:ids=>update({stage:(continuous?'До завершения · ':'В работе · ')+ids.join(', '),expires:Date.now()+210000}),
+        execute:async(queue,db)=>{
+          const requestId=crypto.randomUUID(), observed={key:chatKey};
+          if(queue.action==='read_session')pendingReads.current.set(requestId,observed);
+          let response;
+          try { response=await ask({...queue,requestId}); }
+          finally {pendingReads.current.delete(requestId);}
+          if(!active())return '';
+          if(!observed.content)return response;
+          const copy=await readCheckpoint(project.path);
+          if(copy!==observed.content)throw Error('SESSION.md изменился во время проверки.');
+          const accepted=[];
+          for(const item of queue.tasks){
+            if(!active())break;
+            const task=db.tasks.find(t=>t.id===item.id);
+            const evidence=sessionEvidence(task,copy,response,db);
+            if(!evidence||evidence.length>500)continue;
+            await backlogCall('set_status',{id:item.id,status:'done',evidence},project.path,null,{task,ordinary:true});
+            const saved=(await snapshot()).tasks.find(t=>t.id===item.id);
+            if(saved?.status!=='done'||saved.evidence!==evidence)throw Error('Не подтверждена запись '+item.id);
+            accepted.push(item.id);
+          }
+          return response+(accepted.length?'\nПроверено в СТРИМе: '+accepted.join(', ')+'.':'');
         }
-      }
+      });
       if(!autoReplies.current.has(id))return;
-      const reply=await invoke('codex_reply',{id,client,model,question:incoming.question,history,queue,projectPath:project?.path||null});
-      if(!autoReplies.current.has(id))return;
+      if(!reply)throw Error('Сессия изменилась. Выполнение остановлено.');
       update({responded:Date.now(),stage:null});
       const result=await exchangeTicket({...ticket,reply});
       if(result.status!=='answered')throw Error('Ответ не подтверждён.');

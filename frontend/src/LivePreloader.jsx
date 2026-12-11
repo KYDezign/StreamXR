@@ -69,6 +69,11 @@ export function WorkSummary({question, answer, notes=[], active=false, match}) {
       <ol>
         {t && <li>MCP · {t.client} · {t.model}</li>}
         {t?.received && <li>Вопрос получен клиентом</li>}
+        {t?.progress?.map(step=><li key={step.ids.join(',')}>
+          <details><summary>{step.ids.join(', ')} · {step.states.every(s=>s==='done')?'Подтверждено':step.states.every(s=>s==='blocked')?'Заблокировано':'На проверке'}</summary>
+            <p style={{whiteSpace:'pre-wrap'}}>{step.summary}</p>
+          </details>
+        </li>)}
         {t?.responded && <li>Ответ передан в СТРИМ</li>}
         {details}
         {answer?.phases?.map((label,i)=><li key={'p'+i}>{label}</li>)}

@@ -1559,6 +1559,17 @@ fn installer_version(name: &str) -> Option<&str> {
 }
 
 #[tauri::command]
+fn read_build_info(app: tauri::AppHandle) -> Result<serde_json::Value,String> {
+    let path = "frontend/src-tauri/tauri.conf.json";
+    let bytes=std::fs::read(repo_root().join(path)).map_err(|e|e.to_string())?;
+    let cfg:serde_json::Value=serde_json::from_slice(bytes.strip_prefix(&[239,187,191]).unwrap_or(&bytes)).map_err(|e|e.to_string())?;
+    let version=cfg["version"].as_str().ok_or("Нет версии в конфигурации")?;
+    let dist=cfg["build"]["frontendDist"].as_str().ok_or("Нет frontendDist")?;
+    Ok(serde_json::json!({"file":path,"version":version,"installed":app.package_info().version.to_string(),
+        "frontendDist":dist,"beforeBuildCommand":cfg["build"]["beforeBuildCommand"],"product":cfg["productName"]}))
+}
+
+#[tauri::command]
 fn app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
@@ -2318,6 +2329,7 @@ pub fn run() {
     screen::asis_compare,
     screen::asis_prune,
     screen::asis_atlas_previous,screen::asis_atlas_sheet,
+            read_build_info,
             app_version,
             check_update,
             run_installer,

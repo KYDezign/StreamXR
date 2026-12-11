@@ -103,7 +103,7 @@ function watchJob(id, settings) {
       });
   });
 }
-const ENTRY_INSTRUCTIONS = 'В начале работы вызови sx_strategy. Используй стратегию ядра, текущий проект и открытые задачи. После передачи плана заверши запрос платной модели. Состояние исполнения отслеживает локальный StreamXR.';
+const ENTRY_INSTRUCTIONS = 'Если карточка уже дана, сразу выполняй её в рамках разрешений. Для обзора проекта используй sx_strategy. Подтверждай результат по квитанции.';
 
 async function strategySnapshot() {
  const core = path.join(PROFILE, 'stream-core');
@@ -133,7 +133,15 @@ async function strategySnapshot() {
  if (!project || String(project.id) !== String(ui.projectId)) return JSON.stringify(out);
  out.project = project;
  out.projectContext = 'partial';
- const list = await fetchAction('list_tasks', {});
+ let list = await fetchAction('list_tasks', {});
+ while (list?.nextOffset!=null && String(list.project)===String(ui.projectId)) {
+   const offset=list.nextOffset;
+   const page=await fetchAction('list_tasks',{offset});
+   if(!page || page.project!==list.project || page.total!==list.total || !Array.isArray(page.tasks)
+      || (page.nextOffset!=null && page.nextOffset<=offset))return JSON.stringify(out);
+   list.tasks.push(...page.tasks);
+   list.nextOffset=page.nextOffset;
+ }
  if (String(list?.project) === String(project.id) && Array.isArray(list.tasks)) {
    out.tasks = list.tasks.filter(t => t.status !== 'done').map(({id, title, status, priority}) => ({id, title, status, priority}));
    out.projectContext = 'ready';
@@ -171,7 +179,7 @@ const TOOLS = [
  inputSchema: { type: 'object', properties: {} } },
  { name: 'sx_submit', description: 'Дать СТРИМу поручение текстом (выполнит агент приложения)',
  inputSchema: { type: 'object', properties: { request: { type: 'string' }, project: { type: 'string' }, projectId: { type: 'string', description: 'ID проекта СТРИМа' } }, required: ['request'] } },
- { name: 'sx_action', description: 'Действия StreamXR. Очередь: read_queue {project:"StreamXR"}. Задачи: list_tasks {ids:["B123"]}. Версия Python: shell.shell_run {command:"python -V"}. Для этих действий результат возвращается сразу либо по id через sx_result. Для inspect аргументы пустые.',
+ { name: 'sx_action', description: 'Действия StreamXR. Версия и параметры сборки: read_build {}. Чтение контрольной точки: files.fs_read {path:"SESSION.md",requestId:"UUID из поручения"}. Очередь: read_queue {project:"StreamXR"}. Задачи: list_tasks {ids:["B123"]}. Версия Python: shell.shell_run {command:"python -V"}. Для этих действий результат возвращается сразу либо по id через sx_result. Для inspect аргументы пустые.',
  inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'] } },
  { name: 'sx_result', description: 'Получить результат поручения по id (можно ждать)',
  inputSchema: { type: 'object', properties: { id: { type: 'string' }, wait_seconds: { type: 'number' } }, required: ['id'] } }
@@ -387,7 +395,7 @@ async function dispatch(name, args) {
  if (JSON.stringify(payload).length > 120000) throw new Error('аргументы слишком большие');
  const id = hex32();
  writeJob({ id, action, arguments: payload, submittedAt: Date.now() / 1000 });
- if (['read_queue','list_tasks','shell.shell_run','shell_run','backlog.list_tasks','ui.inspect'].includes(action)) {
+ if (['files.fs_read','read_build','read_queue','list_tasks','shell.shell_run','shell_run','backlog.list_tasks','ui.inspect'].includes(action)) {
    const file=path.join(BRIDGE,'results',id+'.json');
    for(let i=0;i<60;i++){
      await sleep(80);
@@ -406,7 +414,7 @@ async function dispatch(name, args) {
  while (true) {
  if (fs.existsSync(resultPath)) return JSON.stringify(readJson(resultPath, {}), null, 2);
  if (Date.now() >= deadline) break;
- await sleep(2000);
+ await sleep(150);
  }
  const inInbox = fs.existsSync(path.join(BRIDGE, 'inbox', id + '.json'));
  const inActive = fs.existsSync(path.join(BRIDGE, 'active', id + '.json'));
