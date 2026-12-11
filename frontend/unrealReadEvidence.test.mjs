@@ -23,3 +23,21 @@ test('changed project, changed session, waiting step, write and missing world gi
   assert.equal(unrealReadEvidence({ ...connect, result:{...connect.result, steps:[]} }), null);
   assert.equal(unrealStepTool({title:'Проверить зависимость',note:'Проверка: после editor_connect'}), null);
 });
+
+import { wantsUnrealSession, sessionReport } from './src/unrealReadEvidence.js';
+
+test('chat routes scene status to UE and keeps edits and other tools out', () => {
+  for (const prompt of ['Проверь в Unreal Engine открытую карту L_CDS_Main проекта ImpulsAI через плагин СТРИМ. Вызови editors.editor_call с editor=unreal, tool=ue_session, arguments={}. Сообщи фактический уровень и число объектов. Ничего не изменяй. Если сессий несколько, сообщи об этом.','Unreal Engine. Выполни одно чтение через editors.editor_call {"editor":"unreal","tool":"ue_session","arguments":{}}. Покажи название уровня и число объектов. Только чтение.','Какая карта открыта в Unreal и сколько объектов в сцене?', 'ue_session']) {
+    assert.equal(wantsUnrealSession(prompt), true, prompt);
+  }
+  for (const prompt of ['Создай в UE объект и вызови ue_session', 'Не вызывай ue_session', 'Сравни Unreal и Figma', 'Прочитай ue_tree и ue_session', 'Объясни ue_session']) {
+    assert.equal(wantsUnrealSession(prompt), false, prompt);
+  }
+});
+
+test('chat reports a verified read in this project only', () => {
+  assert.match(sessionReport({...data,actors:0}, 'D:/Examples/'), /Объектов в сцене — 0/);
+  assert.match(sessionReport(data,'d:/examples'), /Game\/Maps\/Demo/);
+  for (const change of [{write:true},{actors:-1},{actors:null},{tool:'ue_tree'},{level:null},{project:'D:/Examples/Saved/Example.uproject'}])
+    assert.throws(() => sessionReport({...data,...change},'D:/Examples'));
+});

@@ -709,6 +709,9 @@ pub fn editor_discover() -> Value {
 
 #[tauri::command]
 pub fn editor_launch(editor: String, bridge_root: String) -> Result<Value, String> {
+    if editor == "unreal" {
+        return Err("Для Unreal используйте editor_connect с файлом проекта .uproject.".into());
+    }
     let item = discover().into_iter().find(|f| f.editor == editor)
         .ok_or_else(|| format!("Редактор {editor} в системе не найден"))?;
     let root = PathBuf::from(bridge_root);
@@ -1183,10 +1186,49 @@ pub fn core_pulse() -> Value {
     })
 }
 
+// Serialize the check and launch until the plugin has actually registered.
+static UE_START: Mutex<()> = Mutex::new(());
+
+#[cfg(windows)]
+fn unreal_already_open(path: &str) -> Result<bool, String> {
+    use std::os::windows::process::CommandExt;
+    let script = r#"
+$ErrorActionPreference='Stop'
+$target=[IO.Path]::GetFullPath($env:SX_EXPECTED_PROJECT)
+$editors=Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe'"
+foreach($editor in $editors){
+  $line=$editor.CommandLine
+  if(!$line){exit 2}
+  if($line -match '(?:^|\s)-(game|run=|server\b)'){continue}
+  if($line -match '(?:^|\s)(?:-project=)?(?:"([^"]+\.uproject)"|([^\s"]+\.uproject))(?=\s|$)'){
+    $file=if($Matches[1]){$Matches[1]}else{$Matches[2]}
+    if([IO.Path]::GetFullPath($file) -eq $target){exit 5}
+  }
+}
+exit 0
+"#;
+    let shell = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows недоступна")?)
+        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+    let status = Command::new(shell).args(["-NoProfile","-NonInteractive","-Command",script])
+        .env("SX_EXPECTED_PROJECT",path).creation_flags(0x08000000)
+        .status().map_err(|e| format!("Проверка окна Unreal не удалась. {e}"))?;
+    match status.code() {
+        Some(0) => Ok(false),
+        Some(5) => Ok(true),
+        _ => Err("Не удалось проверить активный проект Unreal. Повторный запуск отменён.".into()),
+    }
+}
+
 /// Полное подключение редактора с диагностикой по шагам.Каждый шаг виден в ответе.
 #[tauri::command]
 pub async fn editor_connect(editor: String, project: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _launch_guard = if editor == "unreal" {
+            Some(UE_START.lock().map_err(|_| "Ошибка ожидания запуска Unreal")?)
+        } else { None };
+        if editor == "unreal" && live_plugin_state("unreal").0 > 1 {
+            return Err("Открыто несколько сессий Unreal. Проверьте проект в редакторе.".into());
+        }
         let mut steps: Vec<Value> = Vec::new();
         if let Some(live) = session_of(&editor) {
             steps.push(json!({"step":"плагин на реле","ok":true,"detail":format!("уже подключён: {live}")}));
@@ -1228,6 +1270,14 @@ pub async fn editor_connect(editor: String, project: Option<String>) -> Result<V
             if path.is_empty() || !Path::new(&path).is_file() {
                 note("проект Unreal", false, "Unreal не запускает Python без проекта. Укажи путь к .uproject.".into());
                 return Ok(json!({"connected": false, "editor": editor, "needsProject": true, "steps": steps}));
+            }
+            #[cfg(windows)]
+            if unreal_already_open(&path)? {
+                if let Some(live) = session_of(&editor) {
+                    return confirm_connection(&editor, &live, project.as_deref(), true, steps);
+                }
+                note("ожидание моста", false, "Проект уже открыт. Дождитесь загрузки или нажмите «Переподключить» на панели СТРИМ в UE.".into());
+                return Ok(json!({"connected":false,"editor":editor,"alreadyOpen":true,"steps":steps}));
             }
             note("проект Unreal", true, path.clone());
             args.insert(0, path);

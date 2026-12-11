@@ -31,3 +31,26 @@ export function unrealReadEvidence({ step, call, result, session, tasks, prompt 
   if (!dependencies.length && !pathKey(step.title + ' ' + step.note + ' ' + prompt).includes(project)) return null;
   return { operation, session: sid, project: data.project, level: data.level, actors: data.actors, engine: data.engine };
 }
+
+export function wantsUnrealSession(text) {
+  if (typeof text !== 'string' || text.length > 600) return false;
+  const request = text.replace(/ничего не меняй|ничего не изменяй/giu, '');
+  if (!/\b(?:ue_session|unreal|ue5?|ue5\.\d+)\b/iu.test(request) ||
+      /figma|blender|фигм|блендер|объясни|расскажи|как работает|не (?:вызывай|проверяй|используй)|созда|сохран|измени|удал|запуст|открой|переключ|добав|обнов|перемест|подключи|исправ|\bue_(?!session\b)\w+/iu.test(request)) return false;
+  return /\bue_session\b/iu.test(request) && /вызови|выполни|проверь|покажи|прочитай|^ue_session$/iu.test(request.trim()) ||
+    /(?:какой|какая|покажи|проверь|сколько|сообщи|назови)/iu.test(request) &&
+    /(?:открыт\p{L}*|текущ\p{L}*|активн\p{L}*)\s+(?:уров|карт|сцен)|(?:уровень|карта|сцена)\s+(?:открыт|актив)|(?:число|сколько|количество)\s+(?:актор|объект)/iu.test(request);
+}
+
+export function sessionReport(data, root) {
+  if (data?.tool !== 'ue_session' || data.write !== false || !data.level?.startsWith?.('/') ||
+      !Number.isSafeInteger(data.actors) || data.actors < 0 || !pathKey(data.project).endsWith('.uproject') ||
+      typeof data.engine !== 'string' || !data.engine) throw Error('Unreal вернул неполные сведения о сцене.');
+  const base = pathKey(root).replace(/\/+$/, '');
+  const file = pathKey(data.project);
+  if (base && file !== base && (!file.startsWith(base + '/') || file.slice(base.length + 1).includes('/')))
+    throw Error('В Unreal открыт другой проект. Проверьте выбранный проект и подключение.');
+  return ['Unreal Engine · ' + data.project.split(/[\\/]/).pop(), 'Уровень ' + data.level,
+    'Объектов в сцене — ' + data.actors, data.playing ? 'Режим Play' : 'Режим редактора',
+    typeof data.diagnostics === 'string' ? data.diagnostics : ''].filter(Boolean).join('\n');
+}

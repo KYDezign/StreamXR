@@ -1,5 +1,5 @@
 import { verifiedMentorStep } from './mentorFlow.js';
-import { unrealReadEvidence, unrealStepTool } from './unrealReadEvidence.js';
+import { unrealReadEvidence, unrealStepTool, wantsUnrealSession, sessionReport } from './unrealReadEvidence.js';
 import { invoke as sxInvoke } from '@tauri-apps/api/core';
 // SXWIRE_FIGMA_V3
 function sxHasEv(o) {
@@ -1456,6 +1456,34 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     if (preparation && !planRequired) append({ role: 'system', content: 'Порядок работы\n' + preparation });
     if (selection?.tools.length && !planRequired) append({ role: 'system', content: 'Инструменты по плану: ' + selection.tools.join(', ') });
     await log(turnId, 'analysis', { summary: preparation, editor, chosenModel: model, provider, selectedTools: selection?.tools || [] });
+    if (!approvedReceipt && !planRequired && !mentorTrial && wantsUnrealSession(clean)) {
+      const args = { editor: 'unreal', tool: 'ue_session', arguments: {} };
+      const call = { connector: 'editors', tool: 'editor_call', arguments: args };
+      const steps = [{ editor: args.editor, tool: args.tool }];
+      try {
+        const issue = batchIssue([call], toolsBy);
+        if (issue) throw Error(issue);
+        const check = await invoke('ontology_check_plan', { plan: { steps } });
+        if (!check.conforms) throw Error('Онтология отклонила чтение состояния Unreal.');
+        const { sessions, policyRevision } = await invoke('editor_plan_sessions', { steps, includeRevision: true });
+        if (!sessions?.unreal) throw Error('Нет активной сессии Unreal.');
+        plannedEditorSessions.set(call, { session: sessions.unreal, policyRevision });
+        if (takeStop()) return;
+        live.plan([callLabel(call)]);
+        await log(turnId, 'plan', { steps: [{ connector: 'editors', tool: 'editor_call', operation: 'ue_session', risk: 'read' }] });
+        const result = await runPreparedCall(call, toolsBy, true);
+        if (!result.ok) throw Error(result.text);
+        const content = sessionReport(tryJsonLoose(result.text), projectPath);
+        live.workflow('editor', 'ok', content);
+        append({ role: 'assistant', content, meta: 'СТРИМ · Unreal Engine', turnId });
+      } catch (error) {
+        const message = 'Проверка Unreal остановлена. ' + String(error?.message || error);
+        live.workflow('editor', 'fail', message);
+        await log(turnId, 'checkpoint', { status: 'blocked', summary: message });
+        append({ role: 'assistant', turnStatus: 'blocked', content: message, meta: 'СТРИМ · Unreal Engine', turnId });
+      }
+      return;
+    }
     let figmaBlocked = '';
     let verifiedEditor = null;
     const figmaNeededForPlan = preflightFigma && preplanResearch && !approvedReceipt;
