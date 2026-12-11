@@ -77,7 +77,7 @@ export async function runQueue({snapshot,execute,active,continuous,onStage,onRes
       }
     } catch(e){
       const reason=String(e.message||e).slice(0,180);
-      if(continuous && !db.execution?.current && active() && /лимит шагов|Клиент не ответил за 3 минуты/.test(reason)){
+      if(continuous && !db.execution?.current && active() && /лимит шагов|Клиент не ответил за|Qwen завершился без ответа/.test(reason)){
         waiting.push(...ids);
         reports.push(ids.join(', ')+' · '+reason);
         await onResult({ids,states:ids.map(()=> 'unconfirmed'),summary:reason});

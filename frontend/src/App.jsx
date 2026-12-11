@@ -3120,6 +3120,8 @@ function StreamApp({ archive }) {
         regions:difference.byRegion.map(({region,changed,pixels})=>({region,changed,pixels})),missingCount:missing.length,missingExamples:missing.slice(0,3),
         reference:reference.file,candidate};
     })();
+    if(external && tool==='figma_status')return invoke('figma_bridge_status',{expectedFile:null});
+    if(external && tool==='figma_update')tool='figma_link_approved';
     if(external && tool==='files.fs_read'){
       const root=project?.path?.replaceAll('\\','/').replace(/\/$/,'');
       const file=String(args.path||'').replaceAll('\\','/');
@@ -3137,11 +3139,12 @@ function StreamApp({ archive }) {
 
     }
     if(external && (tool==='shell.shell_run'||tool==='shell_run')){
-      if(args?.command!=='python -V'||Object.keys(args).length!==1||project?.name!=='StreamXR')
-        throw Error('Для проверки окружения доступна только команда python -V в проекте StreamXR.');
-      return invoke('shell_run',{command:'python -V'}).then(output=>{
+      const allowed=['python -V','git status','git status --short','git status --short --branch','git status --porcelain','git rev-parse HEAD','git rev-parse --abbrev-ref HEAD'];
+      if(!allowed.includes(args?.command)||Object.keys(args).length!==1||project?.name!=='StreamXR')
+        throw Error('Разрешены python -V, git status --short --branch и git rev-parse HEAD в StreamXR.');
+      return invoke('shell_run',{command:args.command}).then(output=>{
         if(!output.startsWith('[код 0]\n')) throw Error(output.slice(0,180));
-        return {command:'python -V',output:output.slice(8)};
+        return {command:args.command,output:output.slice(8)};
       });
     }
     if(external) tool=({'ui.inspect':'inspect','backlog.list_tasks':'list_tasks','backlog.read_queue':'read_queue'})[tool]||tool;
@@ -3605,12 +3608,12 @@ function StreamApp({ archive }) {
             client,model,taskId:id,projectId:project.id,session:chatKey,ids:step.ids,states:step.states,
             eventId:crypto.randomUUID(),t:Date.now()}});
         },
-        onStage:ids=>update({stage:(continuous?'До завершения · ':'В работе · ')+ids.join(', '),expires:Date.now()+210000}),
+        onStage:ids=>update({stage:(continuous?'До завершения · ':'В работе · ')+ids.join(', '),expires:Date.now()+510000}),
         execute:async(queue,db)=>{
           const requestId=crypto.randomUUID(), observed={key:chatKey};
           if(queue.action==='read_session')pendingReads.current.set(requestId,observed);
           let response;
-          try { response=await ask({...queue,requestId}); }
+          try { response=await ask({...queue,requestId,projectId:String(project.id),recent:progress.slice(-4).map(s=>({ids:s.ids,states:s.states,summary:s.summary.slice(0,300)}))}); }
           finally {pendingReads.current.delete(requestId);}
           if(!active())return '';
           if(!observed.content)return response;

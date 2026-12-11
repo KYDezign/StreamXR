@@ -1982,7 +1982,7 @@ async fn shell_run(command: String) -> Result<String, String> {
     let allowed = SHELL_ALLOW
         .iter()
         .any(|p| cmd == *p || cmd.starts_with(&format!("{p} ")));
-    if !allowed && cmd != "python scripts/stream_release.py verify" {
+    if !allowed && !matches!(cmd.as_str(),"git rev-parse HEAD" | "git rev-parse --abbrev-ref HEAD") && cmd != "python scripts/stream_release.py verify" {
         return Err(format!("Команда не в белом списке: {cmd}"));
     }
     // B42: релиз собирается долго, поэтому запускается отдельным процессом.
