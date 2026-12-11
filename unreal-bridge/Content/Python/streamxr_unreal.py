@@ -11,12 +11,12 @@ import unreal
 if "disconnect" in globals():
     disconnect()
 
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 EDITOR = "unreal"
 STATE = {"session": None, "handle": None, "count": 0, "last": "", "next_poll": 0.0, "shutdown": None,
          "link_ok": False, "last_ok": None, "current": "", "menu": False, "menu_attempted": False}
 
-EAL = unreal.EditorActorSubsystem()
+EAL = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 EAS = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 LES = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 ARS = unreal.AssetRegistryHelpers.get_asset_registry()
@@ -114,6 +114,15 @@ def t_tree(a):
         rows.append({"label": actor.get_actor_label(), "class": actor.get_class().get_name(),
                      "folder": str(actor.get_folder_path()),
                      "hidden": actor.is_temporarily_hidden_in_editor()})
+        if a.get("geometry") is True:
+            center, extent = actor.get_actor_bounds(False)
+            component = actor.get_component_by_class(unreal.StaticMeshComponent)
+            mesh = component.static_mesh if component else None
+            def xyz(v):
+                return [v.x, v.y, v.z]
+            rows[-1].update(tags=[str(t) for t in actor.tags], center=xyz(center),
+                            extent=xyz(extent), location=xyz(actor.get_actor_location()),
+                            scale=xyz(actor.get_actor_scale3d()), mesh=mesh.get_name() if mesh else None)
     return {"actors": rows, "total": len(rows)}
 
 
@@ -264,7 +273,8 @@ def t_level(a):
         LES.new_level(a["path"])
         return {"created": a["path"]}
     if action == "load":
-        LES.load_level(a["path"])
+        if not LES.load_level(a["path"]):
+            raise RuntimeError("Level load failed: " + a["path"])
         return {"loaded": a["path"]}
     world = LES.get_current_level()
     return {"level": world.get_name() if world else None,
@@ -337,11 +347,13 @@ def t_telemetry(a):
 
 
 def t_pie(a):
-    if a.get("action", "start") == "start":
+    if a.get("action") not in ("start", "stop"):
+        raise ValueError("Нужен action start или stop")
+    if a["action"] == "start":
         LES.editor_play_simulate() if a.get("simulate") else LES.editor_play_in_viewport()
-        return {"pie": "started"}
+        return {"pie": "start_requested"}
     LES.editor_end_play()
-    return {"pie": "stopped"}
+    return {"pie": "stop_requested"}
 
 
 def t_select(a):
@@ -350,7 +362,129 @@ def t_select(a):
     return {"selected": [x.get_actor_label() for x in EAL.get_selected_level_actors()]}
 
 
+# Locations describe the stock editor layout. They are not screen coordinates.
+GUIDE = {
+    "scene": ("Level Editor > Outliner / Details", "ue_tree ue_actor_info ue_select ue_spawn ue_update ue_delete", "Сверить проект, уровень, компонент и трансформацию до и после действия."),
+    "content": ("Content Drawer > Content Browser", "ue_asset_list ue_asset_import ue_dependencies", "Проверить пакет, класс и ссылки после повторного открытия."),
+    "blueprint": ("Blueprint Editor > Components / My Blueprint / Event Graph", "ue_blueprint ue_dependencies", "Сверить родителя и сгенерированный класс. Для изменения графа нужен отдельный инструмент."),
+    "umg": ("Content Browser > Add > User Interface > Widget Blueprint > Designer / Hierarchy / Graph", "ue_blueprint ue_create_widget ue_dependencies ue_play_state", "Проверить родителя, композицию и ввод в Play. Класс виджета не подтверждает его видимость."),
+    "levels": ("Window > Levels / World Settings", "ue_session ue_level ue_tree", "Сравнить группы после холодного открытия карты. Для World Partition проверить загруженные ячейки."),
+    "materials": ("Content Browser > Material Editor / Static Mesh Editor", "ue_material ue_mesh_info ue_dependencies", "Сверить слоты, зависимости и вид материала в сцене."),
+    "lighting": ("Place Actors > Lights / Build", "ue_lighting ue_actor_info", "Проверить источник света и предупреждения сборки."),
+    "cinematics": ("Cinematics > Sequencer / Movie Render Queue", "ue_sequence ue_render", "Проверить дорожки и полученные кадры отдельно."),
+    "play": ("Level Editor > Play / Simulate / Stop", "ue_play_state ue_pie ue_telemetry", "После запроса запуска дождаться игрового мира. Останавливать только свой прогон."),
+    "xr": ("Edit > Plugins > OpenXR / Blueprint > Components", "ue_api ue_play_state", "Проверить WidgetComponent, WidgetInteractionComponent и ввод на устройстве. Наличие класса не доказывает работу гарнитуры."),
+    "bridge": ("Tools > СТРИМ · состояние", "ue_session ue_guide ue_api", "Сопоставить версию моста и активный проект с поручением."),
+}
+
+
+def t_guide(a):
+    query = str(a.get("query", "")).strip().casefold()
+    items = []
+    for topic, (location, names, check) in GUIDE.items():
+        if query and query not in " ".join((topic, location, names, check)).casefold():
+            continue
+        items.append({"topic": topic, "location": location, "check": check,
+                      "tools": [{"id": name, "write": name in WRITE_TOOLS}
+                                for name in names.split() if name in TOOLS]})
+    return {"version": VERSION, "engine": unreal.SystemLibrary.get_engine_version(),
+            "topics": items, "layout": "default", "authorization": "StreamXR"}
+
+
+def t_api(a):
+    # Only inspect exported classes. Never evaluate an expression or invoke a method.
+    name = str(a.get("class", ""))
+    query = str(a.get("query", "")).casefold()
+    offset = max(0, int(a.get("offset", 0)))
+    if not name:
+        keys = sorted(k for k, v in vars(unreal).items()
+                      if not k.startswith("_") and query in k.casefold() and isinstance(v, type))
+        return {"classes": keys[offset:offset+40], "total": len(keys), "offset": offset}
+    cls = vars(unreal).get(name)
+    if name.startswith("_") or not isinstance(cls, type):
+        raise ValueError("Класс не экспортирован в Python редактора")
+    members = {}
+    for base in cls.__mro__:
+        for key, value in vars(base).items():
+            if not key.startswith("_") and query in key.casefold() and key not in members:
+                members[key] = {"name": key, "owner": base.__name__, "doc": (value.__doc__ or "")[:400]}
+    return {"class": name, "total": len(members), "offset": offset,
+            "members": [members[k] for k in sorted(members)[offset:offset+20]], "executable": False}
+
+
+def project_asset(a):
+    path = str(a.get("path", ""))
+    if not path.startswith("/Game/") or not all(s and s.isidentifier() for s in path[1:].split("/")):
+        raise ValueError("Нужен путь пакета /Game/... без расширения")
+    data = ARS.get_assets_by_package_name(path)
+    asset = next((obj for obj in data or [] if str(obj.asset_name) == path.rsplit("/", 1)[1]), None)
+    if not asset:
+        raise ValueError("Пакет отсутствует в реестре или ещё не проиндексирован")
+    return path, asset
+
+
+def t_dependencies(a):
+    path, _ = project_asset(a)
+    options = unreal.AssetRegistryDependencyOptions(include_hard_package_references=True,
+                                                    include_soft_package_references=True)
+    refs = sorted(str(v) for v in ARS.get_dependencies(path, options) or [])
+    incoming = sorted(str(v) for v in ARS.get_referencers(path, options) or [])
+    offset = max(0, int(a.get("offset", 0)))
+    page = refs[offset:offset+100]
+    return {"path": path, "dependencies": page, "referencers": incoming[offset:offset+100],
+            "offset": offset, "direct": True, "counts": [len(refs), len(incoming)],
+            "unresolvedOnPage": [v for v in page if v.startswith("/Game/") and not ARS.get_assets_by_package_name(v)]}
+
+
+def t_blueprint(a):
+    path, obj = project_asset(a)
+    kind = str(obj.asset_class_path.asset_name)
+    if not kind.endswith("Blueprint"):
+        raise ValueError("Пакет не является Blueprint")
+    return {"path": path, "type": kind, "widget": kind == "WidgetBlueprint",
+            "parent": obj.get_tag_value("ParentClass"), "generated": obj.get_tag_value("GeneratedClass"),
+            "nativeParent": obj.get_tag_value("NativeParentClass")}
+
+
+def t_create_widget(a):
+    path = str(a.get("path", ""))
+    parts = path.split("/")
+    if (not path.startswith("/Game/") or len(parts) < 4 or not parts[-1].startswith("WBP_")
+            or not all(p.isascii() and p.isidentifier() for p in parts[1:])):
+        raise ValueError("Укажите новый пакет /Game/Folder/WBP_Name")
+    if EAS.does_asset_exist(path) or ARS.get_assets_by_package_name(path):
+        raise ValueError("Пакет уже существует. Перезапись запрещена")
+    parent = unreal.UserWidget.static_class()
+    if a.get("parent"):
+        base, data = project_asset({"path": a["parent"]})
+        if str(data.asset_class_path.asset_name) != "WidgetBlueprint":
+            raise ValueError("Родитель должен быть Widget Blueprint")
+        parent = unreal.EditorAssetLibrary.load_blueprint_class(base)
+        if not parent:
+            raise ValueError("Не удалось загрузить класс родителя")
+    factory = unreal.WidgetBlueprintFactory()
+    factory.set_editor_property("parent_class", parent)
+    folder, name = path.rsplit("/", 1)
+    bp = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.WidgetBlueprint, factory)
+    if not bp:
+        raise ValueError("UE не создал Widget Blueprint")
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    if not EAS.save_loaded_asset(bp, only_if_is_dirty=False):
+        raise ValueError("Виджет создан в памяти, сохранение не подтверждено")
+    result = t_blueprint({"path": path})
+    if parent.get_path_name() not in str(result["parent"]) or not result["generated"]:
+        raise ValueError("Пакет записан. Требуется проверка родительского класса")
+    return result
+
+
+def t_play_state(a):
+    worlds = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
+    return {"playing": bool(worlds), "world": worlds.get_path_name() if worlds else None}
+
+
 TOOLS = {
+    "ue_create_widget": t_create_widget, "ue_guide": t_guide, "ue_api": t_api, "ue_dependencies": t_dependencies,
+    "ue_blueprint": t_blueprint, "ue_play_state": t_play_state,
     "ue_session": t_session, "ue_tree": t_tree, "ue_actor_info": t_actor_info,
     "ue_spawn": t_spawn, "ue_update": t_update, "ue_delete": t_delete,
     "ue_asset_list": t_asset_list, "ue_asset_import": t_asset_import,
@@ -358,7 +492,7 @@ TOOLS = {
     "ue_sequence": t_sequence, "ue_render": t_render, "ue_lighting": t_lighting,
     "ue_telemetry": t_telemetry, "ue_pie": t_pie, "ue_select": t_select,
 }
-WRITE_TOOLS = {"ue_spawn", "ue_update", "ue_delete", "ue_asset_import", "ue_material",
+WRITE_TOOLS = {"ue_create_widget", "ue_spawn", "ue_update", "ue_delete", "ue_asset_import", "ue_material",
                "ue_level", "ue_sequence", "ue_render", "ue_lighting", "ue_pie", "ue_select"}
 
 
@@ -484,4 +618,6 @@ def disconnect():
             pass
 
 
-start_autoconnect()
+# Standalone -game has Python but no editor world or editor relay session.
+if unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem) is not None:
+    start_autoconnect()

@@ -443,6 +443,26 @@ def t_apply(a):
 
 def t_stats(a):
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if a.get("topology") is True:
+        import bmesh
+        import math
+        report = {}
+        for obj in meshes:
+            bm = bmesh.new()
+            try:
+                bm.from_mesh(obj.data)
+                report[obj.name] = {
+                    "vertices": len(bm.verts), "faces": len(bm.faces),
+                    "nonManifold": sum(not e.is_manifold for e in bm.edges),
+                    "flippedEdges": sum(e.is_manifold and not e.is_contiguous for e in bm.edges),
+                    "zeroArea": sum(f.calc_area() < 1e-9 for f in bm.faces),
+                    "shortEdges": sum(e.calc_length() < 1e-6 for e in bm.edges),
+                    "invalidCoordinates": sum(not all(map(math.isfinite, v.co)) for v in bm.verts),
+                    "nonUniform": max(obj.scale) - min(obj.scale) > 1e-6,
+                }
+            finally:
+                bm.free()
+        return {"topology": report, "meshes": len(meshes)}
     return {
         "objects": len(bpy.context.scene.objects),
         "meshes": len(meshes),

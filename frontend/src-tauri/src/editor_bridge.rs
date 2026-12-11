@@ -37,8 +37,8 @@ pub fn known_editors() -> Vec<Value> {
        "write_tools":["blender_create","blender_update","blender_delete","blender_material","blender_modifier","blender_animation","blender_render","blender_export","blender_collection","blender_shade","blender_apply","blender_select"]},
       {"id":"unreal","name":"Unreal Engine","exe_names":["UnrealEditor.exe"],"exe_rel":["Engine/Binaries/Win64/UnrealEditor.exe"],"launch":["-ExecutePythonScript={bridge}"],"bridge":"unreal-bridge/init_unreal.py","port":8768,
        "download":"https://www.unrealengine.com/download","vendor":"Epic Games",
-       "tools":["ue_session","ue_tree","ue_actor_info","ue_spawn","ue_update","ue_delete","ue_asset_list","ue_asset_import","ue_material","ue_mesh_info","ue_level","ue_sequence","ue_render","ue_lighting","ue_telemetry","ue_pie","ue_select"],
-       "write_tools":["ue_spawn","ue_update","ue_delete","ue_asset_import","ue_material","ue_level","ue_sequence","ue_render","ue_lighting","ue_pie","ue_select"]}
+       "tools":["ue_create_widget","ue_guide","ue_api","ue_blueprint","ue_dependencies","ue_play_state","ue_session","ue_tree","ue_actor_info","ue_spawn","ue_update","ue_delete","ue_asset_list","ue_asset_import","ue_material","ue_mesh_info","ue_level","ue_sequence","ue_render","ue_lighting","ue_telemetry","ue_pie","ue_select"],
+       "write_tools":["ue_create_widget","ue_spawn","ue_update","ue_delete","ue_asset_import","ue_material","ue_level","ue_sequence","ue_render","ue_lighting","ue_pie","ue_select"]}
     ]"#).expect("конфигурация плагинов повреждена");
     if let Some(path) = registry_file() {
         if let Ok(raw) = std::fs::read_to_string(&path) {
@@ -1440,7 +1440,7 @@ pub fn editor_tool_specs() -> Vec<Value> {
         ),
         tool(
             "editor_call",
-            "Исполнение в сцене подключённого редактора. Blender: blender_session, blender_tree, blender_create, blender_material, blender_update, blender_delete, blender_render, blender_export. Unreal: ue_session, ue_tree, ue_spawn, ue_update. Аргументы передаются объектом в поле arguments.",
+            "Исполнение в сцене подключённого редактора. Blender: blender_session, blender_tree, blender_create, blender_material, blender_update, blender_delete, blender_render, blender_export. Unreal: ue_session, ue_guide(query), ue_api(class,query), ue_blueprint(path), ue_create_widget(path,parent) создаёт новый WBP без перезаписи, ue_dependencies(path), ue_play_state, ue_tree, ue_spawn, ue_update. Сверяй возможности с подключённым мостом. Для Blueprint и UMG указывай путь пакета /Game/... без расширения. Проверяй результат Play отдельным ue_play_state. Аргументы передаются объектом в поле arguments.",
             json!({
                 "editor": {"type": "string", "enum": ["blender", "unreal"]},
                 "tool": {"type": "string"},
