@@ -25,6 +25,20 @@ class UnrealResultTest(unittest.TestCase):
         self.assertEqual([(r["session"], r["id"], r["ok"]) for r in results],
                          [("practice-session", "read", True), ("practice-session", "bad", False)])
         self.assertEqual(results[0]["data"]["level"], "/Game/Example")
+        events = self.unreal.StreamXRActivity.publish.call_args_list
+        self.assertEqual([c.args[:2] for c in events], [
+            ("heartbeat", ""), ("start", "ue_session"), ("ok", "ue_session"),
+            ("start", "missing"), ("error", "missing")])
+
+    def test_play_session_does_not_call_editor_only_actor_api(self):
+        ue = self.unreal
+        ue.get_editor_subsystem.return_value.get_game_world.return_value.get_path_name.return_value = "/Game/PIE.Map"
+        ue.GameplayStatics.get_all_actors_of_class.return_value = [1, 2]
+        result = self.bridge.t_session({})
+        self.assertEqual(result["actors"], 2)
+        self.assertTrue(result["playing"])
+        self.bridge.EAL.get_all_level_actors.assert_not_called()
+        self.bridge.EAL.get_selected_level_actors.assert_not_called()
 
     def test_connect_is_idempotent_and_disconnect_removes_both_callbacks(self):
         bridge = self.bridge

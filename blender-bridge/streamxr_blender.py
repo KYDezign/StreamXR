@@ -454,6 +454,11 @@ def t_stats(a):
                 report[obj.name] = {
                     "vertices": len(bm.verts), "faces": len(bm.faces),
                     "nonManifold": sum(not e.is_manifold for e in bm.edges),
+                    "boundary": sum(e.is_boundary for e in bm.edges),
+                    "wire": sum(e.is_wire for e in bm.edges),
+                    "junction": sum(len(e.link_faces) > 2 for e in bm.edges),
+                    "looseVertices": sum(not v.link_edges for v in bm.verts),
+                    "nonManifoldVertices": sum(not v.is_manifold for v in bm.verts),
                     "flippedEdges": sum(e.is_manifold and not e.is_contiguous for e in bm.edges),
                     "zeroArea": sum(f.calc_area() < 1e-9 for f in bm.faces),
                     "shortEdges": sum(e.calc_length() < 1e-6 for e in bm.edges),

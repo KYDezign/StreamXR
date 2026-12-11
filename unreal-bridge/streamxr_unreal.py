@@ -98,13 +98,16 @@ def rot(value):
 
 
 def t_session(a):
-    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    subsystem = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    play = subsystem.get_game_world()
+    world = play or subsystem.get_editor_world()
     return {
+        "playing": bool(play),
         "project": unreal.Paths.convert_relative_path_to_full(unreal.Paths.get_project_file_path()),
         "engine": unreal.SystemLibrary.get_engine_version(),
         "level": world.get_path_name().split(".")[0] if world else None,
-        "actors": len(EAL.get_all_level_actors()),
-        "selected": len(EAL.get_selected_level_actors()),
+        "actors": len(unreal.GameplayStatics.get_all_actors_of_class(play, unreal.Actor)) if play else len(EAL.get_all_level_actors()),
+        "selected": None if play else len(EAL.get_selected_level_actors()),
     }
 
 
@@ -132,7 +135,11 @@ def t_actor_info(a):
     rotation = actor.get_actor_rotation()
     scale = actor.get_actor_scale3d()
     comps = actor.get_components_by_class(unreal.ActorComponent)
+    if a.get("required_tag") and a["required_tag"] not in map(str, actor.tags):
+        raise ValueError("Unexpected actor tag")
     return {
+        "meshes": [{"name": c.get_name(), "visible": bool(c.get_editor_property("visible"))}
+                   for c in actor.get_components_by_class(unreal.MeshComponent)],
         "label": actor.get_actor_label(), "class": actor.get_class().get_name(),
         "location": [loc.x, loc.y, loc.z],
         "rotation": [rotation.roll, rotation.pitch, rotation.yaw],
@@ -180,6 +187,17 @@ def t_spawn(a):
 
 def t_update(a):
     actor = actor_by_label(a["label"])
+    if a.get("required_tag") and a["required_tag"] not in map(str, actor.tags):
+        raise ValueError("Unexpected actor tag")
+    if "mesh_visible" in a:
+        components = actor.get_components_by_class(unreal.MeshComponent)
+        if not components or type(a["mesh_visible"]) is not bool:
+            raise ValueError("Expected mesh components and boolean visibility")
+        with unreal.ScopedEditorTransaction("StreamXR mesh visibility"):
+            actor.modify()
+            for component in components:
+                component.modify()
+                component.set_editor_property("visible", a["mesh_visible"])
     if "location" in a:
         actor.set_actor_location(vec(a["location"]), False, False)
     if "rotation" in a:
@@ -226,15 +244,29 @@ def t_material(a):
     path = a.get("path", "/Game/StreamXR")
     name = a["name"]
     full = path + "/" + name
-    mat = EAS.load_asset(full)
+    if a.get("create_only") and EAS.does_asset_exist(full):
+        raise ValueError("Material already exists: " + full)
+    mat = EAS.load_asset(full) if EAS.does_asset_exist(full) else None
     if mat is None:
         mat = tools.create_asset(name, path, unreal.Material, unreal.MaterialFactoryNew())
     mel = unreal.MaterialEditingLibrary
     if "base_color" in a:
-        expr = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -400, 0)
         c = a["base_color"]
-        expr.set_editor_property("constant", unreal.LinearColor(c[0], c[1], c[2], 1.0))
+        value = unreal.LinearColor(c[0], c[1], c[2], 1.0)
+        if a.get("tint_parameter"):
+            expr = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -400, 0)
+            expr.set_editor_property("parameter_name", str(a["tint_parameter"]))
+            expr.set_editor_property("default_value", value)
+            mat.set_editor_property("used_with_instanced_static_meshes", True)
+        else:
+            expr = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -400, 0)
+            expr.set_editor_property("constant", value)
         mel.connect_material_property(expr, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        if a.get("ambient_tint"):
+            glow = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -400, 440)
+            glow.set_editor_property("parameter_name", "AmbientTint")
+            glow.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 1))
+            mel.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     for key, prop in (("metallic", unreal.MaterialProperty.MP_METALLIC),
                       ("roughness", unreal.MaterialProperty.MP_ROUGHNESS),
                       ("specular", unreal.MaterialProperty.MP_SPECULAR)):
@@ -244,7 +276,8 @@ def t_material(a):
             expr.set_editor_property("default_value", float(a[key]))
             mel.connect_material_property(expr, "", prop)
     mel.recompile_material(mat)
-    EAS.save_asset(full)
+    if not EAS.save_asset(full, only_if_is_dirty=False):
+        raise RuntimeError("Material save failed: " + full)
     if "apply_to" in a:
         actor = actor_by_label(a["apply_to"])
         for comp in actor.get_components_by_class(unreal.MeshComponent):
@@ -267,8 +300,7 @@ def t_mesh_info(a):
 def t_level(a):
     action = a.get("action", "info")
     if action == "save":
-        LES.save_current_level()
-        return {"saved": True}
+        return {"saved": bool(LES.save_current_level())}
     if action == "new":
         LES.new_level(a["path"])
         return {"created": a["path"]}
@@ -528,6 +560,20 @@ def register_status_menu():
     menus.refresh_all_widgets()
 
 
+def monitor(state, tool="", milliseconds=0):
+    # Never send arguments, asset paths, credentials or exception text to Slate.
+    try:
+        panel = getattr(unreal, "StreamXRActivity", None)
+        if panel is not None:
+            panel.publish(state, str(tool), int(milliseconds))
+            if state in ("ok", "error"):
+                unreal.log("StreamXR Monitor " + state + " " + str(tool))
+    except Exception as exc:
+        if not STATE.get("monitor_warned"):
+            STATE["monitor_warned"] = True
+            unreal.log_warning("StreamXR Monitor: " + type(exc).__name__)
+
+
 def tick(delta):
     now = time.monotonic()
     if now < STATE["next_poll"]:
@@ -547,10 +593,13 @@ def tick(delta):
         post("/heartbeat", {"session": STATE["session"], "editor": EDITOR, "busy": False})
         batch = get("/poll?session=" + STATE["session"])
         STATE["link_ok"] = True
+        monitor("heartbeat")
         for command in batch.get("commands") or []:
             tool = command.get("tool")
             visible = not str(command.get("id", "")).startswith("harvest-")
             STATE["current"] = str(tool) if visible else ""
+            if visible:
+                monitor("start", tool)
             started = time.time()
             try:
                 if tool not in TOOLS:
@@ -562,6 +611,8 @@ def tick(delta):
             except Exception as exc:
                 result = {"ok": False, "error": str(exc)[:400]}
             result.update(session=STATE["session"], id=command["id"], ms=int((time.time()-started)*1000))
+            if visible:
+                monitor("ok" if result["ok"] else "error", tool, result["ms"])
             post("/result", result)
             STATE["count"] += 1
             if visible:
@@ -572,6 +623,7 @@ def tick(delta):
             STATE["session"] = None
         STATE["next_poll"] = now + 3.0
         STATE.update(link_ok=False, current="")
+        monitor("offline")
 
 
 def start_autoconnect():
@@ -584,12 +636,14 @@ def start_autoconnect():
 def connect():
     start_autoconnect()
     if not STATE["session"]:
+        started = time.perf_counter()
         info = t_session({})
         reply = post("/hello", {"editor": EDITOR, "version": VERSION,
                                 "project": info["project"], "tools": sorted(TOOLS)})
         if not reply.get("session"):
             raise ConnectionError("СТРИМ не вернул идентификатор сессии")
         STATE.update(session=reply["session"], last="", last_ok=None, link_ok=True)
+        monitor("ok", "ue_session · " + str(info.get("actors", 0)) + " объектов", (time.perf_counter()-started)*1000)
         unreal.log("StreamXR Bridge connected: " + info["project"])
     return STATE["session"]
 
@@ -600,6 +654,7 @@ def _on_shutdown():
 
 
 def disconnect():
+    monitor("offline")
     if STATE["menu"]:
         menus = unreal.ToolMenus.get()
         menus.remove_entry(MENU_PATH, MENU_SECTION, MENU_ENTRY)
