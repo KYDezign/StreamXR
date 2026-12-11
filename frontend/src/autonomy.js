@@ -51,7 +51,19 @@ export function iterLimitFor() {
 
 // ---------- стоп ----------
 let stopFlag = false;
-export function requestStop() { stopFlag = true; }
+const localTurns=new Set();
+export async function invokeTurn(command,options){
+  if(command!=='sx_ollama_chat')return invoke(command,options);
+  if(stopFlag)throw Error('Поручение остановлено пользователем.');
+  const id=crypto.randomUUID();
+  localTurns.add(id);
+  try {return await invoke('sx_local_turn',{...options,id});}
+  finally {localTurns.delete(id);}
+}
+export function requestStop() {
+  stopFlag = true;
+  for(const id of localTurns)void invoke('sx_cancel_chat',{id}).catch(console.warn);
+}
 export function clearStop() { stopFlag = false; }
 export function takeStop() { const v = stopFlag; stopFlag = false; return v; }
 

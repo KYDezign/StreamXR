@@ -1296,6 +1296,8 @@ export const STREAM_INTERFACE_TOOLS = [
       body: interfaceString(24000), triggers: interfaceStrings, enabled: interfaceBoolean }, ['id', 'expected_revision']),
   interfaceTool('editor_operation', 'Вызов плагина через правила рабочего профиля MCP.', 'write',
     {projectId:interfaceString(128),editor:{type:'string',enum:['blender','unreal']},tool:interfaceString(100),arguments:{type:'object'},reference:interfaceString(36)},['projectId','editor','tool','reference']),
+  interfaceTool('chat_notice','Текстовое сообщение подключённого клиента в активный чат без вызова модели.', 'write',
+    {id:interfaceString(36),client:interfaceString(160),projectId:interfaceString(128),session:interfaceString(256),text:interfaceString(4000),started:{type:'number'}},['id','client','projectId','session','text','started']),
   interfaceTool('chat_exchange', 'Вопрос или ответ внешнего клиента в выбранном чате MCP.', 'write',
     {id:interfaceString(36),client:interfaceString(160),model:interfaceString(120),reply:interfaceString(16000)},['id','client','model']),
   interfaceTool('mentor_history', 'Читать сводку недавних проверок советов наставников без текстов и данных проекта.', 'read', {}),

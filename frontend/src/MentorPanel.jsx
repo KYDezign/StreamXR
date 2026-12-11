@@ -1,3 +1,4 @@
+import {qwenRequest} from './cloudActivity';
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { sanitizeRequest } from './pipeline';
@@ -70,7 +71,7 @@ export default function MentorPanel({ providerLabel, model, providers, qwenBase,
       const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: request.question }];
       let reply;
       if (selected.id === 'qwen') {
-        const response = await fetch(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
+        const response = await qwenRequest(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + qwenKey },
           body: JSON.stringify({ model: modelId, messages, stream: false, max_tokens: 600 }),
           signal: AbortSignal.timeout(90000),

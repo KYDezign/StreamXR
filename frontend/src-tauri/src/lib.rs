@@ -288,12 +288,17 @@ fn gigachat_messages(messages: &[ChatMessage]) -> Vec<ChatMessage> {
 }
 
 #[tauri::command]
-async fn gigachat_chat(
+async fn gigachat_chat(app: tauri::AppHandle,
     messages: Vec<ChatMessage>,
     model: Option<String>,
     max_tokens: Option<u32>,
     cache: State<'_, TokenCache>,
 ) -> Result<ChatReply, String> {
+    let task = uuid::Uuid::new_v4().to_string();
+    let started_at = std::time::Instant::now();
+    let requested = (model.as_deref().unwrap_or(DEFAULT_MODEL)).to_owned();
+    crate::api_event(&app, &task, "gigachat", &requested, "start", 0)?;
+    let result: Result<ChatReply, String> = async {
     let creds = load_credentials()?;
     let client = build_client(&creds)?;
     let model = model.unwrap_or_else(|| DEFAULT_MODEL.to_string());
@@ -332,6 +337,13 @@ async fn gigachat_chat(
     }
 
     Err("Не удалось выполнить запрос к GigaChat.".into())
+    }.await;
+    let (phase, reported): (&str, &str) = match &result {
+        Ok(reply) => (if !reply.text.trim().is_empty() { "reply" } else { "empty" }, &reply.model),
+        Err(_) => ("error", &requested),
+    };
+    crate::api_event(&app, &task, "gigachat", reported, phase, started_at.elapsed().as_millis() as u64)?;
+    result
 }
 
 // ---------- RouterAPI (OpenAI-совместимый: https://routerapi.ru/api/v1) ----------
@@ -799,6 +811,34 @@ pub fn attach_images(msgs: &mut [serde_json::Value], images: &[String]) {
     }
 }
 #[tauri::command]
+fn sx_cancel_chat(id: String) {
+    if let Ok(calls) = CHAT_CANCEL.lock() {
+        if let Some((_, stop)) = calls.iter().find(|(key,_)| key==&id) {
+            stop.store(true,std::sync::atomic::Ordering::Release);
+        }
+    }
+}
+
+static CHAT_CANCEL: std::sync::Mutex<Vec<(String,std::sync::Arc<std::sync::atomic::AtomicBool>)>> = std::sync::Mutex::new(Vec::new());
+
+#[tauri::command]
+async fn sx_local_turn(id:String, messages:Vec<ChatMessage>, model:String, max_tokens:Option<u32>, format:Option<Value>, images:Option<Vec<String>>) -> Result<ChatReply,String> {
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let mut calls=CHAT_CANCEL.lock().map_err(|e|e.to_string())?;
+        if calls.iter().any(|(key,_)|key==&id){return Err("Запрос уже выполняется".into());}
+        calls.push((id.clone(),stop.clone()));
+    }
+    let mut work=Box::pin(sx_ollama_chat(messages,model,max_tokens,format,images));
+    let result=loop {
+        if stop.load(std::sync::atomic::Ordering::Acquire){break Err("Поручение остановлено пользователем.".into());}
+        if let Ok(reply)=tokio::time::timeout(std::time::Duration::from_millis(100),work.as_mut()).await {break reply;}
+    };
+    if let Ok(mut calls)=CHAT_CANCEL.lock(){calls.retain(|(key,_)|key!=&id);}
+    result
+}
+
+#[tauri::command]
 async fn sx_ollama_chat(
     messages: Vec<ChatMessage>,
     model: String,
@@ -898,7 +938,12 @@ async fn sx_ollama_chat(
 }
 
 #[tauri::command]
-async fn router_chat(messages: Vec<ChatMessage>, model: String) -> Result<ChatReply, String> {
+async fn router_chat(app: tauri::AppHandle, messages: Vec<ChatMessage>, model: String) -> Result<ChatReply, String> {
+    let task = uuid::Uuid::new_v4().to_string();
+    let started_at = std::time::Instant::now();
+    let requested = (&model).to_owned();
+    crate::api_event(&app, &task, "router", &requested, "start", 0)?;
+    let result: Result<ChatReply, String> = async {
     let model = model.trim().to_string();
     if model.is_empty() {
         return Err("Не выбрана модель RouterAPI.".into());
@@ -921,6 +966,13 @@ async fn router_chat(messages: Vec<ChatMessage>, model: String) -> Result<ChatRe
     }
     let v: Value = serde_json::from_str(&body).map_err(|e| format!("Неверный ответ: {e}"))?;
     Ok(parse_reply(&v, &model))
+    }.await;
+    let (phase, reported): (&str, &str) = match &result {
+        Ok(reply) => (if !reply.text.trim().is_empty() { "reply" } else { "empty" }, &reply.model),
+        Err(_) => ("error", &requested),
+    };
+    crate::api_event(&app, &task, "router", reported, phase, started_at.elapsed().as_millis() as u64)?;
+    result
 }
 
 #[tauri::command]
@@ -983,7 +1035,12 @@ async fn chad_response(response: reqwest::Response) -> Result<Value, String> {
 }
 
 #[tauri::command]
-async fn chad_chat(messages: Vec<ChatMessage>, model: String, max_tokens: Option<u32>) -> Result<ChatReply, String> {
+async fn chad_chat(app: tauri::AppHandle, messages: Vec<ChatMessage>, model: String, max_tokens: Option<u32>) -> Result<ChatReply, String> {
+    let task = uuid::Uuid::new_v4().to_string();
+    let started_at = std::time::Instant::now();
+    let requested = (&model).to_owned();
+    crate::api_event(&app, &task, "chad", &requested, "start", 0)?;
+    let result: Result<ChatReply, String> = async {
     let model = model.trim();
     if model.is_empty() { return Err("Не выбрана модель ChadGPT.".into()); }
     let mut body = json!({ "model": model, "messages": messages, "stream": false });
@@ -994,6 +1051,13 @@ async fn chad_chat(messages: Vec<ChatMessage>, model: String, max_tokens: Option
         .bearer_auth(chad_key()?).json(&body).send().await
         .map_err(|e| describe_net(&e, "ChadGPT"))?;
     Ok(parse_reply(&chad_response(response).await?, model))
+    }.await;
+    let (phase, reported): (&str, &str) = match &result {
+        Ok(reply) => (if !reply.text.trim().is_empty() { "reply" } else { "empty" }, &reply.model),
+        Err(_) => ("error", &requested),
+    };
+    crate::api_event(&app, &task, "chad", reported, phase, started_at.elapsed().as_millis() as u64)?;
+    result
 }
 
 #[tauri::command]
@@ -1096,7 +1160,12 @@ async fn yandex_request(
 }
 
 #[tauri::command]
-async fn yandex_chat(messages: Vec<ChatMessage>, model: String, max_tokens: Option<u32>) -> Result<ChatReply, String> {
+async fn yandex_chat(app: tauri::AppHandle, messages: Vec<ChatMessage>, model: String, max_tokens: Option<u32>) -> Result<ChatReply, String> {
+    let task = uuid::Uuid::new_v4().to_string();
+    let started_at = std::time::Instant::now();
+    let requested = (&model).to_owned();
+    crate::api_event(&app, &task, "yandex", &requested, "start", 0)?;
+    let result: Result<ChatReply, String> = async {
     let credentials = yandex_credentials()?.ok_or("Задайте API-ключ и ID каталога в подключении Yandex AI Studio.")?;
     let path = yandex_model_path(&model, &credentials.folder)
         .ok_or("Укажите ID модели Yandex AI Studio или URI модели из настроенного каталога.")?;
@@ -1105,6 +1174,13 @@ async fn yandex_chat(messages: Vec<ChatMessage>, model: String, max_tokens: Opti
     if let Some(limit) = max_tokens { body["max_tokens"] = json!(limit); }
     let data = yandex_request(reqwest::Method::POST, "chat/completions", &credentials, Some(body)).await?;
     Ok(parse_reply(&data, &model))
+    }.await;
+    let (phase, reported): (&str, &str) = match &result {
+        Ok(reply) => (if !reply.text.trim().is_empty() { "reply" } else { "empty" }, &reply.model),
+        Err(_) => ("error", &requested),
+    };
+    crate::api_event(&app, &task, "yandex", reported, phase, started_at.elapsed().as_millis() as u64)?;
+    result
 }
 
 #[tauri::command]
@@ -1215,6 +1291,13 @@ async fn web_search(query: String) -> Result<Vec<SearchHit>, String> {
 // Одна строка JSON на событие. Пишет только это приложение (один писатель).
 // Сюда попадает только отфильтрованный текст запроса, ключи и полные промпты не пишутся.
 static JOURNAL_WRITE: Mutex<()> = Mutex::new(());
+
+fn api_event(app: &tauri::AppHandle, task: &str, provider: &str, model: &str, phase: &str, ms: u64) -> Result<(), String> {
+    let safe = if model.len() <= 100 && model.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/".contains(c)) && !model.starts_with("sk-") {model} else {"unknown"};
+    journal_append(app.clone(),json!({"eventId":uuid::Uuid::new_v4().to_string(),"taskId":task,
+        "type":"cloud_api","channel":"api","provider":provider,"model":safe,"phase":phase,"ms":ms,
+        "t":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64}))
+}
 
 fn journal_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     if let Some(d) = data_dir_override() {
@@ -2147,7 +2230,7 @@ pub fn run() {
             core_store::sx_project_write,
             core_store::sx_workspace_history, core_store::sx_workspace_version,
             core_store::sx_workspace_identity, core_store::sx_workspace_set_editors,
-            core_store::sx_mcp_profiles, core_store::sx_mcp_poll,
+            core_store::sx_mcp_profiles, core_store::sx_mcp_poll, core_store::sx_mcp_waiting, core_store::sx_codex_models, sx_cancel_chat, sx_local_turn,
             core_store::sx_mcp_finish, core_store::sx_execution_trace, core_store::sx_verify_restore, core_store::sx_backlog_compare,
             stream_core::sx_agents,
             stream_core::sx_agent_save,

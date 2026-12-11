@@ -899,6 +899,32 @@ pub async fn editor_call_planned(app: tauri::AppHandle, editor: String, tool: St
     dispatch_editor_call(app, editor, tool, arguments, Some(session), policy_revision).await
 }
 
+fn assembly_folder(name: &str) -> Result<&str, String> {
+    if name.is_empty() || name.len() > 80 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+        return Err("Имя сборки должно содержать латинские буквы, цифры, дефис или подчёркивание.".into());
+    }
+    Ok(name)
+}
+
+fn assembly_dir(app: &tauri::AppHandle, project: &str, name: &str, category: &str) -> Result<PathBuf, String> {
+    let mut dir = crate::files::drawing_directory(app, project)?;
+    for part in [assembly_folder(name)?, category] {
+        dir.push(part);
+        match std::fs::create_dir(&dir) {
+            Ok(()) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
+            Err(e) => return Err(e.to_string()),
+        }
+        let canonical = std::fs::canonicalize(&dir).map_err(|e|e.to_string())?;
+        let root = std::fs::canonicalize(dir.parent().ok_or("Нет родительского каталога")?).map_err(|e|e.to_string())?;
+        if canonical.parent() != Some(root.as_path()) || canonical.file_name() != dir.file_name() {
+            return Err("Папка сборки перенаправлена.".into());
+        }
+        dir = crate::files::drawing_directory(app, dir.to_str().ok_or("Некорректный путь")?)?;
+    }
+    Ok(dir)
+}
+
 async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: String, arguments: Value, expected: Option<String>, planned_revision: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let actor = if expected.is_some() { "app-agent" } else { "operator" };
@@ -910,10 +936,30 @@ async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: Strin
         } else {
             authorize_editor_tool(&app, &editor, &tool, actor)?;
         }
+        let mut arguments = arguments;
+        let job_name = arguments["name"].as_str().unwrap_or("Assembly").to_owned();
+        let mut source = None;
+        if editor == "blender" && matches!(tool.as_str(), "blender_assembly" | "blender_export") && arguments.get("project").is_some() {
+            let project = arguments["project"].as_str().ok_or("Не указана папка проекта.")?;
+            let uid = uuid::Uuid::new_v4();
+            if tool == "blender_assembly" {
+                let folder = assembly_dir(&app, project, &job_name, "Source")?;
+                source = Some(folder.join(format!("{job_name}-{uid}.assembly.json")));
+                arguments.as_object_mut().unwrap().remove("project");
+            } else {
+                let folder = assembly_dir(&app, project, &job_name, "Exports")?;
+                let ext = match arguments["format"].as_str().unwrap_or("gltf") {
+                    "gltf" => "glb", "obj" => "obj", "fbx" => "fbx", "usd" => "usd",
+                    _ => return Err("Неизвестный формат экспорта.".into()),
+                };
+                arguments["path"] = json!(folder.join(format!("{job_name}-{uid}.{ext}")));
+                if ext == "glb" { arguments["options"] = json!({"export_format":"GLB"}); }
+            }
+        }
         let arguments = if editor == "blender" && tool == "blender_save_copy" {
             let project = arguments["project"].as_str().ok_or("Не указана папка проекта.")?;
-            let directory = crate::files::drawing_directory(&app, project)?;
-            let path = directory.join(format!("Assembly-{}.blend", uuid::Uuid::new_v4()));
+            let directory = assembly_dir(&app, project, &job_name, "Blender")?;
+            let path = directory.join(format!("{job_name}-{}.blend", uuid::Uuid::new_v4()));
             json!({"path":path})
         } else { arguments };
         let id = format!("call-{}", uuid::Uuid::new_v4());
@@ -932,7 +978,23 @@ async fn dispatch_editor_call(app: tauri::AppHandle, editor: String, tool: Strin
         let answer = await_answer(&sid, &id, 100)
             .ok_or_else(|| format!("Плагин {editor} не ответил за 20 секунд"))?;
         if answer.get("ok").and_then(|v| v.as_bool()) == Some(true) {
-            Ok(answer.get("data").cloned().unwrap_or_else(|| json!({})))
+            let mut data = answer.get("data").cloned().unwrap_or_else(|| json!({}));
+            if let Some(path) = source {
+                use std::io::Write;
+                let saved = (|| -> Result<(), String> {
+                    let bytes = serde_json::to_vec_pretty(&arguments).map_err(|e|e.to_string())?;
+                    let mut file = std::fs::OpenOptions::new().create_new(true).write(true).open(&path).map_err(|e|e.to_string())?;
+                    file.write_all(&bytes).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;
+                    if std::fs::read(&path).map_err(|e|e.to_string())? != bytes { return Err("Ошибка чтения JSON".into()); }
+                    Ok(())
+                })();
+                if !data.is_object() { data = json!({"result":data}); }
+                match saved {
+                    Ok(()) => data["sourceFile"] = json!(path),
+                    Err(error) => data["sourceError"] = json!(error),
+                }
+            }
+            Ok(data)
         } else {
             Err(answer.get("error").and_then(|v| v.as_str()).unwrap_or("Плагин вернул ошибку").to_string())
         }
@@ -1868,6 +1930,14 @@ mod discover_tests {
         let call = tools.iter().find(|t| t["name"] == "editor_call").expect("агент обязан видеть editor_call");
         assert_eq!(call["inputSchema"]["required"].as_array().unwrap().len(), 2);
         assert!(call["description"].as_str().unwrap().contains("blender_create"));
+    }
+
+    #[test]
+    fn assembly_names_are_single_segments() {
+        assert!(super::assembly_folder("Pump_Training_01").is_ok());
+        for name in ["", ".", "..", "../A", "a/b", "D:dir"] {
+            assert!(super::assembly_folder(name).is_err());
+        }
     }
 
     #[test]

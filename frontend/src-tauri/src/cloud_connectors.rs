@@ -171,6 +171,11 @@ pub async fn cloud_probe(id: String) -> Result<Value, String> {
 /// Ход облачной модели в чате СТРИМа. Инструменты предлагает она, исполняет ядро.
 #[tauri::command]
 pub async fn cloud_chat(app: tauri::AppHandle, id: String, messages: Value, max_tokens: Option<u32>) -> Result<Value, String> {
+    let task = uuid::Uuid::new_v4().to_string();
+    let started_at = std::time::Instant::now();
+    let requested = ("").to_owned();
+    crate::api_event(&app, &task, "cloud", &requested, "start", 0)?;
+    let result: Result<Value, String> = async {
     let (row, key) = find(&id)?;
     if row["enabled"].as_bool() == Some(false) { return Err("Подключение выключено".into()); }
     let base = row["baseUrl"].as_str().unwrap_or("").trim_end_matches('/').to_string();
@@ -199,6 +204,13 @@ pub async fn cloud_chat(app: tauri::AppHandle, id: String, messages: Value, max_
     let _ = crate::model_trace::model_trace_record(format!("cloud:{id}"), trace).await;
     Ok(json!({"id":id,"model":model,"actor":actor,"text":text,"usage":usage,
         "rule":"Модель работает в контуре СТРИМа: её вызовы проходят шлюз и аксиомы, ход пишется в журнал."}))
+    }.await;
+    let (phase, reported): (&str, &str) = match &result {
+        Ok(reply) => (if reply["text"].as_str().is_some_and(|v|!v.trim().is_empty()) { "reply" } else { "empty" }, reply["model"].as_str().unwrap_or("")),
+        Err(_) => ("error", &requested),
+    };
+    crate::api_event(&app, &task, "cloud", reported, phase, started_at.elapsed().as_millis() as u64)?;
+    result
 }
 
 fn resolve_skill_hint(text: &str) -> String {

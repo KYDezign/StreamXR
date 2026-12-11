@@ -1,3 +1,4 @@
+import {qwenRequest} from './cloudActivity';
 import {ChatRoute,ChatDelivery} from './McpChat.jsx';
 import {chatExchange} from './mcpChat.js';
 import McpProfiles from './McpProfiles';
@@ -626,20 +627,23 @@ function AgentBadge() {
   );
 }
 
-function ModelBar({ provider, model, models, onProvider, onModel, configured, error, onRetry }) {
+function ModelBar({ provider, model, models, onProvider, onModel, configured, error, onRetry, onConnect, disabled }) {
+  const [checks,test]=useModelTests('gigachat_chat');
+  const check=checks[model];
+  const local=['local','ollama'].includes(provider);
   return (
     <div className="modelbar">
       <label>
         ИИ
-        <select value={provider} onChange={(e) => onProvider(e.target.value)}>
-          {SX_PROVIDERS.map((p) => (
+        <select aria-label="Провайдер" disabled={disabled || local} value={provider} onChange={(e) => onProvider(e.target.value)}>
+          {SX_PROVIDERS.filter(p=>local===(['local','ollama'].includes(p.id))).map((p) => (
             <option key={p.id} value={p.id}>{p.label}</option>
           ))}
         </select>
       </label>
       <label>
         Модель
-        <select value={model} onChange={(e) => onModel(e.target.value)} disabled={models.length === 0}>
+        <select aria-label="Модель" value={model} onChange={(e) => onModel(e.target.value)} disabled={disabled || models.length === 0}>
           {models.length === 0 && <option value="">{(provider === 'ollama' || provider === 'local') ? 'нет моделей — запустите Ollama' : 'нет моделей'}</option>}
           {models.map((m) => (
             <option key={m.id} value={m.id}>{m.label}</option>
@@ -651,6 +655,12 @@ function ModelBar({ provider, model, models, onProvider, onModel, configured, er
           ? (models.length ? models.length + ' моделей локально' : 'Ollama не запущена')
           : (configured ? 'ключ задан' : 'ключ не задан')}
       </span>
+      {provider==='gigachat' && (configured ? <>
+        <button type="button" className="ghost" disabled={disabled || !model || check?.busy}
+          title="Отправить только короткое тестовое сообщение без истории чата" onClick={()=>test(model)}>
+          {check?.busy?'Проверяю…':'Проверить API'}</button>
+        <small role="status">{check?.ok ? (check.text?.trim()?'Ответ получен · '+(check.model||model):'Пустой ответ') : check?.error?.slice(0,180)}</small>
+      </> : <button type="button" className="ghost" onClick={onConnect}>Подключить GigaChat</button>)}
       {(provider === 'ollama' || provider === 'local') && !models.length && (
         <span className="muted" title={error || 'Ollama не ответила на sx_ollama_tags'}>
           {error ? String(error).slice(0, 90) : 'Запустите Ollama — список обновится сам'}
@@ -910,6 +920,7 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
 
           return (
             <div key={i} data-message-index={i} data-found={findOpen && i === currentMatch} data-message-id={m.id} tabIndex={-1} className={`msg ${m.role}`}>
+              {m.noticeClient && <div className="muted">{m.noticeClient} · MCP · {new Date(m.time).toLocaleTimeString()}</div>}
               {m.phases?.length > 0 && <details className="chat-work"><summary>Этапы работы <small>{m.phases.length}</small></summary>
                 <ol>{m.phases.map((label, n) => <li key={n}>{label}</li>)}</ol></details>}
               {m.drawing ? <DrawingCard log={agent.logDrawing} card={m.drawing} project={project?.path} image={messages.find(row => row.id === m.drawing.source)?.images?.[0]} update={patch => updateDrawing(m.id, patch)} /> : m.role === 'assistant' ? <Rich text={m.content} /> : m.content}
@@ -925,7 +936,7 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
               }}>Повторить</button>}
                 </details>
               </div>}
-              {m.mcpChat && <ChatDelivery message={m} copy={copyMessage} cancel={()=>cancelExternal(m.id)}/>}
+              {m.mcpChat && <ChatDelivery project={project} message={m} copy={copyMessage} cancel={()=>cancelExternal(m.id)}/>}
               {m.review && <details><summary>{m.review.label}</summary><p>{m.review.model} {m.review.note}</p>{m.review.correctionReason && <p>{m.review.correctionReason}</p>}{m.review.round === 2 && <p>Первый ответ: {m.review.original}</p>}
                 {m.review.status === 'accepted' && m.review.round === 2 && m.turnId && <button onClick={async () => {
                   try { await onSaveLesson(m); setNotice('Урок сохранён в ядре и ждёт практической проверки.'); }
@@ -1331,7 +1342,7 @@ function QwenPanel({ apiKey, onKey, base, onBase, models, onModels, onChanged })
   async function test(id) {
     setResults((s) => ({ ...s, [id]: { busy: true } }));
     try {
-      const r = await fetch(base.replace(/\/+$/, '') + '/chat/completions', {
+      const r = await qwenRequest(base.replace(/\/+$/, '') + '/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
         body: JSON.stringify({ model: id, messages: [{ role: 'user', content: 'Ответь одним словом: готов' }], stream: false }),
@@ -2719,7 +2730,7 @@ function StreamApp({ archive }) {
       return await checkWithModel(ticket,async t=>{
         const messages=[{role:'user',content:reviewRequest(t)}];
         if(dest.id==='qwen'){
-          const res=await fetch(qwenBase.replace(/\/+$/u,'')+'/chat/completions',{method:'POST',
+          const res=await qwenRequest(qwenBase.replace(/\/+$/u,'')+'/chat/completions',{method:'POST',
             headers:{'Content-Type':'application/json',Authorization:'Bearer '+qwenKey},body:JSON.stringify({model:config.model,messages}),signal:AbortSignal.timeout(90000)});
           if(!res.ok) throw Error('Наставник вернул HTTP '+res.status);
           return maskHistoryText('assistant',(await res.json()).choices?.[0]?.message?.content);
@@ -2801,7 +2812,7 @@ function StreamApp({ archive }) {
   const renderedUi = useRef(null);
   const interfaceProjects = useRef(projects);
   interfaceProjects.current = projects;
-  uiStateRef.current = {
+  uiStateRef.current = { chatSession:chatKey,
     app: 'StreamXR Desktop', runningVersion: updateInfo?.current || null, availableUpdate: updateInfo?.available || null,
     view: sectionId || 'workspace',
     viewLabel: destinations.find(({ id }) => id === (sectionId || 'workspace'))?.label || '',
@@ -3363,6 +3374,7 @@ function StreamApp({ archive }) {
       if (chatInFlight.current || installingUpdate.current) throw Error('СТРИМ занят. Повторите после завершения операции.');
       const route=chatRoutes[chatKey];
       if(!route?.client || !route.model?.trim()) throw Error('Выберите клиента MCP и модель внизу чата проекта.');
+      if(args.client!==route.client || args.model!==route.model.trim()) throw Error('Клиент или модель не совпадают с выбором в чате.');
       if(args.tool==='editor_connect' && args.editor!=='blender')throw Error('Сначала подключите проект Unreal в СТРИМе.');
       chatInFlight.current=true;
       setBusy(true);
@@ -3373,6 +3385,23 @@ function StreamApp({ archive }) {
           const origin={channel:'mcp',session:chatKey,reference:args.reference,client:route.client,model:route.model};
           return await agent.directEditor(args,origin,message=>append(chatKey,message),()=>activeChat.current===chatKey);
         } finally {chatInFlight.current=false;setBusy(false);}
+      })();
+    }
+    if (tool === 'chat_notice') {
+      if(!external || !mcpLink || !project || sectionId || args.session!==chatKey || String(project.id)!==args.projectId ||
+         typeof args.text!=='string' || !args.text.trim() || args.text.length>4000 ||
+         !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(args.id) ||
+         !Number.isFinite(args.started) || Math.abs(Date.now()-args.started)>30000) throw Error('Проверьте проект, чат и срок сообщения.');
+      return (async()=>{
+        const {profiles}=await invoke('sx_mcp_profiles');
+        if(!profiles.some(p=>p.enabled && p.name===args.client) || activeChat.current!==chatKey || uiStateRef.current?.view!=='workspace')throw Error('Чат изменился или профиль выключен.');
+        const id='notice-'+args.id;
+        const prev=(historyNow.current[chatKey]||[]).find(row=>row.id===id);
+        const content=maskHistoryText('system',args.text.trim());
+        if(prev && (prev.content!==content || prev.noticeClient!==args.client))throw Error('Этот ID уже использован.');
+        if(!prev) flushSync(()=>append(chatKey,{id,role:'system',content,noticeClient:args.client,mcpSource:args.id}));
+        const rendered=!!document.querySelector('[data-message-id="'+id+'"]');
+        return {messageId:id,rendered,duplicate:!!prev,elapsedMs:Date.now()-args.started};
       })();
     }
     if (tool === 'chat_exchange') {
@@ -3477,7 +3506,7 @@ function StreamApp({ archive }) {
   const messages = chats[chatKey] || [];
   const activeChat=useRef(chatKey); activeChat.current=chatKey;
   async function submitExternal(content) {
-    const route=chatRoutes[chatKey], selected=route?.model.trim();
+    const route=chatRoutes[chatKey], selected=route?.model?.trim();
     if (!mcpLink) throw Error('Включите приём MCP в разделе «Связь с ИИ».');
     if (!selected || !content || content.length>12000) throw Error('Укажите модель и вопрос до 12 000 символов.');
     const {profiles}=await invoke('sx_mcp_profiles');
@@ -3621,7 +3650,7 @@ function append(key, msg) {
       setBusy(true);
       try {
         return await agent.observeExchange(content, origin, async (turnId) => {
-          const r = await fetch(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
+          const r = await qwenRequest(qwenBase.replace(/\/+$/, '') + '/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + qwenKey },
             body: JSON.stringify({
@@ -3798,9 +3827,16 @@ chatInFlight.current = true;
     }
   };
   useEffect(() => {
-    const timer = setInterval(() => { if (inTauri()) mcpTick.current?.(); }, 2000);
+    let ticks=0, checking=false;
+    const timer = setInterval(async () => {
+      if(!inTauri() || checking || mcpPolling.current || !mcpLink) return;
+      checking=true;
+      try {
+        if(++ticks>=8 || await invoke('sx_mcp_waiting')){ ticks=0; void mcpTick.current?.(); }
+      } catch { ticks=8; } finally { checking=false; }
+    }, 250);
     return () => clearInterval(timer);
-  }, []);
+  }, [mcpLink]);
 
   return (
     <div className="app stream-ds" data-nav-open={navigationOpen} data-project-folder={project?.path} ref={renderedUi}>
@@ -3925,22 +3961,24 @@ chatInFlight.current = true;
                 <summary aria-label="Параметры сеанса" title="Канал, модель и автономность">
                   <NavIcon name="sliders"/><span>{chatRoutes[chatKey] ?
                     ['MCP',chatRoutes[chatKey].client,chatRoutes[chatKey].model||'Выберите модель'].join(' · '):
-                    providerLabel+' · '+(model||'Выберите модель')}</span>
+                    (['local','ollama'].includes(provider)?'':'API · ')+providerLabel+' · '+(model||'Выберите модель')}</span>
                 </summary>
                 <div className="ds-controls-panel">
-                  <ChatRoute route={chatRoutes[chatKey]} change={route=>setChatRoutes(all=>({...all,[chatKey]:route}))} linked={mcpLink} disabled={busy}/>
+                  <ChatRoute provider={provider} onProvider={pickProvider} route={chatRoutes[chatKey]} change={route=>setChatRoutes(all=>({...all,[chatKey]:route}))} linked={mcpLink} disabled={busy}/>
                   {!chatRoutes[chatKey] && <>
           <ModelBar
             provider={provider}
             model={model}
             models={modelList}
             configured={configured}
+            disabled={busy}
+            onConnect={()=>setSectionId('conn-gigachat')}
             onProvider={pickProvider}
             onModel={(id) => setSel({ provider, model: id, manual: true })}
             error={ollamaErr}
             onRetry={sxRefreshOllama}
           />
-                  <AgentBadge /><AutoModelBadge /></>}
+                  <AgentBadge />{['local','ollama'].includes(provider) && <AutoModelBadge />}</>}
           <nav className="modes">
             {MODES.map((m) => (
               <button

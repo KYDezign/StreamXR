@@ -27,3 +27,12 @@ test('one reply is inserted by source id even with intervening messages',()=>{
   assert.throws(()=>chatExchange(out.rows,reply,11,mask));
   assert.equal(message.mcpChat.status,'pending');
 });
+
+test('editor handoff binds project, model and source folder only for a deliberate editor request',()=>{
+  const project={id:42,path:'D:/Practice'};
+  const text=transferPrompt(message,project);
+  for(const value of ['sx_editor','sx_result','blender_save_copy','"projectId":"42"',args.model,project.path])
+    assert.ok(text.includes(value));
+  assert.ok(!text.includes(message.content));
+  assert.ok(!transferPrompt(message).includes('sx_editor'));
+});

@@ -18,16 +18,31 @@ note("INIT START " + HERE)
 try:
     import bpy
     import addon_utils
-    names = [m.__name__ for m in addon_utils.modules() if "streamxr" in m.__name__]
-    note("ADDONS " + str(names))
-    if "streamxr_bridge" not in bpy.context.preferences.addons:
-        bpy.ops.preferences.addon_enable(module="streamxr_bridge")
-        note("ADDON ENABLED")
+    import importlib.util
+    # Use the bridge bundled with this release only for the current Blender process.
+    mod = sys.modules.get("streamxr_bridge")
+    if mod is None or "blender_save_copy" not in getattr(mod, "TOOLS", {}) or "streamxr_bridge" not in bpy.context.preferences.addons:
+        bundled = os.path.join(HERE, "streamxr_blender.py")
+        spec = importlib.util.spec_from_file_location("streamxr_session_bridge", bundled)
+        current = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(current)
+        enabled = "streamxr_bridge" in bpy.context.preferences.addons
+        if enabled:
+            addon_utils.disable("streamxr_bridge", default_set=False)
+        try:
+            sys.modules[spec.name] = current
+            current.register()
+            mod = current
+        except Exception:
+            sys.modules.pop(spec.name, None)
+            if enabled:
+                addon_utils.enable("streamxr_bridge", default_set=False)
+            raise
+        note("BUNDLED " + str(mod.bl_info.get("version")))
     try:
         bpy.context.preferences.view.show_splash = False
     except Exception as exc:
         note("SPLASH SET FAIL " + str(exc)[:120])
-    mod = sys.modules.get("streamxr_bridge")
     if mod is not None:
         note("ADDON SESSION " + str(getattr(mod, "STATE", {}).get("session")))
         if not getattr(mod, "STATE", {}).get("session"):

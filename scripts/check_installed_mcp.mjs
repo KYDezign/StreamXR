@@ -43,7 +43,7 @@ async function probe(sse) {
     assert.ok(info.serverInfo);
     await rpc(undefined,'notifications/initialized',{});
     const {tools} = await rpc(2,'tools/list',{});
-    for (const name of ['sx_jobs','sx_action','sx_result']) assert.ok(tools.some(t=>t.name===name));
+    for (const name of ['sx_jobs','sx_action','sx_result','sx_chat','sx_editor','sx_message']) assert.ok(tools.some(t=>t.name===name));
     const result = await rpc(3,'tools/call',{name:'sx_jobs',arguments:{}});
     const counters = result.content[0].text.match(/^inbox: \d+\nactive: \d+\nresults: \d+/);
     assert.ok(counters);

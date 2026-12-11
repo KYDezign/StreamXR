@@ -42,7 +42,7 @@ import { effectiveTask, figmaCommandError, isFigmaWrite, inspectAsIs, jsonObject
 import { namedPrototypePage, runNamedPrototype, runUxReview } from './uxReview';
 import { invoke } from '@tauri-apps/api/core';
 import { BACKLOG_TOOLS, applyApprovedWork, backlogCall, normalizeApprovedWork, readApprovedProgress, readApprovedWork, readCurrentApprovedWork, readDb, restoreApprovedQueue } from './backlogLive';
-import { CONNECTOR_TOOLS, clearStop, connectorsCall, iterLimitFor, takeStop, getMode, decideCall, isTrusted, trustConnector, setAutoConnect, connectorSettings } from './autonomy';
+import { CONNECTOR_TOOLS, invokeTurn, clearStop, connectorsCall, iterLimitFor, takeStop, getMode, decideCall, isTrusted, trustConnector, setAutoConnect, connectorSettings } from './autonomy';
 import { mistakesBlock, mistakeHints, noteMistake } from './mistakes';
 import {
   STREAM_INTERFACE_TOOLS, figmaTaskBrief, isFigmaWorkRequest, mentionsFigmaEditor, resolveTaskRequest, sanitizeRequest, extractPaths, extractFigmaDocumentName, sameFigmaDocumentName, interfaceRevision, isRepositoryDevelopment, composeFigmaScreen, figmaScreenSchema, detectTargets, foldJournal, findSimilar, experienceBlock, summarizeTools,
@@ -875,7 +875,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const liveAuthority = versionFacts + ' Версию исходников устанавливай чтением актуального tauri.conf.json через files. '
       + 'core.read читает материалы из базы знаний. Отчёты и source/ — снимки: их версии, отметки о запущенных процессах и выводы о сбоях относятся к моменту создания. '
       + 'Проверку, сборку, запуск установщика и подтверждённое обновление описывай как отдельные результаты.';
-    const askSelectedModel = (options) => invoke(command, { ...options,
+    const askSelectedModel = (options) => invokeTurn(command, { ...options,
       messages: (options.messages || []).map((message, index) => index === 0
         ? { ...message, content: message.content + '\n\n' + liveAuthority } : message),
     });
@@ -1839,7 +1839,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   await primeOwnRoles();
   const selfIntent = /паспорт|кто ты|о себе|что ты умеешь|состояние|статус|версия|архитектур|состав|агент|навык|модел/i.test(clean);
     const routeCls = internalOnly ? 'reason' : routeClass(clean);
-    const routedModel = await (async () => {
+    const routedModel = !localTask ? model : await (async () => {
       const base = model;
       try {
         const r = await pickLocal(typeof clean === 'string' ? clean : '', base);
@@ -3405,7 +3405,8 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
     const start=Date.now();
     const connect=tool==='editor_connect';
     const call={isCurrent:stillCurrent,connector:'editors',tool:connect?'editor_connect':'editor_call',
-      arguments:connect?{editor}:{editor,tool,arguments:tool==='blender_save_copy'?{project:projectPath}:args.arguments || {}}};
+      arguments:connect?{editor}:{editor,tool,arguments:['blender_save_copy','blender_assembly','blender_export'].includes(tool)
+        ? {...args.arguments,project:projectPath}:args.arguments || {}}};
     currentTurnRoles=[editor];
     await log(turnId,'request',{origin,text:label,projectId,project:projectName,projectPath});
     let status='blocked', summary='Нет подтверждения';

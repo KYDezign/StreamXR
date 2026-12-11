@@ -156,8 +156,10 @@ const TOOLS = [
  inputSchema: { type: 'object', properties: {} } },
  { name: 'sx_desktop', description: 'Heartbeat приложения: проект, готовность, версия, интерфейс',
  inputSchema: { type: 'object', properties: {} } },
+ { name:'sx_message', description:'Написать от своего имени в открытый проект без вызова модели. Используй уникальный UUID для сообщения, при повторе тот же UUID. Только обычный текст.',
+ inputSchema:{type:'object',additionalProperties:false,properties:{id:{type:'string'},projectId:{type:'string'},client:{type:'string'},text:{type:'string',maxLength:4000}},required:['id','projectId','client','text']} },
  { name:'sx_editor',description:'Прямое действие в текущем проекте через СТРИМ без локальной модели. projectId из sx_desktop. Blender: editor_connect, blender_session, blender_assembly {name,parts:[{kind,name,location,dimensions,rotation}]}, blender_tree, blender_save_copy. Если ответ ожидается, используй sx_result, не повторяй запись.',
- inputSchema:{type:'object',additionalProperties:false,properties:{projectId:{type:'string'},editor:{type:'string',enum:['blender','unreal']},tool:{type:'string'},arguments:{type:'object'}},required:['projectId','editor','tool']} },
+ inputSchema:{type:'object',additionalProperties:false,properties:{client:{type:'string'},model:{type:'string'},projectId:{type:'string'},editor:{type:'string',enum:['blender','unreal']},tool:{type:'string'},arguments:{type:'object'}},required:['client','model','projectId','editor','tool']} },
  { name:'sx_chat', description:'Вопрос из активного чата СТРИМа по ID. Без reply получить вопрос, с reply вернуть текст ответа той же модели.',
  inputSchema:{type:'object',additionalProperties:false,properties:{id:{type:'string'},client:{type:'string'},model:{type:'string'},reply:{type:'string',maxLength:16000}},required:['id','client','model']} },
  { name: 'sx_jobs', description: 'Состояние очереди поручений: inbox, active, results',
@@ -171,10 +173,27 @@ const TOOLS = [
 ];
 
 async function dispatch(name, args) {
+ if (name === 'sx_message') {
+   const h=heartbeat();
+   if(!h?.actionsReady || !h.interface?.chatSession || h.interface.view!=='workspace' || Date.now()/1000-h.seen>12 || String(h.interface.projectId)!==args.projectId)
+     throw Error('Откройте нужный проект и проверьте ID.');
+   if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(args.id)||typeof args.text!=='string'||!args.text.trim()||args.text.length>4000||typeof args.client!=='string')throw Error('Проверьте UUID, клиента и текст.');
+   const id=hex32(), start=Date.now();
+   writeJob({id,action:'chat_notice',arguments:{client:args.client,text:args.text,id:args.id,projectId:args.projectId,session:h.interface.chatSession,started:start},submittedAt:start/1000});
+   for(let i=0;i<100;i++){
+     await sleep(80);
+     const receipt=readJson(path.join(BRIDGE,'results',id+'.json'),null);
+     if(!receipt)continue;
+     if(receipt.id!==id||receipt.status!=='answered')throw Error(receipt.summary||'Нет подтверждения');
+     return JSON.stringify({id,status:receipt.status,data:receipt.data,totalMs:Date.now()-start});
+   }
+   return JSON.stringify({id,status:'pending',next:'sx_result'});
+ }
  if (name === 'sx_editor') {
    const hb=heartbeat();
    if (!hb?.actionsReady || Date.now()/1000-hb.seen>15 || !args.projectId || String(hb.interface?.projectId)!==args.projectId)
      throw Error('Не совпадает проект или СТРИМ недоступен.');
+   if (!args.client || !args.model) throw Error('Укажите client и model выбранного профиля MCP.');
    if (!['blender','unreal'].includes(args.editor) || !args.tool || JSON.stringify(args).length>24000)
      throw Error('Проверьте редактор, операцию и размер запроса.');
    const id=hex32();
@@ -330,11 +349,13 @@ async function dispatch(name, args) {
  if (projectId === '') throw new Error('пустой projectId');
  if (projectId != null) {
    const target = projects.find(row => String(row.id) === projectId);
+   if (!target && projects.length) throw Error('Неизвестный projectId. Передайте точный ID из sx_desktop или название в поле project.');
    if (target && project && target.name.toLowerCase() !== project.toLowerCase()) throw new Error('ID и имя указывают на разные проекты');
    project = target?.name || project || projectId;
  } else if (project) {
    const matches = projects.filter(row => row.name.toLowerCase() === project.toLowerCase());
    if (matches.length > 1) throw new Error('несколько проектов с этим именем: укажите projectId');
+   if (!matches.length && projects.length) throw Error('Проект не найден. Сверьте имя и ID через sx_desktop.');
    if (matches.length === 1) projectId = String(matches[0].id);
  } else {
    project = String(hb?.project || '').trim();
@@ -382,8 +403,16 @@ async function dispatch(name, args) {
 
 function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 
+function auditMcp(taskId,tool,phase,ms=0,jobId=null) {
+ const row={eventId:crypto.randomUUID(),taskId,t:Date.now(),channel:'mcp',type:'cloud_mcp',
+   tool:TOOLS.some(t=>t.name===tool)||['initialize','tools/list'].includes(tool)?tool:'unknown',phase,ms,jobId};
+ fs.mkdirSync(PROFILE,{recursive:true});
+ fs.appendFileSync(path.join(PROFILE,'journal.jsonl'),JSON.stringify(row)+'\n','utf8');
+}
+
 async function handle(msg) {
  const method = msg.method;
+ if (method==='initialize'||method==='tools/list') auditMcp(crypto.randomUUID(),method,'request');
  if (method === 'initialize') {
  send({ jsonrpc: '2.0', id: msg.id, result: {
  protocolVersion: '2024-11-05', capabilities: { tools: {} },
@@ -396,9 +425,21 @@ async function handle(msg) {
  if (method === 'tools/call') {
  const params = msg.params || {};
  let body;
- try { body = await dispatch(params.name, params.arguments || {}); }
- catch (e) { body = 'Ошибка: ' + String((e && e.message) || e);
-   if(['sx_chat','sx_editor'].includes(params.name)){send({jsonrpc:'2.0',id:msg.id,result:{isError:true,content:[{type:'text',text:body}]}});return;}
+ const task=crypto.randomUUID(), start=Date.now();
+ try {
+   auditMcp(task,params.name,'start');
+   body = await dispatch(params.name, params.arguments || {});
+   const match=String(body).match(/^(?:действие|поручение) поставлено: ([a-f0-9]{32})/u);
+   let receipt;
+   try { receipt=JSON.parse(body); } catch {}
+   const job=match?.[1]||(/^[a-f0-9]{32}$/.test(receipt?.id)?receipt.id:null);
+   const phase=match?'queued':['blocked','pending','failed','answered','error'].includes(receipt?.status)?receipt.status:'reply';
+   auditMcp(task,params.name,phase,Date.now()-start,job);
+ }
+ catch (e) {
+   try { auditMcp(task,params.name,'error',Date.now()-start); } catch {}
+   body = 'Ошибка: ' + String((e && e.message) || e);
+   if(['sx_chat','sx_editor','sx_message'].includes(params.name)){send({jsonrpc:'2.0',id:msg.id,result:{isError:true,content:[{type:'text',text:body}]}});return;}
  }
  send({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: String(body) }] } });
  return;

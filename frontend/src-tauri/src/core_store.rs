@@ -792,6 +792,11 @@ fn project_id_text(value: &Value) -> Option<String> {
 fn matches_job_project(job: &Value, project: &str, interface: &Value) -> Result<bool, &'static str> {
     if let Some(id) = job.get("projectId") {
         let wanted = project_id_text(id).ok_or("Некорректный ID проекта в поручении.")?;
+        if interface["projects"].as_array().is_some_and(|rows| !rows.is_empty()
+            && rows.iter().all(|row| project_id_text(&row["id"]).is_some())
+            && !rows.iter().any(|row| project_id_text(&row["id"]).as_ref() == Some(&wanted))) {
+            return Err("Проект не найден. Передайте точный projectId из sx_desktop или имя в поле project.");
+        }
         return Ok(project_id_text(&interface["projectId"]).as_ref() == Some(&wanted));
     }
     let name = project.to_lowercase();
@@ -804,6 +809,39 @@ fn matches_job_project(job: &Value, project: &str, interface: &Value) -> Result<
         }
     }
     Ok(true)
+}
+
+#[tauri::command]
+pub fn sx_mcp_waiting(app: tauri::AppHandle) -> bool {
+    root(&app).ok().and_then(|dir| std::fs::read_dir(dir.join("mcp/inbox")).ok())
+        .is_some_and(|mut entries| entries.any(|entry| entry.is_ok_and(|row| row.path().extension().is_some_and(|ext| ext=="json"))))
+}
+
+fn visible_codex_models(value: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for model in value["models"].as_array().into_iter().flatten() {
+        if model["visibility"] != "list" { continue; }
+        if let Some(name) = model["display_name"].as_str().filter(|s| !s.is_empty() && s.len()<=100 && !s.chars().any(char::is_control)) {
+            if !out.iter().any(|n|n==name) { out.push(name.to_owned()); }
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub fn sx_codex_models(app: tauri::AppHandle) -> Result<Vec<String>,String> {
+    let home = std::env::var_os("CODEX_HOME").filter(|s|!s.is_empty()).map(PathBuf::from)
+        .or_else(||app.path().home_dir().ok().map(|p|p.join(".codex"))).ok_or("Нет каталога Codex")?;
+    let file = home.join("models_cache.json");
+    if !file.is_file() {return Ok(vec![]);}
+    let data: Value = serde_json::from_slice(&std::fs::read(file).map_err(|e|e.to_string())?).map_err(|_|"Проверьте список моделей в Codex")?;
+    Ok(visible_codex_models(&data))
+}
+
+#[test]
+fn codex_catalog_omits_hidden_and_duplicates() {
+    let data=json!({"models":[{"visibility":"list","display_name":"A"},{"visibility":"hide","display_name":"B"},{"visibility":"list","display_name":"A"}]});
+    assert_eq!(visible_codex_models(&data), vec!["A"]);
 }
 
 #[tauri::command]
@@ -861,7 +899,7 @@ pub fn sx_mcp_poll(
         }
         if let Some(action) = job["action"].as_str() {
             if busy_chat == Some(true)
-                && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task")
+                && !matches!(action, "read_view" | "review_plan" | "inspect" | "describe" | "inspect_rendered" | "enqueue_task" | "chat_notice")
                 && !crate::figma_course::background_exam_allowed(&app, action, &job["arguments"])
             {
                 continue;
@@ -952,6 +990,8 @@ mod execution_trace_tests {
         assert_eq!(matches_job_project(&json!({"projectId":"b","project":"Деталь"}), "Деталь", &view), Ok(false));
         assert!(matches_job_project(&json!({"project":"Деталь"}), "Деталь", &view).is_err());
         assert!(matches_job_project(&json!({"project":"Деталь","projectId":{}}), "Деталь", &view).is_err());
+        assert!(matches_job_project(&json!({"projectId":"Деталь"}), "Деталь", &view).is_err());
+        assert_eq!(matches_job_project(&json!({"projectId":"42"}), "Деталь", &json!({})), Ok(false));
         let unique = json!({"projectId":"a","projects":[{"id":"a","name":"Деталь"}]});
         assert_eq!(matches_job_project(&json!({"project":"деталь"}), "Деталь", &unique), Ok(true));
     }
