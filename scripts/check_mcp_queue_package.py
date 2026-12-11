@@ -19,3 +19,21 @@ with tempfile.TemporaryDirectory() as temp:
  assert 'без подтверждения: 0' in query('sx_jobs')
  print('heartbeat, loss, mismatch, recovery, receipt OK',flush=True)
 
+ # Simulate the desktop receipt without launching any real command.
+ from concurrent.futures import ThreadPoolExecutor
+ for state in ('answered','error'):
+  with ThreadPoolExecutor(max_workers=1) as pool:
+   f=pool.submit(qa.mcp,root,'sx_action',dict(action='shell.shell_run',arguments=dict(command='python -V')))
+   for _ in range(100):
+    job=next((d/'inbox').glob('*.json'),None)
+    if job:break
+    time.sleep(.03)
+   assert job
+   item=json.loads(job.read_text(encoding='utf8'))
+   assert item['action']=='shell.shell_run' and item['arguments']=={'command':'python -V'}
+   target=d/'results'/job.name
+   job.rename(d/'active'/job.name)
+   target.write_text(json.dumps(dict(id=item['id'],status=state,summary='fixture')))
+   result=json.loads(f.result()['content'][0]['text'])
+   assert result['id']==item['id'] and result['status']==state
+ print('inline action receipts OK')

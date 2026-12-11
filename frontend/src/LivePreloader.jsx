@@ -55,7 +55,7 @@ export function WorkSummary({question, answer, notes=[], active=false, match}) {
   const end=t ? (t.ended || (t.status==='pending'?Math.min(now,t.expires):undefined)) : answer?.time;
   const status=!t ? (answer?'Ответ получен':'Сведения о запросе') :
     t.status==='answered'?'Ответ получен':t.status==='cancelled'?'Отменено':t.status==='failed'?'Ошибка':
-    !waiting?'Время вышло':!t.auto?'Ожидает клиента':t.responded?'Доставка ответа':t.received?'Думаю…':'Передача через MCP…';
+    !waiting?'Время вышло':!t.auto?'Ожидает клиента':t.responded?'Доставка ответа':t.received?(t.stage||'Думаю…'):'Передача через MCP…';
   const details=notes.map(({index,message})=><li key={index} data-message-index={index}
     data-message-id={message.id} data-found={index===match}>{message.content}</li>);
   if(active)return <LivePreloader diagnostics={details}/>;

@@ -171,7 +171,7 @@ const TOOLS = [
  inputSchema: { type: 'object', properties: {} } },
  { name: 'sx_submit', description: 'Дать СТРИМу поручение текстом (выполнит агент приложения)',
  inputSchema: { type: 'object', properties: { request: { type: 'string' }, project: { type: 'string' }, projectId: { type: 'string', description: 'ID проекта СТРИМа' } }, required: ['request'] } },
- { name: 'sx_action', description: 'Вызвать действие интерфейса StreamXR (ui.inspect, open и др.)',
+ { name: 'sx_action', description: 'Действия StreamXR. Очередь: read_queue {project:"StreamXR"}. Задачи: list_tasks {ids:["B123"]}. Версия Python: shell.shell_run {command:"python -V"}. Для этих действий результат возвращается сразу либо по id через sx_result. Для inspect аргументы пустые.',
  inputSchema: { type: 'object', properties: { action: { type: 'string' }, arguments: { type: 'object' } }, required: ['action'] } },
  { name: 'sx_result', description: 'Получить результат поручения по id (можно ждать)',
  inputSchema: { type: 'object', properties: { id: { type: 'string' }, wait_seconds: { type: 'number' } }, required: ['id'] } }
@@ -387,6 +387,14 @@ async function dispatch(name, args) {
  if (JSON.stringify(payload).length > 120000) throw new Error('аргументы слишком большие');
  const id = hex32();
  writeJob({ id, action, arguments: payload, submittedAt: Date.now() / 1000 });
+ if (['read_queue','list_tasks','shell.shell_run','shell_run','backlog.list_tasks','ui.inspect'].includes(action)) {
+   const file=path.join(BRIDGE,'results',id+'.json');
+   for(let i=0;i<60;i++){
+     await sleep(80);
+     const receipt=readJson(file,null);
+     if(receipt) return JSON.stringify({id,status:receipt.status,data:receipt.data,summary:receipt.summary});
+   }
+ }
  return 'действие поставлено: ' + id + ' (' + action + ')';
  }
  if (name === 'sx_result') {

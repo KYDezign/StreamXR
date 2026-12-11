@@ -3119,8 +3119,17 @@ function StreamApp({ archive }) {
         regions:difference.byRegion.map(({region,changed,pixels})=>({region,changed,pixels})),missingCount:missing.length,missingExamples:missing.slice(0,3),
         reference:reference.file,candidate};
     })();
+    if(external && (tool==='shell.shell_run'||tool==='shell_run')){
+      if(args?.command!=='python -V'||Object.keys(args).length!==1||project?.name!=='StreamXR')
+        throw Error('Для проверки окружения доступна только команда python -V в проекте StreamXR.');
+      return invoke('shell_run',{command:'python -V'}).then(output=>{
+        if(!output.startsWith('[код 0]\n')) throw Error(output.slice(0,180));
+        return {command:'python -V',output:output.slice(8)};
+      });
+    }
+    if(external) tool=({'ui.inspect':'inspect','backlog.list_tasks':'list_tasks','backlog.read_queue':'read_queue'})[tool]||tool;
     const action = STREAM_INTERFACE_TOOLS.find(({ name }) => name === tool);
-    if (!action) throw new Error('Неизвестный инструмент интерфейса.');
+    if (!action) throw new Error('Неизвестное действие '+String(tool).slice(0,60)+'. Доступны inspect, read_queue, list_tasks, shell.shell_run (python -V).');
     let publicArgs=args;
     if (!external && ['asis_reference','figma_capture_asis','refine_toolbar'].includes(tool) && Object.hasOwn(args,'cacheRun')) {
       const {cacheRun,...rest}=args;
@@ -3527,6 +3536,19 @@ function StreamApp({ archive }) {
   const externalRun=lastQuestion?.mcpChat;
   const activeChat=useRef(chatKey); activeChat.current=chatKey;
   const autoReplies=useRef(new Map());
+  useEffect(()=>{
+    function expire(){
+      const now=Date.now();
+      for(const [key,rows] of Object.entries(historyNow.current))for(const row of rows){
+        const t=row.mcpChat;
+        if(!t?.auto || t.status!=='pending' || t.expires>now)continue;
+        if(autoReplies.current.delete(row.id))void invoke('cancel_codex_reply',{id:row.id}).catch(console.warn);
+        setChats(all=>({...all,[key]:(all[key]||[]).map(m=>m.id===row.id && m.mcpChat?.status==='pending'?
+          {...m,mcpChat:{...m.mcpChat,status:'failed',ended:t.expires,error:'Истекло время ответа. Сверьте журнал перед повтором.'}}:m)}));
+      }
+    }
+    const timer=setInterval(expire,2000);return ()=>clearInterval(timer);
+  },[]);
   async function exchangeTicket(args){
     const rpc=await invoke('local_bridge_request',{operation:'tools/call',params:{name:'sx_chat',arguments:args}});
     const raw=rpc?.result?.content?.[0]?.text;
@@ -3542,9 +3564,19 @@ function StreamApp({ archive }) {
       const incoming=await exchangeTicket(ticket);
       if(incoming.id!==id || !incoming.question || !autoReplies.current.has(id))throw Error('Вопрос не получен.');
       update({received:Date.now()});
-      const reply=await invoke('codex_reply',{id,client,model,question:incoming.question,history,projectPath:project?.path||null});
+      let queue=null;
+      if(client==='Qwen Code' && project?.name==='StreamXR' && project.path && /б[эе]клог|очеред|продолж|повтори/i.test(incoming.question)){
+        const db=(await readDb(project.path)).db;
+        const task=db.tasks?.find(t=>t.id===db.execution?.current);
+        if(task && ['doing','todo'].includes(task.status)){
+          queue={id:task.id,title:task.title,status:task.status};
+          update({stage:'Текущая задача · '+task.id});
+        }
+      }
       if(!autoReplies.current.has(id))return;
-      update({responded:Date.now()});
+      const reply=await invoke('codex_reply',{id,client,model,question:incoming.question,history,queue,projectPath:project?.path||null});
+      if(!autoReplies.current.has(id))return;
+      update({responded:Date.now(),stage:null});
       const result=await exchangeTicket({...ticket,reply});
       if(result.status!=='answered')throw Error('Ответ не подтверждён.');
     }catch(e){update({status:'failed',ended:Date.now(),error:String(e.message||e).slice(0,165)});}
@@ -3561,8 +3593,9 @@ function StreamApp({ archive }) {
     const automatic=route.client==='Qwen Code' || route.client==='Codex' && (await invoke('sx_codex_models')).includes(selected);
     const id=crypto.randomUUID();
     if(activeChat.current!==chatKey)throw Error('Чат изменился.');
-    const past=messages.filter(m=>m.mcpChat?.auto && m.mcpChat.status==='answered' && m.mcpChat.client===route.client && m.mcpChat.model===selected)
-      .slice(-4).map(m=>({question:m.content.slice(0,1200),reply:messages.find(r=>r.mcpSource===m.id)?.content?.slice(0,1800)||''}));
+    if(automatic && [...autoReplies.current.values()].includes(chatKey)) throw Error('В этом чате уже идёт запрос. Дождитесь ответа или отмените его через меню сообщения.');
+    const past=messages.filter(m=>m.mcpChat?.auto && ['answered','failed'].includes(m.mcpChat.status) && m.mcpChat.client===route.client && m.mcpChat.model===selected)
+      .slice(-4).map(m=>({question:m.content.slice(0,1200),reply:m.mcpChat.status==='failed'?'Запрос прерван. Сверь результаты перед повтором.':messages.find(r=>r.mcpSource===m.id)?.content?.slice(0,1800)||''}));
     flushSync(()=>append(chatKey,{id,role:'user',content,mcpChat:{client:route.client,model:selected,auto:automatic,status:'pending',expires:Date.now()+(automatic?210000:900000)}}));
     if(automatic)void runExternal(id,route.client,selected,past);
   }
