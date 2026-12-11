@@ -1,6 +1,6 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.14.1';
+const BRIDGE_RELEASE = '0.14.3';
 figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
@@ -879,12 +879,26 @@ function nativeFileKey() {
   try { return figma.fileKey || ''; } catch { return ''; }
 }
 
+// Dynamic pages may stay unavailable offline. Identity must fail closed
+// without blocking the local document session or its read-only commands.
+async function identityAnchor(id) {
+  let timer;
+  try {
+    return await Promise.race([
+      figma.getNodeByIdAsync(id),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function streamDSIdentity() {
   const fileKey = nativeFileKey();
   if (fileKey) return { fileKey, canonicalStreamDS: fileKey === STREAM_DS_KEY, identitySource: 'fileKey' };
   let match = false;
   try {
-    const brand = await figma.getNodeByIdAsync(STREAM_DS_BRAND.id);
+    const brand = await identityAnchor(STREAM_DS_BRAND.id);
     match = Boolean(brand?.type === 'COMPONENT' && !brand.remote && brand.key === STREAM_DS_BRAND.key);
   } catch { /* The active document may not expose the anchor. */ }
   return { fileKey: match ? STREAM_DS_KEY : '', canonicalStreamDS: match, identitySource: match ? 'localComponentKey' : 'unknown' };
@@ -1010,7 +1024,7 @@ function examCapabilities() {
 
 async function examAnchor() {
   try {
-    const anchor = await figma.getNodeByIdAsync(EXAM_ANCHOR.id);
+    const anchor = await identityAnchor(EXAM_ANCHOR.id);
     if (anchor?.type === 'COMPONENT' && !anchor.remote && anchor.key === EXAM_ANCHOR.key &&
         anchor.parent?.id === EXAM_PAGE_ID && anchor.parent.type === 'PAGE') return anchor;
   } catch { /* Other files may not expose the training anchor. */ }
@@ -1322,7 +1336,134 @@ async function observeExam(args) {
     children:node.children.map(n => ({id:n.id,name:n.name,type:n.type,x:n.x,y:n.y,width:n.width,height:n.height}))};
 }
 
+const connectorTools = [
+  "add_code_connect_map",
+  "create_branch",
+  "create_custom_skill",
+  "create_generative_plugin",
+  "create_new_file",
+  "create_session",
+  "create_shader",
+  "download_assets",
+  "edit_custom_skill",
+  "export_video",
+  "generate_diagram",
+  "generate_figma_design",
+  "generate_image",
+  "generate_vector_illustration",
+  "get_code_connect_map",
+  "get_code_connect_suggestions",
+  "get_comments",
+  "get_context_for_code_connect",
+  "get_design_context",
+  "get_figjam",
+  "get_generative_plugin",
+  "get_interaction_context",
+  "get_libraries",
+  "get_metadata",
+  "get_motion_context",
+  "get_profile_for_chatgpt",
+  "get_screenshot",
+  "get_shader",
+  "get_variable_defs",
+  "list_file_shaders",
+  "list_generative_plugins",
+  "list_shaders",
+  "open_figma_mcp_app_in_thread",
+  "save_file_version",
+  "search_design_system",
+  "send_code_connect_mappings",
+  "send_code_to_figma",
+  "send_feedback",
+  "update_generative_plugin",
+  "update_shader",
+  "upload_assets",
+  "use_figma",
+  "weave_build_workflow",
+  "weave_cancel_tool_run",
+  "weave_find_model",
+  "weave_get_model_run_output",
+  "weave_get_node_catalog",
+  "weave_get_tool_inputs",
+  "weave_get_tool_run_output",
+  "weave_get_workflow",
+  "weave_list_tools",
+  "weave_request_report",
+  "weave_run_model",
+  "weave_run_tool",
+  "weave_search_workspace",
+  "weave_upload_asset",
+  "whoami"
+];
+const bridgeRoutes = {
+  create_session: 'figma_session',
+  get_metadata: 'figma_tree',
+  get_design_context: 'figma_design_context',
+  get_variable_defs: 'figma_token_snapshot',
+  get_screenshot: 'figma_shot',
+  download_assets: 'figma_shot',
+  get_context_for_code_connect: 'figma_design_context'
+};
+
+async function inspectDocument(args) {
+  const operation = args.operation;
+  if (operation === 'catalog') {
+    const local = ['get_interaction_context','get_motion_context','search_design_system','get_libraries','get_code_connect_suggestions'];
+    return { localOperations: ['pages','styles','variables', ...local],
+      tools: connectorTools.map(name => ({
+        name, route: bridgeRoutes[name] || (local.includes(name) ? 'figma_inspect' : null),
+        availability: bridgeRoutes[name] || local.includes(name) ? 'local_subset' : 'requires_cloud_connector'
+      })) };
+  }
+  if (operation === 'pages') {
+    return {current: figma.currentPage.id, pages: figma.root.children.map(p => ({id:p.id, name:p.name}))};
+  }
+  if (operation === 'styles') {
+    const rows = [];
+    for (const read of ['getLocalPaintStylesAsync','getLocalTextStylesAsync','getLocalEffectStylesAsync','getLocalGridStylesAsync']) {
+      for (const style of await figma[read]()) rows.push({id:style.id,name:style.name,type:style.type,key:style.key});
+    }
+    return {styles: rows};
+  }
+  if (operation === 'variables') {
+    const collections = await figma.variables.getLocalVariableCollectionsAsync();
+    return {collections: collections.map(c => ({id:c.id, name:c.name, modes:c.modes, variableIds:c.variableIds}))};
+  }
+  if (operation === 'get_libraries') {
+    const collections = await figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync();
+    return {variableCollections:collections.map(c => ({name:c.name, key:c.key, library:c.libraryName}))};
+  }
+  if (operation === 'search_design_system' || operation === 'get_code_connect_suggestions') {
+    const query = String(args.query || '').trim().toLowerCase();
+    if (!query) throw new Error('Укажите название компонента в query.');
+    const page = args.node_id ? await figma.getNodeByIdAsync(args.node_id) : figma.currentPage;
+    if (page?.type !== 'PAGE') throw new Error('Нужен ID страницы.');
+    await page.loadAsync();
+    const matches = page.findAllWithCriteria({types:['COMPONENT','COMPONENT_SET']})
+      .filter(node => node.name.toLowerCase().includes(query));
+    return {page:page.id,total:matches.length, components:matches.slice(0,100).map(node => ({
+      id:node.id, key:node.key, name:node.name, type:node.type, properties:Object.keys(node.componentPropertyDefinitions || {})
+    }))};
+  }
+  if (operation === 'get_interaction_context' || operation === 'get_motion_context') {
+    if (!args.node_id) throw new Error('Укажите node_id фрейма или слоя.');
+    const root = await figma.getNodeByIdAsync(args.node_id);
+    if (!root || ['DOCUMENT','PAGE'].includes(root.type)) throw new Error('Нужен фрейм или слой.');
+    const pending = [root], layers = [];
+    let visited = 0;
+    while (pending.length && visited < 2000 && layers.length < 100) {
+      const node = pending.pop();
+      visited++;
+      if (node.reactions?.length) layers.push({id:node.id, name:node.name, reactions:node.reactions});
+      if ('children' in node) for (const child of node.children) pending.push(child);
+    }
+    return {root:root.id, layers, visited, truncated:pending.length > 0};
+  }
+  throw new Error('Неизвестная операция. Используйте figma_inspect с operation=catalog.');
+}
+
 async function run(tool, args) {
+  if (tool === 'figma_inspect') return inspectDocument(args);
   if (tool === 'figma_exam_capabilities') {
     const page = await examPage(args);
     return {training:examCapabilities(),page_id:page.id,attempt_id:args.attempt_id,session:bridgeSession};
@@ -1344,7 +1485,7 @@ async function run(tool, args) {
       schemaVersion: DESIGN_BRIDGE_VERSION, bridgeVersion:BRIDGE_RELEASE, liveActivity:1, renderReceipt:1, session: bridgeSession, editor: figma.editorType, file: figma.root.name,
       local: true, documentAccess: 'dynamic-page',
       designContextBatch: { maxRoots: 12, maxNodes: 50 }, originalTextBatch: { maxEdits: 32, readBack: true },
-      read: ['figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
+      read: ['figma_inspect', 'figma_read_text', 'figma_session', 'figma_tree', 'figma_components', 'figma_design_context', 'figma_token_snapshot', 'figma_styles', 'figma_study_notes', 'figma_shot'],
       write: ['figma_create', 'figma_update', 'figma_prototype', 'figma_ds_text'],
       training: examCapabilities(),
       notes: ['Читай дерево для ID, затем контекст конкретного узла.', 'Проверяй страницу перед записью и перечитывай узел после неё.',

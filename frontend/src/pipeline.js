@@ -385,7 +385,7 @@ export function riskOf(connector, tool, args) {
   if (connector === 'shell') return 'exec';
   if (connector === 'backlog' && ['next_task','list_archives','read_archive'].includes(tool)) return 'read';
   if (connector === 'figma_bridge') {
-    if (['figma_info', 'figma_tree', 'figma_help', 'figma_shot', 'figma_components', 'figma_session', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'].includes(tool)) return 'read';
+    if (['figma_info', 'figma_tree', 'figma_inspect', 'figma_help', 'figma_shot', 'figma_components', 'figma_session', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'].includes(tool)) return 'read';
     if (['figma_page', 'figma_styles', 'figma_vars'].includes(tool)) {
       return (args?.action ?? 'list') === 'list' ? 'read' : 'write';
     }
@@ -1231,12 +1231,15 @@ export const STREAM_INTERFACE_TOOLS = [
   }),
   interfaceTool('figma_read', 'Прочитать дерево, компоненты или экспорт страницы Figma через мост СТРИМа. Доступно внешнему исполнителю.', 'read', {
     file: interfaceString(180),
-    tool: { type: 'string', enum: ['figma_session', 'figma_tree', 'figma_components', 'figma_shot', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'] },
+    tool: { type: 'string', enum: ['figma_session', 'figma_tree', 'figma_inspect', 'figma_components', 'figma_shot', 'figma_study_notes', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text'] },
     arguments: { type: 'object' },
   }),
   interfaceTool('figma_capture_asis', 'Отрисовать фактически открытый экран СТРИМа на уже согласованной странице AS-IS и экспортировать PNG.', 'write', {
     file: interfaceString(180), page: interfaceString(180),
   }),
+  interfaceTool('figma_page_approved', 'Создать или открыть рабочую страницу согласованного шага Figma.', 'write', {
+    file: interfaceString(180), page: interfaceString(180), task: interfaceString(64),
+  }, ['file', 'page', 'task']),
   interfaceTool('figma_create_approved', 'Создать один фрейм на существующей согласованной странице активной задачи Figma и проверить его. Доступно внешнему исполнителю.', 'write', {
     file: interfaceString(180), page: interfaceString(180), task: interfaceString(64),
     frame: { type: 'object' },

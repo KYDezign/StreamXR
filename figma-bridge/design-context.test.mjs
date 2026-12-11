@@ -21,7 +21,7 @@ function bridge(overrides = {}) {
     { id: 'base', name: 'Base', variableCollectionId: 'c', resolvedType: 'COLOR', valuesByMode: { m: { r: 0, g: 0, b: 0, a: 1 } } },
     { id: 'status', name: 'Status', variableCollectionId: 'c', resolvedType: 'COLOR', valuesByMode: { m: { type: 'VARIABLE_ALIAS', id: 'base' } } },
   ];
-  const context = vm.createContext({ __html__: '', figma: {
+  const context = vm.createContext({ setTimeout, clearTimeout, __html__: '', figma: {
     showUI() {}, ui: {}, root: { name: 'Fixture' }, currentPage: page, editorType: 'figma',
     getNodeByIdAsync: async id => id === button.id ? button : null,
     ...overrides,
@@ -338,4 +338,39 @@ test('local main component identifies the original when fileKey is unavailable',
   assert.equal((await call('figma_session', {})).canonicalStreamDS, true);
   mark.remote = true;
   assert.equal((await call('figma_session', {})).canonicalStreamDS, false);
+});
+
+test('offline identity lookup leaves the document readable without granting Stream DS identity', {timeout: 4000}, async () => {
+  const call = bridge({ getNodeByIdAsync: () => new Promise(() => {}) });
+  const session = await call('figma_session', {});
+  assert.equal(session.file, 'Fixture');
+  assert.equal(session.canonicalStreamDS, false);
+  assert.equal(session.fileKey, '');
+});
+
+test('inspection distinguishes remote services from local operations and refuses unknown writes', async () => {
+  const call = bridge();
+  const {tools} = await call('figma_inspect', {operation:'catalog'});
+  assert.equal(new Set(tools.map(t => t.name)).size, 57);
+  assert.equal(tools.find(t => t.name === 'get_metadata').route, 'figma_tree');
+  assert.equal(tools.find(t => t.name === 'create_branch').route, null);
+  await assert.rejects(call('figma_inspect', {operation:'create_branch'}));
+});
+
+test('page search, variable libraries and interactions use document IDs', async () => {
+  const frame = {id:'frame', type:'FRAME', children:[
+    {id:'link', name:'Next', reactions:[{trigger:{type:'ON_CLICK'}}]}
+  ]};
+  const page = {id:'p',name:'Design',type:'PAGE',loadAsync:async () => {},
+    findAllWithCriteria:() => [{name:'Button',id:'b',type:'COMPONENT',key:'k'}]};
+  const call = bridge({currentPage:page, root:{name:'Fixture',children:[page]},
+    teamLibrary:{getAvailableLibraryVariableCollectionsAsync:async () => [{name:'Palette',key:'colors',libraryName:'DS'}]},
+    getNodeByIdAsync:async id => id === 'frame' ? frame : null});
+  const inspect = (operation,args={}) => call('figma_inspect',{operation,...args});
+  assert.equal((await inspect('pages')).pages[0].id,'p');
+  assert.equal((await inspect('variables')).collections[0].id,'c');
+  assert.equal((await inspect('get_libraries')).variableCollections[0].key,'colors');
+  assert.equal((await inspect('search_design_system',{query:'BUT'})).components[0].id,'b');
+  assert.equal((await inspect('get_interaction_context',{node_id:'frame'})).layers[0].id,'link');
+  await assert.rejects(inspect('get_motion_context',{node_id:'bad'}));
 });

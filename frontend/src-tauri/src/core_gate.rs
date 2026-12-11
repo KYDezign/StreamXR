@@ -147,7 +147,7 @@ pub fn capability_of(tool: &str, action: Option<&str>) -> String {
     }
     if matches!(tool, "figma_tree" | "figma_info" | "figma_components" | "figma_design_context"
         | "figma_token_snapshot" | "figma_shot" | "figma_read_text" | "figma_session"
-        | "figma_help" | "figma_study_notes" | "figma_select" | "figma_capabilities") {
+        | "figma_inspect" | "figma_help" | "figma_study_notes" | "figma_select" | "figma_capabilities") {
         return String::from("figma.read");
     }
     String::from("figma.unknown")

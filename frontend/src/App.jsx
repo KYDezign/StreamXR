@@ -3386,7 +3386,7 @@ function StreamApp({ archive }) {
     if (['figma_exam_capabilities', 'figma_exam_apply', 'figma_exam_resize', 'figma_exam_update_variable', 'figma_exam_observe'].includes(tool)) {
       return invoke('figma_call', { tool, arguments: args }).then(result => JSON.parse(result));
     }
-    if (['figma_read', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
+    if (['figma_read', 'figma_page_approved', 'figma_create_approved', 'figma_link_approved'].includes(tool)) {
       if (!external) throw new Error('Действие доступно через MCP внешнему исполнителю.');
       return runFigmaAction(tool, args, project);
     }

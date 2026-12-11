@@ -4,7 +4,7 @@ import { extractFigmaOutputPages, sameFigmaDocumentName, sourcePageRole, toolArg
 import { jsonObject, prepareFigmaWrite, stepCriterion, stepDestinations, verifyFigmaWrite } from './workGuard';
 
 const fontCatalog=new Map();
-const READ_TOOLS = new Set(['figma_session', 'figma_tree', 'figma_components', 'figma_study_notes', 'figma_shot', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text']);
+const READ_TOOLS = new Set(['figma_inspect', 'figma_session', 'figma_tree', 'figma_components', 'figma_study_notes', 'figma_shot', 'figma_capabilities', 'figma_design_context', 'figma_token_snapshot', 'figma_read_text']);
 const REGION_NAMES = {
   sidebar: 'Навигация', toolbar: 'Панель режима и модели', content: 'Содержимое',
   section: 'Раздел', conversation: 'Рабочая область', 'message-list': 'Область сообщений',
@@ -607,6 +607,7 @@ function instanceTextUpdates(root, labels) {
 }
 
 export async function runFigmaAction(action, args, project, snapshot) {
+  const creatingPage = action === 'figma_page_approved';
   const linking = action === 'figma_link_approved';
   const tool = action === 'figma_read' ? args.tool : linking ? 'figma_update' : 'figma_create';
   if (action === 'figma_read' && !READ_TOOLS.has(tool)) throw new Error('Инструмент записи недоступен для чтения.');
@@ -630,7 +631,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
   if (!project?.name || session.outputScope !== 3) {
     throw new Error('Требуются активный проект и StreamXR Bridge с областью записи.');
   }
-  if (!linking && (args.frame.type !== 'FRAME' || !args.frame.name?.trim())) {
+  if (!creatingPage && !linking && (args.frame.type !== 'FRAME' || !args.frame.name?.trim())) {
     throw new Error('Укажите один верхнеуровневый фрейм с именем.');
   }
   const root = project.path || 'project:' + project.name;
@@ -645,7 +646,7 @@ export async function runFigmaAction(action, args, project, snapshot) {
   if (!step || approved.current.id !== step.id || !['todo', 'doing'].includes(step.status) || step.waiting.length
       || !pages.includes(args.page) || !ownPage
       || !/figma|фигм/iu.test(criterion)
-      || !(linking ? /переход|клик|навигац/iu : /фрейм|макет|экран/iu).test(criterion)) {
+      || !(creatingPage ? /страниц/iu : linking ? /переход|клик|навигац/iu : /фрейм|макет|экран/iu).test(criterion)) {
     throw new Error('Активный согласованный шаг не разрешает эту операцию на указанной странице.');
   }
   const read = (nodeId, depth = 1) => callFigma('figma_tree', { ...(nodeId ? { node_id: nodeId } : {}), depth });
@@ -657,6 +658,18 @@ export async function runFigmaAction(action, args, project, snapshot) {
       && (!/streamxr|стрим/iu.test(project.name) || /стрим|stream/iu.test(name)))
       .map(({ id }) => id),
   };
+  if (creatingPage) {
+    const target = 'session:' + session.session;
+    const result = await callFigma('figma_page', {
+      action: 'create', name: args.page, output_scope: scope,
+    }, project.path, undefined, false, target);
+    const after = await callFigma('figma_inspect', { operation: 'pages' }, project.path, undefined, false, target);
+    const matches = after.pages.filter(p => p.name === args.page);
+    if (matches.length !== 1 || matches[0].id !== result.current_id || after.current !== result.current_id) {
+      throw new Error('Страница требует проверки по ID перед повтором.');
+    }
+    return { page: matches[0], created: result.created, verified: true };
+  }
   const publicArgs = linking
     ? { page_name: args.page, updates: args.links.map(({ node_id, destination_id }) => ({
       node_id, props: { prototypeTargetId: destination_id },
