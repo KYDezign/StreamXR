@@ -1,6 +1,29 @@
 import { verifiedMentorStep } from './mentorFlow.js';
 import { unrealReadEvidence, unrealStepTool, wantsUnrealSession, sessionReport } from './unrealReadEvidence.js';
 import { invoke as sxInvoke } from '@tauri-apps/api/core';
+// Предполётный шлюз: задача не идёт в исполнение без готовности.
+async function sxPreflight(task, env) {
+  try { return await sxInvoke('task_preflight', { task: task, env: env }); }
+  catch (e) { return { ready: false, blockers: [{ check: 'P0', missing: String(e), repair: 'проверить ядро', automatic: false }] }; }
+}
+
+async function sxEnvelope(task, env) {
+  try { return await sxInvoke('task_envelope', { task: task, env: env, ttlMs: 900000 }); }
+  catch (e) { return null; }
+}
+
+async function sxRepair(plan) {
+  const done = [];
+  for (const step of (plan && plan.steps) || []) {
+    const action = String(step.action || '');
+    try {
+      if (action.indexOf('подключить') >= 0) { await sxInvoke('editor_connect', { editor: 'blender' }); done.push('connect'); }
+      else if (action.indexOf('обнаружени') >= 0) { await sxInvoke('plugin_refresh', {}); done.push('refresh'); }
+      else if (action.indexOf('каталог') >= 0) { await sxInvoke('plugin_refresh', {}); done.push('catalog'); }
+    } catch (e) { done.push('failed'); }
+  }
+  return done;
+}
 // SXWIRE_FIGMA_V3
 function sxHasEv(o) {
   try {

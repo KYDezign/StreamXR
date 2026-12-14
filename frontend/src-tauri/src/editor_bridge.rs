@@ -1598,6 +1598,24 @@ pub async fn editor_tools() -> Result<Vec<Value>, String> {
 #[tauri::command]
 pub async fn editor_tool(app: tauri::AppHandle, tool: String, arguments: Option<Value>) -> Result<Value, String> {
     let a = arguments.unwrap_or_else(|| json!({}));
+    {
+        let envlp = a.get("envelope").cloned().unwrap_or(Value::Null);
+        if !envlp.is_null() {
+            let project = envlp["project"].as_str().unwrap_or("").to_string();
+            if !project.is_empty() {
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64).unwrap_or(0);
+                let target = a.get("path").and_then(|v| v.as_str())
+                    .or_else(|| a.get("project").and_then(|v| v.as_str()))
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| project.clone());
+                let v = crate::task_runner::envelope_allows(&envlp, &target, now);
+                if v["allowed"].as_bool() != Some(true) {
+                    return Err(format!("Конверт остановил вызов: {}", v["reason"].as_str().unwrap_or("причина не указана")));
+                }
+            }
+        }
+    }
     let text = |key: &str| -> String { a.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string() };
     match tool.as_str() {
         "editor_projects" => editor_projects(app).await,

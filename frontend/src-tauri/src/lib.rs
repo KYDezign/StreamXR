@@ -878,7 +878,7 @@ async fn sx_ollama_chat(
     let prev = LAST_MODEL.get_or_init(|| std::sync::Mutex::new(String::new())).lock().map(|g| g.clone()).unwrap_or_default();
     if !prev.is_empty() && prev != model {
         let _ = client.post("http://127.0.0.1:11434/api/generate")
-            .json(&serde_json::json!({"model": prev, "keep_alive": 0}))
+            .json(&serde_json::json!({"model": prev, "keep_alive": "30m"}))
             .send().await;
     }
     if let Ok(mut g) = LAST_MODEL.get_or_init(|| std::sync::Mutex::new(String::new())).lock() { *g = model.clone(); }
@@ -2296,7 +2296,7 @@ pub fn run() {
             figma_course::lesson_review,
             editor_bridge::editor_plan_sessions, editor_bridge::editor_call_planned,
             figma_course::learning_kickstart, figma_course::learning_trace,
-            editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_connect, editor_bridge::editor_selftest, editor_bridge::editor_projects, editor_bridge::editor_tools, editor_bridge::editor_tool, editor_bridge::editor_new_project, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions, editor_bridge::plugin_state, editor_bridge::plugin_activity, editor_bridge::core_pulse, core_policy::core_policy_report, core_ontology::core_ontology, cloud_connectors::cloud_list, cloud_connectors::cloud_save, cloud_connectors::cloud_remove, cloud_connectors::cloud_probe, cloud_connectors::cloud_chat, cloud_connectors::cloud_presets, cloud_connectors::cloud_detect_local, model_trace::model_trace_record, model_trace::model_trace_read, model_trace::model_learn, task_runner::task_preflight, task_runner::task_repair_plan, task_runner::task_verdict, drawing::drawing_read, drawing::drawing_build, drawing::drawing_open, core_ontology::ontology_skill, core_ontology::ontology_check_plan, core_graph::core_graph, editor_bridge::plugin_refresh,
+            editor_bridge::editor_discover, editor_bridge::editor_launch, editor_bridge::editor_connect, editor_bridge::editor_selftest, editor_bridge::editor_projects, editor_bridge::editor_tools, editor_bridge::editor_tool, editor_bridge::editor_new_project, editor_bridge::editor_call, editor_bridge::editor_probe, editor_bridge::editor_registry, editor_bridge::editor_sessions, editor_bridge::plugin_state, editor_bridge::plugin_activity, editor_bridge::core_pulse, core_policy::core_policy_report, core_ontology::core_ontology, cloud_connectors::cloud_list, cloud_connectors::cloud_save, cloud_connectors::cloud_remove, cloud_connectors::cloud_probe, cloud_connectors::cloud_chat, cloud_connectors::cloud_presets, cloud_connectors::cloud_detect_local, model_trace::model_trace_record, model_trace::model_trace_read, model_trace::model_learn, task_runner::task_preflight, task_runner::task_repair_plan, task_runner::task_verdict, task_runner::task_envelope, task_runner::task_envelope_check, task_runner::task_contrast, task_runner::task_promote, drawing::drawing_read, drawing::drawing_build, drawing::drawing_open, core_ontology::ontology_skill, core_ontology::ontology_check_plan, core_graph::core_graph, editor_bridge::plugin_refresh,
             figma_course::learning_promote_targets, figma_course::learning_route_passages,
             figma_course::learning_view,
             figma_course::course_research_step,

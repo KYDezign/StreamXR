@@ -460,6 +460,19 @@ pub async fn fs_call(
     // Автономность продукта: файловые инструменты не меняют ядро, права, сборку и плагины самого СТРИМа.
     if matches!(tool.as_str(), "fs_edit" | "fs_write" | "fs_delete" | "fs_mkdir") {
         if let Some(path) = a.get("path").and_then(|v| v.as_str()) {
+{
+        let envlp = a.get("envelope").cloned().unwrap_or(Value::Null);
+        if !envlp.is_null() {
+            if let Some(p) = a.get("path").and_then(|v| v.as_str()) {
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64).unwrap_or(0);
+                let v = crate::task_runner::envelope_allows(&envlp, p, now);
+                if v["allowed"].as_bool() != Some(true) {
+                    return Err(format!("Конверт остановил запись: {}", v["reason"].as_str().unwrap_or("причина не указана")));
+                }
+            }
+        }
+    }
             if crate::core_policy::guards_self(path) {
                 audit(&app, &format!("policy_deny {} {}", tool, path));
                 return Err(format!(
