@@ -356,10 +356,17 @@ pub fn default_registry() -> Value {
 
 /// Local release administration. Deliberately outside the model and WebView command catalogs.
 pub fn apply_profile_editor_access(expected_sha256: &str) -> Result<(), String> {
-    use sha2::{Digest, Sha256};
-    use std::fs;
     let home = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA отсутствует")?;
     let dir = PathBuf::from(home).join("Programs/StreamXR/data/profile/stream-core/core");
+    apply_editor_access(&dir, expected_sha256)
+}
+
+/// Owner-примитив выдачи редакторных прав app-agent в указанном каталоге ядра:
+/// lock, проверка SHA-ревизии, harden_registry, бэкап. Каталог задаётся вызывающим,
+/// чтобы выдача шла в текущий профиль (в т.ч. изолированный), а не всегда в рабочий.
+fn apply_editor_access(dir: &std::path::Path, expected_sha256: &str) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    use std::fs;
     let path = dir.join("capabilities.json");
     let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false)
         .open(dir.join("capabilities.owner.lock")).map_err(|e| e.to_string())?;
@@ -388,6 +395,23 @@ pub fn apply_profile_editor_access(expected_sha256: &str) -> Result<(), String> 
         crate::core_store::atomic(&path, &serde_json::to_vec_pretty(&registry).map_err(|e| e.to_string())?)?;
     }
     Ok(())
+}
+
+/// Выдача редакторных прав ТЕКУЩЕМУ профилю после явного подтверждения оператора в окне.
+/// Не входит в каталог инструментов модели: вызывается только из UI-обработчика кнопки
+/// «Запросить право» после диалога владельца. Самовыдачи агентом нет; стражи не ослабляются.
+#[tauri::command]
+pub(crate) fn core_gate_grant_editor_access(app: AppHandle) -> Result<Value, String> {
+    use sha2::{Digest, Sha256};
+    let dir = core_dir(&app)?;
+    let bytes = std::fs::read(dir.join("capabilities.json")).map_err(|e| e.to_string())?;
+    let revision = format!("{:x}", Sha256::digest(&bytes));
+    apply_editor_access(&dir, &revision)?;
+    audit(&app, &json!({"at": stamp(), "actor": "app-agent", "capability": "editor-access",
+        "allowed": true, "reason": "выдано владельцем из окна после подтверждения",
+        "grant": ["blender.read", "blender.write.scoped", "unreal.read", "unreal.write.scoped"]}));
+    Ok(json!({"granted": true, "actor": "app-agent",
+        "capabilities": ["blender.read", "blender.write.scoped", "unreal.read", "unreal.write.scoped"]}))
 }
 
 /// Пол политики: реестр из файла может расширять права, но не ослаблять встроенные запреты.
@@ -604,5 +628,47 @@ mod external_actor_tests {
         assert!(!decide_in(&reg, &actor, "figma.eval").0, "произвольный код недоступен");
         assert!(decide_in(&reg, &actor, "figma.read").0, "чтение остаётся");
         assert!(decide_in(&reg, &actor, "figma.write.scoped").0, "обычная работа в редакторе остаётся");
+    }
+}
+
+#[cfg(test)]
+mod editor_access_tests {
+    use super::{apply_editor_access, decide_in, harden_registry};
+    use serde_json::{json, Value};
+    use sha2::{Digest, Sha256};
+
+    fn factory_registry() -> Value {
+        json!({"default":"deny",
+            "actors":[{"id":"operator","grants":["*"],"denied":[]},
+                      {"id":"app-agent","grants":["figma.read"],"denied":["figma.eval","shell.grant"]}],
+            "forbiddenAlways":["self-grant","security-policy-change"]})
+    }
+
+    #[test]
+    fn owner_grant_opens_editor_access_in_isolated_dir_and_keeps_guards() {
+        let dir = std::env::temp_dir().join(format!("sx-gate-grant-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bytes = serde_json::to_vec_pretty(&factory_registry()).unwrap();
+        std::fs::write(dir.join("capabilities.json"), &bytes).unwrap();
+        let revision = format!("{:x}", Sha256::digest(&bytes));
+
+        let before = harden_registry(factory_registry());
+        assert!(!decide_in(&before, "app-agent", "blender.read").0, "заводской отказ до выдачи");
+
+        apply_editor_access(&dir, &revision).expect("owner-выдача в изолированном каталоге");
+
+        let after: Value = serde_json::from_slice(&std::fs::read(dir.join("capabilities.json")).unwrap()).unwrap();
+        let safe = harden_registry(after);
+        assert!(decide_in(&safe, "app-agent", "blender.read").0, "чтение Blender выдано");
+        assert!(decide_in(&safe, "app-agent", "blender.write.scoped").0, "запись Blender выдана");
+        assert!(!decide_in(&safe, "app-agent", "self-grant").0, "самовыдача запрещена");
+        assert!(!decide_in(&safe, "operator", "self-grant").0, "запрет навсегда цел");
+        assert!(!decide_in(&safe, "app-agent", "figma.eval").0, "явный запрет актора сохранён");
+        assert!(dir.join(format!("capabilities.before-{revision}.json")).exists(), "бэкап создан");
+
+        let wrong = apply_editor_access(&dir, "deadbeef");
+        assert!(wrong.is_err() && wrong.unwrap_err().contains("Ревизия"), "чужая ревизия отклонена");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
