@@ -1,0 +1,13 @@
+{
+ "_comment": "Листовые узлы вариантов для покадровой сверки атомов (найдены get_metadata 22.10). file Web.Component = ZMQH26Oe5KQlUjiMYRM1Yd, UI.Component = dzEo5Gt9Ohh7T6bwrH2oSr",
+ "web": "ZMQH26Oe5KQlUjiMYRM1Yd", "ui": "dzEo5Gt9Ohh7T6bwrH2oSr",
+ "pages_web": {"avatar":"22137:251933","badge":"21365:242538","checkbox":"692:102190","counter":"6585:379325","divider":"23905:59445","indicator":"2491:287355","link":"7120:3519","loader":"7592:45434","radio":"743:115772","scrollbar":"5265:415009","skeleton":"21208:240384","toggle":"757:117653","buttons":"94:13059","chips":"2675:318096","chips_filter":"13500:23901"},
+ "atoms": {
+  "divider": {"set":"280:3749","variants":{"Vertical 1x24":"1607:214759","Horizontal 24x1":"6822:114917"},"note":"длины 24 px (Figma) — в UE атом 48/96/160"},
+  "loader": {"set":"8050:98361","variants":{"Loader 99x48":"8050:98361"},"note":"единственный символ, без состояний"},
+  "avatar": {"set":"2350:586","variants":{"XL96 Initials Round Default":"2350:585","L48 Initials Round Default":"2350:587","M40 Initials Round Default":"2350:589","S32 Initials Round Default":"2350:591","XS24 Initials Round Default":"2350:593","M40 Initials Round Hover":"8733:7424","M40 Image Round Default":"8733:9398","M40 Initials Square Default":"8733:9349"},"note":"размеры Figma 96/48/40/32/24 (в UE 24/32/40), Round/Square, Initials/Image, Default/Hover"},
+  "avatar_counter": {"set":"2445:10435","variants":{"M40 Default":"2355:11275","M40 Hover":"2470:12294","M40 Press":"14444:2063"}},
+  "badge": {"set":"1603:6900","variants":{"Primary Accent S(53x20)":"1603:6901","Primary Accent XS(49x16)":"1603:6903","Primary Neutral S":"1603:6905","Primary Success S":"1603:6909","Primary Attention S":"1603:6913","Primary Warning S":"1603:6917","Primary Alarm S":"1603:6921","Secondary Accent S":"1603:6925"},"note":"Figma S=20 px, XS=16 px; Primary/Secondary × 6 статусов (в UE 16/20/24, один Appearance)"}
+ },
+ "todo_pages": ["checkbox","counter","indicator","link","radio","scrollbar","skeleton","toggle"]
+}

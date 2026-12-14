@@ -1,4 +1,4 @@
-﻿=== SX PIPELINE 14.12 14:42:04 ===
+﻿=== SX PIPELINE 14.12 14:48:55 ===
 --- 1 РЕЕСТР РЕДАКТОРОВ (единственный писатель — ядро) ---
   редакторов в реестре ядра: 3
 
@@ -14,15 +14,15 @@
 --- 4 КОНТРАКТ В КАРТУ ---
   блок контракта заменён между маркерами: D:\XR\StreamXR\AI_MAP.md
 
---- 5 СБОРКА 0.54.71 ---
+--- 5 СБОРКА 0.54.72 ---
 Материалов 109, агентов из репозитория 55, навыков 21.
   core: 0
   controller: 0
-    Finished `release` profile [optimized] target(s) in 0.05s
+    Finished `release` profile [optimized] target(s) in 0.04s
   prepare: 0
 System.Management.Automation.RemoteException
 warning: `streamxr` (lib) generated 1 warning
-    Finished `release` profile [optimized] target(s) in 1m 49s
+    Finished `release` profile [optimized] target(s) in 1m 51s
        Built application at: D:\XR\StreamXR\frontend\src-tauri\target\release\streamxr.exe
   build: 0
-  installed: 0.54.71
+  installed: 0.54.72
