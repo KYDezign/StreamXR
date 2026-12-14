@@ -658,6 +658,13 @@ export async function runFigmaAction(action, args, project, snapshot) {
       && (!/streamxr|стрим/iu.test(project.name) || /стрим|stream/iu.test(name)))
       .map(({ id }) => id),
   };
+  if (receipt.binding) {
+    const b=receipt.binding;
+    if(b.id!==step.id || b.fileKey!==session.fileKey || b.page!==args.page || !session.canonicalStreamDS ||
+       index.pages?.filter(p=>p.name===args.page).length!==1 || !index.pages.some(p=>p.id===b.pageId && p.name===args.page))
+      throw Error('Привязка страницы изменилась.');
+    if(creatingPage) scope.adopt_id=b.pageId;
+  }
   if (creatingPage) {
     const target = 'session:' + session.session;
     const result = await callFigma('figma_page', {

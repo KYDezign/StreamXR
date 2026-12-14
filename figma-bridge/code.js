@@ -1,6 +1,6 @@
 // StreamXR Bridge v2 — выполняет команды моста внутри Figma.
 const bridgeSession = Math.random().toString(36).slice(2) + Date.now().toString(36);
-const BRIDGE_RELEASE = '0.14.3';
+const BRIDGE_RELEASE = '0.14.4';
 figma.showUI(__html__, { visible: true, width: 348, height: 355, title: 'StreamXR Bridge' });
 const observedTools = {
   figma_tree: 'Чтение слоёв', figma_design_context: 'Проверка свойств слоя',
@@ -1539,7 +1539,7 @@ async function run(tool, args) {
     const root = args.node_id ? await nodeById(args.node_id) : figma.currentPage;
     const o = {
       file: figma.root.name,
-      fileKey: nativeFileKey(),
+      fileKey: (await streamDSIdentity()).fileKey,
       page: figma.currentPage?.name,
       rootPage: { id: pageOf(root)?.id, name: pageOf(root)?.name,
         outputOwner: pageOf(root)?.getPluginData(outputOwnerKey) || undefined },
@@ -1770,9 +1770,25 @@ async function run(tool, args) {
       if (args.output_scope) {
         const scope = args.output_scope;
         const existing = getOutputPage(scope);
-        const page = existing || makeOutputPage(scope);
+        let page = existing;
+        if (scope.adopt_id) {
+          const target = figma.root.children.find(p => p.id === scope.adopt_id);
+          if (!target || scope.file_key !== STREAM_DS_KEY || !(await streamDSIdentity()).canonicalStreamDS)
+            throw Error('Документ или страница не подтверждены.');
+          await target.loadAsync();
+          if (target.removed || target.name !== scope.name || figma.root.children.filter(p=>p.name===scope.name).length !== 1
+              || (existing && existing.id !== target.id)) throw Error('Изменилась страница назначения.');
+          if (!existing) {
+            if (target.children.length || target.getPluginData(outputOwnerKey) || target.getPluginData(outputNameKey))
+              throw Error('Можно привязать только пустую свободную страницу.');
+            target.setPluginData(outputNameKey,scope.name);
+            target.setPluginData(outputOwnerKey,scope.owner);
+            page = target;
+          }
+        }
+        page = page || makeOutputPage(scope);
         await figma.setCurrentPageAsync(page);
-        createdPage = !existing;
+        createdPage = !existing && !scope.adopt_id;
       } else {
         const pg = (args.reuse_existing === true ? find() : null) || figma.createPage();
         if (pg.name !== args.name) pg.name = String(args.name || 'Новая страница');

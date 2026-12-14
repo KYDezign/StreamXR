@@ -51,7 +51,7 @@ import themeIcon from './ds-sun.svg';
 import paperclip from './ds-clip.svg';
 import sendArrow from './ds-send.svg';
 import { ModelsTab, ViewTab } from './Dock';
-import { backlogCall, createProjectBacklog, enqueueBacklogTask, readCurrentApprovedWork, readDb } from './backlogLive';
+import { applyApprovedWork, backlogCall, createProjectBacklog, enqueueBacklogTask, readCurrentApprovedWork, readDb } from './backlogLive';
 import { findTasks, mapOf, requestedTaskCard, setStatus, stateOf, summary } from './backlogOps';
 import ScreenPanel from './ScreenPanel.jsx';
 import MentorPanel, { mentorMcp } from './MentorPanel';
@@ -811,6 +811,25 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const [notice, setNotice] = useState('');
+  const [bindingStatus,setBindingStatus]=useState('');
+  async function bindConcept(){
+    setBindingStatus('Проверяю страницу…');
+    try {
+      const file='Stream DS', page='12 · СТРИМ · Концепт UX/UI', pageId='305:63', fileKey='V64z9Zu1WugTBDLAkgxilK';
+      const title='Согласовать концепт СТРИМа в Figma до разработки нового UX/UI';
+      const read=(tool,args)=>runFigmaAction('figma_read',{file,tool,arguments:args},project);
+      const session=await read('figma_session',{});
+      const tree=await read('figma_tree',{node_id:pageId,depth:1});
+      if(!session.canonicalStreamDS || session.fileKey!==fileKey || tree.node?.id!==pageId ||
+          tree.node.name!==page || tree.node.type!=='PAGE' || tree.node.children?.length!==0 ||
+          tree.pages.filter(p=>p.name===page).length!==1) throw Error('Проверьте оригинал и пустую страницу концепта.');
+      const goal='Создать макет экрана в Figma в файле «Stream DS» на странице «'+page+'». Показать Яну до реализации.';
+      const binding={id:'B433',title,fileKey,pageId,page};
+      await applyApprovedWork({key:crypto.randomUUID(),prompt:goal,detail:'B433 · '+title+'\n'+goal,
+        editor:'figma',outputPages:[page],plan:{goal,binding,steps:[{key:'concept',title,pri:'P0',zone:'UX/UI',source:'B433',check:goal}]}},project.path);
+      setBindingStatus('B433 привязана. Концепт ожидает согласования.');
+    } catch(e){setBindingStatus(String(e));}
+  }
   const [confirmClear, setConfirmClear] = useState(false);
   const needle = query.trim().toLocaleLowerCase();
   const blocks = useMemo(() => chatBlocks(messages), [messages]);
@@ -905,8 +924,10 @@ function Workspace({ controls,route, changeRoute, linked, onExternal, cancelExte
         <select aria-label="Сессии чата" value={sessionKey} onChange={e => onSession(e.target.value)}>{sessions.map(s => <option key={s.key} value={s.key}>{s.label}{s.time ? ' · ' + new Date(s.time).toLocaleDateString() : ''}</option>)}</select>
         </div></details>
         <button type="button" aria-expanded={findOpen} onClick={() => setFindOpen(v => !v)}>Поиск в чате</button>
-        {messages.length > 0 && <details><summary aria-label="Действия чата">•••</summary><button type="button" onClick={() => setConfirmClear(true)}>Очистить историю…</button></details>}
+        {messages.length > 0 && <details><summary aria-label="Действия чата">•••</summary>
+        {project?.name==='StreamXR' && project.path && <button type="button" disabled={busy || bindingStatus==='Проверяю страницу…'} onClick={bindConcept}>Разрешить макет B433 в Stream DS на странице 305:63</button>}<button type="button" onClick={() => setConfirmClear(true)}>Очистить историю…</button></details>}
       </header>
+      {bindingStatus && <div role="status">{bindingStatus}<button onClick={()=>setBindingStatus('')}>Закрыть</button></div>}
       {confirmClear && <div className="ds-chat-find" role="group" aria-label="Очистить историю">
         <span>Очистить сообщения этой переписки?</span><button onClick={() => setConfirmClear(false)}>Отмена</button>
         <button disabled={busy} onClick={() => { onClear(); setConfirmClear(false); }}>Очистить</button>

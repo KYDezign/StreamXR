@@ -207,24 +207,38 @@ fn ps_hidden(script: &str) -> Result<String, String> {
         cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd.spawn().map_err(|e| format!("PowerShell не запустился: {e}"))?;
+    let mut out_pipe = child.stdout.take();
+    let mut err_pipe = child.stderr.take();
+    let out_reader = std::thread::spawn(move || {
+        let mut buf: Vec<u8> = Vec::new();
+        if let Some(p) = out_pipe.as_mut() { let _ = std::io::Read::read_to_end(p, &mut buf); }
+        buf
+    });
+    let err_reader = std::thread::spawn(move || {
+        let mut buf: Vec<u8> = Vec::new();
+        if let Some(p) = err_pipe.as_mut() { let _ = std::io::Read::read_to_end(p, &mut buf); }
+        buf
+    });
     let started = std::time::Instant::now();
+    let mut finished = false;
     loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(_)) => { finished = true; break; }
             Ok(None) => {
-                if started.elapsed().as_secs() > 25 {
-                    let _ = child.kill();
-                    let _ = std::fs::remove_file(&path);
-                    return Err("PowerShell не ответил за 25 с".to_string());
-                }
-                std::thread::sleep(std::time::Duration::from_millis(40));
+                if started.elapsed().as_secs() > 60 { let _ = child.kill(); break; }
+                std::thread::sleep(std::time::Duration::from_millis(30));
             }
-            Err(e) => { let _ = std::fs::remove_file(&path); return Err(e.to_string()); }
+            Err(e) => {
+                let _ = std::fs::remove_file(&path);
+                return Err(format!("PowerShell не опросился: {e}"));
+            }
         }
     }
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let out = out_reader.join().unwrap_or_default();
+    let _ = err_reader.join();
     let _ = std::fs::remove_file(&path);
-    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    if !finished { return Err("PowerShell не ответил за 60 с".to_string()); }
+    Ok(String::from_utf8_lossy(&out).to_string())
 }
 pub fn uninstall_entries() -> Vec<(String, String, String, String)> {
     let outcome = ps_hidden(UNINSTALL_PS);
@@ -1983,5 +1997,13 @@ mod discover_tests {
         assert!(!script.contains('$'), "в скрипте не должно быть подставляемых переменных");
         assert!(script.contains("ConvertTo-Json"));
         assert!(script.contains("-ErrorAction SilentlyContinue"));
+    }
+
+    #[test]
+    fn powershell_large_output_does_not_deadlock() {
+        let script = "1..400 | ForEach-Object { Write-Output ('abcdefghij' * 20) }";
+        let answer = super::ps_hidden(script).expect("большой вывод обязан вернуться, а не зависнуть");
+        assert!(answer.len() > 60000, "ожидалось больше 60 КБ, получено {}", answer.len());
+        assert_eq!(answer.lines().count(), 400);
     }
 }

@@ -155,6 +155,14 @@ export function applyApprovedWork({ key, prompt, plan, detail, archiveKey, edito
   return mutate((db, by) => {
     const previous = activeApproval(db, key);
     if (previous) return previous;
+    if (plan.binding) {
+      const {id,title}=plan.binding;
+      const matches=db.tasks.filter(t=>backlogTitleKey(t.title)===backlogTitleKey(title));
+      const task=matches[0];
+      if(matches.length!==1 || task.id!==id || !['todo','doing'].includes(task.status) || task.deps.length ||
+         db.execution?.current || db.execution?.next?.length || plan.steps.length!==1 || plan.steps[0].title!==title || archiveKey)
+        throw Error('Проверьте текущую задачу, очередь и зависимости перед привязкой.');
+    }
     if (archiveKey) archiveBacklog(db, by, 'План ' + archiveKey);
     const tasksByKey = new Map();
     for (const step of plan.steps) {
@@ -174,7 +182,7 @@ export function applyApprovedWork({ key, prompt, plan, detail, archiveKey, edito
       setExecutionPlan(db, { current: queue[0], next: queue.slice(1) }, by);
       db.execution.approvedKey = key;
     }
-    const receipt = { key, prompt, detail, tasks, ...(plan.ordered ? { ordered: true } : {}), outputPages, editor, goal: plan.goal, approvedAt: new Date().toISOString() };
+    const receipt = { key, prompt, detail, tasks, ...(plan.binding ? {binding:plan.binding}:{}), ...(plan.ordered ? { ordered: true } : {}), outputPages, editor, goal: plan.goal, approvedAt: new Date().toISOString() };
     db.approvedWork = [...(db.approvedWork || []).filter((entry) => entry.key !== key), receipt];
     db.log.push({ ts: receipt.approvedAt, by, op: 'approve_plan', id: tasks[0].id, note: plan.goal });
     return receipt;
