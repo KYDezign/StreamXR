@@ -1,0 +1,59 @@
+﻿P3 — ВЕРДИКТ ПО НАБЛЮДЕНИЮ: task_verdict перед постановкой done
+Дата: 14.12.2026, коммит 1790401 (main, запушен, 3 файла +104/-2)
+
+ФАКТ ДО ПРАВКИ
+- task_verdict зарегистрирована (lib.rs:2299), но ни одного вызова во фронте: 0 ссылок.
+- Ядро уже проверяет: критерий задан, наблюдение ok, измерение совпадает по каждому ключу
+  (task_runner.rs verdict; тесты done_requires_matching_measurement: width 80 против 81 →
+  done=false, mismatch[0].key="width"; no_observation_is_not_success).
+- Постановка done в ходе работы: модель вызывает backlog.set_status done; шлюз completionGuard
+  (agentChat.js) решает, пропустить ли закрытие; blocked-текст уходит в отказ вызова.
+
+ПРАВКА (минимальная, в существующих механизмах taskProofs/completionGuard)
+1. workGuard.js — четыре чистые функции:
+   - dimensionCriteria(text): размерный критерий «80x40x20 мм» (x/×/*, запятая, мм/mm) →
+     {width,depth,height} — ключи контракта ядра; без размерного критерия null (поведение не меняется).
+   - measuredMm(text): JSON ответа editors — dimensions в метрах → мм (×1000, toPrecision(7)),
+     либо actualMm/actual; не-JSON/неполный массив → null.
+   - measurementVerdictInput(criterion, proofs): task{criteria} + observation{ok,measured}
+     из последнего замера kind='blender'; без замера observation=null.
+   - verdictBlockReason(verdict): done=true → ''; иначе «Заблокировано: <reason> —
+     <key>: ожидалось <expected>, получено <actual>»; недоступный вердикт → отказ (fail-closed).
+2. agentChat.js:
+   - захват измерения: успешный ответ editors с размерами → taskProofs {kind:'blender', measured}.
+   - гейт в completionGuard (ветка закрытия шага согласованного поручения): перед checkedCompletions
+      вызов invoke('task_verdict', {task, observation}); done=false → completionGuard с причиной
+     из mismatch → вызов set_status done блокируется (строка blocked, preflight_reject в журнале).
+   - импорт workGuard дополнен; вызовы имеют объявления (статическая сверка показана до сборки).
+3. workGuard.js: импорт './pipeline' → './pipeline.js' (node ESM не резолвит без расширения;
+   Vite оба варианта). Без этого новый тест не загружался.
+4. Новый тест frontend/taskVerdict.test.mjs (4 теста): парсинг критерия/замера, вход вердикта,
+   отказ с именем ключа (width 80 против 81), без наблюдения done не ставится.
+
+ПРОВЕРКИ
+- node --test frontend/*.test.mjs: 74 pass / 0 fail (было 70, +4 новых).
+- cargo test --offline --lib: 230/0; done_requires_matching_measurement и
+  no_observation_is_not_success — ok (приёмка ядра: 80 против 81 → blocked, ключ width).
+- npx vite build: OK. Статическая сверка до сборки: экспорты workGuard.js:505/513/526/533,
+  импорт agentChat.js:126, вызовы 2986/2989/2990/3235, invoke импортирован, task_verdict в lib.rs:2299.
+- Существующие тесты не правились.
+
+ОБЛАСТЬ ДЕЙСТВИЯ ГЕЙТА
+- Гейт стоит на пути закрытия шага согласованного поручения (completionGuard) — сценарий карточки
+  (Blender-измерение против размерного критерия) идёт через него.
+- Критерий без размеров — прежнее поведение без изменений.
+- Прочие пути done (автозакрытие страницы Figma, квитанция Unreal, toolbar_review) сохраняют свои
+  проверки доказательств; размерный вердикт на них не распространялся в этом проходе.
+
+ВЕРДИКТЫ (раздельно)
+- есть в коде: ДА — 1790401 в main.
+- прошёл тест: ДА — 74/74 фронт (4 новых), 230/0 ядро (приёмочные тесты вердикта ok), vite OK.
+- проверено в окне: НЕТ — живой сценарий окна (эталонный чертёж 80x40x20, запрос 81 отклонён
+  в интерфейсе) в этом проходе не выполнялся; это финальная живая приёмка отдельным проходом.
+- установлено: НЕТ — сборки -Build не было; установленный EXE 0.54.69 НЕ содержит правку фронта.
+  Для оконной проверки нужна сборка следующим прогоном.
+
+ОСТАЛОСЬ
+- Сборка и живая оконная приёмка P3 (и финальный эталонный сценарий) — отдельный проход.
+- Очередь: P4 (contrast/promote), P5 (envelope_check из окна), P6 (предупреждения + пропущенный
+  тест конверта), P7 (LATEST_USER.json), P9 (перераспределение при отказе).

@@ -1,5 +1,5 @@
 ﻿param([string]$Version='', [switch]$Build, [int]$KeepSnapshots=3,
-  [switch]$NoAI
+  [switch]$NoAI, [string]$LogPath=''
 )
 $ErrorActionPreference='Continue'
 [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
@@ -8,7 +8,8 @@ $repo='D:\XR\StreamXR'; Set-Location $repo
 $inst="$env:LOCALAPPDATA\Programs\StreamXR"
 $core=Join-Path $inst 'data\profile\stream-core'
 $editors=Join-Path $core 'editors'
-$log="$env:USERPROFILE\Desktop\sx_pipeline.txt"
+$log=if($LogPath){ $LogPath } else { Join-Path $repo ('docs\acceptance\' + (Get-Date -f yyyyMMdd) + '\sx_pipeline.txt') }
+New-Item -ItemType Directory -Path (Split-Path $log) -Force | Out-Null
 function Say($s){ $t=[string]$s; Write-Host $t; Add-Content -Path $log -Value $t -Encoding UTF8 }
 function MB($b){ [math]::Round($b/1MB,1) }
 function Wr($p,$t){ [System.IO.File]::WriteAllText($p,$t,(New-Object System.Text.UTF8Encoding($false))) }

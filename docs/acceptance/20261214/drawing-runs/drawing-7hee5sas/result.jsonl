@@ -1,0 +1,6 @@
+{"attempt": 1, "seconds": 1.203, "step": "version", "value": "0.54.70"}
+{"attempt": 1, "seconds": 1.891, "step": "attachment", "value": "sx_tank_drawing.png"}
+{"attempt": 1, "seconds": 1.936, "step": "submitted", "value": true}
+{"attempt": 1, "seconds": 2.154, "step": "card_state", "value": "Прямоугольный блок · Blender\nЧитаю размеры чертежа…"}
+{"attempt": 1, "seconds": 23.654, "step": "visible_card", "value": "Прямоугольный блок · Blender\n\nМодель не вернула размеры. Проверьте читаемость чертежа или выберите другую модель зрения.\n\nПрочитать размеры блока"}
+{"attempt": 1, "seconds": 24.011, "step": "error", "value": "Модель не вернула размеры. Проверьте читаемость чертежа или выберите другую модель зрения."}
