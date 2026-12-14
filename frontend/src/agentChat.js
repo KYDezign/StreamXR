@@ -575,6 +575,16 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   }
 
   async function executeCall(call, toolsBy, append, turnId, readOnly) {
+  // Конверт действует на запись: граница проекта проверяется в ядре.
+  const sxWrite = ['fs_edit', 'fs_write', 'fs_mkdir', 'fs_delete', 'editor_new_project', 'blender_create', 'blender_update', 'blender_delete', 'ue_create', 'ue_update', 'ue_delete'];
+  const sxTool = String((typeof tool !== 'undefined' && tool) || (arguments_ && arguments_.tool) || '');
+  if (sxWrite.indexOf(sxTool) >= 0) {
+    const sxProject = String((typeof project !== 'undefined' && project) || (typeof root !== 'undefined' && root) || '');
+    const sxTask = { project: sxProject, input: '', editor: String((typeof editor !== 'undefined' && editor) || ''), capability: '', steps: [{ tool: sxTool }], criteria: {} };
+    const sxEnvlp = await sxGate(sxTask);
+    if (sxEnvlp && typeof args !== 'undefined' && args) args.envelope = sxEnvlp;
+    if (sxEnvlp && typeof a !== 'undefined' && a) a.envelope = sxEnvlp;
+  }
         // SXFIX_RELPATH: относительный путь files.* дополняется корнем проекта.
     if (call.connector === 'files' && projectPath && typeof call.arguments?.path === 'string'
       && call.arguments.path.trim() && !/^(?:[a-z]:[\\/]|\\\\)/i.test(call.arguments.path)) {

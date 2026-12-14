@@ -209,6 +209,13 @@ pub async fn task_contrast(success: Value, failure: Value) -> Result<Value, Stri
 pub async fn task_promote(candidate: Value, holdout: Value) -> Result<Value, String> {
     Ok(promote(&candidate, &holdout))
 }
+
+/// Квитанция попытки: шаг может повторяться, итог привязан к конкретной попытке.
+#[tauri::command]
+pub async fn task_attempt(step: String, n: u32, observation: Value) -> Result<Value, String> {
+    let id = attempt_id(&step, n);
+    Ok(receipt(&step, &id, &observation))
+}
 #[cfg(test)]
 mod runner_tests {
     use super::{preflight, repair_plan, verdict};
