@@ -26,3 +26,14 @@ warning: `streamxr` (lib) generated 1 warning
        Built application at: D:\XR\StreamXR\frontend\src-tauri\target\release\streamxr.exe
   build: 0
   installed: 0.54.72
+[main 308d507] 0.54.72 via sx_pipeline
+
+--- ИТОГ ---
+  версия: 0.54.72
+  port 8766: True
+  знания редакторов: 2 файл(ов)
+    blender: 35215 Б
+    unreal: 124550 Б
+  установка: 7941.8 MB
+Лог: D:\XR\StreamXR\docs\acceptance\20261214\sx_pipeline.txt
+=== END ===

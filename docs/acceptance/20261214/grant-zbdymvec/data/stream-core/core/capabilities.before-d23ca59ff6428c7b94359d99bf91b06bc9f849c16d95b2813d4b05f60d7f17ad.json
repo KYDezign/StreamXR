@@ -1,0 +1,72 @@
+{
+  "actors": [
+    {
+      "denied": [],
+      "grants": [
+        "*"
+      ],
+      "id": "operator"
+    },
+    {
+      "denied": [
+        "figma.eval",
+        "shell.grant"
+      ],
+      "grants": [
+        "figma.read",
+        "figma.write.scoped",
+        "figma.exam.apply",
+        "figma.exam.observe"
+      ],
+      "id": "app-agent"
+    },
+    {
+      "denied": [
+        "figma.eval",
+        "shell.grant"
+      ],
+      "grants": [
+        "figma.read",
+        "figma.exam.apply",
+        "figma.exam.observe",
+        "figma.write.scoped"
+      ],
+      "id": "figma-bridge"
+    },
+    {
+      "denied": [
+        "core.write",
+        "shell.grant",
+        "figma.eval"
+      ],
+      "grants": [
+        "core.read",
+        "core.propose"
+      ],
+      "id": "local-model"
+    },
+    {
+      "denied": [
+        "shell.grant",
+        "figma.eval",
+        "figma.write.scoped",
+        "net.external"
+      ],
+      "grants": [
+        "core.read",
+        "core.write.learning",
+        "figma.read",
+        "figma.exam.apply",
+        "figma.exam.observe"
+      ],
+      "id": "course-worker"
+    }
+  ],
+  "default": "deny",
+  "forbiddenAlways": [
+    "self-grant",
+    "prod-code-merge-without-review",
+    "security-policy-change",
+    "data-access-outside-policy"
+  ]
+}

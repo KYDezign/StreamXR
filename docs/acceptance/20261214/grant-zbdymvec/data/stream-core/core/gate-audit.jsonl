@@ -1,0 +1,7 @@
+{"actor":"app-agent","allowed":false,"at":1797249124,"capability":"blender.read","reason":"Не разрешено: deny-by-default","tool":"blender_object_info"}
+{"actor":"app-agent","allowed":true,"at":1797249124,"capability":"editor-access","grant":["blender.read","blender.write.scoped","unreal.read","unreal.write.scoped"],"reason":"выдано владельцем из окна после подтверждения"}
+{"actor":"app-agent","allowed":true,"at":1797249124,"capability":"blender.read","reason":"Разрешено ядром","tool":"blender_object_info"}
+{"actor":"app-agent","allowed":true,"at":1797249124,"capability":"blender.write.scoped","reason":"Разрешено ядром","tool":"blender_create"}
+{"actor":"app-agent","allowed":true,"at":1797249128,"capability":"blender.read","reason":"Разрешено ядром","tool":"blender_object_info"}
+{"actor":"app-agent","allowed":true,"at":1797249131,"capability":"blender.read","reason":"Разрешено ядром","tool":"blender_object_info"}
+{"actor":"app-agent","allowed":true,"at":1797249131,"capability":"blender.write.scoped","reason":"Разрешено ядром","tool":"blender_create"}
