@@ -8,21 +8,11 @@ $repo='D:\XR\StreamXR'; Set-Location $repo
 $inst="$env:LOCALAPPDATA\Programs\StreamXR"
 $core=Join-Path $inst 'data\profile\stream-core'
 $editors=Join-Path $core 'editors'
-$mcp='http://127.0.0.1:8766/mcp'
 $log="$env:USERPROFILE\Desktop\sx_pipeline.txt"
 function Say($s){ $t=[string]$s; Write-Host $t; Add-Content -Path $log -Value $t -Encoding UTF8 }
 function MB($b){ [math]::Round($b/1MB,1) }
 function Wr($p,$t){ [System.IO.File]::WriteAllText($p,$t,(New-Object System.Text.UTF8Encoding($false))) }
 Set-Content -Path $log -Value ("=== SX PIPELINE " + (Get-Date -f 'dd.MM HH:mm:ss') + " ===") -Encoding UTF8
-$H=@{Accept='application/json, text/event-stream'}
-function Rpc($m,$p,$id){
-  $b=@{jsonrpc='2.0';id=$id;method=$m;params=$p}|ConvertTo-Json -Depth 12 -Compress
-  try{
-    $r=Invoke-WebRequest -Uri $mcp -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($b)) -ContentType 'application/json; charset=utf-8' -Headers $H -UseBasicParsing -TimeoutSec 120
-    $t=if($r.RawContentStream){[System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())}else{$r.Content}; if($t -match '(?m)^data:\s*(\{.*)$'){ $t=$Matches[1] }
-    return ($t|ConvertFrom-Json)
-  }catch{ Say ("  RPC: " + $_.Exception.Message); return $null }
-}
 
 Say "--- 1 РЕЕСТР РЕДАКТОРОВ (единственный писатель — ядро) ---"
 New-Item -ItemType Directory -Path $editors -Force | Out-Null
@@ -32,63 +22,22 @@ if(Test-Path -LiteralPath $regPath){
   catch { Say "  реестр ядра не читается" }
 } else { Say "  реестр создастся при запуске приложения" }
 Say ""
-Say "--- 2 ЗАБОР ЗНАНИЙ ИЗ РЕДАКТОРА В ЯДРО ---"
-Rpc 'initialize' @{protocolVersion='2024-11-05';capabilities=@{};clientInfo=@{name='sx-pipeline';version='1.0'}} 0 | Out-Null
-$figDir=Join-Path $editors 'figma'
-New-Item -ItemType Directory -Path $figDir -Force | Out-Null
-$regIds=@()
-if(Test-Path -LiteralPath $regPath){ try{ $regIds=@((Get-Content -LiteralPath $regPath -Raw | ConvertFrom-Json).editors | ForEach-Object { [string]$_.id }) }catch{ Say '  реестр редакторов не читается — запись знаний будет отклонена' } }
-$req='Прочитай наблюдения моста Figma инструментом figma_study_notes и верни их полным JSON без сокращений. Ничего не создавай в бэклоге, задачи не ставь.'
-$sub=if($NoAI){ Say "  ИИ пропущен: сборка автономна"; $null } else { Rpc 'tools/call' @{name='sx_submit';arguments=@{request=$req;project='StreamXR'}} 1 }
-$jid=$null
-if($sub -and $sub.result){
-  $txt=($sub.result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
-  if(-not $txt){ $txt=($sub.result|ConvertTo-Json -Depth 10) }
-  Say ("  submit: " + $txt.Substring(0,[Math]::Min(200,$txt.Length)))
-  $m=[regex]::Match($txt,'"id"\s*:\s*"([^"]+)"')
-  if($m.Success){ $jid=$m.Groups[1].Value }
+Say "--- 2 ИТОГ ЯДРА ПО РЕДАКТОРАМ (писатель — ядро; пайплайн только читает) ---"
+$regEditors=@()
+if(Test-Path -LiteralPath $regPath){ try{ $regEditors=@((Get-Content -LiteralPath $regPath -Raw | ConvertFrom-Json).editors) }catch{ Say '  реестр ядра не читается — итог недоступен' } }
+foreach($ed in $regEditors){
+  $id=[string]$ed.id
+  $p=Join-Path (Join-Path $editors $id) 'observations.json'
+  if(-not (Test-Path -LiteralPath $p)){ Say ('  ' + $id + ': наблюдений нет — файл ядра отсутствует'); continue }
+  try{
+    $j=Get-Content -LiteralPath $p -Raw | ConvertFrom-Json
+    $obs=@($j.observations)
+    $last=''
+    if($obs.Count -gt 0){ $max=($obs | ForEach-Object { [long]$_.at } | Measure-Object -Maximum).Maximum; $last=[DateTimeOffset]::FromUnixTimeMilliseconds($max).LocalDateTime.ToString('dd.MM.yyyy HH:mm:ss') }
+    Say ('  ' + $id + ': ' + $obs.Count + ' наблюдений, ' + (Get-Item -LiteralPath $p).Length + ' Б' + $(if($last){', последнее ' + $last}else{''}))
+  }catch{ Say ('  ' + $id + ': файл ядра не разобран — ' + $_.Exception.Message) }
 }
-if($jid){
-  Say ("  поручение: " + $jid)
-  $res=Rpc 'tools/call' @{name='sx_result';arguments=@{id=$jid;wait_seconds=90}} 2
-  if($res -and $res.result){
-    $rt=($res.result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
-    if(-not $rt){ $rt=($res.result|ConvertTo-Json -Depth 12) }
-    Say ("  получено: " + $rt.Length + " символов")
-    $j=$null; try{ $j=$rt|ConvertFrom-Json }catch{}
-    $src=$null; $payload=$null; $why=$null
-    if($null -eq $j){ $why='ответ не разобран как JSON — текст отчёта не принимается' }
-    elseif($j.PSObject.Properties['observations'] -and $null -ne $j.observations){
-      $obs=@($j.observations)
-      if($obs.Count -eq 0){ $why='массив observations пуст' }
-      else{
-        $eds=@($obs | ForEach-Object { if($_.PSObject.Properties['editor']){ [string]$_.editor } else { '' } } | Sort-Object -Unique)
-        if($eds.Count -ne 1 -or $eds[0] -eq ''){ $why='источник не определён: editor отсутствует или смешан (' + ($eds -join ',') + ')' }
-        elseif($regIds -notcontains $eds[0]){ $why='источник ' + $eds[0] + ' не зарегистрирован в registry.json' }
-        else{ $src=$eds[0]; $payload=$rt }
-      }
-    }
-    elseif($j.PSObject.Properties['records'] -and $null -ne $j.records){
-      $recs=@($j.records)
-      if($recs.Count -eq 0){ $why='массив records пуст — мост не подключён или разбор не выполнялся' }
-      elseif($regIds -notcontains 'figma'){ $why='figma не зарегистрирован в registry.json' }
-      else{
-        $src='figma'
-        $now=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-        $wrapped=@($recs | ForEach-Object { @{at=$now; editor='figma'; data=$_} })
-        $payload=ConvertTo-Json -InputObject @{observations=$wrapped} -Depth 12
-      }
-    }
-    else{ $why='форма ответа не массив наблюдений (observations/records) — текст отчёта не принимается' }
-    if($src){
-      $obsPath=Join-Path (Join-Path $editors $src) 'observations.json'
-      New-Item -ItemType Directory -Path (Split-Path $obsPath) -Force | Out-Null
-      if(Test-Path -LiteralPath $obsPath){ Copy-Item -LiteralPath $obsPath ($obsPath+'.bak_'+(Get-Date -f yyyyMMdd_HHmmss)) -Force }
-      Wr $obsPath $payload
-      Say ("  ЗНАНИЯ В ЯДРЕ: " + $obsPath + " (источник: " + $src + ")")
-    } else { Say ("  знания не записаны: " + $why) }
-  }
-} else { Say "  id поручения не получен — зеркалирование пропущено" }
+if($regEditors.Count -eq 0){ Say '  редакторов в реестре нет — итог пуст' }
 
 Say ""
 Say "--- 3 РОТАЦИЯ СНИМКОВ (против роста 14 ГБ) ---"
@@ -129,7 +78,7 @@ $doc+='- Приём состояния из ядра: `figma_study_notes` с а�
 $doc+='- Новый редактор добавляется записью в registry.json + своим плагином-инструментом; схема хранения та же.'
 $doc+=''
 $doc+='## Обслуживание'
-$doc+='- `tools/sx_pipeline.ps1` — зеркалирование знаний + ротация снимков'
+$doc+='- `tools/sx_pipeline.ps1` — итог знаний ядра (только чтение) + ротация снимков'
 $doc+='- `tools/sx_pipeline.ps1 -Build -Version <номер>` — полный цикл сборки и установки'
 $doc+=('- Ротация: держать ' + $KeepSnapshots + ' свежих `exports/before-update-*.json`, остальные в архив')
 $doc+=$me
