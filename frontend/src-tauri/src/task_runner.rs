@@ -24,8 +24,13 @@ pub fn preflight(task: &Value, env: &Value) -> Value {
         add("P2", "исходный файл недоступен", "запросить файл у оператора", false);
     }
     let editor = task["editor"].as_str().unwrap_or("");
+    // Файловые шаги не требуют сессии редактора: P3/P4 проверяются только для редакторных задач.
+    let steps_need_editor = task["steps"].as_array().cloned().unwrap_or_default().iter()
+        .any(|s| s["editor"].as_str().is_some_and(|e| !e.is_empty()));
     if editor.is_empty() {
-        add("P3", "редактор не указан", "выбрать редактор по навыку", true);
+        if steps_need_editor {
+            add("P3", "редактор не указан", "выбрать редактор по навыку", true);
+        }
     } else if !env["editors"].as_array().cloned().unwrap_or_default().iter().any(|e| e["id"].as_str() == Some(editor)) {
         add("P3", "редактор не обнаружен", "обновить обнаружение редакторов", true);
     } else {
@@ -277,6 +282,21 @@ mod runner_tests {
         let p = preflight(&t, &env());
         assert_eq!(p["ready"], false);
         assert!(p["blockers"].as_array().unwrap().iter().any(|b| b["check"] == "P6"));
+    }
+
+    #[test]
+    fn file_write_passes_preflight_when_fs_tools_are_declared() {
+        let t = json!({"project": "D:/XR/NPZ", "input": "", "editor": "", "capability": "",
+                       "steps": [{"tool": "fs_write"}], "criteria": {}});
+        let mut e = env();
+        e["declared"] = json!(["fs_read", "fs_write", "fs_edit", "fs_mkdir", "fs_delete"]);
+        let p = preflight(&t, &e);
+        assert_eq!(p["ready"], true, "запись файла с объявленными fs_tools обязана пройти: {}", p);
+        let mut bare = env();
+        bare["declared"] = json!(["blender_create", "blender_stats"]);
+        let p6 = preflight(&t, &bare);
+        assert_eq!(p6["ready"], false, "без объявления fs_tools аксиома P6 останавливает запись");
+        assert!(p6["blockers"].as_array().unwrap().iter().any(|b| b["check"] == "P6"));
     }
 
     #[test]

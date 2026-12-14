@@ -1,14 +1,13 @@
 import { verifiedMentorStep } from './mentorFlow.js';
 import { unrealReadEvidence, unrealStepTool, wantsUnrealSession, sessionReport } from './unrealReadEvidence.js';
-import { invoke as sxInvoke } from '@tauri-apps/api/core';
 // Предполётный шлюз: задача не идёт в исполнение без готовности.
 async function sxPreflight(task, env) {
-  try { return await sxInvoke('task_preflight', { task: task, env: env }); }
+  try { return await invoke('task_preflight', { task: task, env: env }); }
   catch (e) { return { ready: false, blockers: [{ check: 'P0', missing: String(e), repair: 'проверить ядро', automatic: false }] }; }
 }
 
 async function sxEnvelope(task, env) {
-  try { return await sxInvoke('task_envelope', { task: task, env: env, ttlMs: 900000 }); }
+  try { return await invoke('task_envelope', { task: task, env: env, ttlMs: 900000 }); }
   catch (e) { return null; }
 }
 
@@ -16,7 +15,7 @@ async function sxEnvelope(task, env) {
 async function sxEnv() {
   const env = { appReady: false, projects: [], inputs: [], editors: [], sessions: [], grants: [], declared: [], actor: 'app-agent', revision: '' };
   try {
-    const st = await sxInvoke('plugin_state', {});
+    const st = await invoke('plugin_state', {});
     env.appReady = true;
     for (const p of ((st && st.plugins) || [])) {
       env.editors.push({ id: p.id });
@@ -25,48 +24,54 @@ async function sxEnv() {
     }
   } catch (e) { env.appReady = false; }
   try {
-    const g = await sxInvoke('core_gate_registry', {});
+    const g = await invoke('core_gate_registry', {});
     const me = ((g && g.actors) || []).find(function (a) { return a.id === 'app-agent'; });
     env.grants = (me && me.grants) || [];
   } catch (e) { env.grants = []; }
   try {
-    const r = await sxInvoke('fs_roots_get', {});
+    const r = await invoke('fs_roots_get', {});
     env.projects = ((r && r.roots) || []).map(function (x) { return String((x && x.path) || x); });
   } catch (e) { env.projects = []; }
+  // Без объявления файловых инструментов аксиома P6 блокирует каждую запись файлов.
+  try {
+    const ft = await invoke('fs_tools');
+    for (const tool of (ft || [])) env.declared.push(String(tool.name));
+  } catch (e) { /* каталог файловых инструментов недоступен */ }
   return env;
 }
 
-let sxEnvelopeCache = null;
+const sxEnvelopeCache = new Map();
 const sxAttemptNo = {};
 
-// Шлюз: запись не идёт без готовности; автоматическое чинится, право — заявка.
-async function sxGate(task) {
-  if (sxEnvelopeCache) return sxEnvelopeCache;
+// Шлюз на корень проекта: возвращает решение, а не бросает; конверт кэшируется на корень.
+async function sxGateFor(root, task) {
+  const key = String(root || '').replace(/[\\/]+$/, '').toLowerCase();
+  const cached = sxEnvelopeCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return { ok: true, envelope: cached };
   const env = await sxEnv();
   let pf = await sxPreflight(task, env);
   if (!pf.ready) {
-    const plan = await sxInvoke('task_repair_plan', { preflight: pf });
-    if (!plan.canProceed) {
-      const why = (pf.blockers || []).map(function (b) { return b.check + ': ' + b.missing; }).join('; ');
-      throw new Error('Предполётная проверка остановила задачу. ' + why);
+    const plan = await invoke('task_repair_plan', { preflight: pf });
+    if (plan.canProceed) {
+      await sxRepair(plan);
+      pf = await sxPreflight(task, await sxEnv());
     }
-    await sxRepair(plan);
-    const env2 = await sxEnv();
-    pf = await sxPreflight(task, env2);
     if (!pf.ready) {
-      const why2 = (pf.blockers || []).map(function (b) { return b.check + ': ' + b.missing; }).join('; ');
-      throw new Error('После самоустройства задача не готова. ' + why2);
+      const why = (pf.blockers || []).map(function (b) { return b.check + ': ' + b.missing; }).join('; ');
+      return { ok: false, text: 'Предполётная проверка остановила задачу. ' + why };
     }
   }
-  sxEnvelopeCache = await sxEnvelope(task, env);
-  return sxEnvelopeCache;
+  const envelope = await sxEnvelope(task, env);
+  if (!envelope) return { ok: false, text: 'Ядро не выдало конверт границ для записи.' };
+  sxEnvelopeCache.set(key, envelope);
+  return { ok: true, envelope };
 }
 
 // Квитанция попытки: повтор шага получает собственный номер.
 async function sxAttempt(step, observation) {
   const key = String(step || 'step');
   sxAttemptNo[key] = (sxAttemptNo[key] || 0) + 1;
-  try { return await sxInvoke('task_attempt', { step: key, n: sxAttemptNo[key], observation: observation || {} }); }
+  try { return await invoke('task_attempt', { step: key, n: sxAttemptNo[key], observation: observation || {} }); }
   catch (e) { return null; }
 }
 async function sxRepair(plan) {
@@ -74,9 +79,9 @@ async function sxRepair(plan) {
   for (const step of (plan && plan.steps) || []) {
     const action = String(step.action || '');
     try {
-      if (action.indexOf('подключить') >= 0) { await sxInvoke('editor_connect', { editor: 'blender' }); done.push('connect'); }
-      else if (action.indexOf('обнаружени') >= 0) { await sxInvoke('plugin_refresh', {}); done.push('refresh'); }
-      else if (action.indexOf('каталог') >= 0) { await sxInvoke('plugin_refresh', {}); done.push('catalog'); }
+      if (action.indexOf('подключить') >= 0) { await invoke('editor_connect', { editor: 'blender' }); done.push('connect'); }
+      else if (action.indexOf('обнаружени') >= 0) { await invoke('plugin_refresh', {}); done.push('refresh'); }
+      else if (action.indexOf('каталог') >= 0) { await invoke('plugin_refresh', {}); done.push('catalog'); }
     } catch (e) { done.push('failed'); }
   }
   return done;
@@ -632,18 +637,6 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
   }
 
   async function executeCall(call, toolsBy, append, turnId, readOnly) {
-  // Конверт действует на запись: граница проекта проверяется в ядре.
-  const sxCallTool = String((call && call.tool) || '');
-  const sxCallArgs = (call && call.arguments) || null;
-  const sxWriteTools = ['fs_edit', 'fs_write', 'fs_mkdir', 'fs_delete', 'editor_new_project'];
-  if (sxCallArgs && sxWriteTools.indexOf(sxCallTool) >= 0) {
-    const sxProject = String(sxCallArgs.project || sxCallArgs.root || '');
-    if (sxProject) {
-      const sxTask = { project: sxProject, input: '', editor: String(sxCallArgs.editor || ''), capability: '', steps: [{ tool: sxCallTool }], criteria: {} };
-      const sxEnvlp = await sxGate(sxTask);
-      if (sxEnvlp) sxCallArgs.envelope = sxEnvlp;
-    }
-  }
         // SXFIX_RELPATH: относительный путь files.* дополняется корнем проекта.
     if (call.connector === 'files' && projectPath && typeof call.arguments?.path === 'string'
       && call.arguments.path.trim() && !/^(?:[a-z]:[\\/]|\\\\)/i.test(call.arguments.path)) {
@@ -666,6 +659,15 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     const argumentError = figma ? figmaCommandError(call.tool, publicArgs, schema, trustedScope)
       : toolArgumentsError(schema, args, ['core', 'backlog', 'shell', 'learning', 'connectors'].includes(call.connector));
     if (argumentError) return { label, ok: false, text: 'Вызов не выполнен: ' + argumentError + '. Используй схему выбранного инструмента.' };
+
+    // Предполётный шлюз записи: корень проекта — projectPath, конверт кэшируется на корень.
+    const sxWriteTools = ['fs_edit', 'fs_write', 'fs_mkdir', 'fs_delete', 'editor_new_project'];
+    if (projectPath && sxWriteTools.indexOf(call.tool) >= 0) {
+      const sxTask = { project: projectPath, input: '', editor: String(call.arguments?.editor || ''), capability: '', steps: [{ tool: call.tool }], criteria: {} };
+      const sxDecision = await sxGateFor(projectPath, sxTask);
+      if (!sxDecision.ok) return { label, ok: false, text: sxDecision.text };
+      call.arguments = { ...call.arguments, envelope: sxDecision.envelope };
+    }
 
     if (call.connector === 'learning') {
       const args = call.arguments || {};
@@ -805,6 +807,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     if (!res.ok && !fileBusy && call.connector === 'files' && /не найден|не уда[её]тся найти|\bos error [23]\b/iu.test(res.text)) {
       res.text += ' Проверь путь через files.fs_list родительской папки. Не дублируй имя папки или файла в пути.';
     }
+    if (sxWriteTools.indexOf(call.tool) >= 0) await sxAttempt(call.connector + '.' + call.tool, { ok: res.ok, target: String(call.arguments?.path || '') });
     const safe = redactSecrets(res.text);
     return { label, ok: res.ok, text: safe.text, fileBusy, ms: Date.now() - t0call };
   }
@@ -2540,7 +2543,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
             const seePick = await pickLocal('изображение', routedModel);
             const seeModel = (seePick && seePick.model) || routedModel;
             try {
-              const rd = await sxInvoke('sx_ollama_chat', { messages: [{ role: 'user', content: 'Прочитай приложенное изображение. Выпиши все видимые числа с единицами измерения, размеры и подписи. Только факты, без рассуждений.' }], model: seeModel, maxTokens: 2048, format: null, images: turnPictures });
+              const rd = await invoke('sx_ollama_chat', { messages: [{ role: 'user', content: 'Прочитай приложенное изображение. Выпиши все видимые числа с единицами измерения, размеры и подписи. Только факты, без рассуждений.' }], model: seeModel, maxTokens: 2048, format: null, images: turnPictures });
               const rdText = String((rd && rd.text) || '').trim();
               if (rdText) requestMessages.push({ role: 'user', content: 'Прочитано с приложенного изображения, используй эти факты:\n' + rdText });
             } catch (readError) { }
