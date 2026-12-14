@@ -1,4 +1,4 @@
-import { riskOf, sameFigmaDocumentName, toolArgumentsError, tryJsonLoose } from './pipeline';
+import { riskOf, sameFigmaDocumentName, toolArgumentsError, tryJsonLoose } from './pipeline.js';
 
 const scopedTools = new Set(['figma_create', 'figma_update', 'figma_prototype', 'figma_page']);
 const hexColor = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/iu;
@@ -497,3 +497,41 @@ export function taskReport(events, context, receipt) {
 }
 
 export const jsonObject = (value) => { const data = tryJsonLoose(value); return object(data) ? data : null; };
+
+// P3: размерный критерий поручения и фактическое измерение идут в task_verdict ядра.
+// Ключи совпадают с контрактом ядра: width/depth/height, миллиметры.
+const DIMENSION_TRIPLE = /(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/iu;
+
+export function dimensionCriteria(text) {
+  const line = String(text || '').split('\n').find((row) => DIMENSION_TRIPLE.test(row) && /мм|mm/iu.test(row));
+  if (!line) return null;
+  const m = line.match(DIMENSION_TRIPLE);
+  const num = (s) => Number(s.replace(',', '.'));
+  return { width: num(m[1]), depth: num(m[2]), height: num(m[3]) };
+}
+
+export function measuredMm(text) {
+  let obj;
+  try { obj = JSON.parse(String(text || '')); } catch { return null; }
+  if (!obj || typeof obj !== 'object') return null;
+  const triple = (arr) => Array.isArray(arr) && arr.length === 3 && arr.every((n) => typeof n === 'number' && Number.isFinite(n));
+  const dims = [obj.dimensions, obj.data?.dimensions, obj.result?.dimensions].find(triple);
+  const mm = [obj.actualMm, obj.actual, obj.data?.actualMm].find(triple);
+  const arr = dims ? dims.map((n) => Number((n * 1000).toPrecision(7)))
+    : mm ? mm.map((n) => Number(n.toPrecision(7))) : null;
+  if (!arr) return null;
+  return { width: arr[0], depth: arr[1], height: arr[2] };
+}
+
+export function measurementVerdictInput(criterion, proofs) {
+  const criteria = dimensionCriteria(criterion);
+  if (!criteria) return null;
+  const last = (proofs || []).filter((p) => p && p.kind === 'blender' && p.measured).at(-1);
+  return { task: { criteria }, observation: last ? { ok: true, measured: last.measured } : null };
+}
+
+export function verdictBlockReason(verdict) {
+  if (verdict && verdict.done === true) return '';
+  const parts = ((verdict && verdict.mismatch) || []).map((m) => `${m.key}: ожидалось ${m.expected}, получено ${m.actual ?? 'нет наблюдения'}`);
+  return 'Заблокировано: ' + ((verdict && verdict.reason) || 'вердикт ядра недоступен') + (parts.length ? ' — ' + parts.join('; ') : '');
+}

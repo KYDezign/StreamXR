@@ -123,7 +123,7 @@ function sxFactFromTool(target, label, text, connector) {
     return fact.length;
   } catch { return 0; }
 }
-import { effectiveTask, figmaCommandError, isFigmaWrite, inspectAsIs, jsonObject, normalizeAsIsGeometry, normalizeFigmaPaints, prepareFigmaWrite, resolveOutputPage, stepCriterion, stepDestinations, taskReport, unsupportedPlanStep, verifyFigmaWrite } from './workGuard';
+import { effectiveTask, figmaCommandError, isFigmaWrite, inspectAsIs, jsonObject, measuredMm, measurementVerdictInput, normalizeAsIsGeometry, normalizeFigmaPaints, prepareFigmaWrite, resolveOutputPage, stepCriterion, stepDestinations, taskReport, unsupportedPlanStep, verdictBlockReason, verifyFigmaWrite } from './workGuard';
 import { namedPrototypePage, runNamedPrototype, runUxReview } from './uxReview';
 import { invoke } from '@tauri-apps/api/core';
 import { BACKLOG_TOOLS, applyApprovedWork, backlogCall, normalizeApprovedWork, readApprovedProgress, readApprovedWork, readCurrentApprovedWork, readDb, restoreApprovedQueue } from './backlogLive';
@@ -2982,6 +2982,14 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           } else if (!reviewed && !matching.length) {
             completionGuard = 'Для этого шага ещё нет подтверждения. Проверь критерий инструментом, затем повтори закрытие.';
           } else {
+            // P3: размерный критерий подтверждает только вердикт ядра по фактическому измерению.
+            const verdictInput = measurementVerdictInput(criterion, proof);
+            if (verdictInput) {
+              let verdict = null;
+              try { verdict = await invoke('task_verdict', { task: verdictInput.task, observation: verdictInput.observation }); } catch { verdict = null; }
+              const verdictBlock = verdictBlockReason(verdict);
+              if (verdictBlock) completionGuard = verdictBlock;
+            }
             let evidence = reviewed;
             if (!reviewed && approvedReceipt.ordered) {
               const observations = matching.filter(item => item.confirmed && item.reference).slice(-6).map(item => item.reference);
@@ -3222,6 +3230,11 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
                 editorStepSaved = true;
               }
             }
+          }
+          if (taskId && call.connector === 'editors') {
+            const mm = measuredMm(r.text);
+            if (mm) taskProofs.set(taskId, [...(taskProofs.get(taskId) || []),
+              { kind: 'blender', tool: call.tool, confirmed: true, reference: 'editors.' + call.tool + ': ' + String(r.text).replace(/\s+/g, ' ').slice(0, 180), measured: mm }]);
           }
           noteReadProof(taskId, call, r.text);
           if (taskId && call.connector === 'ui' && call.tool === 'asis_compare' && tryJsonLoose(r.text)?.exact === true) {
