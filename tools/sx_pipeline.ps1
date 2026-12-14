@@ -54,7 +54,9 @@ if($jid){
     $rt=($res.result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
     if(-not $rt){ $rt=($res.result|ConvertTo-Json -Depth 12) }
     Say ("  получено: " + $rt.Length + " символов")
-    if($rt -match 'records'){
+    $recCount=0
+    try{ $j=$rt|ConvertFrom-Json; if($j -and $j.PSObject.Properties['records'] -and $null -ne $j.records){ $recCount=@($j.records).Count } }catch{}
+    if($recCount -gt 0){
       if(Test-Path -LiteralPath $obsPath){ Copy-Item -LiteralPath $obsPath ($obsPath+'.bak_'+(Get-Date -f yyyyMMdd_HHmmss)) -Force }
       Wr $obsPath $rt
       Say ("  ЗНАНИЯ В ЯДРЕ: " + $obsPath)
