@@ -114,8 +114,10 @@ if($move.Count -gt 0){
 Say ""
 Say "--- 4 КОНТРАКТ В КАРТУ ---"
 $map=Join-Path $repo 'AI_MAP.md'
+$mb='<!-- SX_CONTRACT_BEGIN -->'
+$me='<!-- SX_CONTRACT_END -->'
 $doc=@()
-$doc+=''
+$doc+=$mb
 $doc+='## Архитектура знаний (обязательно для всех ИИ)'
 $doc+=''
 $doc+='**Редакторный плагин = инструмент. Ядро StreamXR = единственное хранилище знаний.**'
@@ -128,10 +130,23 @@ $doc+='- Новый редактор добавляется записью в re
 $doc+=''
 $doc+='## Обслуживание'
 $doc+='- `tools/sx_pipeline.ps1` — зеркалирование знаний + ротация снимков'
-$doc+='- `tools/sx_pipeline.ps1 -Build -Version 0.19.6` — полный цикл сборки и установки'
+$doc+='- `tools/sx_pipeline.ps1 -Build -Version <номер>` — полный цикл сборки и установки'
 $doc+=('- Ротация: держать ' + $KeepSnapshots + ' свежих `exports/before-update-*.json`, остальные в архив')
-Add-Content -Path $map -Value $doc -Encoding UTF8
-Say ("  дописано: " + $map)
+$doc+=$me
+$block=($doc -join "`r`n")
+$text=[System.IO.File]::ReadAllText($map)
+$bi=$text.IndexOf($mb); $ei=$text.IndexOf($me)
+if($bi -ge 0 -and $ei -gt $bi){
+  $text=$text.Substring(0,$bi)+$block+$text.Substring($ei+$me.Length)
+  Say ("  блок контракта заменён между маркерами: " + $map)
+} else {
+  $legacy='## Архитектура знаний (обязательно для всех ИИ)'
+  $li=$text.IndexOf($legacy)
+  if($li -ge 0){ $text=$text.Substring(0,$li); Say '  накопленные дубли контракта убраны (однократная миграция)' }
+  $text=$text.TrimEnd()+"`r`n`r`n"+$block+"`r`n"
+  Say ("  блок контракта записан с маркерами: " + $map)
+}
+Wr $map $text
 
 if($Build -and $Version){
   Say ""
