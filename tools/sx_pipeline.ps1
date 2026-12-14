@@ -36,7 +36,8 @@ Say "--- 2 ЗАБОР ЗНАНИЙ ИЗ РЕДАКТОРА В ЯДРО ---"
 Rpc 'initialize' @{protocolVersion='2024-11-05';capabilities=@{};clientInfo=@{name='sx-pipeline';version='1.0'}} 0 | Out-Null
 $figDir=Join-Path $editors 'figma'
 New-Item -ItemType Directory -Path $figDir -Force | Out-Null
-  $obsPath=(Get-ChildItem -LiteralPath $editors -Recurse -Filter "observations.json" -EA SilentlyContinue | Select-Object -First 1).FullName
+$regIds=@()
+if(Test-Path -LiteralPath $regPath){ try{ $regIds=@((Get-Content -LiteralPath $regPath -Raw | ConvertFrom-Json).editors | ForEach-Object { [string]$_.id }) }catch{ Say '  реестр редакторов не читается — запись знаний будет отклонена' } }
 $req='Прочитай наблюдения моста Figma инструментом figma_study_notes и верни их полным JSON без сокращений. Ничего не создавай в бэклоге, задачи не ставь.'
 $sub=if($NoAI){ Say "  ИИ пропущен: сборка автономна"; $null } else { Rpc 'tools/call' @{name='sx_submit';arguments=@{request=$req;project='StreamXR'}} 1 }
 $jid=$null
@@ -54,13 +55,38 @@ if($jid){
     $rt=($res.result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
     if(-not $rt){ $rt=($res.result|ConvertTo-Json -Depth 12) }
     Say ("  получено: " + $rt.Length + " символов")
-    $recCount=0
-    try{ $j=$rt|ConvertFrom-Json; if($j -and $j.PSObject.Properties['records'] -and $null -ne $j.records){ $recCount=@($j.records).Count } }catch{}
-    if($recCount -gt 0){
+    $j=$null; try{ $j=$rt|ConvertFrom-Json }catch{}
+    $src=$null; $payload=$null; $why=$null
+    if($null -eq $j){ $why='ответ не разобран как JSON — текст отчёта не принимается' }
+    elseif($j.PSObject.Properties['observations'] -and $null -ne $j.observations){
+      $obs=@($j.observations)
+      if($obs.Count -eq 0){ $why='массив observations пуст' }
+      else{
+        $eds=@($obs | ForEach-Object { if($_.PSObject.Properties['editor']){ [string]$_.editor } else { '' } } | Sort-Object -Unique)
+        if($eds.Count -ne 1 -or $eds[0] -eq ''){ $why='источник не определён: editor отсутствует или смешан (' + ($eds -join ',') + ')' }
+        elseif($regIds -notcontains $eds[0]){ $why='источник ' + $eds[0] + ' не зарегистрирован в registry.json' }
+        else{ $src=$eds[0]; $payload=$rt }
+      }
+    }
+    elseif($j.PSObject.Properties['records'] -and $null -ne $j.records){
+      $recs=@($j.records)
+      if($recs.Count -eq 0){ $why='массив records пуст — мост не подключён или разбор не выполнялся' }
+      elseif($regIds -notcontains 'figma'){ $why='figma не зарегистрирован в registry.json' }
+      else{
+        $src='figma'
+        $now=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+        $wrapped=@($recs | ForEach-Object { @{at=$now; editor='figma'; data=$_} })
+        $payload=ConvertTo-Json -InputObject @{observations=$wrapped} -Depth 12
+      }
+    }
+    else{ $why='форма ответа не массив наблюдений (observations/records) — текст отчёта не принимается' }
+    if($src){
+      $obsPath=Join-Path (Join-Path $editors $src) 'observations.json'
+      New-Item -ItemType Directory -Path (Split-Path $obsPath) -Force | Out-Null
       if(Test-Path -LiteralPath $obsPath){ Copy-Item -LiteralPath $obsPath ($obsPath+'.bak_'+(Get-Date -f yyyyMMdd_HHmmss)) -Force }
-      Wr $obsPath $rt
-      Say ("  ЗНАНИЯ В ЯДРЕ: " + $obsPath)
-    } else { Say "  наблюдений пока нет — мост не подключён или разбор не выполнялся" }
+      Wr $obsPath $payload
+      Say ("  ЗНАНИЯ В ЯДРЕ: " + $obsPath + " (источник: " + $src + ")")
+    } else { Say ("  знания не записаны: " + $why) }
   }
 } else { Say "  id поручения не получен — зеркалирование пропущено" }
 
@@ -161,7 +187,9 @@ Say ""
 Say "--- ИТОГ ---"
 Say ("  версия: " + (Get-Item (Join-Path $inst 'streamxr.exe')).VersionInfo.ProductVersion)
 Say ("  port 8766: " + (Test-NetConnection 127.0.0.1 -Port 8766 -WarningAction SilentlyContinue).TcpTestSucceeded)
-Say ("  знания редакторов: " + (Test-Path -LiteralPath $obsPath))
+$obsFiles=@(Get-ChildItem -LiteralPath $editors -Recurse -Filter 'observations.json' -EA SilentlyContinue)
+Say ("  знания редакторов: " + $obsFiles.Count + ' файл(ов)')
+foreach($x in $obsFiles){ Say ('    ' + $x.Directory.Name + ': ' + $x.Length + ' Б') }
 $sum=0; foreach($x in @(Get-ChildItem -LiteralPath $inst -Recurse -File -Force -EA SilentlyContinue)){ $sum+=$x.Length }
 Say ("  установка: " + (MB $sum) + " MB")
 Say ("Лог: " + $log)
