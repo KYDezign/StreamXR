@@ -3118,6 +3118,9 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           (archiveRequested && risk !== 'read' && call.tool !== 'archive_current' && !archiveCompleted)
           || (call.tool === 'archive_current' && !archiveRequested))
           ? 'Архив создаётся отдельной операцией backlog.archive_current по явному запросу. Статусы задач сохраняются.' : '';
+        // Объявленный план связывается с фактическим вызовом: расхождение останавливает шаг.
+        const planGuard = selection?.tools?.length && !planRequired && !selection.tools.includes(call.connector + '.' + call.tool)
+          ? 'Вызов ' + call.connector + '.' + call.tool + ' не объявлен в плане. Инструменты по плану: ' + selection.tools.join(', ') + '. Выполни объявленный шаг или назови расхождение в итоге.' : '';
         const managedBacklog = approvedReceipt && call.connector === 'backlog' && ['archive_current','add_task','set_plan'].includes(call.tool);
         if (managedBacklog) {
           const archive = call.tool === 'archive_current';
@@ -3129,7 +3132,7 @@ for (let iter = 0; iter <= MAX_ITER; iter += 1) {
           results.push({ label: callLabel(call), ok, text });
           continue;
         }
-        const blocked = figmaGuard || completionGuard || researchGuard || archiveGuard
+        const blocked = figmaGuard || completionGuard || researchGuard || archiveGuard || planGuard
           || (call.connector === 'figma_bridge' ? (figmaTransportError || figmaBlocked) : '');
         const stableFigmaRead = call.connector === 'figma_bridge' && (call.tool === 'figma_help'
           || (call.tool === 'figma_tree' && Boolean(call.arguments?.node_id)));
