@@ -64,8 +64,8 @@ backlog_log.json
 !agents/backlog.md
 
 # живая приёмка: отчёты, чертежи и квитанции храним; кэши изолированных профилей не коммитим
-docs/acceptance/*/drawing-runs/*/webview/
-docs/acceptance/*/drawing-runs/*/data/
+docs/acceptance/**/webview/
+docs/acceptance/**/data/
 
 # крупные артефакты сборок не идут в репозиторий
 releases/
