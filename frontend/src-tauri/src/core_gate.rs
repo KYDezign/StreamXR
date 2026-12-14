@@ -364,14 +364,26 @@ pub fn apply_profile_editor_access(expected_sha256: &str) -> Result<(), String> 
 /// Owner-примитив выдачи редакторных прав app-agent в указанном каталоге ядра:
 /// lock, проверка SHA-ревизии, harden_registry, бэкап. Каталог задаётся вызывающим,
 /// чтобы выдача шла в текущий профиль (в т.ч. изолированный), а не всегда в рабочий.
+/// Байты реестра текущего профиля; в чистом заводском профиле файла ещё нет —
+/// тогда выдача стартует от встроенного пола (default_registry), а не падает.
+fn registry_bytes(dir: &std::path::Path) -> Result<Vec<u8>, String> {
+    match std::fs::read(dir.join("capabilities.json")) {
+        Ok(bytes) => Ok(bytes),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound =>
+            serde_json::to_vec_pretty(&default_registry()).map_err(|e| e.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 fn apply_editor_access(dir: &std::path::Path, expected_sha256: &str) -> Result<(), String> {
     use sha2::{Digest, Sha256};
     use std::fs;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let path = dir.join("capabilities.json");
     let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false)
         .open(dir.join("capabilities.owner.lock")).map_err(|e| e.to_string())?;
     lock.try_lock().map_err(|e| format!("Реестр уже открыт для администрирования: {e}"))?;
-    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+    let bytes = registry_bytes(dir)?;
     let revision = format!("{:x}", Sha256::digest(&bytes));
     if !revision.eq_ignore_ascii_case(expected_sha256) { return Err("Ревизия реестра изменилась".into()); }
     let mut registry: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
@@ -391,7 +403,7 @@ fn apply_editor_access(dir: &std::path::Path, expected_sha256: &str) -> Result<(
     if changed {
         let backup = dir.join(format!("capabilities.before-{revision}.json"));
         crate::core_store::atomic(&backup, &bytes)?;
-        if fs::read(&path).map_err(|e| e.to_string())? != bytes { return Err("Реестр изменён во время применения".into()); }
+        if registry_bytes(dir)? != bytes { return Err("Реестр изменён во время применения".into()); }
         crate::core_store::atomic(&path, &serde_json::to_vec_pretty(&registry).map_err(|e| e.to_string())?)?;
     }
     Ok(())
@@ -404,7 +416,7 @@ fn apply_editor_access(dir: &std::path::Path, expected_sha256: &str) -> Result<(
 pub(crate) fn core_gate_grant_editor_access(app: AppHandle) -> Result<Value, String> {
     use sha2::{Digest, Sha256};
     let dir = core_dir(&app)?;
-    let bytes = std::fs::read(dir.join("capabilities.json")).map_err(|e| e.to_string())?;
+    let bytes = registry_bytes(&dir)?;
     let revision = format!("{:x}", Sha256::digest(&bytes));
     apply_editor_access(&dir, &revision)?;
     audit(&app, &json!({"at": stamp(), "actor": "app-agent", "capability": "editor-access",
@@ -669,6 +681,22 @@ mod editor_access_tests {
 
         let wrong = apply_editor_access(&dir, "deadbeef");
         assert!(wrong.is_err() && wrong.unwrap_err().contains("Ревизия"), "чужая ревизия отклонена");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn owner_grant_bootstraps_missing_factory_registry_from_floor() {
+        let dir = std::env::temp_dir().join(format!("sx-gate-boot-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!dir.join("capabilities.json").exists(), "заводской профиль без файла реестра");
+        let floor = serde_json::to_vec_pretty(&super::default_registry()).unwrap();
+        let revision = format!("{:x}", Sha256::digest(&floor));
+        apply_editor_access(&dir, &revision).expect("выдача стартует от встроенного пола");
+        let after: Value = serde_json::from_slice(&std::fs::read(dir.join("capabilities.json")).unwrap()).unwrap();
+        let safe = harden_registry(after);
+        assert!(decide_in(&safe, "app-agent", "blender.read").0, "чтение Blender выдано от пола");
+        assert!(!decide_in(&safe, "operator", "self-grant").0, "запрет навсегда цел");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

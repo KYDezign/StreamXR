@@ -39,7 +39,10 @@ def check(program, drawing, output, vision_model):
         return ui.js("(document.querySelector('.drawing-result')?.innerText||'').includes(" + json.dumps(text) + ")")
 
     def caps():
-        data = json.loads((run / "data/stream-core/core/capabilities.json").read_text(encoding="utf8"))
+        path = run / "data/stream-core/core/capabilities.json"
+        if not path.exists():
+            return {"grants": []}
+        data = json.loads(path.read_text(encoding="utf8"))
         return next(a for a in data["actors"] if a["id"] == "app-agent")
 
     ui = WebView(str(program), run)
