@@ -12,6 +12,63 @@ async function sxEnvelope(task, env) {
   catch (e) { return null; }
 }
 
+// Окружение предполётной проверки: только фактические показания ядра.
+async function sxEnv() {
+  const env = { appReady: false, projects: [], inputs: [], editors: [], sessions: [], grants: [], declared: [], actor: 'app-agent', revision: '' };
+  try {
+    const st = await sxInvoke('plugin_state', {});
+    env.appReady = true;
+    for (const p of ((st && st.plugins) || [])) {
+      env.editors.push({ id: p.id });
+      env.sessions.push({ editor: p.id, alive: Boolean(p.connected) });
+      for (const tool of (p.tools || [])) env.declared.push(String(tool));
+    }
+  } catch (e) { env.appReady = false; }
+  try {
+    const g = await sxInvoke('core_gate_registry', {});
+    const me = ((g && g.actors) || []).find(function (a) { return a.id === 'app-agent'; });
+    env.grants = (me && me.grants) || [];
+  } catch (e) { env.grants = []; }
+  try {
+    const r = await sxInvoke('fs_roots_get', {});
+    env.projects = ((r && r.roots) || []).map(function (x) { return String((x && x.path) || x); });
+  } catch (e) { env.projects = []; }
+  return env;
+}
+
+let sxEnvelopeCache = null;
+const sxAttemptNo = {};
+
+// Шлюз: запись не идёт без готовности; автоматическое чинится, право — заявка.
+async function sxGate(task) {
+  if (sxEnvelopeCache) return sxEnvelopeCache;
+  const env = await sxEnv();
+  let pf = await sxPreflight(task, env);
+  if (!pf.ready) {
+    const plan = await sxInvoke('task_repair_plan', { preflight: pf });
+    if (!plan.canProceed) {
+      const why = (pf.blockers || []).map(function (b) { return b.check + ': ' + b.missing; }).join('; ');
+      throw new Error('Предполётная проверка остановила задачу. ' + why);
+    }
+    await sxRepair(plan);
+    const env2 = await sxEnv();
+    pf = await sxPreflight(task, env2);
+    if (!pf.ready) {
+      const why2 = (pf.blockers || []).map(function (b) { return b.check + ': ' + b.missing; }).join('; ');
+      throw new Error('После самоустройства задача не готова. ' + why2);
+    }
+  }
+  sxEnvelopeCache = await sxEnvelope(task, env);
+  return sxEnvelopeCache;
+}
+
+// Квитанция попытки: повтор шага получает собственный номер.
+async function sxAttempt(step, observation) {
+  const key = String(step || 'step');
+  sxAttemptNo[key] = (sxAttemptNo[key] || 0) + 1;
+  try { return await sxInvoke('task_attempt', { step: key, n: sxAttemptNo[key], observation: observation || {} }); }
+  catch (e) { return null; }
+}
 async function sxRepair(plan) {
   const done = [];
   for (const step of (plan && plan.steps) || []) {
@@ -576,14 +633,16 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
 
   async function executeCall(call, toolsBy, append, turnId, readOnly) {
   // Конверт действует на запись: граница проекта проверяется в ядре.
-  const sxWrite = ['fs_edit', 'fs_write', 'fs_mkdir', 'fs_delete', 'editor_new_project', 'blender_create', 'blender_update', 'blender_delete', 'ue_create', 'ue_update', 'ue_delete'];
-  const sxTool = String((typeof tool !== 'undefined' && tool) || (arguments_ && arguments_.tool) || '');
-  if (sxWrite.indexOf(sxTool) >= 0) {
-    const sxProject = String((typeof project !== 'undefined' && project) || (typeof root !== 'undefined' && root) || '');
-    const sxTask = { project: sxProject, input: '', editor: String((typeof editor !== 'undefined' && editor) || ''), capability: '', steps: [{ tool: sxTool }], criteria: {} };
-    const sxEnvlp = await sxGate(sxTask);
-    if (sxEnvlp && typeof args !== 'undefined' && args) args.envelope = sxEnvlp;
-    if (sxEnvlp && typeof a !== 'undefined' && a) a.envelope = sxEnvlp;
+  const sxCallTool = String((call && call.tool) || '');
+  const sxCallArgs = (call && call.arguments) || null;
+  const sxWriteTools = ['fs_edit', 'fs_write', 'fs_mkdir', 'fs_delete', 'editor_new_project'];
+  if (sxCallArgs && sxWriteTools.indexOf(sxCallTool) >= 0) {
+    const sxProject = String(sxCallArgs.project || sxCallArgs.root || '');
+    if (sxProject) {
+      const sxTask = { project: sxProject, input: '', editor: String(sxCallArgs.editor || ''), capability: '', steps: [{ tool: sxCallTool }], criteria: {} };
+      const sxEnvlp = await sxGate(sxTask);
+      if (sxEnvlp) sxCallArgs.envelope = sxEnvlp;
+    }
   }
         // SXFIX_RELPATH: относительный путь files.* дополняется корнем проекта.
     if (call.connector === 'files' && projectPath && typeof call.arguments?.path === 'string'
