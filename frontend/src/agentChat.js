@@ -1673,7 +1673,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
     }
     if (figmaBlocked && (figmaNeededForPlan || figmaIntent?.researchFirst)) {
       if (nativeEvidence) append({ role: 'system', content: 'Проверенные данные файловой системы:\n' + nativeEvidence.slice(0, 3000) });
-      append({ role: 'assistant', content: figmaBlocked, meta: providerLabel, turnId });
+      append({ role: 'assistant', turnStatus: 'blocked', content: figmaBlocked, meta: providerLabel, turnId });
       return;
     }
     const prepareExternalEditor = async () => {
@@ -1765,7 +1765,7 @@ return invoke('figma_call', { tool: call.tool, arguments: call.arguments || {}, 
         live.workflow('editor', 'fail', figmaBlocked);
         if (approvedReceipt) return true;
         delete toolsBy.figma_bridge;
-        append({ role: 'assistant', content: figmaBlocked + ' После восстановления связи отправьте «Продолжи».',
+        append({ role: 'assistant', turnStatus: 'blocked', content: figmaBlocked + ' После восстановления связи отправьте «Продолжи».',
           meta: providerLabel, turnId });
         return false;
       }
