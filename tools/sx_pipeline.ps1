@@ -18,7 +18,7 @@ $H=@{Accept='application/json, text/event-stream'}
 function Rpc($m,$p,$id){
   $b=@{jsonrpc='2.0';id=$id;method=$m;params=$p}|ConvertTo-Json -Depth 12 -Compress
   try{
-    $r=Invoke-WebRequest -Uri $mcp -Method Post -Body $b -ContentType 'application/json' -Headers $H -UseBasicParsing -TimeoutSec 120
+    $r=Invoke-WebRequest -Uri $mcp -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($b)) -ContentType 'application/json; charset=utf-8' -Headers $H -UseBasicParsing -TimeoutSec 120
     $t=if($r.RawContentStream){[System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())}else{$r.Content}; if($t -match '(?m)^data:\s*(\{.*)$'){ $t=$Matches[1] }
     return ($t|ConvertFrom-Json)
   }catch{ Say ("  RPC: " + $_.Exception.Message); return $null }
@@ -139,7 +139,7 @@ if($Build -and $Version){
     Start-Sleep 3
     Copy-Item $exe ($exe+'.bak_'+(Get-Date -f yyyyMMdd_HHmmss)) -Force -EA SilentlyContinue
     Copy-Item $new $exe -Force
-    Say ("  installed: " + (Get-Item $exe).VersionInfo.ProductVersion)
+    Say ("  installed: " + (Get-Item $exe).VersionInfo.ProductVersion)
   $rr=Join-Path $inst "data"; New-Item -ItemType Directory -Path $rr -Force | Out-Null; [System.IO.File]::WriteAllText((Join-Path $rr "repo-root.txt"),$repo,(New-Object System.Text.UTF8Encoding($false)))
     $conf=Get-Content 'frontend\src-tauri\tauri.conf.json' -Raw -Encoding UTF8|ConvertFrom-Json
     foreach($p in $conf.bundle.resources.PSObject.Properties){
