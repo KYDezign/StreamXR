@@ -101,7 +101,19 @@ jobs:
           workspaces: frontend/src-tauri
       - name: Тесты ядра
         working-directory: frontend/src-tauri
-        run: cargo test --lib --locked
+        shell: pwsh
+        run: |
+          cargo test --lib --locked 2>&1 | Tee-Object "$env:RUNNER_TEMP/rust.log"
+          $result = $LASTEXITCODE
+          if ($result) {
+            foreach ($line in (Get-Content "$env:RUNNER_TEMP/rust.log")) {
+              if ($line -match '^test ([\w:]+) \.\.\. FAILED') { Write-Output "::error::Failed Rust $($Matches[1])" }
+              if ($line -match '^(error(\[E\d+\])?:|\s*ValueError:|\s*thread .+ panicked at )') {
+                Write-Output "::error::$($line.Substring(0,[Math]::Min(180,$line.Length)))"
+              }
+            }
+          }
+          exit $result
   ui:
     runs-on: windows-latest
     steps:
