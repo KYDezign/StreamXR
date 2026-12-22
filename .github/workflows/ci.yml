@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install requests
+      - run: python -m pip install requests Pillow pypdf numpy
       - run: python -B -X utf8 -m unittest tests.test_mcp_auth tests.test_ollama_runtime
       - name: Roy suite
         shell: bash
@@ -104,7 +104,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install requests
+      - run: python -m pip install requests Pillow pypdf numpy
       - name: Проверка исходников и заводских знаний
         run: |
           python -I -B -X utf8 core_knowledge.py verify
