@@ -1,14 +1,17 @@
 name: CI
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [review/roy-n10-f5b7dd4]
+permissions:
+  contents: read
 jobs:
   scope:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -22,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -33,6 +39,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -45,6 +54,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -54,6 +66,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -63,6 +78,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -74,6 +92,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: f5b7dd469cfcde771bd943f7622c6cc9429c9e11
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
