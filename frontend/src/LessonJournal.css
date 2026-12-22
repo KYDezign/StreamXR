@@ -1,0 +1,29 @@
+.lesson-journal { min-width: 0; margin: 12px 0 18px; }
+.lesson-journal .lesson-caption, .lesson-journal figcaption { color: var(--ar-muted); font-size: 12px; }
+.lesson-columns, .lesson-skill { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(248px, 100%), 1fr)); gap: 12px; }
+.lesson-columns > section { min-width: 0; padding: 14px; border: 1px solid var(--ar-border); border-radius: var(--figma-radius-field); background: var(--ds-glass); }
+.lesson-journal h5 { font-size: 13px; line-height: 1.45; }
+.lesson-columns h5:not(:first-child) { margin-top: 12px; }
+.lesson-journal p, .lesson-journal li, .lesson-journal figcaption { overflow-wrap: anywhere; }
+.lesson-switch { display: grid; gap: 3px; max-width: 100%; font-size: 12px; color: var(--ar-muted); }
+.lesson-switch select { min-width: 0; max-width: min(32ch,100%); }
+.lesson-result-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.lesson-result-head button { padding: 4px 8px; font-size: 12px; }
+.lesson-journal .lesson-status { color: var(--ar-accent); margin-top: 5px; }
+.lesson-measure { margin: 10px 0; }
+.lesson-measure svg { display: block; width: 100%; height: auto; max-height: 106px; margin-bottom: 5px; }
+.lesson-outline { fill: var(--ds-field); stroke: var(--ar-border); vector-effect: non-scaling-stroke; }
+.lesson-block { fill: var(--ar-accent); fill-opacity: .35; stroke: var(--ar-accent); vector-effect: non-scaling-stroke; }
+.lesson-events { padding-left: 1.4em; margin: 10px 0 0; color: var(--ar-muted); }
+.lesson-skill { padding: 12px 0; }
+.lesson-journal details { border-top: 1px solid var(--ar-border); padding: 7px 0; }
+.lesson-journal details > p { margin: 6px 0; }
+.lesson-journal summary { font-size: 13px; }
+.lesson-source { padding: 12px 0; margin-bottom: 12px; border-block: 1px solid var(--ar-border); }
+.lesson-source blockquote { margin: 7px 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--ar-accent); color: var(--ar-ink); }
+.lesson-source .lesson-result-head button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.lesson-table-wrap { max-width: 100%; overflow-x: auto; }
+.lesson-comparison table { width: 100%; font-size: 12px; text-align: left; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lesson-comparison caption { text-align: left; color: var(--ar-muted); padding-block: 6px; }
+.lesson-comparison th, .lesson-comparison td { padding: 4px 7px 4px 0; border-bottom: 1px solid var(--ar-border); }
+.lesson-swatch { display: inline-block; inline-size: 0.85em; block-size: 0.85em; margin-inline-end: 0.45em; border: 1px solid var(--ar-border); }

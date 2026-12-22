@@ -1,0 +1,733 @@
+{
+  "schema": 1,
+  "metrics": {
+    "catalog": {
+      "title": "Объекты",
+      "aliases": [
+        "перечень",
+        "каталог"
+      ],
+      "source": "catalog.id",
+      "definition": "Уникальные кандидаты из реестра. Повторные и спорные идентификаторы не входят в число объектов.",
+      "rule": "unique_catalog",
+      "unit": "объект",
+      "subject": "SceneCandidate",
+      "key": "id",
+      "scope": "goal"
+    },
+    "studies": {
+      "title": "Учебные версии",
+      "aliases": [
+        "изучено",
+        "подготовлено"
+      ],
+      "source": "finished.id + finished.method + team.version",
+      "definition": "Объекты с результатом текущей методики. Для каждого учитывается последняя запись, включая возвраты.",
+      "rule": "latest_by_method",
+      "unit": "объект",
+      "subject": "SceneCandidate",
+      "key": "id",
+      "scope": "goal"
+    },
+    "returned": {
+      "title": "На доработку",
+      "aliases": [
+        "возвраты",
+        "возвращено"
+      ],
+      "source": "finished.rejected + finished.decision",
+      "definition": "Объекты с отказом или решением о возврате в текущей методике. Отказ имеет приоритет.",
+      "rule": "rejected_or_return",
+      "unit": "объект",
+      "subject": "SceneCandidate",
+      "key": "id",
+      "scope": "goal"
+    },
+    "review": {
+      "title": "На проверку",
+      "aliases": [
+        "готово к проверке",
+        "на приёмку"
+      ],
+      "source": "finished.decision + finished.sha256 + finished.receipt_sha256",
+      "definition": "Версии, направленные на проверку с идентификаторами результата и квитанции. Сходство ещё требует подтверждения.",
+      "rule": "review_with_receipt",
+      "unit": "объект",
+      "subject": "SceneCandidate",
+      "key": "id",
+      "scope": "goal"
+    }
+  },
+  "responsibilities": {
+    "coordinator": {
+      "title": "Рой",
+      "mission": "Уточнить цель, выбрать минимальный состав, проверить полномочия и сообщить подтверждённый результат.",
+      "profiles": [
+        "roy"
+      ]
+    },
+    "analyst": {
+      "title": "Аналитик",
+      "mission": "Установить смысл, связи и происхождение данных, отделить факты от допущений.",
+      "profiles": [
+        "architect",
+        "backlog",
+        "office",
+        "ux-ui",
+        "providers",
+        "stream-model"
+      ]
+    },
+    "engineer": {
+      "title": "Инженер",
+      "mission": "Подготовить или изменить результат разрешённым инструментом, сохранить версию и квитанцию.",
+      "profiles": [
+        "blender",
+        "unreal",
+        "figma",
+        "react-ui",
+        "coder",
+        "rust-tauri",
+        "mcp-connectors",
+        "builder",
+        "release"
+      ]
+    },
+    "expert": {
+      "title": "Эксперт",
+      "mission": "Сопоставить результат с критериями по самостоятельному наблюдению, принять или указать причину возврата.",
+      "profiles": [
+        "reviewer",
+        "verifier"
+      ]
+    }
+  },
+  "scene_contracts": [
+    {
+      "responsibility": "analyst",
+      "profile": "architect",
+      "input": "Material",
+      "output": "SourceSet",
+      "criterion": "Проверить происхождение и привязку материалов к объекту. Отделить неизвестные признаки.",
+      "stages": [
+        "research",
+        "supplement",
+        "revisit",
+        "formulate",
+        "expand_views",
+        "references",
+        "footage",
+        "skim",
+        "gather"
+      ]
+    },
+    {
+      "responsibility": "analyst",
+      "profile": "architect",
+      "input": "SourceSet",
+      "output": "ObjectRecord",
+      "criterion": "Различать объект, синоним и часть. У каждого признака должен быть источник или пометка о неопределённости.",
+      "stages": [
+        "inventory",
+        "names",
+        "discover",
+        "reconcile"
+      ]
+    },
+    {
+      "responsibility": "analyst",
+      "profile": "architect",
+      "input": "ObjectRecord",
+      "output": "Plan",
+      "criterion": "Передавать исполнителю подтверждённые признаки, ограничения и критерии проверки отдельно от гипотез.",
+      "stages": [
+        "layout",
+        "briefing",
+        "joint"
+      ]
+    },
+    {
+      "responsibility": "engineer",
+      "profile": "coder",
+      "input": "Plan",
+      "output": "Representation",
+      "criterion": "Создавать только запрошенную часть по проверенным признакам, сохранять версии исправлений.",
+      "stages": [
+        "model",
+        "fabricate",
+        "draft"
+      ]
+    },
+    {
+      "responsibility": "engineer",
+      "profile": "blender",
+      "input": "Representation",
+      "output": "Revision",
+      "criterion": "Проверить состав и связи при сборке, сохранять наблюдаемый результат для повторной проверки.",
+      "stages": [
+        "build",
+        "integrate",
+        "assemble"
+      ]
+    },
+    {
+      "responsibility": "engineer",
+      "profile": "blender",
+      "input": "Revision",
+      "output": "Observation",
+      "criterion": "Получить измерения или разные виды фактически открытой версии. Отделить результат наблюдения от вывода.",
+      "stages": [
+        "survey",
+        "angles"
+      ]
+    },
+    {
+      "responsibility": "expert",
+      "profile": "verifier",
+      "input": "Material",
+      "output": "Observation",
+      "criterion": "Проверить происхождение, идентичность и независимость ракурсов. Указать пробелы в подтверждении.",
+      "stages": [
+        "clip_lookup",
+        "timeline",
+        "overhead",
+        "match"
+      ]
+    },
+    {
+      "responsibility": "expert",
+      "profile": "verifier",
+      "input": "Observation",
+      "output": "Verdict",
+      "criterion": "Сверить версию с источниками. При недостатке данных вернуть конкретный признак на доработку.",
+      "stages": [
+        "assess",
+        "review",
+        "compare",
+        "report",
+        "rescan"
+      ]
+    },
+    {
+      "responsibility": "expert",
+      "profile": "reviewer",
+      "input": "Observation",
+      "output": "Knowledge",
+      "criterion": "Извлечь проверяемый способ, указать область и результат испытания отдельно от приёмки объекта.",
+      "stages": [
+        "teach",
+        "lesson"
+      ]
+    },
+    {
+      "responsibility": "coordinator",
+      "profile": "roy",
+      "input": "Revision",
+      "output": "Receipt",
+      "criterion": "Сверить состав и сохранить квитанцию. Сохранение файла само по себе не означает приёмку.",
+      "stages": [
+        "publish",
+        "archive",
+        "store"
+      ]
+    },
+    {
+      "responsibility": "coordinator",
+      "profile": "roy",
+      "input": "Verdict",
+      "output": "Plan",
+      "criterion": "Определить следующий шаг по подтверждённым решениям и незакрытым вопросам.",
+      "stages": [
+        "refresh"
+      ]
+    }
+  ],
+  "coordinator_group": "Координация",
+  "groups": [
+    {
+      "title": "От цели к плану",
+      "members": ["architect", "backlog", "office"]
+    },
+    {
+      "title": "3D и сцены",
+      "members": ["blender", "unreal"]
+    },
+    {
+      "title": "Интерфейс от сценария до кода",
+      "members": ["ux-ui", "figma", "react-ui"]
+    },
+    {
+      "title": "Разработка и интеграция",
+      "members": ["coder", "rust-tauri", "mcp-connectors"]
+    },
+    {
+      "title": "Модели и обучение",
+      "members": ["providers", "stream-model"]
+    },
+    {
+      "title": "Проверка и выпуск",
+      "members": ["builder", "reviewer", "verifier", "release"]
+    }
+  ],
+  "roles": {
+    "roy": {
+      "title": "Координатор",
+      "result": "разбей цель на шаги с исполнителем и критерием",
+      "evidence": "ID поручения и квитанция каждого шага",
+      "skill": "stream-queue",
+      "tools": ["sx_jobs", "sx_result"],
+      "reviewer": "verifier"
+    },
+    "architect": {
+      "title": "Архитектор",
+      "result": "свяжи сущности, зависимости и риски в схему",
+      "evidence": "источники полей и пример проверки связей",
+      "skill": "data-model",
+      "tools": ["sx_grep", "sx_read"],
+      "reviewer": "reviewer"
+    },
+    "backlog": {
+      "title": "Планировщик",
+      "result": "расставь задачи по приоритету с учётом зависимостей",
+      "evidence": "ID, статус и причина блокировки каждой задачи",
+      "skill": "stream-queue",
+      "tools": ["sx_backlog", "sx_jobs"],
+      "reviewer": "roy"
+    },
+    "office": {
+      "title": "Документы",
+      "result": "подготовь структуру и проверяемые выводы для читателя",
+      "evidence": "источник каждой цифры, единицы и контрольный расчёт",
+      "skill": "data-model",
+      "tools": ["sx_read"],
+      "reviewer": "reviewer"
+    },
+    "unreal": {
+      "title": "Unreal",
+      "result": "проверь уровень и состав сцены при остановленном PIE",
+      "evidence": "имя карты, состояние PIE и перечень акторов",
+      "skill": "ue-scene",
+      "tools": ["ue_session", "ue_play_state", "ue_tree"],
+      "reviewer": "verifier",
+      "specialties": [
+        {
+          "legacy_pattern": "удал|замен|перезапис",
+          "title": "Unreal",
+          "result": "проверь готовность к изменению карты",
+          "evidence": "карта, остановленный PIE и подтверждённая резервная копия до изменений",
+          "skill": "ue-map-backup",
+          "tools": ["ue_session", "ue_play_state"],
+          "reviewer": "verifier"
+        },
+        {
+          "legacy_pattern": "blueprint|блюпринт",
+          "title": "Unreal",
+          "result": "уточни граф Blueprint и зависимости",
+          "evidence": "путь ассета и проверяемые связи входов и выходов",
+          "skill": "ue-dsl",
+          "tools": ["ue_asset_list", "ue_dependencies"],
+          "reviewer": "verifier"
+        }
+      ]
+    },
+    "blender": {
+      "title": "Blender",
+      "result": "проверь структуру сцены и геометрию модели",
+      "evidence": "объекты, размеры и статистика топологии",
+      "skill": "blender-audit",
+      "tools": ["blender_session", "blender_tree", "blender_stats"],
+      "reviewer": "verifier"
+    },
+    "ux-ui": {
+      "title": "UX/UI",
+      "result": "опиши путь пользователя, состояния и доступность",
+      "evidence": "соответствие действий компонентам и видимый итог каждого шага",
+      "skill": "ui-kit",
+      "tools": ["figma_tree", "figma_components"],
+      "reviewer": "reviewer"
+    },
+    "figma": {
+      "title": "Figma",
+      "result": "сопоставь слои макета с библиотекой, запись оставь агенту документа",
+      "evidence": "ID узлов и снимок расхождений с эталоном",
+      "skill": "ui-kit",
+      "tools": ["figma_session", "figma_tree", "figma_shot"],
+      "reviewer": "ux-ui",
+      "specialties": [
+        {
+          "legacy_pattern": "токен|переменн|tokens?|variables?",
+          "title": "Figma",
+          "result": "сверь привязки токенов макета",
+          "evidence": "ID узлов, имена переменных и расхождения значений",
+          "skill": "figma-tokens",
+          "tools": ["figma_session", "figma_token_snapshot"],
+          "reviewer": "ux-ui"
+        }
+      ]
+    },
+    "react-ui": {
+      "title": "React",
+      "result": "локализуй проблему разметки и предложи правку компонента",
+      "evidence": "компонент, CSS и проверка прокрутки на нужном размере",
+      "skill": "ui-kit",
+      "tools": ["sx_grep", "sx_read"],
+      "reviewer": "ux-ui"
+    },
+    "coder": {
+      "title": "Разработка",
+      "result": "найди причину дефекта и подготовь минимальную правку",
+      "evidence": "файл, уникальный участок и результат регрессионного теста",
+      "skill": "anchor-drift",
+      "tools": ["sx_grep", "sx_read"],
+      "reviewer": "reviewer"
+    },
+    "rust-tauri": {
+      "title": "Rust и Tauri",
+      "result": "сверь контракт вызова с обработчиком и регистрацией",
+      "evidence": "места invoke и регистрации, тест ошибки аргументов",
+      "skill": "anchor-drift",
+      "tools": ["sx_grep", "sx_read"],
+      "reviewer": "reviewer"
+    },
+    "mcp-connectors": {
+      "title": "Соединения MCP",
+      "result": "отдели сбой транспорта от сбоя редактора",
+      "evidence": "статус соединения и объявленный набор инструментов без секретов",
+      "skill": "editor-launch",
+      "tools": ["sx_state", "sx_atlas"],
+      "reviewer": "verifier"
+    },
+    "providers": {
+      "title": "Провайдеры",
+      "result": "определи причину отказа модели без раскрытия ключей",
+      "evidence": "выбранная модель и обезличенная ошибка",
+      "skill": "sanitize",
+      "tools": ["sx_state", "sx_journal"],
+      "reviewer": "reviewer"
+    },
+    "stream-model": {
+      "title": "Локальная модель",
+      "result": "предложи правило для повторяющейся ошибки",
+      "evidence": "одинаковый пример до и после, результат повторной проверки",
+      "skill": "stream-evidence",
+      "tools": ["sx_journal", "sx_result"],
+      "reviewer": "verifier"
+    },
+    "builder": {
+      "title": "Сборка",
+      "result": "найди первую причину сбоя сборки и передай разработчику",
+      "evidence": "этап, строка журнала и код завершения",
+      "skill": "hygiene-gate",
+      "tools": ["sx_read", "sx_grep"],
+      "reviewer": "coder"
+    },
+    "release": {
+      "title": "Выпуск",
+      "result": "сверь версии сборки и установленного приложения без установки",
+      "evidence": "номера версий, имя пакета и протокол приёмки",
+      "skill": "version-truth",
+      "tools": ["sx_state", "sx_read"],
+      "reviewer": "verifier",
+      "specialties": [
+        {
+          "legacy_pattern": "установ|инстал",
+          "title": "Выпуск",
+          "result": "оцени готовность к установке без её запуска",
+          "evidence": "версия пакета и успешный протокол проверок",
+          "skill": "install-gate",
+          "tools": ["sx_read", "sx_state"],
+          "reviewer": "verifier"
+        }
+      ]
+    },
+    "reviewer": {
+      "title": "Ревью",
+      "result": "оцени риски правки и вынеси обоснованный вердикт",
+      "evidence": "файл, строка, нарушенное правило и воспроизводимый пример",
+      "skill": "hygiene-gate",
+      "tools": ["sx_grep", "sx_read"],
+      "reviewer": "verifier"
+    },
+    "verifier": {
+      "title": "Приёмка",
+      "result": "сравни результат шага с исходным критерием",
+      "evidence": "ожидание, наблюдение и независимая квитанция или вывод теста",
+      "skill": "stream-queue",
+      "tools": ["sx_result", "sx_journal"],
+      "reviewer": "reviewer"
+    }
+  },
+  "work_types": {
+    "planning": {
+      "subject_type": "Goal",
+      "subject": "цель",
+      "operations": ["разбить", "упорядочить"],
+      "result_type": "Plan",
+      "deliverable": "шаги с критериями",
+      "skill": "stream-queue",
+      "roles": ["roy", "backlog"],
+      "restriction": "План не запускает описанные шаги.",
+      "other_reviewers": ["reviewer"],
+      "instruction": "составь план со связями шагов и критериями",
+      "evidence": "исполнители, зависимости и критерии каждого шага"
+    },
+    "project_status": {
+      "subject_type": "Project",
+      "subject": "активный проект",
+      "operations": ["прочитать", "сверить"],
+      "result_type": "Observation",
+      "deliverable": "текущая готовность",
+      "skill": "stream-queue",
+      "roles": ["roy", "verifier"],
+      "restriction": "Только выбранный проект, без переключения.",
+      "other_reviewers": ["reviewer"],
+      "instruction": "сверь готовность выбранного проекта",
+      "evidence": "текущий статус, версия и модель",
+      "tools": ["sx_desktop"]
+    },
+    "architecture": {
+      "subject_type": "Project",
+      "subject": "структура системы",
+      "operations": ["выделить сущности", "связать"],
+      "result_type": "Artifact",
+      "deliverable": "схема зависимостей",
+      "skill": "data-model",
+      "roles": ["architect"],
+      "restriction": "Отдели наблюдения от проектных решений.",
+      "other_reviewers": ["verifier"]
+    },
+    "backlog": {
+      "subject_type": "Plan",
+      "subject": "очередь задач",
+      "operations": ["сверить статусы", "упорядочить"],
+      "result_type": "Plan",
+      "deliverable": "приоритеты и блокировки",
+      "skill": "stream-queue",
+      "roles": ["backlog"],
+      "restriction": "Завершение требует подтверждения результата.",
+      "other_reviewers": ["verifier", "reviewer"]
+    },
+    "document": {
+      "subject_type": "Material",
+      "subject": "текст, таблица или слайды",
+      "operations": ["составить", "оформить"],
+      "result_type": "Artifact",
+      "deliverable": "документ для читателя",
+      "skill": "data-model",
+      "roles": ["office"],
+      "restriction": "Создание текста не разрешает запись или отправку.",
+      "other_reviewers": ["verifier"]
+    },
+    "calculation": {
+      "subject_type": "Material",
+      "subject": "числа и единицы",
+      "operations": ["вычислить", "сопоставить"],
+      "result_type": "Observation",
+      "deliverable": "число с формулой",
+      "skill": "data-model",
+      "roles": ["office", "architect"],
+      "restriction": "Приведи единицы к общей шкале, сохрани знак.",
+      "other_reviewers": ["verifier"],
+      "instruction": "вычисли результат и поясни знак",
+      "evidence": "исходные числа, формула и результат с единицами"
+    },
+    "unreal_scene": {
+      "subject_type": "Session",
+      "subject": "сцена Unreal",
+      "operations": ["осмотреть", "перечислить"],
+      "result_type": "Observation",
+      "deliverable": "уровень и акторы",
+      "skill": "ue-scene",
+      "roles": ["unreal"],
+      "restriction": "Сначала сверка проекта и состояния PIE.",
+      "other_reviewers": ["reviewer"]
+    },
+    "unreal_blueprint": {
+      "subject_type": "Artifact",
+      "subject": "Blueprint",
+      "operations": ["проследить связи"],
+      "result_type": "Artifact",
+      "deliverable": "граф зависимостей",
+      "skill": "ue-dsl",
+      "roles": ["unreal"],
+      "restriction": "Сверь путь ассета и направления портов.",
+      "other_reviewers": ["reviewer"]
+    },
+    "unreal_map": {
+      "subject_type": "Artifact",
+      "subject": "карта Unreal",
+      "operations": ["оценить изменение"],
+      "result_type": "Verdict",
+      "deliverable": "готовность к правке",
+      "skill": "ue-map-backup",
+      "roles": ["unreal"],
+      "restriction": "До правки нужны остановленный PIE и проверенная копия.",
+      "other_reviewers": ["reviewer"]
+    },
+    "blender_model": {
+      "subject_type": "Session",
+      "subject": "модель Blender",
+      "operations": ["измерить", "изучить топологию"],
+      "result_type": "Observation",
+      "deliverable": "размеры и геометрия",
+      "skill": "blender-audit",
+      "roles": ["blender"],
+      "restriction": "Только подтверждённая сессия, без очистки сцены.",
+      "other_reviewers": ["reviewer"]
+    },
+    "ux_flow": {
+      "subject_type": "Goal",
+      "subject": "сценарий интерфейса",
+      "operations": ["спроектировать", "сопоставить"],
+      "result_type": "Artifact",
+      "deliverable": "переходы и состояния",
+      "skill": "ui-kit",
+      "roles": ["ux-ui"],
+      "restriction": "Учитывай доступность и возможность возврата.",
+      "other_reviewers": ["verifier"]
+    },
+    "figma_layout": {
+      "subject_type": "Artifact",
+      "subject": "макет Figma",
+      "operations": ["сопоставить слои"],
+      "result_type": "Observation",
+      "deliverable": "соответствие эталону",
+      "skill": "ui-kit",
+      "roles": ["figma"],
+      "restriction": "Границы работы задают документ и страница.",
+      "other_reviewers": ["verifier"]
+    },
+    "figma_tokens": {
+      "subject_type": "Artifact",
+      "subject": "переменные Figma",
+      "operations": ["сверить привязки"],
+      "result_type": "Observation",
+      "deliverable": "различия значений",
+      "skill": "figma-tokens",
+      "roles": ["figma"],
+      "restriction": "Сравни значения в одном режиме коллекции.",
+      "other_reviewers": ["verifier"]
+    },
+    "react_component": {
+      "subject_type": "Artifact",
+      "subject": "компонент React",
+      "operations": ["локализовать", "исправить"],
+      "result_type": "Artifact",
+      "deliverable": "разметка и стили",
+      "skill": "ui-kit",
+      "roles": ["react-ui"],
+      "restriction": "Сохрани навигацию и управление с клавиатуры.",
+      "other_reviewers": ["reviewer"]
+    },
+    "code": {
+      "subject_type": "Artifact",
+      "subject": "код или пример функции",
+      "operations": ["написать", "исправить"],
+      "result_type": "Artifact",
+      "deliverable": "реализация и пример",
+      "skill": "anchor-drift",
+      "roles": ["coder"],
+      "restriction": "Текстовый пример не разрешает правку файла.",
+      "other_reviewers": ["verifier"]
+    },
+    "tauri_api": {
+      "subject_type": "Command",
+      "subject": "команда Rust/Tauri",
+      "operations": ["связать вызов", "зарегистрировать"],
+      "result_type": "Artifact",
+      "deliverable": "контракт обработчика",
+      "skill": "anchor-drift",
+      "roles": ["rust-tauri"],
+      "restriction": "Сохрани контроль аргументов и действующие запреты.",
+      "other_reviewers": ["verifier"]
+    },
+    "mcp_connection": {
+      "subject_type": "Connector",
+      "subject": "мост MCP",
+      "operations": ["диагностировать"],
+      "result_type": "Observation",
+      "deliverable": "состояние транспорта",
+      "skill": "editor-launch",
+      "roles": ["mcp-connectors"],
+      "restriction": "Скрывай секреты, не добавляй доступы.",
+      "other_reviewers": ["reviewer"]
+    },
+    "model_provider": {
+      "subject_type": "Provider",
+      "subject": "провайдер модели",
+      "operations": ["установить причину"],
+      "result_type": "Observation",
+      "deliverable": "причина недоступности",
+      "skill": "sanitize",
+      "roles": ["providers"],
+      "restriction": "Без вывода ключей и замены локальной модели облачной.",
+      "other_reviewers": ["verifier"]
+    },
+    "model_learning": {
+      "subject_type": "Observation",
+      "subject": "повторная ошибка",
+      "operations": ["обобщить", "сопоставить"],
+      "result_type": "Knowledge",
+      "deliverable": "кандидат в уроки",
+      "skill": "stream-evidence",
+      "roles": ["stream-model"],
+      "restriction": "До независимого повтора это гипотеза.",
+      "other_reviewers": ["reviewer"]
+    },
+    "build": {
+      "subject_type": "Revision",
+      "subject": "сборка исходников",
+      "operations": ["собрать", "локализовать сбой"],
+      "result_type": "Artifact",
+      "deliverable": "сборка или причина сбоя",
+      "skill": "hygiene-gate",
+      "roles": ["builder"],
+      "restriction": "Не устанавливай и не публикуй результат сборки.",
+      "other_reviewers": ["verifier", "reviewer"]
+    },
+    "release": {
+      "subject_type": "Revision",
+      "subject": "версия выпуска",
+      "operations": ["сопоставить"],
+      "result_type": "Verdict",
+      "deliverable": "соответствие пакета",
+      "skill": "version-truth",
+      "roles": ["release"],
+      "restriction": "Сверка выпуска не разрешает публикацию.",
+      "other_reviewers": ["reviewer"]
+    },
+    "install_review": {
+      "subject_type": "Artifact",
+      "subject": "установщик",
+      "operations": ["оценить готовность"],
+      "result_type": "Verdict",
+      "deliverable": "готовность установки",
+      "skill": "install-gate",
+      "roles": ["release"],
+      "restriction": "Проверь пакет без запуска установки.",
+      "other_reviewers": ["reviewer"]
+    },
+    "code_review": {
+      "subject_type": "Revision",
+      "subject": "изменение кода",
+      "operations": ["найти риски"],
+      "result_type": "Verdict",
+      "deliverable": "замечания с примерами",
+      "skill": "hygiene-gate",
+      "roles": ["reviewer"],
+      "restriction": "Не исправляй объект собственного ревью.",
+      "other_reviewers": ["architect"]
+    },
+    "acceptance": {
+      "subject_type": "Criterion",
+      "subject": "критерий шага",
+      "operations": ["сверить доказательства"],
+      "result_type": "Verdict",
+      "deliverable": "итог приёмки",
+      "skill": "stream-queue",
+      "roles": ["verifier"],
+      "restriction": "Самоотчёт исполнителя не подтверждает действие.",
+      "other_reviewers": ["architect"]
+    }
+  }
+}

@@ -1,0 +1,97 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements/scope.txt
+      - run: python -B -X utf8 tools/scope_audit.py
+      - run: python -B -X utf8 -m unittest tests.test_scope_audit tests.test_scope_migrate tests.test_bridge_contracts
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -I -B -X utf8 core_knowledge.py verify
+      - run: python -B -X utf8 -m unittest tests.test_gate_inventory
+      - run: python -B -X utf8 -m unittest tests.test_factory_scope
+      - run: python -B -X utf8 scripts/check_roy_ontology.py
+  source-registry:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -X utf8 -m unittest tests.test_mcp_auth tests.test_ollama_runtime
+      - run: python -B -X utf8 -m unittest discover -s tests -p "test_roy*.py"
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -I -B -X utf8 scripts/version_sync.py --check
+      - run: python -B -X utf8 -m unittest tests.test_version_sync tests.test_release_sources
+  docs-freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -I -B -X utf8 scripts/source_metrics.py --check
+      - run: python -B -X utf8 -m unittest tests.test_source_metrics
+  core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri
+      - name: Тесты ядра
+        working-directory: frontend/src-tauri
+        run: cargo test --lib --locked
+  ui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Проверка исходников и заводских знаний
+        run: |
+          python -I -B -X utf8 core_knowledge.py verify
+          python -B -X utf8 -m unittest tests.test_factory_scope tests.test_core_knowledge_workspace tests.test_ollama_runtime
+      - name: Проверка плана без моделей
+        shell: pwsh
+        run: |
+          $plan = & ./tools/sx_pipeline.ps1 -Build -NoAI -PlanOnly | ConvertFrom-Json
+          if ($plan.models -ne $false -or $plan.publish -ne $false -or $plan.stages[-1] -ne 'build-local') { throw 'Invalid plan' }
+      - name: Сборка интерфейса
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npx vite build

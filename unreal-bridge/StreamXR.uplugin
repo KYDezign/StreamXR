@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.43.0",
+  "FriendlyName": "StreamXR Bridge",
+  "Description": "Мост СТРИМ: команды сцены из ядра, самоподключение к реле.",
+  "Category": "Editor",
+  "CreatedBy": "KYDezign",
+  "EnabledByDefault": true,
+  "CanContainContent": true,
+  "IsBetaVersion": false,
+  "Modules": [],
+  "Plugins": [ { "Name": "PythonScriptPlugin", "Enabled": true } ]
+}

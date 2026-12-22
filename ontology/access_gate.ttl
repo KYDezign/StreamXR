@@ -1,0 +1,9 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix s: <urn:streamxr:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+s:GateRule a sh:NodeShape ; sh:targetClass s:Command ;
+ sh:property [ sh:path s:ownedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class s:Bridge ] ;
+ sh:property [ sh:path s:write ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+ sh:property [ sh:path s:requires ; sh:minCount 1 ; sh:maxCount 1 ; sh:class s:Capability ] ;
+ sh:property [ sh:path s:schema ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] .

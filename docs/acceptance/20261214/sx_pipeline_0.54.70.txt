@@ -1,0 +1,39 @@
+﻿=== SX PIPELINE 14.12 14:15:33 ===
+--- 1 РЕЕСТР РЕДАКТОРОВ (единственный писатель — ядро) ---
+  редакторов в реестре ядра: 3
+
+--- 2 ИТОГ ЯДРА ПО РЕДАКТОРАМ (писатель — ядро; пайплайн только читает) ---
+  figma: наблюдений нет — файл ядра отсутствует
+  blender: 73 наблюдений, 35215 Б, последнее 11.12.2026 14:32:43
+  unreal: 306 наблюдений, 124550 Б, последнее 11.12.2026 14:53:28
+
+--- 3 РОТАЦИЯ СНИМКОВ (против роста 14 ГБ) ---
+  снимков: 3, 445.3 MB
+  ротация не нужна
+
+--- 4 КОНТРАКТ В КАРТУ ---
+  блок контракта заменён между маркерами: D:\XR\StreamXR\AI_MAP.md
+
+--- 5 СБОРКА 0.54.70 ---
+Материалов 109, агентов из репозитория 55, навыков 21.
+  core: 0
+  controller: 0
+    Finished `release` profile [optimized] target(s) in 0.05s
+  prepare: 0
+System.Management.Automation.RemoteException
+warning: `streamxr` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 54s
+       Built application at: D:\XR\StreamXR\frontend\src-tauri\target\release\streamxr.exe
+  build: 0
+  installed: 0.54.70
+[main 3253f47] 0.54.70 via sx_pipeline
+
+--- ИТОГ ---
+  версия: 0.54.70
+  port 8766: True
+  знания редакторов: 2 файл(ов)
+    blender: 35215 Б
+    unreal: 124550 Б
+  установка: 7819.2 MB
+Лог: C:\Users\Карпович Ян\Desktop\sx_pipeline.txt
+=== END ===

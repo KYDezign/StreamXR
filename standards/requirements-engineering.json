@@ -1,0 +1,42 @@
+{
+    "title":  "Инженерия требований",
+    "id":  "hull-jackson-dick",
+    "rules":  [
+                  {
+                      "probe":  "stakeholder-req-exists",
+                      "rule":  "problem-before-solution",
+                      "must":  true,
+                      "clause":  "1.9",
+                      "check":  "требование ЗС записано до правки"
+                  },
+                  {
+                      "probe":  "req-atomic",
+                      "rule":  "atomic-verifiable",
+                      "must":  true,
+                      "clause":  "4.11",
+                      "check":  "одно требование = один проверяемый элемент"
+                  },
+                  {
+                      "probe":  "acceptance-defined",
+                      "rule":  "agree-acceptance-first",
+                      "must":  true,
+                      "clause":  "2.6.1",
+                      "check":  "критерий приёмки согласован до работы"
+                  },
+                  {
+                      "probe":  "argument-present",
+                      "rule":  "satisfaction-argument",
+                      "must":  true,
+                      "clause":  "7.3",
+                      "check":  "есть доказательство выполнения"
+                  },
+                  {
+                      "probe":  "trace-links",
+                      "rule":  "traceability",
+                      "must":  true,
+                      "clause":  "7.5",
+                      "check":  "связь требование-решение-проверка"
+                  }
+              ],
+    "kind":  "process"
+}

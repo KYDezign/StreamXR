@@ -1,0 +1,15 @@
+{
+  "identifier": "window-controls",
+  "description": "Управление рамкой основного окна СТРИМа",
+  "windows": [
+    "main",
+    "work-observer"
+  ],
+  "permissions": [
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized"
+  ]
+}

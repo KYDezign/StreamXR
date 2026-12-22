@@ -1,0 +1,9 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix s: <urn:streamxr:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+s:ToolRule a sh:NodeShape ; sh:targetClass s:ToolArtifact, s:RoleArtifact, s:SkillArtifact ;
+ sh:property [ sh:path s:neutral ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue true ] ;
+ sh:property [ sh:path s:hostedIn ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue s:Repository ] ;
+ sh:property [ sh:path s:digest ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] ;
+ sh:not [ sh:class s:ProjectKnowledge ] .

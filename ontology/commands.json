@@ -1,0 +1,1584 @@
+{
+  "blender_animation": {
+    "capability": "blender.write.scoped",
+    "handler": "t_animation",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "type": "integer"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_apply": {
+    "capability": "blender.write.scoped",
+    "handler": "t_apply",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "what": {
+          "enum": [
+            "transform",
+            "modifier"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_assembly": {
+    "capability": "blender.write.scoped",
+    "handler": "t_assembly",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "dimensions": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "hollow": {
+                "type": "boolean"
+              },
+              "kind": {
+                "enum": [
+                  "cone",
+                  "cube",
+                  "cylinder",
+                  "plane",
+                  "sphere",
+                  "torus"
+                ],
+                "type": "string"
+              },
+              "location": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "name": {
+                "type": "string"
+              },
+              "rotation": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "segments": {
+                "type": "integer"
+              },
+              "thickness": {
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "parts"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_clear": {
+    "capability": "deny",
+    "handler": "t_clear",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "keep": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_collection": {
+    "capability": "blender.write.scoped",
+    "handler": "t_collection",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "link": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_create": {
+    "capability": "blender.write.scoped",
+    "handler": "t_create",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "cone",
+            "cube",
+            "cylinder",
+            "plane",
+            "sphere",
+            "torus"
+          ],
+          "type": "string"
+        },
+        "location": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scale": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_delete": {
+    "capability": "blender.write.scoped",
+    "handler": "t_delete",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_export": {
+    "capability": "blender.write.scoped",
+    "handler": "t_export",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": [
+            "fbx",
+            "gltf",
+            "obj",
+            "usd"
+          ],
+          "type": "string"
+        },
+        "options": {
+          "type": "object"
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_material": {
+    "capability": "blender.write.scoped",
+    "handler": "t_material",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "type": "number"
+        },
+        "assign_to": {
+          "type": "string"
+        },
+        "base_color": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "emission": {
+          "type": "number"
+        },
+        "ior": {
+          "type": "number"
+        },
+        "metallic": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "roughness": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_modifier": {
+    "capability": "blender.write.scoped",
+    "handler": "t_modifier",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "modifier_name": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "properties": {
+          "type": "object"
+        },
+        "type": {
+          "enum": [
+            "ARRAY",
+            "BEVEL",
+            "BOOLEAN",
+            "DECIMATE",
+            "MIRROR",
+            "SOLIDIFY",
+            "SUBSURF",
+            "TRIANGULATE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_object_info": {
+    "capability": "blender.read",
+    "handler": "t_object_info",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": false
+  },
+  "blender_render": {
+    "capability": "blender.write.scoped",
+    "handler": "t_render",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "resolution": {
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "samples": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_save_copy": {
+    "capability": "blender.write.scoped",
+    "handler": "t_save_copy",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "pattern": "\\.blend$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_select": {
+    "capability": "blender.write.scoped",
+    "handler": "t_select",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "names": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_session": {
+    "capability": "blender.read",
+    "handler": "t_session",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": false
+  },
+  "blender_shade": {
+    "capability": "blender.write.scoped",
+    "handler": "t_shade",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "smooth": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_stats": {
+    "capability": "blender.read",
+    "handler": "t_stats",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "topology": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": false
+  },
+  "blender_tank": {
+    "capability": "blender.write.scoped",
+    "handler": "t_tank",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "diameter": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "metallic": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "roof_height": {
+          "type": "number"
+        },
+        "roughness": {
+          "type": "number"
+        },
+        "wall": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_tool_add": {
+    "capability": "deny",
+    "handler": "t_tool_add",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "blender_tree": {
+    "capability": "blender.read",
+    "handler": "t_tree",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": false
+  },
+  "blender_update": {
+    "capability": "blender.write.scoped",
+    "handler": "t_update",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hide": {
+          "type": "boolean"
+        },
+        "location": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "new_name": {
+          "type": "string"
+        },
+        "rotation": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scale": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "blender",
+    "write": true
+  },
+  "sx_action": {
+    "capability": "mcp.authenticated.dispatch",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": true
+  },
+  "sx_atlas": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "filter": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_backlog": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_brief": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_chat": {
+    "capability": "mcp.authenticated.dispatch",
+    "handler": "dispatch",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "client": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "reply": {
+          "maxLength": 16000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "client",
+        "model"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": true
+  },
+  "sx_desktop": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_editor": {
+    "capability": "mcp.authenticated.dispatch",
+    "handler": "dispatch",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "type": "object"
+        },
+        "client": {
+          "type": "string"
+        },
+        "editor": {
+          "enum": [
+            "blender",
+            "unreal"
+          ],
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "client",
+        "model",
+        "projectId",
+        "editor",
+        "tool"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": true
+  },
+  "sx_grep": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_jobs": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_journal": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "type": "number"
+        },
+        "minutes": {
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_message": {
+    "capability": "mcp.authenticated.dispatch",
+    "handler": "dispatch",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "client": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "client",
+        "text"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": true
+  },
+  "sx_read": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "max_lines": {
+          "type": "number"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_result": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "wait_seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_state": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_strategy": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "sx_submit": {
+    "capability": "mcp.authenticated.dispatch",
+    "handler": "dispatch",
+    "inputSchema": {
+      "oneOf": [
+        {
+          "required": [
+            "request"
+          ]
+        },
+        {
+          "required": [
+            "operationRequest",
+            "projectId",
+            "operationId",
+            "idempotencyKey"
+          ]
+        }
+      ],
+      "properties": {
+        "idempotencyKey": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "operationId": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "operationRequest": {
+          "maxLength": 12000,
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "projectId": {
+          "description": "ID проекта СТРИМа",
+          "type": "string"
+        },
+        "request": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": true
+  },
+  "sx_watch": {
+    "capability": "mcp.authenticated.read",
+    "handler": "dispatch",
+    "inputSchema": {
+      "properties": {
+        "deadline_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "idle_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "owner": "mcp",
+    "write": false
+  },
+  "ue_actor_info": {
+    "capability": "unreal.read",
+    "handler": "t_actor_info",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "required_tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_api": {
+    "capability": "unreal.read",
+    "handler": "t_api",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_asset_import": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_asset_import",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "type": "string"
+        },
+        "file": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "replace": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_asset_list": {
+    "capability": "unreal.read",
+    "handler": "t_asset_list",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_blueprint": {
+    "capability": "unreal.read",
+    "handler": "t_blueprint",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "pattern": "^/Game/[^./\\s]+(/[^./\\s]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_create_widget": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_create_widget",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "parent": {
+          "pattern": "^/Game/[^./\\s]+(/[^./\\s]+)*$",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^/Game/([a-zA-Z_][a-zA-Z_0-9]*/)+WBP_[a-zA-Z_0-9]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_delete": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_delete",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_dependencies": {
+    "capability": "unreal.read",
+    "handler": "t_dependencies",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "offset": {
+          "type": "integer"
+        },
+        "path": {
+          "pattern": "^/Game/[^./\\s]+(/[^./\\s]+)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_guide": {
+    "capability": "unreal.read",
+    "handler": "t_guide",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_level": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_level",
+    "inputSchema": {
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "new",
+              "load"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "properties": {
+        "action": {
+          "enum": [
+            "info",
+            "save",
+            "load",
+            "new"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "then": {
+        "required": [
+          "path"
+        ]
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_lighting": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_lighting",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bloom": {
+          "type": "number"
+        },
+        "exposure": {
+          "type": "number"
+        },
+        "unbounded": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_material": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_material",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ambient_tint": {
+          "type": "boolean"
+        },
+        "apply_to": {
+          "type": "string"
+        },
+        "base_color": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "create_only": {
+          "type": "boolean"
+        },
+        "metallic": {
+          "type": "number"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "roughness": {
+          "type": "number"
+        },
+        "specular": {
+          "type": "number"
+        },
+        "tint_parameter": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_mesh_info": {
+    "capability": "unreal.read",
+    "handler": "t_mesh_info",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_pie": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_pie",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "stop"
+          ],
+          "type": "string"
+        },
+        "simulate": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_play_state": {
+    "capability": "unreal.read",
+    "handler": "t_play_state",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_render": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_render",
+    "inputSchema": {
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "screenshot"
+          }
+        }
+      },
+      "properties": {
+        "height": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer"
+        }
+      },
+      "then": {
+        "required": [
+          "path"
+        ]
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_select": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_select",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_sequence": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_sequence",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bind": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fps": {
+          "type": "integer"
+        },
+        "frames": {
+          "type": "integer"
+        },
+        "keyframe_transform": {
+          "type": "boolean"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_session": {
+    "capability": "unreal.read",
+    "handler": "t_session",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_spawn": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_spawn",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "camera",
+            "directional_light",
+            "empty",
+            "exponential_fog",
+            "point_light",
+            "post_process",
+            "rect_light",
+            "sky_atmosphere",
+            "sky_light",
+            "spot_light",
+            "static_mesh"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "location": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "mesh": {
+          "type": "string"
+        },
+        "rotation": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scale": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_telemetry": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_telemetry",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  },
+  "ue_tree": {
+    "capability": "unreal.read",
+    "handler": "t_tree",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "geometry": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": false
+  },
+  "ue_update": {
+    "capability": "unreal.write.scoped",
+    "handler": "t_update",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hidden": {
+          "type": "boolean"
+        },
+        "label": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "location": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "mesh_visible": {
+          "type": "boolean"
+        },
+        "new_label": {
+          "type": "string"
+        },
+        "required_tag": {
+          "type": "string"
+        },
+        "rotation": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "scale": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "owner": "unreal",
+    "write": true
+  }
+}

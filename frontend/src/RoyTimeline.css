@@ -1,0 +1,33 @@
+.sx-roy-line,.sx-now{display:flex;align-items:flex-start;gap:12px;width:min(100%,790px);margin:12px auto;padding:10px 0;box-sizing:border-box;font-size:14px;line-height:1.55}
+.sx-roy-line>div,.sx-now>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.sx-roy-line img,.sx-now img,.sx-peer-icon{margin:0!important;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--ds-line)}
+.sx-peer-icon{width:34px;height:34px;display:grid;place-items:center;background:var(--ds-field)}
+.sx-roy-line header,.sx-now-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sx-roy-line header{margin-bottom:5px}
+.sx-roy-line header span,.sx-roy-line time,.sx-now time,.sx-now small{color:var(--ds-muted);font-size:12px;display:block;font-variant-numeric:tabular-nums}
+.sx-roy-line time,.sx-now time{margin-left:auto}
+.sx-roy-line button{color:var(--ds-focus);background:transparent;padding:4px 0;border:none;cursor:pointer}
+.sx-line-body{white-space:pre-wrap;color:var(--ds-text)}
+.sx-now{border-top:1px solid var(--ds-line);padding:16px 0 0;margin-bottom:18px}
+.sx-now b,.sx-now .sx-alert{color:var(--figma-color-waiting)}
+.sx-now[data-running=true] b,.sx-dots{color:var(--figma-data-cyan)}
+.sx-dots{display:flex;gap:4px}
+.sx-dots i{width:5px;height:5px;border-radius:50%;background:currentColor}
+@media(prefers-reduced-motion:no-preference){.sx-dots i{animation:sx-roy-dot 1.15s ease-in-out infinite}.sx-dots i:nth-child(2){animation-delay:.15s}.sx-dots i:nth-child(3){animation-delay:.3s}}
+@keyframes sx-roy-dot{0%,70%,100%{opacity:.35}35%{opacity:1;transform:translateY(-3px)}}
+.ds-workplace .workspace .messages.sx-center-chat{scrollbar-gutter:stable both-edges;overflow-anchor:auto;scroll-behavior:auto;align-items:center;padding-inline:14px}
+.ds-workplace .workspace .messages.sx-center-chat > *{width:min(100%,780px);max-width:780px;box-sizing:border-box;align-self:center;flex-shrink:0;margin-inline:auto}
+.ds-workplace .workspace .messages.sx-center-chat > .msg.user{display:block;width:fit-content;max-width:min(100%,680px);margin-left:auto;margin-right:max(0px,calc((100% - 780px)/2))}
+.ds-workplace .workspace .messages > .sx-now{width:100%;max-width:780px;margin:0 auto 4px;padding:12px 0;min-height:54px;align-items:flex-start}
+.sx-now strong{display:block;line-height:30px}
+.sx-now small{line-height:1.75}
+.sx-now-top{padding:3px 0}
+.ds-workplace .workspace .composer > .sx-now small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ds-workplace .workspace .composer > .sx-now>div{min-width:0}
+.ds-workplace .workspace .composer > .sx-now .sx-now-top{min-height:21px}
+
+.sx-roy-line[data-author=owner]{flex-direction:row-reverse;text-align:right}
+.sx-roy-line[data-author=owner] header{justify-content:flex-end}
+.sx-roy-line[data-author=owner] time{margin-left:0}
+.sx-roy-line[data-author=owner] .sx-line-body{display:inline-block;text-align:left;background:var(--ds-field);padding:10px 14px;border-radius:14px 2px 14px 14px;max-width:90%}
+.sx-turn-meta strong,.sx-roy-line[data-author=owner] strong{color:var(--figma-data-cyan)}

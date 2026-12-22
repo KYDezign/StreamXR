@@ -1,0 +1,10 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix s: <urn:streamxr:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+s:Provenance a sh:NodeShape ; sh:targetClass s:Snapshot ;
+ sh:property [ sh:path s:derivedFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:class s:Revision ] .
+s:RevisionRule a sh:NodeShape ; sh:targetClass s:Revision ;
+ sh:property [ sh:path s:fromSource ; sh:minCount 1 ; sh:maxCount 1 ; sh:class s:Source ] ;
+ sh:property [ sh:path s:commit ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{40}$" ] ;
+ sh:property [ sh:path s:digest ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ] .

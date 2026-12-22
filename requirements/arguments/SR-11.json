@@ -1,0 +1,15 @@
+{
+    "version":  "0.20.6",
+    "result":  "passed",
+    "method":  "испытание",
+    "statement":  "Оператор видит фактическую точность урока",
+    "clause":  "hull:7.3",
+    "requirement":  "SR-11",
+    "evidence":  [
+                     "envelope_tests::nested_data_envelope_is_unwrapped",
+                     "double_encoded_string_is_unwrapped",
+                     "array_of_receipts_is_unwrapped",
+                     "empty_envelope_stays_zero"
+                 ],
+    "argument":  "lesson_score::measurements находит объект измерений внутри конверта квитанции на любой глубине, включая двойное JSON-кодирование и массивы; score сравнивает его с заданием."
+}

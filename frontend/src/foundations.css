@@ -1,0 +1,120 @@
+@import url('./ds-tokens.css');
+
+@font-face {
+  font-family: Inter;
+  src: url('./InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ds-backdrop: var(--figma-color-canvas);
+  --ds-glass: linear-gradient(132deg, var(--figma-material-pane-top), var(--figma-material-pane-middle) 50%, var(--figma-material-pane-bottom));
+  --ds-field: var(--figma-color-field);
+  --ds-raised: var(--figma-color-selected);
+  --ds-text: var(--figma-color-primary-text);
+  --ds-muted: var(--figma-color-secondary-text);
+  --ds-heading: var(--figma-color-heading);
+  --ds-line: var(--figma-color-line);
+  --ds-action: var(--figma-color-action);
+  --ds-focus: var(--figma-color-focus);
+  --ds-body: Inter, 'Segoe UI', sans-serif;
+  --ds-mono: Consolas, monospace;
+}
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+
+/* Existing component families share the same Figma roles. */
+:root {
+  --ds-shadow: 0 12px 30px rgb(0 0 0 / 22%);
+  --bg: var(--ds-backdrop);
+  --border: var(--ds-line);
+  --border-2: var(--ds-line);
+  --card: var(--ds-field);
+  --card-2: var(--ds-raised);
+  --mono: var(--ds-body);
+  --muted: var(--ds-muted);
+  --ok: var(--figma-color-positive);
+  --on-white: var(--ds-action);
+  --panel: var(--figma-color-panel);
+  --radius: var(--figma-radius-panel);
+  --sc-a: var(--figma-color-waiting);
+  --sc-bg: var(--ds-backdrop);
+  --sc-c: var(--figma-data-cyan);
+  --sc-g: var(--figma-color-positive);
+  --sc-line: var(--ds-line);
+  --sc-m: var(--ds-muted);
+  --sc-r: var(--figma-color-error);
+  --sc-s1: var(--figma-color-panel);
+  --sc-s2: var(--ds-field);
+  --sc-t: var(--ds-text);
+  --sc-v: var(--figma-data-violet);
+  --sk-acid: var(--figma-color-positive);
+  --sk-amber: var(--figma-color-waiting);
+  --sk-bg: var(--ds-backdrop);
+  --sk-blue: var(--figma-data-blue);
+  --sk-cyan: var(--figma-data-cyan);
+  --sk-danger: var(--figma-color-error);
+  --sk-dim: var(--ds-muted);
+  --sk-grad: var(--ds-action);
+  --sk-hot: var(--figma-data-rose);
+  --sk-info: var(--figma-data-blue);
+  --sk-ink: var(--ds-backdrop);
+  --sk-line: var(--ds-line);
+  --sk-line2: var(--ds-line);
+  --sk-magenta: var(--figma-data-rose);
+  --sk-muted: var(--ds-muted);
+  --sk-ok: var(--figma-color-positive);
+  --sk-overlay: var(--figma-color-panel);
+  --sk-r: var(--figma-radius-panel);
+  --sk-rs: var(--figma-radius-row);
+  --sk-shadow: var(--ds-shadow);
+  --sk-surface: var(--ds-field);
+  --sk-surface2: var(--ds-raised);
+  --sk-teal: var(--figma-data-cyan);
+  --sk-text: var(--ds-text);
+  --sk-warn: var(--figma-color-waiting);
+  --sx-acid: var(--figma-color-positive);
+  --sx-amb: var(--figma-color-waiting);
+  --sx-amber: var(--figma-color-waiting);
+  --sx-bad: var(--figma-color-error);
+  --sx-bg: var(--ds-backdrop);
+  --sx-blue: var(--figma-data-blue);
+  --sx-cyan: var(--figma-data-cyan);
+  --sx-danger: var(--figma-color-error);
+  --sx-dim: var(--ds-muted);
+  --sx-grad: var(--ds-action);
+  --sx-hot: var(--figma-data-rose);
+  --sx-info: var(--figma-data-blue);
+  --sx-ink: var(--ds-backdrop);
+  --sx-line: var(--ds-line);
+  --sx-line2: var(--ds-line);
+  --sx-magenta: var(--figma-data-rose);
+  --sx-mut: var(--ds-muted);
+  --sx-muted: var(--ds-muted);
+  --sx-ok: var(--figma-color-positive);
+  --sx-overlay: var(--figma-color-panel);
+  --sx-r: var(--figma-radius-panel);
+  --sx-rs: var(--figma-radius-row);
+  --sx-shadow: var(--ds-shadow);
+  --sx-surf: var(--ds-field);
+  --sx-surf2: var(--ds-raised);
+  --sx-surface: var(--ds-field);
+  --sx-surface2: var(--ds-raised);
+  --sx-teal: var(--figma-data-cyan);
+  --sx-text: var(--ds-text);
+  --sx-vio: var(--figma-data-violet);
+  --sx-warn: var(--figma-color-waiting);
+  --text: var(--ds-text);
+  --warn: var(--figma-color-waiting);
+  --white: var(--figma-color-action-ink);
+}
+
+.ds-window-controls { display:flex; flex:0 0 auto; align-self:stretch; align-items:center; }
+.ds-window-controls button { display:grid; place-items:center; width:36px; height:32px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--ds-text); cursor:pointer; }
+.ds-window-controls button:hover { background:var(--figma-color-selected); }
+.ds-window-controls button:last-of-type:hover { background:#a72b39; color:white; }
+.ds-window-controls button:focus-visible { outline:2px solid var(--ds-focus); }
+.ds-window-controls svg { width:14px; height:14px; stroke:currentColor; stroke-width:1.2; fill:none; }
+.ds-window-controls [role=alert] { position:absolute; right:0; top:100%; background:var(--ds-field); padding:8px; }

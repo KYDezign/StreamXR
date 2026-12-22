@@ -1,0 +1,28 @@
+.roy-face { border-radius: 50%; background: #020512; box-shadow: 0 0 0 1px #050d19, 0 0 0 2px #80ccff38; object-fit:cover; }
+.ds-nav .item.roy-entry { min-height:42px; gap:9px; font-weight:600; }
+.roy-entry .roy-face, .roy-intro .roy-face { margin:0 !important; }
+.msg .sx-turn-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin-bottom:5px; }
+.msg.user .sx-turn-meta { justify-content:flex-end; }
+.msg .sx-turn-meta .roy-author, .msg .sx-turn-meta .sx-turn-time {margin:0;}
+.msg .sx-turn-time { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:7px; color:var(--ds-text-muted,inherit); opacity:.82; font:400 12px/1.45 var(--ds-body, sans-serif); font-variant-numeric:tabular-nums; }
+.msg .sx-turn-time span { font-weight:500; }
+.msg.user .sx-turn-time { justify-content:flex-end; }
+.roy-entry small { white-space:nowrap; opacity:.74; font-size:11px; margin-left:auto; }
+.workspace.roy-workspace .ds-chat-head strong, .roy-author { display:flex; align-items:center; }
+.roy-workspace .roy-author { font-size:13px; font-weight:600; margin-bottom:9px; }
+.roy-workspace .roy-intro { display:flex; flex-direction:column; gap:15px; align-items:center; justify-content:center; min-height:min(46vh,480px); text-align:center; }
+.roy-workspace .roy-intro h2 { margin:4px 0 0; font-size:24px; letter-spacing:-.4px; }
+.roy-workspace .roy-intro p { margin:0 12px; opacity:.82; font-size:14px; }
+.roy-workspace .roy-intro .roy-face { box-shadow:0 0 0 5px #090f1d,0 0 44px #318df03d; }
+.roy-workspace .roy-label { opacity:.82; font-size:12px; display:flex; align-items:center; gap:6px; }
+.roy-workspace .roy-label::before { content:''; width:6px; height:6px; border-radius:50%; background:#4dacef; }
+
+
+.roy-workspace .ds-chat-head select[hidden],.roy-workspace .ds-compose-tools select[hidden] {display:none;}
+.roy-workspace .ds-chat-head strong {min-width:0;gap:7px;}
+.roy-workspace .ds-chat-head strong .roy-face {flex-shrink:0;margin:0;}
+@media (max-width:1450px) {
+  .roy-workspace .ds-chat-head .roy-back span {font-size:0;}
+  .roy-workspace .ds-chat-head .roy-back::before {content:'←';font-size:18px;}
+  .roy-workspace .ds-chat-head {column-gap:5px;}
+}

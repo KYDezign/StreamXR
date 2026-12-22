@@ -1,0 +1,118 @@
+{
+    "generated":  "2026-12-07T10:28:06",
+    "schema":  1,
+    "clause":  "gost:6.2.6.3",
+    "parts":  [
+                  {
+                      "path":  "frontend\\src-tauri\\target\\figma-course\\course-files.json",
+                      "sha256":  "99dfdff2f0bdd358f7f6106e3310b96adfefed225ed90d31ff3c290b5d5ca489",
+                      "bytes":  6460
+                  },
+                  {
+                      "path":  "figma-bridge\\manifest.json",
+                      "sha256":  "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+                      "bytes":  400
+                  },
+                  {
+                      "path":  "figma-bridge\\versions.json",
+                      "sha256":  "2044889f48fe6f8d1806b82b54ab889529aa8293584018a53845e97ef54e43d9",
+                      "bytes":  1951
+                  },
+                  {
+                      "path":  "standards\\gost-r-59799-2021.json",
+                      "sha256":  "757f767e79dd6bccd3d38b5323721bb33198d63dfed4890e9d9ffd204884000c",
+                      "bytes":  2756
+                  },
+                  {
+                      "path":  "standards\\requirements-engineering.json",
+                      "sha256":  "3c672fe95c6332de393613696c919f611d5f68db325f5554c82f87b013b7992b",
+                      "bytes":  1812
+                  },
+                  {
+                      "path":  "standards\\tauri-v2.json",
+                      "sha256":  "62f7df617a237b4facd573985169dc4813e5538afff0d7882a750399c65e6cfc",
+                      "bytes":  786
+                  },
+                  {
+                      "path":  "requirements\\stakeholder.json",
+                      "sha256":  "e64d19d495e2e70f8afec3a32a4c586f377245968680a299646d39bd0e4ba08b",
+                      "bytes":  7183
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\course_experience.json",
+                      "sha256":  "643ca0baacbdb113bae6fa6420e3097b1e89a764e2ec686e767f0829d8f5126d",
+                      "bytes":  2781
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\course_mentor_reviews.json",
+                      "sha256":  "71332eec991c9d09a2f5ed2fe93181d39d0a01660d42fd8ef3c55cca4494b693",
+                      "bytes":  345144
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\course_refresh_runs.json",
+                      "sha256":  "41d79ac9acb44363e727047c6c754dfee07d0d32069dcf75e99ad7e04a904070",
+                      "bytes":  1851
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\course_source_checks.json",
+                      "sha256":  "23c21fddeb0a0be0425819a8f497a3263a8c84e1219ac040b14b7163c52067cd",
+                      "bytes":  18472
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\course_verifications.json",
+                      "sha256":  "3592927cd5812283bb9279bec9a26b40757a06fc125eb58b6d49825255725653",
+                      "bytes":  4419
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\mentor_migrations.json",
+                      "sha256":  "3e853be930af3cf8b6e0e5545f56be8518e167b5848c717940c43933dbee19e3",
+                      "bytes":  121
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\notes.json",
+                      "sha256":  "a66f23ff32047d65f0a132cc59d6bc4b8c1318b65fba7c879b324ad156ab7c0d",
+                      "bytes":  31915
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\practice_attempts.json",
+                      "sha256":  "2c8c415bc1cc3a819d65e4c43b425073ddd2577aefae9fc51b22ba10ae6eadee",
+                      "bytes":  84368
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\practice_capability_requests.json",
+                      "sha256":  "d43fd9095a500e0c0f514ae9b16f2cb163a79714d459d6ebbef704e17b7346bd",
+                      "bytes":  13273
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\practice_events.json",
+                      "sha256":  "95a70c9d795a8a2f435c74cfb0a39a5f6b3439a1b762243d3798b02b1fee54c9",
+                      "bytes":  77557
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\practice_revisions.json",
+                      "sha256":  "ee814b11a5e002d1df6e1d8eea4b97f3aeae6c6fe48df2674494f62d09b5dd50",
+                      "bytes":  228187
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\practice_targets.json",
+                      "sha256":  "26c5550dd7a45bfc2f5023944114d8aac4d271905c88392e46ffe9409dfcdab4",
+                      "bytes":  1844
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\practice_target_sources.json",
+                      "sha256":  "6da20cee69bf5201b2d2fc6d08640fd07f1730cb6c1a89fe4228e314d3d3ac63",
+                      "bytes":  2783
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\sources.json",
+                      "sha256":  "3de19ac1da1748e8cfc651313ed471fe15a16facd340863b8a0b5023c9d2b590",
+                      "bytes":  78668
+                  },
+                  {
+                      "path":  "core\\submodels\\learning\\source_assignments.json",
+                      "sha256":  "f1aec4232fe1f5e128627bb2bb271db997ba409128c7cc313b96b397d4d68e4c",
+                      "bytes":  15289
+                  }
+              ],
+    "role":  "единое оглавление административной оболочки"
+}

@@ -1,0 +1,638 @@
+{
+ "submodel": "course_source_checks",
+ "kind": "instance",
+ "rows": [
+  {
+   "source": "https://www.figma.com/community",
+   "last_at": 1796625534.1612904,
+   "next_at": 1796647134.1612904,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/categories/360002042553",
+   "last_at": 1796625597.7910786,
+   "next_at": 1796711997.7910786,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/784448220678228461",
+   "last_at": 1796330434.2374387,
+   "next_at": Infinity,
+   "failures": 2,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15253194385943",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/24037833895831",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/8878274530455",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/13148571463703",
+   "last_at": 1796625661.0697432,
+   "next_at": 1796712061.0697432,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/13165750874519",
+   "last_at": 1796625724.01585,
+   "next_at": 1796712124.01585,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/14506605769879",
+   "last_at": 1796625787.1846633,
+   "next_at": 1796712187.1846633,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/15330107388951",
+   "last_at": 1796625850.0354242,
+   "next_at": 1796712250.0354242,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/15330116720791",
+   "last_at": 1796625912.9349494,
+   "next_at": 1796712312.9349494,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/15331757950487",
+   "last_at": 1796625972.9405496,
+   "next_at": 1796712372.9405496,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/15331811041175",
+   "last_at": 1796626042.5585363,
+   "next_at": 1796712442.5585363,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/15331818040727",
+   "last_at": 1796626105.2117743,
+   "next_at": 1796712505.2117743,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/15485559585687",
+   "last_at": 1796626168.0891054,
+   "next_at": 1796712568.0891054,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/23536356509975",
+   "last_at": 1796626231.2030478,
+   "next_at": 1796712631.2030478,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/23537156813975",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/23539410052631",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/31585889321751",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/31830768959511",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/360006534454",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/360006606853",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/360006620214",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/360006780134",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/360006798733",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403912808599",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403928368535",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403928548759",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403928630295",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403928648983",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403928709911",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403935997847",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403936088215",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/4403936156695",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/44246920920983",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/sections/5665686755479",
+   "last_at": 0.0,
+   "next_at": 1796395155.4078546,
+   "failures": 0,
+   "route_version": "",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/14506587589399",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360045942953",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/7810391964695",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360061175334",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/5579474826519",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1234939241273272375",
+   "last_at": 1796330503.009877,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1234936397107899445",
+   "last_at": 1796330571.5276911,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1270821372236564565",
+   "last_at": 1796373878.5121293,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1343991048099728924",
+   "last_at": 1796373926.029323,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1380235722331273046",
+   "last_at": 1796373994.313174,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1385659531316001292",
+   "last_at": 1796374056.55965,
+   "next_at": 1796460456.55965,
+   "failures": 3,
+   "route_version": "",
+   "diagnostic": "Недоступен публичный источник: HTTP 202"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1527721578857867021",
+   "last_at": 1796374118.748323,
+   "next_at": 1796460518.748323,
+   "failures": 3,
+   "route_version": "",
+   "diagnostic": "Недоступен публичный источник: HTTP 202"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1540060090060216489",
+   "last_at": 1796374180.9253125,
+   "next_at": 1796460580.9253125,
+   "failures": 3,
+   "route_version": "",
+   "diagnostic": "Недоступен публичный источник: HTTP 202"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1540071341298017505",
+   "last_at": 1796374242.9902413,
+   "next_at": 1796460642.9902413,
+   "failures": 3,
+   "route_version": "",
+   "diagnostic": "Недоступен публичный источник: HTTP 202"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1543337041090580818",
+   "last_at": 1796374315.8038092,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1651309003795292092",
+   "last_at": 1796333997.1286075,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1651309434229735362",
+   "last_at": 1796334065.8397405,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1522715486231239473",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1155152691809198766",
+   "last_at": 1796334134.4250073,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1019677205098431673",
+   "last_at": 1796377426.0171268,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/832634397112145954",
+   "last_at": 1796377494.3176153,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community/file/1167124335986833540",
+   "last_at": 0.0,
+   "next_at": Infinity,
+   "failures": 1,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1033456279024883078",
+   "last_at": 1796377561.9935582,
+   "next_at": Infinity,
+   "failures": 3,
+   "route_version": "",
+   "diagnostic": "Цитата модели не подтверждена текстом источника"
+  },
+  {
+   "source": "https://www.figma.com/community/file/1100581138025393004",
+   "last_at": 1796377624.1194253,
+   "next_at": 1796464024.1194253,
+   "failures": 3,
+   "route_version": "",
+   "diagnostic": "Недоступен публичный источник: HTTP 202"
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/14506821864087",
+   "last_at": 1796312514.3345401,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15145852043927",
+   "last_at": 1796312578.3153007,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15253268379799",
+   "last_at": 1796312642.0747368,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15343107263511",
+   "last_at": 1796312705.7018507,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15343816063383",
+   "last_at": 1796312769.3025162,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289464393751",
+   "last_at": 1796312833.2520678,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289469907863",
+   "last_at": 1796312896.774954,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/42031586813719",
+   "last_at": 1796312973.7333386,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/5731482952599",
+   "last_at": 1796313008.034555,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/7938814091287",
+   "last_at": 1796313071.77697,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31441443713047",
+   "last_at": 1796315992.6110773,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15871097384471",
+   "last_at": 1796316056.282411,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/36346281624471",
+   "last_at": 1796316119.9994013,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360039238193",
+   "last_at": 1796316183.653514,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "last_at": 1796312447.0196183,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "last_at": 1796312450.740114,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "last_at": 1796316247.2148263,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/5579502031511",
+   "last_at": 1796316310.7846465,
+   "next_at": 0.0,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  },
+  {
+   "source": "https://www.figma.com/community?fuid=1131170103583983170",
+   "last_at": 1796627135.5454268,
+   "next_at": 1796713535.5454268,
+   "failures": 0,
+   "route_version": "text-reflow-v3:111",
+   "diagnostic": ""
+  }
+ ]
+}

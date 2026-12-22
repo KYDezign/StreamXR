@@ -1,0 +1,8 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix s: <urn:streamxr:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+s:OwnerRule a sh:NodeShape ; sh:targetClass s:ProjectKnowledge ;
+ sh:property [ sh:path s:hasProjectKey ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[a-f0-9]{64}$" ; sh:equals s:projectScoped ] ;
+ sh:property [ sh:path s:inToolRepo ; sh:minCount 1 ; sh:maxCount 1 ; sh:hasValue false ] ;
+ sh:not [ sh:property [ sh:path s:hostedIn ; sh:hasValue s:Repository ] ] .

@@ -1,0 +1,14 @@
+{
+    "version":  "0.25.8",
+    "result":  "implemented",
+    "method":  "испытание",
+    "statement":  "Конспект с признаком существующего экзамена становится целью практики",
+    "clause":  "hull:7.3",
+    "requirement":  "SR-20",
+    "evidence":  [
+                     "cargo test core_db::promote_tests",
+                     "weak_matches_are_not_promoted",
+                     "promotion_needs_evidence_and_is_idempotent"
+                 ],
+    "argument":  "exam_kind_for требует строгого сочетания признаков; promote_targets создаёт practice_targets только при цитате не короче 40 символов; insert or ignore исключает дубли; свободные цели считаются запросом без попытки."
+}

@@ -1,0 +1,5 @@
+.drawing-result { display: grid; gap: .65rem; justify-items: start; }
+.drawing-result p { margin: 0; overflow-wrap: anywhere; }
+.drawing-result summary { cursor: pointer; }
+.drawing-result details p { margin-top: .4rem; font-size: .88em; }
+.drawing-result button { padding: .45rem .8rem; }

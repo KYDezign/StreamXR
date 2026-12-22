@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "StreamXR",
+  "version": "0.57.0",
+  "identifier": "com.streamxr.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "StreamXR",
+        "width": 1100,
+        "height": 750,
+        "backgroundColor": "#12151e",
+        "decorations": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "useLocalToolsDir": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "./windows/current_user.nsh"
+      }
+    },
+    "resources": {
+      "../../blender-bridge/streamxr_blender.py": "resources/editors/blender-bridge/streamxr_blender.py",
+      "../../blender-bridge/init_blender.py": "resources/editors/blender-bridge/init_blender.py",
+      "../../unreal-bridge/streamxr_unreal.py": "resources/editors/unreal-bridge/streamxr_unreal.py",
+      "../../unreal-bridge/init_unreal.py": "resources/editors/unreal-bridge/init_unreal.py",
+      "../../unreal-bridge/StreamXRBridge.uplugin": "resources/editors/unreal-bridge/StreamXRBridge.uplugin",
+      "target/figma-course/": "resources/figma-course/",
+      "icons/icon.ico": "resources/brand/stream-mark.ico",
+      "../../tools/streamxr-watch/target/release/streamxr-figma-startup.exe": "resources/bridge/streamxr-figma-startup.exe",
+      "../../tools/streamxr_mcp_http.cjs": "resources/mcp/streamxr_mcp_http.cjs",
+      "../../tools/streamxr_mcp_server.js": "resources/mcp/streamxr_mcp_server.js",
+      "../../tools/mcp-package.json": "resources/mcp/package.json",
+      "../../tools/streamxr-watch/target/release/streamxr-watch.exe": "resources/mcp/streamxr-watch.exe",
+      "../../figma-bridge/manifest.json": "resources/plugins/figma/manifest.json",
+      "../../figma-bridge/code.js": "resources/plugins/figma/code.js",
+      "../../figma-bridge/ui.html": "resources/plugins/figma/ui.html"
+    }
+  }
+}

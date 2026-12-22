@@ -1,0 +1,14 @@
+{
+    "version":  "0.25.5",
+    "result":  "passed",
+    "method":  "испытание",
+    "statement":  "Ядро различает вызывающего, а не подставляет одного исполнителя",
+    "clause":  "hull:7.3 + tauri:capabilities",
+    "requirement":  "SR-18",
+    "evidence":  [
+                     "cargo test core_gate::actor_tests",
+                     "declared_actor_still_cannot_self_grant",
+                     "отсутствие зашитой строки app-agent"
+                 ],
+    "argument":  "figma_call_as принимает объявленного актора; figma_call остаётся обёрткой с 7 параметрами и передаёт None; resolve_actor отклоняет пустые, длинные и malformed значения; переход по ссылке объявляет operator."
+}

@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "id": "gate.read", "route": "gate", "risk": "read",
+      "commands": ["editor_plan_sessions", "knowledge_read", "knowledge_list", "knowledge_export", "core_gate_check"]
+    },
+    {
+      "id": "gate.write", "route": "gate", "risk": "write",
+      "commands": ["fs_call", "knowledge_write", "figma_call", "editor_call_planned", "editor_call", "drawing_build"]
+    },
+    {
+      "id": "gate.shell", "route": "gate", "risk": "admin",
+      "commands": ["shell_run"]
+    },
+    {
+      "id": "gate.owner", "route": "owner", "risk": "admin",
+      "commands": ["core_gate_grant_editor_access"]
+    },
+    {
+      "id": "gate.preview", "route": "projection", "risk": "read",
+      "commands": ["core_ontology"]
+    },
+    {
+      "id": "gate.info", "route": "local", "risk": "read",
+      "commands": ["core_gate_registry", "core_policy_revision", "core_policy_report", "core_graph"]
+    },
+    {
+      "id": "editor.router", "route": "mixed", "risk": "write",
+      "commands": ["editor_tool"]
+    },
+    {
+      "id": "editor.list", "route": "local", "risk": "read",
+      "commands": ["editor_projects", "editor_tools", "editor_sessions", "plugin_activity", "core_pulse", "figma_tools", "figma_bridge_status", "figma_autostart_status"]
+    },
+    {
+      "id": "editor.sync", "route": "local", "risk": "write",
+      "commands": ["editor_discover", "editor_registry", "plugin_state", "plugin_refresh", "figma_autostart_set", "editor_new_project"]
+    },
+    {
+      "id": "editor.external", "route": "local", "risk": "external",
+      "commands": ["editor_launch", "editor_connect", "editor_selftest", "editor_probe", "drawing_open", "figma_bridge_start", "figma_open_desktop", "figma_activate_plugin"]
+    },
+    {
+      "id": "project.read", "route": "local", "risk": "read",
+      "commands": ["sx_knowledge_info", "sx_knowledge_list", "sx_knowledge_read", "sx_project_read", "sx_workspace_history", "sx_workspace_version", "sx_workspace_identity", "sx_backlog_compare", "fs_roots_get", "fs_tools"]
+    },
+    {
+      "id": "project.change", "route": "local", "risk": "write",
+      "commands": ["knowledge_select_project", "sx_knowledge_import", "sx_project_bind", "sx_project_write", "sx_knowledge_export", "sx_verify_restore"]
+    },
+    {
+      "id": "project.access", "route": "local", "risk": "admin",
+      "commands": ["sx_workspace_set_editors", "fs_root_add", "fs_root_remove", "fs_root_set_write"]
+    },
+    {
+      "id": "settings.read", "route": "local", "risk": "read",
+      "commands": ["github_accounts", "connection_status", "router_status", "chad_status", "yandex_status", "yandex_folder", "cloud_list", "cloud_presets"]
+    },
+    {
+      "id": "settings.manage", "route": "local", "risk": "admin",
+      "commands": ["github_login", "github_logout", "save_credentials", "clear_credentials", "save_router_key", "clear_router_key", "save_chad_key", "clear_chad_key", "save_yandex_key", "clear_yandex_key", "sx_qwen_login", "cloud_save", "cloud_remove", "sx_mcp_profiles"]
+    },
+    {
+      "id": "network.model", "route": "local", "risk": "external",
+      "commands": ["gigachat_chat", "router_chat", "router_models", "chad_chat", "chad_models", "yandex_chat", "yandex_models", "cloud_chat", "cloud_probe", "cloud_detect_local", "codex_reply", "sx_roy_brain"]
+    },
+    {
+      "id": "network.web", "route": "local", "risk": "external",
+      "commands": ["web_search", "sxl_web_get"]
+    },
+    {
+      "id": "model.local", "route": "local", "risk": "external",
+      "commands": ["sx_local_turn", "sx_ollama_chat", "sx_ollama_list", "sx_ollama_pull", "sx_ollama_pull_cancel", "sx_ollama_delete", "sx_ollama_show", "sx_ollama_load", "sx_ollama_probe", "sx_ollama_tags", "local_status", "local_embed", "local_chat", "ollama_chat", "sxl_pull", "sxl_ollama", "xr_ollama_pull", "drawing_read"]
+    },
+    {
+      "id": "model.read", "route": "local", "risk": "read",
+      "commands": ["sx_ollama_pull_status", "sx_codex_models", "sx_chat_sessions", "model_trace_read", "xr_view_read", "xr_view_latest", "xr_concepts_list"]
+    },
+    {
+      "id": "model.write", "route": "local", "risk": "write",
+      "commands": ["sx_chat_save", "sx_cancel_chat", "cancel_codex_reply", "model_trace_record", "model_learn"]
+    },
+    {
+      "id": "mcp.external", "route": "local", "risk": "external",
+      "commands": ["mcp_connect", "mcp_disconnect", "mcp_tools", "mcp_call", "local_bridge_request"]
+    },
+    {
+      "id": "mcp.read", "route": "local", "risk": "read",
+      "commands": ["mcp_status", "sx_mcp_waiting"]
+    },
+    {
+      "id": "mcp.write", "route": "local", "risk": "write",
+      "commands": ["sx_mcp_poll", "sx_mcp_finish"]
+    },
+    {
+      "id": "core.read", "route": "local", "risk": "read",
+      "commands": ["sx_live_arsenal", "agent_stats", "sx_agents", "sx_models", "sx_skills", "sx_skill_get", "sx_decisions", "sx_core_info", "core_self", "core_self_facts", "core_self_report", "core_architecture"]
+    },
+    {
+      "id": "core.change", "route": "local", "risk": "write",
+      "commands": ["sx_equip", "sx_agent_save", "sx_agent_toggle", "sx_agent_remove", "sx_agents_reset", "sx_agent_import", "sx_model_save", "sx_skill_save", "sx_skill_remove", "sx_decision_log"]
+    },
+    {
+      "id": "trace.read", "route": "local", "risk": "read",
+      "commands": ["sx_execution_trace", "journal_info", "journal_level", "journal_read"]
+    },
+    {
+      "id": "trace.write", "route": "local", "risk": "write",
+      "commands": ["journal_append"]
+    },
+    {
+      "id": "task.compute", "route": "local", "risk": "compute",
+      "commands": ["task_preflight", "task_repair_plan", "task_verdict", "task_envelope", "task_envelope_check", "task_contrast", "task_promote", "task_attempt", "ontology_skill", "ontology_check_plan"]
+    },
+    {
+      "id": "study.read", "route": "local", "risk": "read",
+      "commands": ["learning_dashboard_day", "learning_dashboard_snapshot", "learning_dashboard_diagrams", "learning_dashboard_reference", "figma_course_runtime", "study_sources_report", "lesson_report", "learning_trace", "learning_route_passages", "learning_view", "study_brief_list", "study_place_options", "study_plan_list", "learning_context", "study_status", "study_control_status"]
+    },
+    {
+      "id": "study.write", "route": "local", "risk": "write",
+      "commands": ["figma_course_pause", "study_source_add", "lesson_accept", "learning_promote_targets", "study_brief_create", "study_brief_place", "study_plan_create", "study_subscribe", "lesson_review"]
+    },
+    {
+      "id": "study.external", "route": "local", "risk": "external",
+      "commands": ["learning_dashboard_open", "figma_course_start", "figma_course_show", "figma_course_open_source", "figma_course_retry_review", "learning_kickstart", "course_research_step", "study_brief_start", "study_plan_start", "study_check_updates", "learning_open", "learning_open_browser", "study_start", "study_control_start", "learning_dashboard_development"]
+    },
+    {
+      "id": "capture.read", "route": "local", "risk": "read",
+      "commands": ["work_editor_windows", "screen_list", "screen_capture", "screen_selfcheck", "asis_compare", "asis_atlas_previous", "work_observer_scope"]
+    },
+    {
+      "id": "capture.change", "route": "local", "risk": "write",
+      "commands": ["work_editor_preview", "asis_prune", "asis_atlas_sheet", "asis_reference", "asis_window"]
+    },
+    {
+      "id": "capture.external", "route": "local", "risk": "external",
+      "commands": ["sx_voice_cancel", "sx_voice_dictate", "work_observer_open", "work_source_open"]
+    },
+    {
+      "id": "system.read", "route": "local", "risk": "read",
+      "commands": ["release_note", "read_build_info", "app_version", "installation_report", "check_update", "sxl_sysinfo", "sxl_gpu_now"]
+    },
+    {
+      "id": "system.external", "route": "local", "risk": "external",
+      "commands": ["diagnose"]
+    },
+    {
+      "id": "system.install", "route": "local", "risk": "admin",
+      "commands": ["run_installer"]
+    }
+  ]
+}

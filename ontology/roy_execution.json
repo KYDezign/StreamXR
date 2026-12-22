@@ -1,0 +1,64 @@
+{
+  "id": "urn:streamxr:roy:execution:2",
+  "classes": {
+    "Responsibility": ["key"], "WorkType": ["key", "digest"], "SubjectType": ["key"], "ResultType": ["key"],
+    "Project": [], "Goal": ["key"],
+    "Step": ["seq", "kind", "taskHash", "work_type"],
+    "Agent": ["key"], "Skill": ["key", "sha256"], "Tool": ["key"], "Capability": ["key"],
+    "Criterion": ["digest"], "Evidence": ["digest", "method", "verifier", "verdict"], "Asset": [],
+    "Representation": [], "Observation": ["digest", "value", "dimension", "unit", "time", "quality", "source", "revision"], "Revision": ["digest"], "Source": ["digest"]
+  },
+  "relations": {
+    "hasResponsibility": ["Agent", "Responsibility", 1, 1],
+    "performs": ["Step", "WorkType", 1, 1],
+    "actsOn": ["WorkType", "SubjectType", 1, 1],
+    "produces": ["WorkType", "ResultType", 1, 1],
+    "hasGoal": ["Project", "Goal", 1, 1],
+    "hasStep": ["Goal", "Step", 1, 8],
+    "dependsOn": ["Step", "Step", 0, 7],
+    "assignedTo": ["Step", "Agent", 1, 1],
+    "reviewedBy": ["Step", "Agent", 1, 1],
+    "usesSkill": ["Step", "Skill", 1, 1],
+    "usesTool": ["Step", "Tool", 1, 16],
+    "requires": ["Tool", "Capability", 1, 1],
+    "hasCriterion": ["Step", "Criterion", 1, 1],
+    "hasEvidence": ["Step", "Evidence", 0, 64],
+    "supports": ["Evidence", "Criterion", 1, 1],
+    "basedOn": ["Evidence", "Observation", 1, 64],
+    "observedWith": ["Observation", "Tool", 1, 1],
+    "observedIn": ["Observation", "Representation", 1, 1],
+    "represents": ["Representation", "Asset", 1, 1],
+    "derivedFrom": ["Representation", "Revision", 1, 1],
+    "fromSource": ["Revision", "Source", 1, 1]
+  },
+  "fields": {
+    "Observation": {
+      "value": {"type":"number","required":true},
+      "dimension": {"type":"dimension","required":true},
+      "unit": {"type":"unit","required":true},
+      "time": {"type":"utcOrEpochMs","required":true},
+      "quality": {"type":"enum","required":true,"values":["good","uncertain","bad","estimated","demo"]},
+      "source": {"type":"Source","required":true},
+      "revision": {"type":"Revision","required":true},
+      "raw": {"type":"scaledReading","required":false}
+    },
+    "Evidence": {
+      "method": {"type":"string","required":true},
+      "verifier": {"type":"Agent","required":true},
+      "verdict": {"type":"enum","required":true,"values":["pass","fail","unknown"]},
+      "digest": {"type":"sha256","required":true}
+    }
+  },
+  "units": {
+    "pressure": ["Pa", "kPa", "MPa"],
+    "length": ["mm", "cm", "m", "km"],
+    "area": ["mm2", "cm2", "m2"],
+    "volume": ["mm3", "cm3", "m3", "L"],
+    "screenLength": ["px"],
+    "angle": ["deg", "rad"],
+    "duration": ["ms", "s", "min", "h"],
+    "mass": ["g", "kg", "t"],
+    "ratio": ["%"],
+    "count": ["1"]
+  }
+}

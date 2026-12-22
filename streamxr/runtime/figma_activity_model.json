@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "title": "Цикл обучения",
+  "lanes": [
+    {
+      "id": "research",
+      "title": "Исследователь"
+    },
+    {
+      "id": "practice",
+      "title": "Ученик"
+    },
+    {
+      "id": "mentor",
+      "title": "Наставник"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "search",
+      "label": "Поиск"
+    },
+    {
+      "id": "study",
+      "label": "Изучение"
+    },
+    {
+      "id": "analysis",
+      "label": "Анализ"
+    },
+    {
+      "id": "practice",
+      "label": "Практика"
+    },
+    {
+      "id": "queued",
+      "label": "В очереди"
+    },
+    {
+      "id": "review",
+      "label": "Проверка"
+    },
+    {
+      "id": "revision",
+      "label": "Доработка"
+    },
+    {
+      "id": "done",
+      "label": "Принято"
+    },
+    {
+      "id": "idle",
+      "label": "Ожидание"
+    },
+    {
+      "id": "blocked",
+      "label": "Нужен инструмент или доступ"
+    },
+    {
+      "id": "paused",
+      "label": "На паузе"
+    },
+    {
+      "id": "unknown",
+      "label": "Нет свежих данных"
+    }
+  ],
+  "paths": [
+    {
+      "id": "research",
+      "label": "Подбор задания",
+      "nodes": [
+        "search",
+        "study",
+        "analysis",
+        "practice"
+      ]
+    },
+    {
+      "id": "submission",
+      "label": "Проверка результата",
+      "nodes": [
+        "practice",
+        "queued",
+        "review",
+        "done"
+      ]
+    },
+    {
+      "id": "feedback",
+      "label": "Есть замечания",
+      "nodes": [
+        "review",
+        "revision",
+        "practice"
+      ]
+    },
+    {
+      "id": "parallel",
+      "label": "Следующая независимая работа",
+      "nodes": [
+        "queued",
+        "practice"
+      ]
+    }
+  ],
+  "states": {
+    "research": {
+      "search": [
+        "discovering",
+        "fetching",
+        "refreshing_catalog",
+        "revisiting"
+      ],
+      "study": [
+        "studying"
+      ],
+      "analysis": [
+        "analyzing"
+      ],
+      "idle": [
+        "catalog_idle",
+        "idle",
+        "research_queue_full"
+      ],
+      "blocked": [
+        "waiting_for_model",
+        "blocked"
+      ],
+      "paused": [
+        "paused"
+      ]
+    },
+    "practice": {
+      "search": [
+        "waiting_for_research"
+      ],
+      "analysis": [
+        "model_generating",
+        "model_pending",
+        "locally_verified",
+        "observe_queued",
+        "readback_pending",
+        "changed_readback_pending",
+        "checking_grid_adapter",
+        "checking_variable_adapter"
+      ],
+      "practice": [
+        "ready",
+        "apply_queued",
+        "resize_pending",
+        "update_variable_pending",
+        "resize_queued",
+        "assigned"
+      ],
+      "queued": [
+        "review_ready",
+        "awaiting_mentor"
+      ],
+      "revision": [
+        "contradicted",
+        "revise",
+        "revising"
+      ],
+      "blocked": [
+        "waiting_for_adapter",
+        "waiting_for_grid_adapter",
+        "waiting_for_variable_adapter",
+        "waiting_for_bridge",
+        "waiting_for_verifier",
+        "waiting_for_application_update",
+        "waiting_for_training_file",
+        "waiting_for_model",
+        "waiting_for_runtime",
+        "needs_attention",
+        "unverified",
+        "conflicting"
+      ],
+      "done": [
+        "passed"
+      ],
+      "paused": [
+        "paused"
+      ]
+    },
+    "mentor": {
+      "queued": [
+        "queued"
+      ],
+      "review": [
+        "reviewing"
+      ],
+      "revision": [
+        "revise"
+      ],
+      "done": [
+        "passed"
+      ],
+      "blocked": [
+        "needs_attention"
+      ],
+      "idle": [
+        "idle"
+      ],
+      "paused": [
+        "paused"
+      ]
+    }
+  }
+}

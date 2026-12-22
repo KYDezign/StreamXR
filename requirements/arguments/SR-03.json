@@ -1,0 +1,14 @@
+{
+    "evidence":  [
+                     "cargo test course_access_tests::app_agent_can_run_exam_practice",
+                     "cargo test course_access_tests::app_agent_still_cannot_eval"
+                 ],
+    "method":  "испытание",
+    "statement":  "Оператор видит результат практики в редакторе",
+    "version":  "0.20.3",
+    "requirement":  "SR-03",
+    "at":  "2026-12-07T10:52:02",
+    "clause":  "hull:7.3",
+    "argument":  "Шлюз пропускает figma_exam_capabilities/apply/resize/update_variable/observe для внутреннего исполнителя; произвольный код figma_eval остаётся запрещён.",
+    "result":  "passed"
+}

@@ -1,0 +1,8 @@
+{"seconds": 1.231, "step": "version", "value": "0.54.72"}
+{"seconds": 1.247, "step": "factory_blender_read_granted", "value": false}
+{"seconds": 13.98, "step": "read", "value": [80, 40, 20]}
+{"seconds": 39.911, "step": "refusal", "value": "Ядро не разрешило blender.read (app-agent): Не разрешено: deny-by-default"}
+{"seconds": 39.913, "step": "grant_panel", "value": "Не хватает права: blender.read для актора app-agent. Выдаёт только владелец правил.\n\nЗапросить право"}
+{"seconds": 40.225, "step": "confirm_dialog", "value": "Не хватает права: blender.read для актора app-agent. Выдаёт только владелец правил.\n\nПодтвердить выдачу владельцем\nОтмена"}
+{"seconds": 47.297, "step": "step_passed_after_owner_grant", "value": true}
+{"seconds": 47.298, "step": "isolated_blender_read_granted", "value": true}

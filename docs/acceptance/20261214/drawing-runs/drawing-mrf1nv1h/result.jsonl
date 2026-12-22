@@ -1,0 +1,10 @@
+{"attempt": 1, "seconds": 1.37, "step": "version", "value": "0.54.70"}
+{"attempt": 1, "seconds": 2.103, "step": "attachment", "value": "sx_block_drawing_80x40x20.png"}
+{"attempt": 1, "seconds": 2.141, "step": "submitted", "value": true}
+{"attempt": 1, "seconds": 2.358, "step": "card_state", "value": "Прямоугольный блок · Blender\nЧитаю размеры чертежа…"}
+{"attempt": 1, "seconds": 7.635, "step": "card_state", "value": "Прямоугольный блок · Blender\n\nX × Y × Z · 80 × 40 × 20 мм\n\nПодтвердить размеры и построить"}
+{"attempt": 1, "seconds": 7.637, "step": "card_state", "value": "Прямоугольный блок · Blender\n\nX × Y × Z · 80 × 40 × 20 мм\n\nПодтвердить размеры и построить"}
+{"attempt": 1, "seconds": 7.637, "step": "read", "value": [80, 40, 20]}
+{"attempt": 1, "seconds": 7.646, "step": "card_state", "value": "Прямоугольный блок · Blender\n\nX × Y × Z · 80 × 40 × 20 мм\n\nСохраняю сцену и сверяю размеры…"}
+{"attempt": 1, "seconds": 40.375, "step": "visible_card", "value": "Прямоугольный блок · Blender\n\nX × Y × Z · 80 × 40 × 20 мм\n\nЯдро не разрешило blender.read (app-agent): Не разрешено: deny-by-default\n\nПодтвердить размеры и построить"}
+{"attempt": 1, "seconds": 40.68, "step": "error", "value": "Ядро не разрешило blender.read (app-agent): Не разрешено: deny-by-default"}

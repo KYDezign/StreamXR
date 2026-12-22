@@ -1,0 +1,7 @@
+docs/design-system/*.fig filter=lfs diff=lfs merge=lfs -text
+figma-bridge/code.js text eol=lf
+figma-bridge/ui.html text eol=lf
+figma-bridge/manifest.json text eol=crlf
+
+scripts/dev.sh text eol=lf
+Makefile text eol=lf

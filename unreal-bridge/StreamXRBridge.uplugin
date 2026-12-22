@@ -1,0 +1,23 @@
+{
+  "FileVersion": 3,
+  "Version": 7,
+  "VersionName": "0.3.2",
+  "FriendlyName": "StreamXR Bridge",
+  "Description": "Локальный мост СТРИМ: сцена, акторы, материалы, ассеты, секвенции, рендер, телеметрия",
+  "Category": "Editor",
+  "CreatedBy": "StreamXR",
+  "CanContainContent": true,
+  "IsBetaVersion": true,
+  "EnabledByDefault": true,
+  "Modules": [],
+  "Plugins": [
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "Enabled": true
+    }
+  ]
+}

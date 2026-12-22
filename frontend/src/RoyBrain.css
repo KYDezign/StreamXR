@@ -1,0 +1,122 @@
+.roy-brain {
+  min-width: 0;
+  max-width: min(100%, 290px);
+}
+.roy-brain button,
+.roy-brain-panel button,
+.roy-brain-panel select {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--figma-radius-row);
+  color: var(--ds-text);
+  background: var(--figma-color-field);
+  font: 500 12px/1.45 var(--ds-body);
+  cursor: pointer;
+}
+.roy-brain button {
+  min-height: 28px;
+  max-width: 100%;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ds-muted);
+}
+.roy-brain button span[aria-live] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roy-brain svg { flex: none; }
+.roy-brain button[aria-expanded=true] svg { transform: rotate(180deg); }
+.roy-brain-dot {
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--figma-data-series);
+}
+.roy-brain-dot[data-offline=true] { background: var(--figma-color-waiting); }
+.roy-brain-panel {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(350px, calc(100vw - 24px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+  background: var(--figma-color-panel);
+  border: 1px solid var(--figma-material-glass-edge);
+  border-radius: var(--figma-radius-panel);
+  box-shadow: 0 12px 34px #0006;
+  color: var(--ds-text);
+  font: 400 13px/1.5 var(--ds-body);
+  overflow-wrap: anywhere;
+}
+.roy-brain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ds-heading);
+  font-size: 14px;
+}
+.roy-brain-head button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ds-muted);
+  font-size: 19px;
+  line-height: 1;
+}
+.roy-brain-caption {
+  margin-top: -10px;
+  color: var(--ds-muted);
+  font-size: 12px;
+}
+.roy-brain-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.roy-brain-modes button { border-color: transparent; padding-inline: 3px; }
+.roy-brain-modes button[aria-pressed=true],
+.roy-brain button:is(:hover, [aria-expanded=true]),
+.roy-brain-panel button:enabled:hover {
+  background: var(--ds-raised);
+  color: var(--ds-heading);
+  border-color: var(--ds-line);
+}
+.roy-brain-modes button[aria-pressed=true] {
+  box-shadow: inset 0 -2px var(--figma-data-series);
+}
+.roy-brain-panel label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(75px, 30%) minmax(0, 1fr);
+  gap: 6px;
+  color: var(--ds-muted);
+  font-size: 12px;
+}
+.roy-brain-panel select { min-width: 0; width: 100%; }
+.roy-brain-panel option { background: var(--figma-color-panel); color: var(--ds-text); }
+.roy-brain-notice {
+  border-top: 1px solid var(--ds-line);
+  padding-top: 10px;
+  font-size: 12px;
+}
+.roy-brain-panel [role=alert] { color: var(--figma-color-error); }
+.roy-brain-panel :disabled, .roy-brain button[aria-disabled=true] { opacity: .65; cursor: default; }
+.roy-brain-panel .roy-brain-apply:enabled {
+  background: var(--ds-action);
+  color: var(--figma-color-action-ink);
+  border-color: transparent;
+}
+.roy-brain-panel .roy-brain-apply:enabled:hover { filter: brightness(1.12); }

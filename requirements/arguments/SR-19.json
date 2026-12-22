@@ -1,0 +1,15 @@
+{
+    "version":  "0.25.7",
+    "result":  "reverted",
+    "method":  "испытание",
+    "statement":  "Оптимизация пути не должна ломать ответ",
+    "clause":  "hull:7.3",
+    "requirement":  "SR-19",
+    "evidence":  [
+                     "npx vite build",
+                     "cargo test 118",
+                     "selfTopic отсутствует",
+                     "sxOrchestrate вызывается безусловно"
+                 ],
+    "argument":  "Пропуск sxOrchestrate лишал модель заземляющего контекста и приводил к отказу. Пропуск отменён; sxRes.context снова приходит из оркестрации. Улучшения фактов (storage.counts, роли, объявление актора) сохранены."
+}

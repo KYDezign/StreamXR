@@ -1,0 +1,22 @@
+.sx-object-form {width:min(29rem,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:var(--stream-ui-dialogPaddingPx);border:1px solid var(--ds-line);border-radius:10px;background:var(--figma-color-canvas);color:var(--ds-text);font:14px/1.45 var(--ds-body);}
+.sx-object-form::backdrop {background:#080d16aa;}
+dialog.sx-object-form[open] form h3 {margin:0 0 12px;font-size:var(--stream-ui-sectionHeadingPx);}
+.sx-object-form fieldset {display:grid;gap:9px;border:0;padding:0;margin:0;min-width:0;}
+.sx-object-form label {display:grid;gap:3px;font-size:13px;}
+.sx-object-form :is(input,textarea,select) {box-sizing:border-box;width:100%;font:inherit;color:var(--ds-text);background:var(--figma-color-field);border:1px solid var(--ds-line);border-radius:4px;padding:5px 8px;}
+.sx-object-form select option {background:var(--figma-color-canvas);}
+.sx-object-form footer {display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.sx-object-form button,.sx-topology button {font:inherit;color:var(--ds-text);background:var(--figma-color-field);border:1px solid var(--ds-line);border-radius:5px;padding:5px 10px;cursor:pointer;}
+.sx-object-form button[type=submit] {background:var(--ds-action);color:var(--figma-color-action-ink);}
+.sx-object-form [role=alert] {color:#f7ab9d;}
+.sx-topology {padding:8px 12px;color:var(--ds-text);border:1px solid var(--ds-line);border-radius:6px;}
+.sx-topology summary {cursor:pointer;}
+.sx-topology ul {padding-left:18px;margin:5px 0 8px;}
+.sx-topology details {margin:6px 0;}
+.sx-topology small {margin-left:8px;color:var(--ds-muted);}
+:root:not([data-theme=light]) .ldash {padding:16px;}
+:root:not([data-theme=light]) .ldash.embedded {padding:6px 0;}
+:root:not([data-theme=light]) :is(.ldash h2,.section h2,.sc-head h2,.wo-header h1,.sx-om-h) {font-size:var(--stream-ui-pageHeadingPx);line-height:1.25;margin-block:0 4px;}
+:root:not([data-theme=light]) .ldash-today {padding:14px;}
+:root:not([data-theme=light]) .ldash-today h3 {font-size:var(--stream-ui-sectionHeadingPx);}
+:root:not([data-theme=light]) .ldash-day-metrics dd {font-size:23px;}

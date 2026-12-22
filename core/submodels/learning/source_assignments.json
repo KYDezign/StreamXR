@@ -1,0 +1,303 @@
+{
+ "submodel": "source_assignments",
+ "kind": "instance",
+ "rows": [
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360040451373",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/360040451373",
+   "checked_at": "2026-12-03T13:38:08+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1484548529005244626",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1484548529005244626",
+   "checked_at": "2026-12-03T13:38:09+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15253220891799",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/15253220891799",
+   "checked_at": "2026-12-03T13:38:10+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15253268379799",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/15253268379799",
+   "checked_at": "2026-12-03T13:38:11+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/15339657135383",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/15339657135383",
+   "checked_at": "2026-12-03T13:38:13+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/21635177948567",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/21635177948567",
+   "checked_at": "2026-12-03T13:38:14+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/24037724065943",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/24037724065943",
+   "checked_at": "2026-12-03T13:38:15+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1035203688168086460",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1035203688168086460",
+   "checked_at": "2026-12-07T06:38:45+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289464393751",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/31289464393751",
+   "checked_at": "2026-12-03T13:38:17+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31440394517143",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/31440394517143",
+   "checked_at": "2026-12-03T13:38:17+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1484549117658754259",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1484549117658754259",
+   "checked_at": "2026-12-07T06:38:45+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360039238753",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/360039238753",
+   "checked_at": "2026-12-03T13:38:20+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1682540379260940278",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1682540379260940278",
+   "checked_at": "2026-12-03T14:05:40+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/360041488473",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/360041488473",
+   "checked_at": "2026-12-03T14:08:11+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/38231200344599",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/38231200344599",
+   "checked_at": "2026-12-03T14:08:59+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1610367877471727305",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1610367877471727305",
+   "checked_at": "2026-12-03T14:09:08+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/4409078832791",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/4409078832791",
+   "checked_at": "2026-12-03T14:11:43+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289464393751#:~:text=Padding%20controls%20the%20empty%20or%20white%20space%20between%20the%20boundary",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/31289464393751",
+   "checked_at": "2026-12-03T15:47:13+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/31289469907863",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/31289469907863",
+   "checked_at": "2026-12-03T15:48:16+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/30938465113751",
+   "checked_at": "2026-12-03T15:40:47+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/30987538800023",
+   "checked_at": "2026-12-03T15:40:50+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "status": "not_listed",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://help.figma.com/hc/en-us/articles/27378154668951",
+   "checked_at": "2026-12-03T19:59:36+00:00",
+   "detail": "В просмотренной статье не найден отдельный блок авторского задания по теме этой учебной записи."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1234939241273272375",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1234939241273272375",
+   "checked_at": "2026-12-03T20:41:43+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1234936397107899445",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1234936397107899445",
+   "checked_at": "2026-12-03T20:42:51+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1651309003795292092",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1651309003795292092",
+   "checked_at": "2026-12-03T21:39:57+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1651309434229735362",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1651309434229735362",
+   "checked_at": "2026-12-03T21:41:05+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1155152691809198766",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1155152691809198766",
+   "checked_at": "2026-12-03T21:42:14+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1270821372236564565",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1270821372236564565",
+   "checked_at": "2026-12-04T08:44:38+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1343991048099728924",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1343991048099728924",
+   "checked_at": "2026-12-04T08:45:26+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1380235722331273046",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1380235722331273046",
+   "checked_at": "2026-12-04T08:46:34+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1543337041090580818",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1543337041090580818",
+   "checked_at": "2026-12-04T08:51:55+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/1019677205098431673",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/1019677205098431673",
+   "checked_at": "2026-12-04T09:43:46+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  },
+  {
+   "source": "https://www.figma.com/community/file/832634397112145954",
+   "status": "file_not_inspected",
+   "title": "",
+   "steps_json": "[]",
+   "locator": "https://www.figma.com/community/file/832634397112145954",
+   "checked_at": "2026-12-04T09:44:54+00:00",
+   "detail": "Проверена публичная карточка. Задания на страницах самого файла Figma не проверены."
+  }
+ ]
+}

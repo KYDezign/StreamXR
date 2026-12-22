@@ -1,0 +1,8 @@
+{
+  "name": "streamxr-mcp",
+  "version": "1.0.3",
+  "private": true,
+  "bin": {
+    "streamxr-mcp": "index.js"
+  }
+}

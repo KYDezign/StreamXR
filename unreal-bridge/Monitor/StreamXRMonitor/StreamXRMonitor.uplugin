@@ -1,0 +1,16 @@
+{
+  "FileVersion": 3,
+  "Version": 4,
+  "VersionName": "0.3.0",
+  "FriendlyName": "StreamXR Monitor",
+  "Category": "Editor",
+  "EnabledByDefault": true,
+  "CanContainContent": false,
+  "Modules": [
+    {
+      "Name": "StreamXRMonitor",
+      "Type": "Editor",
+      "LoadingPhase": "PostEngineInit"
+    }
+  ]
+}
