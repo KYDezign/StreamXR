@@ -47,7 +47,16 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install requests
       - run: python -B -X utf8 -m unittest tests.test_mcp_auth tests.test_ollama_runtime
-      - run: python -B -X utf8 -m unittest discover -s tests -p "test_roy*.py"
+      - name: Roy suite
+        shell: bash
+        run: |
+          set -o pipefail
+          python -B -X utf8 -m unittest discover -s tests -p "test_roy*.py" 2>&1 | tee "$RUNNER_TEMP/roy.log" || {
+            grep -E '^(FAIL|ERROR): [a-zA-Z0-9_.]+ ' "$RUNNER_TEMP/roy.log" | cut -d' ' -f2 | grep -E '^[a-zA-Z0-9_.]+$' | while read -r test; do
+              echo "::error::Failed test $test"
+            done
+            exit 1
+          }
   version:
     runs-on: ubuntu-latest
     steps:
