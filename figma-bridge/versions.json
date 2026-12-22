@@ -73,5 +73,10 @@
     "code.js": "4235e9b6ed66404e5e3b9914ab2c56c2ec39e91af0257ec5143cb347437906b6",
     "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
     "ui.html": "20266458faf144f3fbeabff53a15c3cf512c221a9d5df236aca5141cb24b7a1e"
+  },
+  "0.14.6": {
+    "code.js": "9059634760ad22544b68d8a331a34a6ac5ef77d9627d5ad24f93bfeddb943818",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "632bf34b3e9aaaef2efaa855d74b94dccdfaf91fec672cb38a6190e9fefa4c62"
   }
 }
