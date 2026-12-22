@@ -8,7 +8,7 @@ export function reviewQuery(text) {
     && words.some(x=>/^(тг|tg|telegram|телеграмм?[ае]?|нолик[ау]?|рецензента|ответил|написал|ответ|ответы)$/.test(x));
 }
 
-export async function inspectReview(call,scope,current,now=()=>Date.now()){
+export async function checkReview(call,scope,current,now=()=>Date.now()){
   const data=await call({action:'project_stream',...scope,inspect:true});
   if(!current() || data.project!==scope.project || data.session!==scope.session)throw Error('Сменился чат проекта.');
   const last=data.latest;

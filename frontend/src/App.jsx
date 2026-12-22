@@ -29,7 +29,7 @@ import RoySidebar from './RoySidebar.jsx';
 import { dispatchLive, projectRequest, REPEAT_REQUEST, requestBinding, requestLive, royInput, royView, royViewKey, sameRoyView, sensitiveRoy } from './royBinding.js';
 import RoyBrain from './RoyBrain.jsx';
 import { switchIntent, cloudTurn, royReceipt, royLocalOnly, historyForRoyBrain } from './royBrainRoute.js';
-import { reviewQuery, inspectReview, addressedToPeer, questionForPeer, resumeIntent } from './royQuickCheck.js';
+import { reviewQuery, checkReview, addressedToPeer, questionForPeer, resumeIntent } from './royQuickCheck.js';
 import { royProjectRoute } from './royProjectTurn.js';
 import { bindOperation } from './royOperation.js';
 const royCall = request => invoke('sx_roy_brain',{request});
@@ -4007,7 +4007,7 @@ function append(key, msg) {
         if(current())record('assistant',res.summary);
         return;
       }
-      const answer=await inspectReview(royCall,scope,current);
+      const answer=await checkReview(royCall,scope,current);
       record('assistant',answer.content,{...answer,responseMs:Math.round(performance.now()-start)});
     }catch(e){
       if(resumeIntent(content)){record('assistant','Продолжение не подтверждено. '+String(e.message||e).slice(0,200));return;}
