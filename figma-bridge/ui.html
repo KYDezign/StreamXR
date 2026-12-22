@@ -59,6 +59,11 @@
   #laneNotes time { color:var(--figma-color-secondary-text); white-space:nowrap; }
 </style>
 <header><strong><span class="mark" aria-hidden="true"><i style="--tile:#394189"></i><i style="--tile:#554cbc"></i><i style="--tile:#805cf3"></i><i style="--tile:#273354"></i><i style="--tile:#3c4089"></i><i style="--tile:#5953bb"></i><i style="--tile:#1b2433"></i><i style="--tile:#293353"></i><i style="--tile:#3c4089"></i></span>СТРИМ</strong><span id="status" aria-live="polite">Ожидание СТРИМа</span></header>
+<form id="pairing" style="position:fixed;inset:0;z-index:100;background:#192331;color:white;padding:18px">
+<label for="pairCode">Подключение СТРИМа</label>
+<p>Откройте в Windows файл %LOCALAPPDATA%\StreamXR\figma.key и вставьте ключ. Он действует в этом окне до закрытия.</p>
+<input id="pairCode" type="password" autocomplete="off" required pattern="[a-fA-F0-9]{64}" placeholder="Ключ подключения">
+<button type="submit">Подключить</button><p id="pairError" role="status"></p></form>
 <p id="document"></p>
 <p id="details">Запустите поручение в СТРИМе. Мост подключится автоматически.</p>
 <section class="panel" aria-label="Действие в редакторе"><div class="meta" id="phase">Ход работы</div><div id="operation" aria-live="polite">Ожидание поручения</div><p class="meta" id="location"></p><div class="controls"><label><input id="follow" type="checkbox" checked disabled> Следовать за слоем</label><button id="layer" disabled>Показать слой</button></div></section>
@@ -81,13 +86,21 @@ document.querySelector('#backgroundDetails').ontoggle=resizePanel;
 document.querySelector('#studyForm').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));const kind=e.submitter?.value || 'search';parent.postMessage({pluginMessage:{study:{...data,kind,topic:kind==='search'?data.query:data.topic}}},'*');};
 const base = 'http://localhost:8765';
 // This is the version of the loaded iframe, independent of the plugin controller.
-const UI_RELEASE = '0.14.4';
+const UI_RELEASE = '0.14.5';
 const status = document.querySelector('#status');
 const details = document.querySelector('#details');
 const documentLabel = document.querySelector('#document');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const statusNonce = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 let session = '';
+let pairingKey = '';
+const pairingForm = document.querySelector('#pairing');
+pairingForm.onsubmit = e => {
+  e.preventDefault();
+  pairingKey = document.querySelector('#pairCode').value;
+  pairingForm.reset();
+  pairingForm.hidden = true;
+};
 let longPoll = null;
 let fileQuery = '';
 let routed = false;
@@ -189,7 +202,15 @@ async function request(path, options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetch(base + path, { ...options, cache: 'no-store', signal: controller.signal });
+    if (!pairingKey) throw new Error('Требуется ключ');
+    const headers = new Headers(options.headers);
+    headers.set('Authorization', 'Bearer ' + pairingKey);
+    const response = await fetch(base + path, { ...options, headers, redirect: 'error', cache: 'no-store', signal: controller.signal });
+    if (response.status === 401) {
+      pairingKey = '';
+      pairingForm.hidden = false;
+      document.querySelector('#pairError').textContent = 'Проверьте ключ подключения.';
+    }
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return await response.json();
   } finally {
@@ -251,6 +272,7 @@ window.onmessage = async (event) => {
 (async () => {
   for (;;) {
     try {
+      if (!pairingKey) { await sleep(350); continue; }
       if (!session) {
         parent.postMessage({ pluginMessage: { statusRequest: statusNonce } }, '*');
         show(false, 'Ожидаю ответ от самого плагина Figma.');

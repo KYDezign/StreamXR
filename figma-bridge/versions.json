@@ -68,5 +68,10 @@
     "code.js": "d4a60349c630dd6cb0b40d4ab08e73ed99034bf3d24dc06a79ccd7ea83f31594",
     "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
     "ui.html": "e196395d82c8f57e2f977f9080cdf47543273a81353bcd300ccba7c223086c8e"
+  },
+  "0.14.5": {
+    "code.js": "4235e9b6ed66404e5e3b9914ab2c56c2ec39e91af0257ec5143cb347437906b6",
+    "manifest.json": "dac9d2b2189b0a8e2ba574e7a5d765d1490844c6bffb169fb4772e72e2bb2a6a",
+    "ui.html": "20266458faf144f3fbeabff53a15c3cf512c221a9d5df236aca5141cb24b7a1e"
   }
 }

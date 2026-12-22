@@ -296,7 +296,7 @@ fn b64(s: &str) -> Vec<u8> {
 
 fn resp(code: &str, body: &str) -> String {
     format!(
-        "HTTP/1.1 {}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Methods: GET,POST,OPTIONS\r\nAccess-Control-Allow-Private-Network: true\r\nConnection: close\r\n\r\n{}",
+        "HTTP/1.1 {}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nAccess-Control-Allow-Methods: GET,POST,OPTIONS\r\nAccess-Control-Allow-Private-Network: true\r\nConnection: close\r\n\r\n{}",
         code, body.len(), body
     )
 }
@@ -555,6 +555,45 @@ fn route(method: &str, path: &str, body: &str) -> String {
     resp("404 Not Found", "{\"error\":\"unknown path\"}")
 }
 
+// Pair only with the current Windows user. No credentials in URLs or project files.
+fn figma_key() -> Option<&'static str> {
+    static KEY: OnceLock<Option<String>> = OnceLock::new();
+    KEY.get_or_init(|| {
+        let dir = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("StreamXR");
+        std::fs::create_dir_all(&dir).ok()?;
+        let path = dir.join("figma.key");
+        match std::fs::File::create_new(&path) {
+            Ok(mut file) => {
+                let key = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+                file.write_all(key.as_bytes()).ok()?;
+                Some(key)
+            }
+            Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists => {
+                let key=std::fs::read_to_string(path).ok()?;
+                (key.len()==64 && key.bytes().all(|b|b.is_ascii_hexdigit())).then_some(key)
+            }
+            Err(_) => None,
+        }
+    }).as_deref()
+}
+
+fn paired(head:&str, key:Option<&str>) -> bool {
+    let Some(key)=key else {return false};
+    let mut supplied=head.split("\r\n").skip(1).filter_map(|line|line.split_once(':'))
+        .filter(|(k,_)|k.eq_ignore_ascii_case("authorization")).map(|(_,v)|v.trim());
+    supplied.next().and_then(|v|v.strip_prefix("Bearer "))==Some(key) && supplied.next().is_none()
+}
+
+#[test]
+fn figma_pairing_required() {
+    let head="GET /poll HTTP/1.1\r\nAuthorization: Bearer paired";
+    assert!(paired(head,Some("paired")));
+    assert!(!paired(head,None));
+    assert!(!paired(head,Some("other")));
+    assert!(!paired("GET /poll HTTP/1.1",Some("paired")));
+    assert!(!paired(&format!("{head}\r\nauthorization: Bearer paired"),Some("paired")));
+}
+
 fn handle(mut s: TcpStream) {
     let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
     let mut buf: Vec<u8> = Vec::new();
@@ -577,6 +616,10 @@ fn handle(mut s: TcpStream) {
     let mut parts = first.split(' ');
     let method = parts.next().unwrap_or("");
     let path = parts.next().unwrap_or("");
+    if method != "OPTIONS" && !paired(&head, figma_key()) {
+        let _ = s.write_all(resp("401 Unauthorized", r#"{"error":"pairing required"}"#).as_bytes());
+        return;
+    }
     let mut clen = 0usize;
     for l in lines {
         if l.to_lowercase().starts_with("content-length:") {
@@ -611,6 +654,7 @@ fn ensure_started() -> Result<(), String> {
         format!("Не удалось открыть 127.0.0.1:{PORT}: {error}. Проверьте, какой процесс занимает порт.")
     })?;
     let ipv6 = TcpListener::bind(("::1", PORT)).ok();
+    figma_key().ok_or("Не удалось открыть ключ подключения Figma.")?;
     state.started = true;
     drop(state);
     std::thread::spawn(move || serve(ipv4));

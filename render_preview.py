@@ -51,19 +51,21 @@ def status():
 
 def figma_shot():
     import urllib.request
+    import os
+    from pathlib import Path
     try:
-        with urllib.request.urlopen('http://127.0.0.1:8765/poll', timeout=5) as r:
-            j = json.loads(r.read().decode('utf-8'))
-        if not j.get('id'):
-            print('Мост Figma не отвечает. Запустите плагин StreamXR Bridge в Figma.')
-            return 1
-        body = json.dumps({'id': j['id'], 'ok': False, 'data': 'StreamXR должен вызвать figma_shot через MCP-мост, этот скрипт только диагностирует связь.'}).encode('utf-8')
-        with urllib.request.urlopen('http://127.0.0.1:8765/result', data=body, timeout=5) as r:
-            r.read()
-        print('Мост на связи. Для снимка попросите Stream: «сними превью текущего фрейма Figma».')
+        key = (Path(os.environ["LOCALAPPDATA"]) / "StreamXR" / "figma.key").read_text("ascii")
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", 8765, timeout=5)
+        conn.request("GET", "/ping", headers={"Authorization":"Bearer " + key})
+        status = conn.getresponse().status
+        conn.close()
+        if status != 200:
+            raise RuntimeError("HTTP " + str(status))
+        print("Реле Figma доступно. Для снимка используйте figma_shot через MCP.")
         return 0
     except Exception as e:
-        print('Мост недоступен: ' + str(e))
+        print("Реле недоступно", type(e).__name__)
         return 1
 
 
